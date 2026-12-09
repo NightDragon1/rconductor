@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
@@ -60,7 +60,7 @@ RUN ldflags="-s -w -X github.com/NightDragon1/rconductor/internal/buildinfo.Vers
 RUN mkdir -p /out/panel-root/data /out/panel-root/backups /out/agent-root \
  && install -d -m 0700 /out/panel-root/secrets /out/agent-root/secrets
 
-FROM gcr.io/distroless/static-debian13:nonroot@sha256:aafe993665bf6200db38a02c11a9351e782a84b6a45e7f33b6695638c88e3931 AS panel
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS panel
 ARG VERSION=0.0.0-dev
 ARG COMMIT=unknown
 LABEL org.opencontainers.image.title="RCONductor panel" \
@@ -78,7 +78,7 @@ EXPOSE 8080 8443
 VOLUME ["/data", "/secrets", "/backups"]
 ENTRYPOINT ["/usr/local/bin/rconductor-panel"]
 
-FROM gcr.io/distroless/static-debian13:nonroot@sha256:aafe993665bf6200db38a02c11a9351e782a84b6a45e7f33b6695638c88e3931 AS agent
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS agent
 ARG VERSION=0.0.0-dev
 ARG COMMIT=unknown
 LABEL org.opencontainers.image.title="RCONductor agent" \
