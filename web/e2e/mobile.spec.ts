@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { APIRequestContext, Page } from '@playwright/test';
-import { expect, login, secret, test, type StackState } from './fixtures';
+import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
 // The phone view (UI-012, Design 6.6): at 390 px no page scrolls sideways,
 // every control is a tap target of 44 px, and the administration reads.
@@ -313,7 +313,7 @@ test('the administration reads on a phone (UI-012)', async ({ page, state }) => 
 });
 
 async function userId(request: APIRequestContext, base: string, name: string) {
-  const r = await request.get(`${base}api/v1/users`);
+  const r = await request.get(`${base}api/v1/users`, { headers: rcd });
   const { items } = (await r.json()) as { items: { id: string; pseudonym: string }[] };
   const id = items.find((u) => u.pseudonym === name)?.id;
   if (!id) throw new Error(`no user ${name}`);
@@ -364,7 +364,7 @@ test('users: search and details read; lock and end sessions ask (candidate 26)',
     await expect(locked).not.toBeChecked();
   } finally {
     const r = await page.request.patch(`${state.base_url}api/v1/users/${id}`, {
-      headers: { Origin: new URL(state.base_url).origin },
+      headers: { ...rcd, Origin: new URL(state.base_url).origin },
       data: { disabled: false },
     });
     expect(r.ok()).toBe(true);
@@ -376,11 +376,14 @@ test('a long server name fits a phone (SEC-006)', async ({ page, state }) => {
   const url = `${state.base_url}api/v1/servers/${state.servers.arena}`;
   // A change names the whole server and the version just read.
   const put = async (name: string) => {
-    const now = (await (await page.request.get(url)).json()) as Record<string, unknown> & {
+    const now = (await (await page.request.get(url, { headers: rcd })).json()) as Record<
+      string,
+      unknown
+    > & {
       version: string;
     };
     const r = await page.request.patch(url, {
-      headers: { Origin: new URL(state.base_url).origin, 'If-Match': now.version },
+      headers: { ...rcd, Origin: new URL(state.base_url).origin, 'If-Match': now.version },
       data: {
         name,
         profile_ids: now.profile_ids,

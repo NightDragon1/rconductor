@@ -74,6 +74,7 @@ func problemOf(t *testing.T, c *client, method, path string, body any) (int, str
 	if err != nil {
 		t.Fatal(err)
 	}
+	req.Header.Set("X-RCD-Request", "1")
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", c.base)
 	req.AddCookie(c.cookie)

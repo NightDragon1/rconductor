@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Page } from '@playwright/test';
-import { expect, login, secret, test, type StackState } from './fixtures';
+import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
 // Server number (UI-018, D-087): first
 // column ID in Manage servers and server groups, badge before the name on cards and the
@@ -19,7 +19,7 @@ test.describe('server number on', () => {
   }) => {
     await as(page, state, 'admin');
     const survival = await (
-      await page.request.get(`api/v1/servers/${state.servers.survival}`)
+      await page.request.get(`api/v1/servers/${state.servers.survival}`, { headers: rcd })
     ).json();
     expect(survival.number).toBeGreaterThan(0);
     const badge = `Server number ${survival.number}`;
@@ -49,23 +49,29 @@ test.describe('server number on', () => {
       },
       headers,
     });
-    const first = await (await page.request.post('api/v1/servers', body('num-a'))).json();
-    expect((await page.request.delete(`api/v1/servers/${first.id}`, { headers })).status()).toBe(
-      204,
-    );
-    const again = await page.request.post('api/v1/servers', body('num-a'));
+    const first = await (
+      await page.request.post('api/v1/servers', { ...body('num-a'), headers: rcd })
+    ).json();
+    expect(
+      (
+        await page.request.delete(`api/v1/servers/${first.id}`, { headers: { ...rcd, ...headers } })
+      ).status(),
+    ).toBe(204);
+    const again = await page.request.post('api/v1/servers', { ...body('num-a'), headers: rcd });
     expect(again.status()).toBe(201);
     const second = await again.json();
     try {
       expect(second.number).toBeGreaterThan(first.number);
     } finally {
-      await page.request.delete(`api/v1/servers/${second.id}`, { headers });
+      await page.request.delete(`api/v1/servers/${second.id}`, { headers: { ...rcd, ...headers } });
     }
   });
 
   test('a moderator sees the badge of his server too', async ({ page, state }) => {
     await as(page, state, 'mod');
-    const s = await (await page.request.get(`api/v1/servers/${state.servers.survival}`)).json();
+    const s = await (
+      await page.request.get(`api/v1/servers/${state.servers.survival}`, { headers: rcd })
+    ).json();
     await expect(
       page.getByRole('article', { name: 'survival' }).getByText(`Server number ${s.number}`),
     ).toBeAttached();

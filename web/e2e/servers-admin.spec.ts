@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Page } from '@playwright/test';
-import { expect, login, secret, test, type StackState } from './fixtures';
+import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
 const saved = { timeout: 9000 };
 
@@ -154,7 +154,7 @@ test('pairing dialog with token and Compose; approval by fingerprint (AGT-005)',
 }) => {
   // Each run approves a pairing of its own: an approved agent stays
   // paired, so the one seeded at the start of the stack serves only once.
-  const started = await request.post(`${state.control_url}/pending-agent`);
+  const started = await request.post(`${state.control_url}/pending-agent`, { headers: rcd });
   expect(started.ok()).toBe(true);
   const { name } = (await started.json()) as { name: string };
   await as(page, state, 'admin', 'admin/agents', 'Agents');

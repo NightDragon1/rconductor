@@ -24,6 +24,7 @@ func originAnswer(t *testing.T, base, method, path, body, origin string, cookie 
 	if err != nil {
 		t.Fatal(err)
 	}
+	req.Header.Set("X-RCD-Request", "1")
 	req.Header.Set("Content-Type", "application/json")
 	if origin != "" {
 		req.Header.Set("Origin", origin)

@@ -267,6 +267,7 @@ func (c *client) call(method, path string, body, out any) error {
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", c.origin)
+	req.Header.Set("X-RCD-Request", "1")
 	if c.cookie != nil {
 		req.AddCookie(c.cookie)
 	}
@@ -307,6 +308,7 @@ func (c *client) version(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	req.Header.Set("X-RCD-Request", "1")
 	if c.cookie != nil {
 		req.AddCookie(c.cookie)
 	}

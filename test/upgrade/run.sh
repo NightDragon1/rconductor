@@ -132,7 +132,7 @@ summary() {
 CODE=
 call() {
   local jar=$1 m=$2 p=$3 body=${4:-} etag=${5:-}
-  local args=(-s -m 30 -o "$WORK/out/body" -D "$WORK/out/head" -w '%{http_code}' -X "$m"
+  local args=(-s -m 30 -o "$WORK/out/body" -D "$WORK/out/head" -w '%{http_code}' -H 'X-RCD-Request: 1' -X "$m"
     -b "$WORK/jar/$jar" -c "$WORK/jar/$jar" -H "Origin: $B" -H 'Content-Type: application/json')
   [ -n "$body" ] && args+=(--data-binary "$body")
   [ -n "$etag" ] && args+=(-H "If-Match: $etag")
@@ -169,7 +169,7 @@ login() { # login JAR USER
 wait_http() { # wait until the panel answers
   local i code
   for i in $(seq 1 "$WAIT"); do
-    code=$(curl -s -m 2 -o /dev/null -w '%{http_code}' "$B/api/v1/auth/session")
+    code=$(curl -s -m 2 -o /dev/null -w '%{http_code}' -H 'X-RCD-Request: 1' "$B/api/v1/auth/session")
     [ "$code" = 401 ] && return 0
     sleep 1
   done

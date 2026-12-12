@@ -95,8 +95,7 @@ func TestROLE019VersionedChanges(t *testing.T) {
 		t.Fatalf("list = %s after the refused change, want %s", got.CommandListID, l2)
 	}
 
-	r := a.do(http.MethodGet, "/users/"+ar.modID, nil).want(t, "GET user", http.StatusOK)
-	uetag := r.header.Get("ETag")
+	uetag := userVersion(t, a, ar.modID)
 	a.do(http.MethodPatch, "/users/"+ar.modID, map[string]any{"disabled": true}, "If-Match", uetag).want(t, "lock with the current version", http.StatusOK)
 	a.do(http.MethodPatch, "/users/"+ar.modID, map[string]any{"disabled": false}, "If-Match", uetag).want(t, "unlock with a stale version", http.StatusConflict)
 	var u struct {
@@ -110,8 +109,17 @@ func TestROLE019VersionedChanges(t *testing.T) {
 
 func getAssignment(t *testing.T, c *client, id string) (assignment, string) {
 	t.Helper()
-	r := c.do(http.MethodGet, "/assignments/"+id, nil).want(t, "GET assignment", http.StatusOK)
 	var as assignment
-	r.decode(t, &as)
-	return as, r.header.Get("ETag")
+	c.do(http.MethodGet, "/assignments/"+id, nil).want(t, "GET assignment", http.StatusOK).decode(t, &as)
+	return as, as.Version
+}
+
+// userVersion reads the version of a user for If-Match (ROLE-019).
+func userVersion(t *testing.T, c *client, id string) string {
+	t.Helper()
+	var u struct {
+		Version string `json:"version"`
+	}
+	c.do(http.MethodGet, "/users/"+id, nil).want(t, "GET user", http.StatusOK).decode(t, &u)
+	return u.Version
 }

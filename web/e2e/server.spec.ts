@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Page } from '@playwright/test';
-import { expect, login, secret, test, type StackState } from './fixtures';
+import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
 const tabs = (page: Page) =>
   page.getByRole('navigation', { name: 'Server tabs' }).getByRole('link');
@@ -155,7 +155,7 @@ test('an older agent hides what it cannot do (AGT-013)', async ({ browser, page,
   await expect(adminPage.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
   const headers = { Origin: new URL(state.base_url).origin };
   const outpost = await (
-    await adminPage.request.get(`api/v1/servers/${state.servers.outpost}`)
+    await adminPage.request.get(`api/v1/servers/${state.servers.outpost}`, { headers: rcd })
   ).json();
   const created = await adminPage.request.post('api/v1/servers', {
     data: {
@@ -167,7 +167,7 @@ test('an older agent hides what it cannot do (AGT-013)', async ({ browser, page,
       agent_id: state.legacy_agent_id,
       container_name: 'mc-legacy',
     },
-    headers,
+    headers: { ...rcd, ...headers },
   });
   expect(created.status()).toBe(201);
   const id = (await created.json()).id as string;
@@ -190,12 +190,14 @@ test('an older agent hides what it cannot do (AGT-013)', async ({ browser, page,
     // The backend refuses on its own.
     const r = await adminPage.request.post(`api/v1/servers/${id}/actions`, {
       data: { action: 'restart' },
-      headers,
+      headers: { ...rcd, ...headers },
     });
     expect(r.status()).toBe(409);
     expect((await r.json()).reason).toBe('agent_unsupported');
   } finally {
-    const d = await adminPage.request.delete(`api/v1/servers/${id}`, { headers });
+    const d = await adminPage.request.delete(`api/v1/servers/${id}`, {
+      headers: { ...rcd, ...headers },
+    });
     expect(d.status()).toBe(204);
     await admin.close();
   }

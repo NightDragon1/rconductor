@@ -150,7 +150,7 @@ test('misuse: a moderator without supporter release has no users and no invitati
   const status = await page.evaluate(() =>
     fetch('api/v1/invites', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'X-RCD-Request': '1', 'Content-Type': 'application/json' },
       body: JSON.stringify({ role: 'supporter' }),
     }).then((r) => r.status),
   );
@@ -211,7 +211,7 @@ test('profile data only for those who manage the user (AUTH-009)', async ({
   const status = await supPage.evaluate(() =>
     fetch('api/v1/me', {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'X-RCD-Request': '1', 'Content-Type': 'application/json' },
       body: JSON.stringify({ real_name: 'Sam Supporter' }),
     }).then((r) => r.status),
   );
@@ -238,7 +238,7 @@ test('a role change ends the session at once, socket included (AUTH-006)', async
   const url = await page.evaluate(async () => {
     const r = await fetch('api/v1/invites', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'X-RCD-Request': '1', 'Content-Type': 'application/json' },
       body: JSON.stringify({ role: 'moderator' }),
     });
     return ((await r.json()) as { url: string }).url;

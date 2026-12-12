@@ -159,7 +159,7 @@ func (m *model14) admins(serverIDs []string, adminIDs ...string) {
 		change = append(change, map[string]any{"server_id": id, "admin_ids": adminIDs})
 	}
 	var p struct {
-		BaseVersion int `json:"base_version"`
+		BaseVersion string `json:"base_version"`
 		Decisions   []struct {
 			ZoneID  string `json:"zone_id"`
 			Default string `json:"default"`
@@ -170,7 +170,7 @@ func (m *model14) admins(serverIDs []string, adminIDs ...string) {
 	for _, d := range p.Decisions {
 		dec = append(dec, map[string]string{"zone_id": d.ZoneID, "choice": d.Default})
 	}
-	m.admin.mustWith(http.MethodPost, "/server-admins/apply", `"`+strconv.Itoa(p.BaseVersion)+`"`,
+	m.admin.mustWith(http.MethodPost, "/server-admins/apply", `"`+p.BaseVersion+`"`,
 		map[string]any{"servers": change, "decisions": dec}, nil, http.StatusOK)
 }
 
@@ -254,8 +254,8 @@ func (m *model14) socket(c *client) *websocket.Conn {
 	return ws
 }
 
-// subscribe sends a subscription and returns the type of the answer to it.
-func subscribe(t *testing.T, ws *websocket.Conn, topic string) string {
+// subscribeWS sends a subscription and returns the type of the answer to it.
+func subscribeWS(t *testing.T, ws *websocket.Conn, topic string) string {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -304,13 +304,13 @@ func TestROLE011CommandOnlyInTheZone(t *testing.T) {
 	mod.must(http.MethodPost, "/servers/"+pvp+"/commands", map[string]string{"command": "list"}, nil, http.StatusOK)
 	mod.must(http.MethodPost, "/servers/"+outside+"/commands", map[string]string{"command": "list"}, nil, http.StatusNotFound)
 	ws := m.socket(mod)
-	if got := subscribe(t, ws, "server."+pvp+".console"); got != "subscribed" {
+	if got := subscribeWS(t, ws, "server."+pvp+".console"); got != "subscribed" {
 		t.Fatalf("subscribe in the zone: %s", got)
 	}
 
 	sa.must(http.MethodDelete, "/assignments/"+as.ID, nil, nil, http.StatusNoContent)
 	mod.must(http.MethodPost, "/servers/"+pvp+"/commands", map[string]string{"command": "list"}, nil, http.StatusNotFound)
-	if got := subscribe(t, ws, "server."+pvp+".status"); got != "error" {
+	if got := subscribeWS(t, ws, "server."+pvp+".status"); got != "error" {
 		t.Fatalf("subscribe over the open socket after removal: %s, want error", got)
 	}
 	mod.must(http.MethodGet, "/auth/session", nil, nil, http.StatusOK)
@@ -446,7 +446,7 @@ func TestAUTH012EmailConfirmation(t *testing.T) {
 	}
 	email := func() string {
 		var me struct{ Email string }
-		u.must(http.MethodGet, "/me", nil, &me, http.StatusOK)
+		u.must(http.MethodGet, "/me/second-factor", nil, &me, http.StatusOK)
 		return me.Email
 	}
 

@@ -93,7 +93,7 @@ test('tracks and filter; others live (CMD-014)', async ({ page, state, browser }
     (id) =>
       fetch(`api/v1/servers/${id}/commands`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'X-RCD-Request': '1', 'Content-Type': 'application/json' },
         body: JSON.stringify({ command: 'say live from mod' }),
       }).then((r) => r.status),
     state.servers.survival,

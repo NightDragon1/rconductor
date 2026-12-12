@@ -169,7 +169,7 @@ type call struct {
 
 func (f *apiFixture) do(t *testing.T, c call) *httptest.ResponseRecorder {
 	t.Helper()
-	r := httptest.NewRequest(c.method, "http://panel.lan"+c.path, strings.NewReader(c.body))
+	r := apiRequest(c.method, "http://panel.lan"+c.path, strings.NewReader(c.body))
 	if c.body != "" {
 		r.Header.Set("Content-Type", "application/json")
 	}
@@ -526,7 +526,7 @@ func TestWriteWithoutSessionReadsNoBody(t *testing.T) {
 		{http.MethodPatch, "/api/v1/settings", true},
 	} {
 		var read atomic.Bool
-		req := httptest.NewRequestWithContext(context.Background(), c.method, "http://panel.lan"+c.path, countingBody{strings.NewReader(`{"a":[[],[]]}`), &read})
+		req := apiRequestWithContext(context.Background(), c.method, "http://panel.lan"+c.path, countingBody{strings.NewReader(`{"a":[[],[]]}`), &read})
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Origin", "http://panel.lan")
 		if c.cookie {

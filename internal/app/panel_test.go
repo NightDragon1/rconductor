@@ -212,6 +212,7 @@ func TestInitialPasswordLifecycle(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		req.Header.Set("X-RCD-Request", "1")
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Origin", base)
 		if cookie != nil {
@@ -241,6 +242,7 @@ func TestInitialPasswordLifecycle(t *testing.T) {
 	// AUTH-010: the initial password forces a change before anything else.
 	getUsers := func() int {
 		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, base+"/api/v1/users", nil)
+		req.Header.Set("X-RCD-Request", "1")
 		req.AddCookie(cookie)
 		r, err := http.DefaultClient.Do(req)
 		if err != nil {
@@ -283,6 +285,7 @@ func TestEmergencyAdminRecovery(t *testing.T) {
 	login := func(addr, pw string) int {
 		req, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, "http://"+addr+"/api/v1/auth/login",
 			strings.NewReader(`{"pseudonym":"admin","password":"`+pw+`"}`))
+		req.Header.Set("X-RCD-Request", "1")
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Origin", "http://"+addr)
 		r, err := http.DefaultClient.Do(req)

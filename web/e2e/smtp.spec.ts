@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { expect, login, secret, test } from './fixtures';
+import { expect, login, secret, test, rcd } from './fixtures';
 
 // NFR-017 in the interface: the RCON admin saves the SMTP setup and sends a
 // test mail; the result names only the category. The stack has no SMTP
@@ -34,6 +34,6 @@ test('SMTP setup and test mail (NFR-017)', async ({ page, state }) => {
 test('a server admin has no SMTP setup (NFR-017)', async ({ page, state }) => {
   await login(page, 'sadmin', secret(state, 'sadmin'));
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
-  const r = await page.request.get('api/v1/settings/smtp');
+  const r = await page.request.get('api/v1/settings/smtp', { headers: rcd });
   expect(r.status()).toBe(403);
 });

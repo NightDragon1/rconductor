@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Page } from '@playwright/test';
-import { expect, login, secret, test, type StackState } from './fixtures';
+import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
 // Masking settings of container logs (UI-022, D-088 c): the RCON admin sets the switch, fixed texts and limits;
 // the texts are write-only, the page shows only their number.
@@ -31,7 +31,7 @@ test.describe('log masking on', () => {
     await expect(panel.getByRole('status')).toHaveText('Saved.');
     await expect(panel.getByText('1 text stored')).toBeVisible();
     await expect(panel.getByLabel('Replace the texts, one per line')).toHaveValue('');
-    const r = await page.request.get('api/v1/settings/log-masking');
+    const r = await page.request.get('api/v1/settings/log-masking', { headers: rcd });
     expect(r.status()).toBe(200);
     expect(await r.text()).not.toContain('e2e-s3cr3t-text');
 
@@ -62,16 +62,20 @@ test.describe('log masking on', () => {
     await expect(panel.getByText(/texts? stored/)).toBeVisible();
 
     // Misuse: the setting changed in another tab after the page read it (409).
-    const before = await (await page.request.get('api/v1/settings/log-masking')).json();
+    const before = await (
+      await page.request.get('api/v1/settings/log-masking', { headers: rcd })
+    ).json();
     const put = await page.request.put('api/v1/settings/log-masking', {
-      headers: { 'If-Match': String(before.version), Origin: new URL(page.url()).origin },
+      headers: { ...rcd, 'If-Match': String(before.version), Origin: new URL(page.url()).origin },
       data: { budget_ms: before.budget_ms + 1 },
     });
     expect(put.status()).toBe(200);
     await panel.getByLabel('Most texts').fill('7');
     await panel.getByRole('button', { name: 'Save' }).click();
     await expect(panel.getByRole('status')).toHaveText('Changed by someone else – reload');
-    const after = await (await page.request.get('api/v1/settings/log-masking')).json();
+    const after = await (
+      await page.request.get('api/v1/settings/log-masking', { headers: rcd })
+    ).json();
     expect(after.max_texts).toBe(before.max_texts);
 
     // Misuse: more texts than allowed and a text over the bound, nothing stored.
@@ -86,7 +90,9 @@ test.describe('log masking on', () => {
     await panel.getByRole('button', { name: 'Save' }).click();
     await expect(panel.getByRole('status')).not.toHaveText('Saved.');
     await expect(panel.getByRole('status')).not.toBeEmpty();
-    const last = await (await page.request.get('api/v1/settings/log-masking')).json();
+    const last = await (
+      await page.request.get('api/v1/settings/log-masking', { headers: rcd })
+    ).json();
     expect(last.text_count).toBe(after.text_count);
     expect(last.version).toBe(after.version);
   });
@@ -109,9 +115,11 @@ test.describe('log masking on', () => {
     await as(page, state, 'admin');
     const origin = new URL(page.url()).origin;
     const store = async (texts: { value: string }[]) => {
-      const m = await (await page.request.get('api/v1/settings/log-masking')).json();
+      const m = await (
+        await page.request.get('api/v1/settings/log-masking', { headers: rcd })
+      ).json();
       const r = await page.request.put('api/v1/settings/log-masking', {
-        headers: { 'If-Match': String(m.version), Origin: origin },
+        headers: { ...rcd, 'If-Match': String(m.version), Origin: origin },
         data: { enabled: true, texts },
       });
       expect(r.status()).toBe(200);
@@ -130,7 +138,7 @@ test.describe('log masking on', () => {
       // The system log too: a new user whose name holds the text.
       const created = await page.request.post('api/v1/invites', {
         data: { role: 'moderator' },
-        headers: { Origin: origin },
+        headers: { ...rcd, Origin: origin },
       });
       expect(created.status()).toBe(201);
       const inv = await created.json();
@@ -138,7 +146,7 @@ test.describe('log masking on', () => {
       const name = `Steve joined ${Date.now() % 100000}`;
       const r = await anon.request.post('api/v1/invites/redeem', {
         data: { token: inv.token, pseudonym: name, password: 'Masked-Name-Pass-7!' },
-        headers: { Origin: origin },
+        headers: { ...rcd, Origin: origin },
       });
       expect(r.status()).toBe(201);
       await anon.close();
@@ -147,6 +155,7 @@ test.describe('log masking on', () => {
         for (let after = 0; ;) {
           const res = await page.request.get(
             `api/v1/system-log?source=panel&limit=500${after ? `&after=${after}` : ''}`,
+            { headers: rcd },
           );
           expect(res.status(), await res.text()).toBe(200);
           const items = (await res.json()).items as typeof out;
@@ -171,7 +180,7 @@ test.describe('log masking on', () => {
     await page.goto('admin/settings');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Log masking' })).toHaveCount(0);
-    const r = await page.request.get('api/v1/settings/log-masking');
+    const r = await page.request.get('api/v1/settings/log-masking', { headers: rcd });
     expect(r.status()).toBe(403);
   });
 });

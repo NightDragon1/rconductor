@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Page } from '@playwright/test';
-import { expect, login, secret, test } from './fixtures';
+import { expect, login, secret, test, rcd } from './fixtures';
 
 // UI-011: the visible entries per role are exactly those of the table in
 // Design 6.2 (topology since 1.1, UI-010; messages since 1.2, MSG-001), with
@@ -53,7 +53,7 @@ test('moderator without the global supporter switch', async ({ page, playwright,
   const origin = new URL(state.base_url).origin;
   const admin = await playwright.request.newContext({
     baseURL: state.base_url,
-    extraHTTPHeaders: { Origin: origin },
+    extraHTTPHeaders: { ...rcd, Origin: origin },
   });
   // Settings are versioned: the write names the ETag just read (revision
   // 2.4 candidate 24).

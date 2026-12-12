@@ -17,7 +17,7 @@ import (
 func TestUnknownAPIPathIsProblem(t *testing.T) {
 	h := NewHandler(Options{})
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/does-not-exist", nil))
+	h.ServeHTTP(rec, apiRequest(http.MethodGet, "/api/v1/does-not-exist", nil))
 
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", rec.Code)
@@ -39,14 +39,14 @@ func TestUIMountedAtRoot(t *testing.T) {
 	h := NewHandler(Options{UI: ui})
 
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/servers/42", nil))
+	h.ServeHTTP(rec, apiRequest(http.MethodGet, "/servers/42", nil))
 	if rec.Code != http.StatusOK || rec.Body.String() != "ui" {
 		t.Errorf("UI not served: %d %q", rec.Code, rec.Body.String())
 	}
 
 	for _, target := range []string{"/api/v1/x", "/api", "/api/v2/x", "/healthz", "/healthz/live", "/metrics", "/metrics/x"} {
 		rec = httptest.NewRecorder()
-		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+		h.ServeHTTP(rec, apiRequest(http.MethodGet, target, nil))
 		if rec.Code != http.StatusNotFound || rec.Body.String() == "ui" {
 			t.Errorf("%s served by UI: %d", target, rec.Code)
 		}
@@ -58,7 +58,7 @@ func TestRequestID(t *testing.T) {
 	ui := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { seen = RequestID(r.Context()) })
 	h := NewHandler(Options{UI: ui})
 
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := apiRequest(http.MethodGet, "/", nil)
 	req.Header.Set(HeaderRequestID, "forged")
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
@@ -71,7 +71,7 @@ func TestRequestID(t *testing.T) {
 	}
 
 	rec = httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/x", nil))
+	h.ServeHTTP(rec, apiRequest(http.MethodGet, "/api/v1/x", nil))
 	var p api.Problem
 	if err := json.Unmarshal(rec.Body.Bytes(), &p); err != nil {
 		t.Fatal(err)

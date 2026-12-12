@@ -11,7 +11,16 @@ export function apiBase(): string {
   return new URL('api/v1', document.baseURI).toString();
 }
 
-export const api = createClient<paths>({ baseUrl: apiBase(), credentials: 'same-origin' });
+// Every request carries X-RCD-Request: 1 (SEC-014, D-138); the panel
+// refuses API requests without it. Only the WebSocket upgrade goes
+// without (D-142).
+export const requestHeader = { 'X-RCD-Request': '1' } as const;
+
+export const api = createClient<paths>({
+  baseUrl: apiBase(),
+  credentials: 'same-origin',
+  headers: requestHeader,
+});
 
 // VersionedPath lists the writes that carry x-rcd-required-by-server in
 // api/openapi.yaml: the panel refuses them without If-Match (428). The API
@@ -28,13 +37,19 @@ export type VersionedPath =
   | '/settings'
   | '/settings/log-masking'
   | '/settings/smtp'
-  | '/server-groups/{id}/say-prefix';
+  | '/server-groups/{id}/say-prefix'
+  | '/zones/{id}'
+  | '/assignments/{id}'
+  | '/server-admins/apply';
 
 // PatchPath are the versioned writes by PATCH; /settings/smtp (putVersioned)
 // and the say prefix of a group (CMD-020, putSayPrefix) are PUTs.
 type PatchPath = Exclude<
   VersionedPath,
-  '/settings/smtp' | '/settings/log-masking' | '/server-groups/{id}/say-prefix'
+  | '/settings/smtp'
+  | '/settings/log-masking'
+  | '/server-groups/{id}/say-prefix'
+  | '/server-admins/apply'
 >;
 
 type Patch<P extends PatchPath> = paths[P]['patch'];

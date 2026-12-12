@@ -145,6 +145,7 @@ func reloginWith(t *testing.T, base string, cookie *http.Cookie, pseudonym, pass
 	if err != nil {
 		t.Fatal(err)
 	}
+	req.Header.Set("X-RCD-Request", "1")
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", base)
 	req.AddCookie(cookie)

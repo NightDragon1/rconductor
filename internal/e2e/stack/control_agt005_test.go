@@ -164,6 +164,7 @@ func TestAGT005NoRouteWithoutTag(t *testing.T) {
 			post := func(path string) (int, string) {
 				t.Helper()
 				req, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, fr.URL+base+path, http.NoBody)
+				req.Header.Set("X-RCD-Request", "1")
 				req.Header.Set("Origin", "http://"+fr.Listener.Addr().String())
 				resp, err := fr.Client().Do(req)
 				if err != nil {

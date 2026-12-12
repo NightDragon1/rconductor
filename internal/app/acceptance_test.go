@@ -49,6 +49,7 @@ func (f *rightsFixture) send(role, command string) (int, http.Header, map[string
 	if err != nil {
 		f.t.Fatal(err)
 	}
+	req.Header.Set("X-RCD-Request", "1")
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", f.base)
 	req.AddCookie(f.c[role].cookie)
@@ -666,6 +667,7 @@ func TestBigBodies(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		req.Header.Set("X-RCD-Request", "1")
 		req.ContentLength = length
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Origin", f.base)

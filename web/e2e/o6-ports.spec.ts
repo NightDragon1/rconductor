@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Page } from '@playwright/test';
-import { expect, login, secret, test, type StackState } from './fixtures';
+import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
 // O6: host, RCON port and game ports per role on the pages with server
 // data, and in what the backend sends to the page (UI-005, UI-006, D-056).
@@ -37,7 +37,9 @@ async function signIn(page: Page, state: StackState, user: string) {
 test('O6 host and ports per role on the server pages (UI-005, UI-006)', async ({ page, state }) => {
   const survival = state.servers.survival;
   await signIn(page, state, 'admin');
-  const conn = (await (await page.request.get(`api/v1/servers/${survival}`)).json()) as {
+  const conn = (await (
+    await page.request.get(`api/v1/servers/${survival}`, { headers: rcd })
+  ).json()) as {
     host: string;
     port: number;
   };

@@ -43,6 +43,7 @@ func (u *apiUser) call(method, path string, header http.Header, body, out any, w
 	if err != nil {
 		u.t.Fatal(err)
 	}
+	req.Header.Set("X-RCD-Request", "1")
 	for k, v := range header {
 		req.Header[k] = v
 	}

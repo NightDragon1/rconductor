@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//go:build rcd14
-
 package acceptance
 
 import (
@@ -49,14 +47,5 @@ func TestSEC014RequestHeader(t *testing.T) {
 	}
 	if s := ws(a.base); s != http.StatusSwitchingProtocols {
 		t.Fatalf("upgrade with the Origin of the panel: %d, want 101", s)
-	}
-}
-
-// UI-028 (API part): the paths of server and user groups are gone.
-func TestUI028OldPathsGone(t *testing.T) {
-	a := admin(t)
-	_, id := member(t, a, "x")
-	for _, p := range []string{"/server-groups", "/user-groups", "/users/" + id + "/assignments"} {
-		a.do(http.MethodGet, p, nil).want(t, "GET "+p, http.StatusNotFound)
 	}
 }

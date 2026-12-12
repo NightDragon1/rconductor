@@ -16,7 +16,7 @@ func TestSecurityHeaders(t *testing.T) {
 	h := NewHandler(Options{UI: ui})
 	for _, target := range []string{"/api/v1/does-not-exist", "/healthz", "/api/v1/auth/session"} {
 		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+		h.ServeHTTP(rec, apiRequest(http.MethodGet, target, nil))
 		for name, want := range map[string]string{
 			"X-Content-Type-Options":  "nosniff",
 			"Referrer-Policy":         "no-referrer",

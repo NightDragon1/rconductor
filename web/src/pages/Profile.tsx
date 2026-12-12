@@ -4,7 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api, apiBase, must } from '@/api/client';
+import { api, apiBase, must, requestHeader } from '@/api/client';
+import { useApiImage } from '@/lib/apiImage';
 import { useSession } from '@/api/session';
 import { outcome } from '@/api/users';
 import { Button } from '@/components/ui/button';
@@ -42,6 +43,9 @@ export function ProfilePage() {
   const [pic, setPic] = useState<Message>(null);
   const [pw, setPw] = useState<Message>(null);
   const [avatarAt, setAvatarAt] = useState(() => Date.now());
+  const avatarURL = useApiImage(
+    me.data?.has_avatar && session ? `/users/${session.user.id}/avatar?v=${avatarAt}` : null,
+  );
   const ids = { name: useId(), file: useId(), cur: useId(), next: useId(), again: useId() };
   const rows = contacts ?? Object.entries(me.data?.contacts ?? {});
   const name = realName ?? me.data?.real_name ?? '';
@@ -71,7 +75,7 @@ export function ProfilePage() {
     const r = await fetch(`${apiBase()}/me/avatar`, {
       method: 'PUT',
       body: file,
-      headers: { 'Content-Type': file.type || 'application/octet-stream' },
+      headers: { ...requestHeader, 'Content-Type': file.type || 'application/octet-stream' },
       credentials: 'same-origin',
     });
     setPic(
@@ -186,9 +190,9 @@ export function ProfilePage() {
         className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4"
       >
         <h2 className="font-semibold">{t('profile.picture')}</h2>
-        {me.data?.has_avatar && session && (
+        {avatarURL && (
           <img
-            src={`${apiBase()}/users/${session.user.id}/avatar?v=${avatarAt}`}
+            src={avatarURL}
             alt={t('profile.pictureAlt')}
             className="size-24 rounded-full object-cover"
           />

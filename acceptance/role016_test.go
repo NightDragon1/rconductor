@@ -22,8 +22,7 @@ func TestROLE016Visibility(t *testing.T) {
 	setAdmins(t, a, each(ar.servers, ar.adminID, b))
 
 	ar.admin.do(http.MethodGet, "/users/"+b, nil).want(t, "A reads co-admin B", http.StatusOK)
-	r := ar.admin.do(http.MethodGet, "/users/"+b, nil)
-	ar.admin.do(http.MethodPatch, "/users/"+b, map[string]any{"real_name": "x"}, "If-Match", r.header.Get("ETag")).
+	ar.admin.do(http.MethodPatch, "/users/"+b, map[string]any{"real_name": "x"}, "If-Match", userVersion(t, ar.admin, b)).
 		want(t, "A changes co-admin B", http.StatusForbidden)
 
 	other := newArea(t, a, 1)
@@ -42,8 +41,7 @@ func TestROLE016Visibility(t *testing.T) {
 	}
 
 	// Account sovereignty (D-141).
-	ur := ar.admin.do(http.MethodGet, "/users/"+ar.modID, nil).want(t, "A reads his moderator", http.StatusOK)
-	ar.admin.do(http.MethodPatch, "/users/"+ar.modID, map[string]any{"disabled": true}, "If-Match", ur.header.Get("ETag")).
+	ar.admin.do(http.MethodPatch, "/users/"+ar.modID, map[string]any{"disabled": true}, "If-Match", userVersion(t, ar.admin, ar.modID)).
 		want(t, "server admin locks a moderator", http.StatusForbidden)
 	ar.admin.do(http.MethodDelete, "/users/"+ar.modID, nil).want(t, "server admin deletes a moderator", http.StatusForbidden)
 	ar.admin.do(http.MethodPost, "/users/"+ar.modID+"/password-reset", nil).want(t, "server admin resets a password", http.StatusForbidden)

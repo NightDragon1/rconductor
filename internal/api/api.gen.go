@@ -21,19 +21,55 @@ import (
 
 // Defines values for AgentStatus.
 const (
-	Active  AgentStatus = "active"
-	Pending AgentStatus = "pending"
-	Revoked AgentStatus = "revoked"
+	AgentStatusActive  AgentStatus = "active"
+	AgentStatusPending AgentStatus = "pending"
+	AgentStatusRevoked AgentStatus = "revoked"
 )
 
 // Valid indicates whether the value is a known member of the AgentStatus enum.
 func (e AgentStatus) Valid() bool {
 	switch e {
-	case Active:
+	case AgentStatusActive:
 		return true
-	case Pending:
+	case AgentStatusPending:
 		return true
-	case Revoked:
+	case AgentStatusRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssignmentRole.
+const (
+	AssignmentRoleModerator AssignmentRole = "moderator"
+	AssignmentRoleSupporter AssignmentRole = "supporter"
+)
+
+// Valid indicates whether the value is a known member of the AssignmentRole enum.
+func (e AssignmentRole) Valid() bool {
+	switch e {
+	case AssignmentRoleModerator:
+		return true
+	case AssignmentRoleSupporter:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssignmentStatus.
+const (
+	AssignmentStatusActive          AssignmentStatus = "active"
+	AssignmentStatusPendingApproval AssignmentStatus = "pending_approval"
+)
+
+// Valid indicates whether the value is a known member of the AssignmentStatus enum.
+func (e AssignmentStatus) Valid() bool {
+	switch e {
+	case AssignmentStatusActive:
+		return true
+	case AssignmentStatusPendingApproval:
 		return true
 	default:
 		return false
@@ -247,30 +283,60 @@ func (e HistoryEntryResult) Valid() bool {
 	}
 }
 
+// Defines values for InviteStatus.
+const (
+	InviteStatusAccepted        InviteStatus = "accepted"
+	InviteStatusClaimed         InviteStatus = "claimed"
+	InviteStatusDeclined        InviteStatus = "declined"
+	InviteStatusOpen            InviteStatus = "open"
+	InviteStatusPendingApproval InviteStatus = "pending_approval"
+	InviteStatusRevoked         InviteStatus = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the InviteStatus enum.
+func (e InviteStatus) Valid() bool {
+	switch e {
+	case InviteStatusAccepted:
+		return true
+	case InviteStatusClaimed:
+		return true
+	case InviteStatusDeclined:
+		return true
+	case InviteStatusOpen:
+		return true
+	case InviteStatusPendingApproval:
+		return true
+	case InviteStatusRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MessageAudience.
 const (
-	All             MessageAudience = "all"
-	Moderators      MessageAudience = "moderators"
-	Scope           MessageAudience = "scope"
-	ScopeModerators MessageAudience = "scope_moderators"
-	ServerAdmins    MessageAudience = "server_admins"
-	Users           MessageAudience = "users"
+	MessageAudienceAll             MessageAudience = "all"
+	MessageAudienceModerators      MessageAudience = "moderators"
+	MessageAudienceScope           MessageAudience = "scope"
+	MessageAudienceScopeModerators MessageAudience = "scope_moderators"
+	MessageAudienceServerAdmins    MessageAudience = "server_admins"
+	MessageAudienceUsers           MessageAudience = "users"
 )
 
 // Valid indicates whether the value is a known member of the MessageAudience enum.
 func (e MessageAudience) Valid() bool {
 	switch e {
-	case All:
+	case MessageAudienceAll:
 		return true
-	case Moderators:
+	case MessageAudienceModerators:
 		return true
-	case Scope:
+	case MessageAudienceScope:
 		return true
-	case ScopeModerators:
+	case MessageAudienceScopeModerators:
 		return true
-	case ServerAdmins:
+	case MessageAudienceServerAdmins:
 		return true
-	case Users:
+	case MessageAudienceUsers:
 		return true
 	default:
 		return false
@@ -337,6 +403,24 @@ func (e PortRuntimeKind) Valid() bool {
 	case PortRuntimeKindOther:
 		return true
 	case PortRuntimeKindRcon:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PreviewDecisionKind.
+const (
+	LastAdmin PreviewDecisionKind = "last_admin"
+	Partial   PreviewDecisionKind = "partial"
+)
+
+// Valid indicates whether the value is a known member of the PreviewDecisionKind enum.
+func (e PreviewDecisionKind) Valid() bool {
+	switch e {
+	case LastAdmin:
+		return true
+	case Partial:
 		return true
 	default:
 		return false
@@ -450,6 +534,7 @@ func (e ReasonCode) Valid() bool {
 
 // Defines values for Role.
 const (
+	RoleMember      Role = "member"
 	RoleModerator   Role = "moderator"
 	RoleRconAdmin   Role = "rcon_admin"
 	RoleServerAdmin Role = "server_admin"
@@ -459,6 +544,8 @@ const (
 // Valid indicates whether the value is a known member of the Role enum.
 func (e Role) Valid() bool {
 	switch e {
+	case RoleMember:
+		return true
 	case RoleModerator:
 		return true
 	case RoleRconAdmin:
@@ -718,6 +805,33 @@ func (e SystemLogLevel) Valid() bool {
 	}
 }
 
+// Defines values for ZoneDecisionChoice.
+const (
+	AssignAll  ZoneDecisionChoice = "assign_all"
+	Copy       ZoneDecisionChoice = "copy"
+	Dissolve   ZoneDecisionChoice = "dissolve"
+	Keep       ZoneDecisionChoice = "keep"
+	Unassigned ZoneDecisionChoice = "unassigned"
+)
+
+// Valid indicates whether the value is a known member of the ZoneDecisionChoice enum.
+func (e ZoneDecisionChoice) Valid() bool {
+	switch e {
+	case AssignAll:
+		return true
+	case Copy:
+		return true
+	case Dissolve:
+		return true
+	case Keep:
+		return true
+	case Unassigned:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListAuditParamsKind.
 const (
 	ListAuditParamsKindAdmin   ListAuditParamsKind = "admin"
@@ -772,6 +886,15 @@ type AboutAgent struct {
 
 	// Version Version the agent reported in its hello, at most 64 characters; unknown when missing or longer (D-080). Foreign data (SEC-006).
 	Version string `json:"version"`
+}
+
+// AdminArea defines model for AdminArea.
+type AdminArea struct {
+	AreaKey string `json:"area_key"`
+
+	// Id area:<area_key>, the ID for leave.
+	Id        string               `json:"id"`
+	ServerIds []openapi_types.UUID `json:"server_ids"`
 }
 
 // Agent defines model for Agent.
@@ -848,13 +971,71 @@ type AllowedCommands struct {
 	PlayerPattern *string `json:"player_pattern,omitempty"`
 }
 
+// Area defines model for Area.
+type Area struct {
+	Admins []UserRef `json:"admins"`
+
+	// Key Sorted admin IDs joined by commas; empty for the servers without an admin.
+	Key       string               `json:"key"`
+	ServerIds []openapi_types.UUID `json:"server_ids"`
+}
+
+// AreaList defines model for AreaList.
+type AreaList struct {
+	Items []Area `json:"items"`
+}
+
+// Assignment defines model for Assignment.
+type Assignment struct {
+	AreaKey             *string            `json:"area_key,omitempty"`
+	AssignedBy          openapi_types.UUID `json:"assigned_by"`
+	CommandListId       openapi_types.UUID `json:"command_list_id"`
+	CreatedAt           time.Time          `json:"created_at"`
+	Id                  openapi_types.UUID `json:"id"`
+	MayManageSupporters bool               `json:"may_manage_supporters"`
+	Role                AssignmentRole     `json:"role"`
+	Status              AssignmentStatus   `json:"status"`
+	UserId              openapi_types.UUID `json:"user_id"`
+	Version             string             `json:"version"`
+	ZoneId              openapi_types.UUID `json:"zone_id"`
+	ZoneName            *string            `json:"zone_name,omitempty"`
+}
+
+// AssignmentCreate defines model for AssignmentCreate.
+type AssignmentCreate struct {
+	CommandListId       openapi_types.UUID `json:"command_list_id"`
+	MayManageSupporters *bool              `json:"may_manage_supporters,omitempty"`
+	Role                AssignmentRole     `json:"role"`
+	UserId              openapi_types.UUID `json:"user_id"`
+	ZoneId              openapi_types.UUID `json:"zone_id"`
+}
+
+// AssignmentList defines model for AssignmentList.
+type AssignmentList struct {
+	Items []Assignment `json:"items"`
+}
+
+// AssignmentRole defines model for AssignmentRole.
+type AssignmentRole string
+
+// AssignmentStatus defines model for AssignmentStatus.
+type AssignmentStatus string
+
+// AssignmentUpdate defines model for AssignmentUpdate.
+type AssignmentUpdate struct {
+	CommandListId       *openapi_types.UUID `json:"command_list_id,omitempty"`
+	MayManageSupporters *bool               `json:"may_manage_supporters,omitempty"`
+	Role                *AssignmentRole     `json:"role,omitempty"`
+	ZoneId              *openapi_types.UUID `json:"zone_id,omitempty"`
+}
+
 // Assignments defines model for Assignments.
 type Assignments struct {
 	AdminScopes []Target             `json:"admin_scopes"`
 	Grants      []Grant              `json:"grants"`
 	Groups      []openapi_types.UUID `json:"groups"`
 
-	// Role One of the four fixed roles (ROLE-001).
+	// Role The kind of account (ROLE-001). From 1.4 an account is rcon_admin or member; the role on a server comes from server admins and assignments (ROLE-011). An invitation with role member comes only from the RCON admin and has no zones (D-144).
 	Role            Role             `json:"role"`
 	SupporterGrants []SupporterGrant `json:"supporter_grants"`
 }
@@ -922,6 +1103,8 @@ type CommandInput struct {
 
 // CommandList defines model for CommandList.
 type CommandList struct {
+	// AreaKey The area of the list (M-9).
+	AreaKey *string            `json:"area_key,omitempty"`
 	Entries []CommandListEntry `json:"entries"`
 	Id      openapi_types.UUID `json:"id"`
 	Name    string             `json:"name"`
@@ -933,6 +1116,8 @@ type CommandList struct {
 
 // CommandListCreate defines model for CommandListCreate.
 type CommandListCreate struct {
+	// AreaKey The area of the list; required with the model 1.4.
+	AreaKey *string             `json:"area_key,omitempty"`
 	Entries *[]CommandListEntry `json:"entries,omitempty"`
 	Name    string              `json:"name"`
 }
@@ -1092,6 +1277,11 @@ type EffectiveProfile struct {
 	Wrappers    []string             `json:"wrappers"`
 }
 
+// EmailConfirm defines model for EmailConfirm.
+type EmailConfirm struct {
+	Token string `json:"token"`
+}
+
 // EmailInput defines model for EmailInput.
 type EmailInput struct {
 	Code *string `json:"code,omitempty"`
@@ -1204,23 +1394,39 @@ type HostGroup struct {
 
 // Invite defines model for Invite.
 type Invite struct {
-	CreatedAt time.Time          `json:"created_at"`
-	CreatedBy openapi_types.UUID `json:"created_by"`
-	ExpiresAt time.Time          `json:"expires_at"`
-	Id        openapi_types.UUID `json:"id"`
+	ClaimedBy           *openapi_types.UUID `json:"claimed_by,omitempty"`
+	CommandListId       *openapi_types.UUID `json:"command_list_id,omitempty"`
+	CreatedAt           time.Time           `json:"created_at"`
+	CreatedBy           openapi_types.UUID  `json:"created_by"`
+	ExpiresAt           time.Time           `json:"expires_at"`
+	Id                  openapi_types.UUID  `json:"id"`
+	MayManageSupporters *bool               `json:"may_manage_supporters,omitempty"`
 
-	// Role One of the four fixed roles (ROLE-001).
-	Role           Role                `json:"role"`
-	TemplateUserId *openapi_types.UUID `json:"template_user_id,omitempty"`
-	UsedAt         *time.Time          `json:"used_at,omitempty"`
-	UsedBy         *openapi_types.UUID `json:"used_by,omitempty"`
+	// Role The kind of account (ROLE-001). From 1.4 an account is rcon_admin or member; the role on a server comes from server admins and assignments (ROLE-011). An invitation with role member comes only from the RCON admin and has no zones (D-144).
+	Role           Role                  `json:"role"`
+	Status         *InviteStatus         `json:"status,omitempty"`
+	TemplateUserId *openapi_types.UUID   `json:"template_user_id,omitempty"`
+	UsedAt         *time.Time            `json:"used_at,omitempty"`
+	UsedBy         *openapi_types.UUID   `json:"used_by,omitempty"`
+	ZoneIds        *[]openapi_types.UUID `json:"zone_ids,omitempty"`
+}
+
+// InviteClaim defines model for InviteClaim.
+type InviteClaim struct {
+	Token string `json:"token"`
 }
 
 // InviteCreate defines model for InviteCreate.
 type InviteCreate struct {
-	// Role One of the four fixed roles (ROLE-001).
+	CommandListId       *openapi_types.UUID `json:"command_list_id,omitempty"`
+	MayManageSupporters *bool               `json:"may_manage_supporters,omitempty"`
+
+	// Role The kind of account (ROLE-001). From 1.4 an account is rcon_admin or member; the role on a server comes from server admins and assignments (ROLE-011). An invitation with role member comes only from the RCON admin and has no zones (D-144).
 	Role           Role                `json:"role"`
 	TemplateUserId *openapi_types.UUID `json:"template_user_id,omitempty"`
+
+	// ZoneIds Zones of one area (ROLE-015); the invitation moves with them (M-8).
+	ZoneIds *[]openapi_types.UUID `json:"zone_ids,omitempty"`
 }
 
 // InviteCreated defines model for InviteCreated.
@@ -1245,6 +1451,9 @@ type InviteRedeem struct {
 	Pseudonym string `json:"pseudonym"`
 	Token     string `json:"token"`
 }
+
+// InviteStatus defines model for InviteStatus.
+type InviteStatus string
 
 // LogMaskText defines model for LogMaskText.
 type LogMaskText struct {
@@ -1423,6 +1632,13 @@ type MultiCommandResult struct {
 	Items   []MultiCommandItem `json:"items"`
 }
 
+// OwnAssignments defines model for OwnAssignments.
+type OwnAssignments struct {
+	AdminAreas  []AdminArea  `json:"admin_areas"`
+	Assignments []Assignment `json:"assignments"`
+	Invites     []Invite     `json:"invites"`
+}
+
 // PasswordChange defines model for PasswordChange.
 type PasswordChange struct {
 	CurrentPassword string `json:"current_password"`
@@ -1482,6 +1698,29 @@ type PortRuntime struct {
 // PortRuntimeKind defines model for PortRuntime.Kind.
 type PortRuntimeKind string
 
+// PreviewDecision defines model for PreviewDecision.
+type PreviewDecision struct {
+	Default string              `json:"default"`
+	Kind    PreviewDecisionKind `json:"kind"`
+	Options []string            `json:"options"`
+	ZoneId  openapi_types.UUID  `json:"zone_id"`
+}
+
+// PreviewDecisionKind defines model for PreviewDecision.Kind.
+type PreviewDecisionKind string
+
+// PreviewEffect defines model for PreviewEffect.
+type PreviewEffect struct {
+	// Kind zone_moves (M-2), new_unassigned (M-1), zone_split (M-3), last_admin (M-6), promotion (M-12), access_gained, access_lost.
+	Kind      string                `json:"kind"`
+	ServerIds *[]openapi_types.UUID `json:"server_ids,omitempty"`
+
+	// Text The effect in words, for the dialog (D-133).
+	Text    string                `json:"text"`
+	UserIds *[]openapi_types.UUID `json:"user_ids,omitempty"`
+	ZoneId  *openapi_types.UUID   `json:"zone_id,omitempty"`
+}
+
 // Problem Problem Details for HTTP APIs (RFC 9457).
 type Problem struct {
 	// Detail Human-readable explanation of this occurrence.
@@ -1524,8 +1763,10 @@ type ProfileParamType string
 
 // ProfileUpdate defines model for ProfileUpdate.
 type ProfileUpdate struct {
-	Contacts  *map[string]string `json:"contacts,omitempty"`
-	Pseudonym *string            `json:"pseudonym,omitempty"`
+	// ApproveSupporterInvites R2 switch of a server admin.
+	ApproveSupporterInvites *bool              `json:"approve_supporter_invites,omitempty"`
+	Contacts                *map[string]string `json:"contacts,omitempty"`
+	Pseudonym               *string            `json:"pseudonym,omitempty"`
 
 	// RealName An empty string removes the real name.
 	RealName *string `json:"real_name,omitempty"`
@@ -1545,7 +1786,7 @@ type RecoveryRequest struct {
 	Pseudonym string `json:"pseudonym"`
 }
 
-// Role One of the four fixed roles (ROLE-001).
+// Role The kind of account (ROLE-001). From 1.4 an account is rcon_admin or member; the role on a server comes from server admins and assignments (ROLE-011). An invitation with role member comes only from the RCON admin and has no zones (D-144).
 type Role string
 
 // SMTPSettings defines model for SMTPSettings.
@@ -1732,6 +1973,35 @@ type ServerActionResultAction string
 // ServerActionResultVia rcon is the restart without agent (AGT-009).
 type ServerActionResultVia string
 
+// ServerAdminSet defines model for ServerAdminSet.
+type ServerAdminSet struct {
+	AdminIds []openapi_types.UUID `json:"admin_ids"`
+	ServerId openapi_types.UUID   `json:"server_id"`
+}
+
+// ServerAdmins defines model for ServerAdmins.
+type ServerAdmins struct {
+	Servers []ServerAdminSet `json:"servers"`
+
+	// Version Raised by every change of the admin assignment; If-Match of apply.
+	Version string `json:"version"`
+}
+
+// ServerAdminsChange defines model for ServerAdminsChange.
+type ServerAdminsChange struct {
+	Decisions *[]ZoneDecision `json:"decisions,omitempty"`
+
+	// Servers The new admin set of each changed server; servers not listed keep theirs.
+	Servers []ServerAdminSet `json:"servers"`
+}
+
+// ServerAdminsPreview defines model for ServerAdminsPreview.
+type ServerAdminsPreview struct {
+	BaseVersion string            `json:"base_version"`
+	Decisions   []PreviewDecision `json:"decisions"`
+	Effects     []PreviewEffect   `json:"effects"`
+}
+
 // ServerGroup defines model for ServerGroup.
 type ServerGroup struct {
 	Id        openapi_types.UUID   `json:"id"`
@@ -1831,7 +2101,7 @@ type SessionUser struct {
 	Id        openapi_types.UUID `json:"id"`
 	Pseudonym string             `json:"pseudonym"`
 
-	// Role One of the four fixed roles (ROLE-001).
+	// Role The kind of account (ROLE-001). From 1.4 an account is rcon_admin or member; the role on a server comes from server admins and assignments (ROLE-011). An invitation with role member comes only from the RCON admin and has no zones (D-144).
 	Role Role `json:"role"`
 }
 
@@ -1913,10 +2183,16 @@ type TemplateUpdate struct {
 
 // User defines model for User.
 type User struct {
+	// ApproveSupporterInvites Supporter assignments and invitations of moderators in the own areas wait for approval (R2); only for server admins.
+	ApproveSupporterInvites *bool `json:"approve_supporter_invites,omitempty"`
+
 	// Contacts Contact details such as telegram or whatsapp (AUTH-009).
 	Contacts  map[string]string `json:"contacts"`
 	CreatedAt time.Time         `json:"created_at"`
-	Disabled  bool              `json:"disabled"`
+
+	// DeletionAt When an account without assignment is deleted (ROLE-017); absent otherwise.
+	DeletionAt *time.Time `json:"deletion_at,omitempty"`
+	Disabled   bool       `json:"disabled"`
 
 	// EmailSet An address for the recovery is on file; the address itself only its owner reads.
 	EmailSet    bool               `json:"email_set"`
@@ -1927,7 +2203,7 @@ type User struct {
 	Pseudonym   string             `json:"pseudonym"`
 	RealName    *string            `json:"real_name,omitempty"`
 
-	// Role One of the four fixed roles (ROLE-001).
+	// Role The kind of account (ROLE-001). From 1.4 an account is rcon_admin or member; the role on a server comes from server admins and assignments (ROLE-011). An invitation with role member comes only from the RCON admin and has no zones (D-144).
 	Role Role `json:"role"`
 
 	// SupportersAllowed The moderator may have supporters (ROLE-006).
@@ -1935,6 +2211,9 @@ type User struct {
 
 	// TotpEnabled The second factor is on (AUTH-008).
 	TotpEnabled bool `json:"totp_enabled"`
+
+	// Version Version for If-Match of PATCH /users/{id} (ROLE-019).
+	Version *string `json:"version,omitempty"`
 }
 
 // UserGroup defines model for UserGroup.
@@ -1979,11 +2258,23 @@ type UserList struct {
 	Items []User `json:"items"`
 }
 
+// UserRef defines model for UserRef.
+type UserRef struct {
+	Id        openapi_types.UUID `json:"id"`
+	Pseudonym string             `json:"pseudonym"`
+}
+
 // UserUpdate defines model for UserUpdate.
 type UserUpdate struct {
 	Disabled *bool `json:"disabled,omitempty"`
 
-	// Role One of the four fixed roles (ROLE-001).
+	// Email RCON admin only (D-141); empty removes the address.
+	Email *string `json:"email,omitempty"`
+
+	// RealName RCON admin only (D-141).
+	RealName *string `json:"real_name,omitempty"`
+
+	// Role The kind of account (ROLE-001). From 1.4 an account is rcon_admin or member; the role on a server comes from server admins and assignments (ROLE-011). An invitation with role member comes only from the RCON admin and has no zones (D-144).
 	Role *Role `json:"role,omitempty"`
 
 	// SupportersAllowed Release supporters for a moderator (ROLE-006); only server admins and the RCON admin. Switching off takes the rights of the moderator's supporters.
@@ -2005,8 +2296,62 @@ type VolumeRuntime struct {
 	Stale *bool `json:"stale,omitempty"`
 }
 
+// Zone defines model for Zone.
+type Zone struct {
+	AreaKey      string             `json:"area_key"`
+	Id           openapi_types.UUID `json:"id"`
+	IsUnassigned bool               `json:"is_unassigned"`
+	Name         string             `json:"name"`
+
+	// SayPrefix Prefix of say commands on the zone's servers (D-131); empty for none.
+	SayPrefix string               `json:"say_prefix"`
+	ServerIds []openapi_types.UUID `json:"server_ids"`
+	Version   string               `json:"version"`
+}
+
+// ZoneCreate defines model for ZoneCreate.
+type ZoneCreate struct {
+	AreaKey string `json:"area_key"`
+	Name    string `json:"name"`
+}
+
+// ZoneDecision defines model for ZoneDecision.
+type ZoneDecision struct {
+	// Choice M-3 for a zone changed in part: copy (the changed servers as a new zone in the new area), unassigned (into the Unassigned zone), assign_all (the change for all servers of the zone). M-6 for a zone that loses its last admin: keep, dissolve.
+	Choice ZoneDecisionChoice `json:"choice"`
+	ZoneId openapi_types.UUID `json:"zone_id"`
+}
+
+// ZoneDecisionChoice M-3 for a zone changed in part: copy (the changed servers as a new zone in the new area), unassigned (into the Unassigned zone), assign_all (the change for all servers of the zone). M-6 for a zone that loses its last admin: keep, dissolve.
+type ZoneDecisionChoice string
+
+// ZoneList defines model for ZoneList.
+type ZoneList struct {
+	Items []Zone `json:"items"`
+}
+
+// ZoneMove defines model for ZoneMove.
+type ZoneMove struct {
+	DryRun    *bool                `json:"dry_run,omitempty"`
+	ServerIds []openapi_types.UUID `json:"server_ids"`
+}
+
+// ZoneMoveResult defines model for ZoneMoveResult.
+type ZoneMoveResult struct {
+	Effects []PreviewEffect `json:"effects"`
+}
+
+// ZoneUpdate defines model for ZoneUpdate.
+type ZoneUpdate struct {
+	Name      *string `json:"name,omitempty"`
+	SayPrefix *string `json:"say_prefix,omitempty"`
+}
+
 // AgentID defines model for AgentID.
 type AgentID = openapi_types.UUID
+
+// AssignmentID defines model for AssignmentID.
+type AssignmentID = openapi_types.UUID
 
 // CommandListID defines model for CommandListID.
 type CommandListID = openapi_types.UUID
@@ -2038,6 +2383,9 @@ type TemplateID = openapi_types.UUID
 // UserID defines model for UserID.
 type UserID = openapi_types.UUID
 
+// ZoneID defines model for ZoneID.
+type ZoneID = openapi_types.UUID
+
 // BadRequest Problem Details for HTTP APIs (RFC 9457).
 type BadRequest = Problem
 
@@ -2065,6 +2413,18 @@ type RateLimited = Problem
 // Unauthenticated Problem Details for HTTP APIs (RFC 9457).
 type Unauthenticated = Problem
 
+// ListAssignmentsParams defines parameters for ListAssignments.
+type ListAssignmentsParams struct {
+	UserId *openapi_types.UUID `form:"user_id,omitempty" json:"user_id,omitempty"`
+	ZoneId *openapi_types.UUID `form:"zone_id,omitempty" json:"zone_id,omitempty"`
+}
+
+// UpdateAssignmentParams defines parameters for UpdateAssignment.
+type UpdateAssignmentParams struct {
+	// IfMatch The version read before (version field, or ETag of /settings). Required for these writes: without it the answer is 428 precondition_required, after the role check. If it is not the current one, the change is refused with 409 conflict and nothing is written; the database checks and raises the version in one statement (revision 2.4 candidate 24). Optional in this file only so that the role check comes first: a required header would be refused by the generated wrapper with 400 before role and scope are checked (D-051). x-rcd-required-by-server marks it as required by the panel; web/src/api/client.ts (patchVersioned) and internal/app/rights_test.go (TestIfMatchRequiredFromSpec) follow it.
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
 // ListAuditParams defines parameters for ListAudit.
 type ListAuditParams struct {
 	Kind     *ListAuditParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
@@ -2075,6 +2435,15 @@ type ListAuditParams struct {
 
 // ListAuditParamsKind defines parameters for ListAudit.
 type ListAuditParamsKind string
+
+// ListCommandListsParams defines parameters for ListCommandLists.
+type ListCommandListsParams struct {
+	// Area Only the lists of this area (M-9).
+	Area *string `form:"area,omitempty" json:"area,omitempty"`
+
+	// Unused Only lists no assignment and no invitation uses.
+	Unused *bool `form:"unused,omitempty" json:"unused,omitempty"`
+}
 
 // UpdateCommandListParams defines parameters for UpdateCommandList.
 type UpdateCommandListParams struct {
@@ -2110,6 +2479,12 @@ type ListMessageCommentsParams struct {
 
 	// Cursor next_cursor of the page before; the next page follows also when comments of the page before are gone.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ApplyServerAdminsParams defines parameters for ApplyServerAdmins.
+type ApplyServerAdminsParams struct {
+	// IfMatch The version read before (version field, or ETag of /settings). Required for these writes: without it the answer is 428 precondition_required, after the role check. If it is not the current one, the change is refused with 409 conflict and nothing is written; the database checks and raises the version in one statement (revision 2.4 candidate 24). Optional in this file only so that the role check comes first: a required header would be refused by the generated wrapper with 400 before role and scope are checked (D-051). x-rcd-required-by-server marks it as required by the panel; web/src/api/client.ts (patchVersioned) and internal/app/rights_test.go (TestIfMatchRequiredFromSpec) follow it.
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
 // UpdateServerGroupParams defines parameters for UpdateServerGroup.
@@ -2191,8 +2566,25 @@ type ListUsersParams struct {
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 }
 
+// ListZonesParams defines parameters for ListZones.
+type ListZonesParams struct {
+	AreaKey *string `form:"area_key,omitempty" json:"area_key,omitempty"`
+}
+
+// UpdateZoneParams defines parameters for UpdateZone.
+type UpdateZoneParams struct {
+	// IfMatch The version read before (version field, or ETag of /settings). Required for these writes: without it the answer is 428 precondition_required, after the role check. If it is not the current one, the change is refused with 409 conflict and nothing is written; the database checks and raises the version in one statement (revision 2.4 candidate 24). Optional in this file only so that the role check comes first: a required header would be refused by the generated wrapper with 400 before role and scope are checked (D-051). x-rcd-required-by-server marks it as required by the panel; web/src/api/client.ts (patchVersioned) and internal/app/rights_test.go (TestIfMatchRequiredFromSpec) follow it.
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
 // UpdateAgentJSONRequestBody defines body for UpdateAgent for application/json ContentType.
 type UpdateAgentJSONRequestBody = AgentInput
+
+// CreateAssignmentJSONRequestBody defines body for CreateAssignment for application/json ContentType.
+type CreateAssignmentJSONRequestBody = AssignmentCreate
+
+// UpdateAssignmentJSONRequestBody defines body for UpdateAssignment for application/json ContentType.
+type UpdateAssignmentJSONRequestBody = AssignmentUpdate
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
@@ -2218,6 +2610,9 @@ type SendMultiCommandJSONRequestBody = MultiCommandInput
 // CreateInviteJSONRequestBody defines body for CreateInvite for application/json ContentType.
 type CreateInviteJSONRequestBody = InviteCreate
 
+// ClaimInviteJSONRequestBody defines body for ClaimInvite for application/json ContentType.
+type ClaimInviteJSONRequestBody = InviteClaim
+
 // RedeemInviteJSONRequestBody defines body for RedeemInvite for application/json ContentType.
 type RedeemInviteJSONRequestBody = InviteRedeem
 
@@ -2226,6 +2621,9 @@ type UpdateMeJSONRequestBody = ProfileUpdate
 
 // SetEmailJSONRequestBody defines body for SetEmail for application/json ContentType.
 type SetEmailJSONRequestBody = EmailInput
+
+// ConfirmEmailJSONRequestBody defines body for ConfirmEmail for application/json ContentType.
+type ConfirmEmailJSONRequestBody = EmailConfirm
 
 // SetFavoritesJSONRequestBody defines body for SetFavorites for application/json ContentType.
 type SetFavoritesJSONRequestBody = Favorites
@@ -2247,6 +2645,12 @@ type CreateMessageJSONRequestBody = MessageInput
 
 // CreateMessageCommentJSONRequestBody defines body for CreateMessageComment for application/json ContentType.
 type CreateMessageCommentJSONRequestBody = MessageCommentInput
+
+// ApplyServerAdminsJSONRequestBody defines body for ApplyServerAdmins for application/json ContentType.
+type ApplyServerAdminsJSONRequestBody = ServerAdminsChange
+
+// PreviewServerAdminsJSONRequestBody defines body for PreviewServerAdmins for application/json ContentType.
+type PreviewServerAdminsJSONRequestBody = ServerAdminsChange
 
 // CreateServerGroupJSONRequestBody defines body for CreateServerGroup for application/json ContentType.
 type CreateServerGroupJSONRequestBody = ServerGroupInput
@@ -2302,6 +2706,15 @@ type UpdateUserJSONRequestBody = UserUpdate
 // UpdateAssignmentsJSONRequestBody defines body for UpdateAssignments for application/json ContentType.
 type UpdateAssignmentsJSONRequestBody = AssignmentsUpdate
 
+// CreateZoneJSONRequestBody defines body for CreateZone for application/json ContentType.
+type CreateZoneJSONRequestBody = ZoneCreate
+
+// UpdateZoneJSONRequestBody defines body for UpdateZone for application/json ContentType.
+type UpdateZoneJSONRequestBody = ZoneUpdate
+
+// MoveServersToZoneJSONRequestBody defines body for MoveServersToZone for application/json ContentType.
+type MoveServersToZoneJSONRequestBody = ZoneMove
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetAbout Name, version, license and repository of the panel (UI-024, D-080).
@@ -2328,6 +2741,27 @@ type ServerInterface interface {
 	// ListAgentContainers The containers an agent offers, for the server form (SRV-001).
 	// (GET /agents/{id}/containers)
 	ListAgentContainers(w http.ResponseWriter, r *http.Request, id AgentID)
+	// ListAreas Areas the caller has a role in; the RCON admin sees all (ROLE-012, Design 9.1).
+	// (GET /areas)
+	ListAreas(w http.ResponseWriter, r *http.Request)
+	// ListAssignments Assignments the caller sees (ROLE-014, ROLE-016).
+	// (GET /assignments)
+	ListAssignments(w http.ResponseWriter, r *http.Request, params ListAssignmentsParams)
+	// CreateAssignment Assign a user to a zone as moderator or supporter (ROLE-014, field rights Design 9.3).
+	// (POST /assignments)
+	CreateAssignment(w http.ResponseWriter, r *http.Request)
+	// DeleteAssignment Remove an assignment (D-141); the user keeps his account.
+	// (DELETE /assignments/{id})
+	DeleteAssignment(w http.ResponseWriter, r *http.Request, id AssignmentID)
+	// GetAssignment An assignment the caller sees.
+	// (GET /assignments/{id})
+	GetAssignment(w http.ResponseWriter, r *http.Request, id AssignmentID)
+	// UpdateAssignment Change role, zone, list or supporter right of an assignment (ROLE-014, ROLE-019).
+	// (PATCH /assignments/{id})
+	UpdateAssignment(w http.ResponseWriter, r *http.Request, id AssignmentID, params UpdateAssignmentParams)
+	// ApproveAssignment Approve an assignment waiting for approval; RCON admin or an admin of the area, never its creator (R2).
+	// (POST /assignments/{id}/approve)
+	ApproveAssignment(w http.ResponseWriter, r *http.Request, id AssignmentID)
 	// ListAudit Audit log, newest first (AUD-001, AUD-004).
 	// (GET /audit)
 	ListAudit(w http.ResponseWriter, r *http.Request, params ListAuditParams)
@@ -2351,7 +2785,7 @@ type ServerInterface interface {
 	GetSession(w http.ResponseWriter, r *http.Request)
 	// ListCommandLists Command lists the caller administers (ROLE-005).
 	// (GET /command-lists)
-	ListCommandLists(w http.ResponseWriter, r *http.Request)
+	ListCommandLists(w http.ResponseWriter, r *http.Request, params ListCommandListsParams)
 	// CreateCommandList Create a command list owned by the caller.
 	// (POST /command-lists)
 	CreateCommandList(w http.ResponseWriter, r *http.Request)
@@ -2376,18 +2810,30 @@ type ServerInterface interface {
 	// CreateInvite Invite a new user with a role below the caller's (AUTH-001, UI-008).
 	// (POST /invites)
 	CreateInvite(w http.ResponseWriter, r *http.Request)
+	// ClaimInvite Bind an open invitation to the signed-in account (D-123).
+	// (POST /invites/claim)
+	ClaimInvite(w http.ResponseWriter, r *http.Request)
 	// RedeemInvite Create the invited user with own pseudonym and password.
 	// (POST /invites/redeem)
 	RedeemInvite(w http.ResponseWriter, r *http.Request)
 	// DeleteInvite Withdraw an unused invitation.
 	// (DELETE /invites/{id})
 	DeleteInvite(w http.ResponseWriter, r *http.Request, id InviteID)
+	// ApproveInvite Approve an invitation waiting for approval; an admin of the area, never its creator (R2).
+	// (POST /invites/{id}/approve)
+	ApproveInvite(w http.ResponseWriter, r *http.Request, id InviteID)
 	// GetMe The caller's own profile (AUTH-009).
 	// (GET /me)
 	GetMe(w http.ResponseWriter, r *http.Request)
 	// UpdateMe Change pseudonym, real name or contacts (AUTH-009).
 	// (PATCH /me)
 	UpdateMe(w http.ResponseWriter, r *http.Request)
+	// ListOwnAssignments The caller's assignments, server admin roles and open invitations (UI-027, D-126).
+	// (GET /me/assignments)
+	ListOwnAssignments(w http.ResponseWriter, r *http.Request)
+	// LeaveAssignment Leave an own assignment or server admin role; the managers get a panel message (D-140).
+	// (POST /me/assignments/{id}/leave)
+	LeaveAssignment(w http.ResponseWriter, r *http.Request, id string)
 	// DeleteMyAvatar Remove the own profile picture.
 	// (DELETE /me/avatar)
 	DeleteMyAvatar(w http.ResponseWriter, r *http.Request)
@@ -2397,12 +2843,21 @@ type ServerInterface interface {
 	// SetEmail Change the own mail address for the recovery; needs the password and, with the second factor on, a code (AUTH-008).
 	// (PUT /me/email)
 	SetEmail(w http.ResponseWriter, r *http.Request)
+	// ConfirmEmail Confirm a new mail address with the token of the link; only the session of the same user (AUTH-012).
+	// (POST /me/email/confirm)
+	ConfirmEmail(w http.ResponseWriter, r *http.Request)
 	// GetFavorites The caller's favorite servers for the console (CMD-001).
 	// (GET /me/favorites)
 	GetFavorites(w http.ResponseWriter, r *http.Request)
 	// SetFavorites Replace the caller's favorite servers.
 	// (PUT /me/favorites)
 	SetFavorites(w http.ResponseWriter, r *http.Request)
+	// AcceptInvite Accept an invitation claimed by the caller (D-123); its assignments are created.
+	// (POST /me/invites/{id}/accept)
+	AcceptInvite(w http.ResponseWriter, r *http.Request, id InviteID)
+	// DeclineInvite Decline an invitation claimed by the caller.
+	// (POST /me/invites/{id}/decline)
+	DeclineInvite(w http.ResponseWriter, r *http.Request, id InviteID)
 	// ChangePassword Change the own password (AUTH-007).
 	// (POST /me/password)
 	ChangePassword(w http.ResponseWriter, r *http.Request)
@@ -2445,6 +2900,15 @@ type ServerInterface interface {
 	// ListProfiles Game profiles with their command catalog (CAT-001, CAT-002).
 	// (GET /profiles)
 	ListProfiles(w http.ResponseWriter, r *http.Request)
+	// GetServerAdmins The admin set of every server; RCON admin only (ROLE-012).
+	// (GET /server-admins)
+	GetServerAdmins(w http.ResponseWriter, r *http.Request)
+	// ApplyServerAdmins Apply a change of the admin assignment with all decisions (M-1 to M-7, M-12); RCON admin only.
+	// (POST /server-admins/apply)
+	ApplyServerAdmins(w http.ResponseWriter, r *http.Request, params ApplyServerAdminsParams)
+	// PreviewServerAdmins Effects of a change of the admin assignment and the decisions it needs, without writing (M-4); RCON admin only.
+	// (POST /server-admins/preview)
+	PreviewServerAdmins(w http.ResponseWriter, r *http.Request)
 	// ListServerGroups Server groups; RCON admin all, server admin those fully in his scope (SRV-003).
 	// (GET /server-groups)
 	ListServerGroups(w http.ResponseWriter, r *http.Request)
@@ -2562,6 +3026,9 @@ type ServerInterface interface {
 	// ListUsers Users the caller manages (Design 2.2, 3.6).
 	// (GET /users)
 	ListUsers(w http.ResponseWriter, r *http.Request, params ListUsersParams)
+	// ListUnassignedUsers Accounts without assignment whose last zone the caller manages (D-125); RCON admin all.
+	// (GET /users/unassigned)
+	ListUnassignedUsers(w http.ResponseWriter, r *http.Request)
 	// DeleteUser Delete a managed user (soft delete, Design 4.1).
 	// (DELETE /users/{id})
 	DeleteUser(w http.ResponseWriter, r *http.Request, id UserID)
@@ -2592,6 +3059,24 @@ type ServerInterface interface {
 	// OpenWebSocket WebSocket for live data (Design 2.3).
 	// (GET /ws)
 	OpenWebSocket(w http.ResponseWriter, r *http.Request)
+	// ListZones Zones of the areas the caller has a role in; RCON admin all (ROLE-013).
+	// (GET /zones)
+	ListZones(w http.ResponseWriter, r *http.Request, params ListZonesParams)
+	// CreateZone Add an empty zone to an area; RCON admin or an admin of the area (ROLE-013).
+	// (POST /zones)
+	CreateZone(w http.ResponseWriter, r *http.Request)
+	// DeleteZone Delete an empty zone; with servers, assignments or invitations 409. The Unassigned zone stays.
+	// (DELETE /zones/{id})
+	DeleteZone(w http.ResponseWriter, r *http.Request, id ZoneID)
+	// GetZone A zone the caller sees.
+	// (GET /zones/{id})
+	GetZone(w http.ResponseWriter, r *http.Request, id ZoneID)
+	// UpdateZone Rename a zone or set its say prefix (D-131); RCON admin or an admin of the area.
+	// (PATCH /zones/{id})
+	UpdateZone(w http.ResponseWriter, r *http.Request, id ZoneID, params UpdateZoneParams)
+	// MoveServersToZone Move servers of the same area into this zone (G2); with dry_run only the effects (M-5).
+	// (POST /zones/{id}/servers)
+	MoveServersToZone(w http.ResponseWriter, r *http.Request, id ZoneID)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -2775,6 +3260,208 @@ func (siw *ServerInterfaceWrapper) ListAgentContainers(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ListAreas operation middleware
+func (siw *ServerInterfaceWrapper) ListAreas(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAreas(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAssignments operation middleware
+func (siw *ServerInterfaceWrapper) ListAssignments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAssignmentsParams
+
+	// ------------- Optional query parameter "user_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "user_id", r.URL.Query(), &params.UserId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "user_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "zone_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "zone_id", r.URL.Query(), &params.ZoneId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "zone_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "zone_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAssignments(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAssignment operation middleware
+func (siw *ServerInterfaceWrapper) CreateAssignment(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAssignment(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteAssignment operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAssignment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id AssignmentID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAssignment(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAssignment operation middleware
+func (siw *ServerInterfaceWrapper) GetAssignment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id AssignmentID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAssignment(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAssignment operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAssignment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id AssignmentID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateAssignmentParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAssignment(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveAssignment operation middleware
+func (siw *ServerInterfaceWrapper) ApproveAssignment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id AssignmentID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveAssignment(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListAudit operation middleware
 func (siw *ServerInterfaceWrapper) ListAudit(w http.ResponseWriter, r *http.Request) {
 
@@ -2934,8 +3621,40 @@ func (siw *ServerInterfaceWrapper) GetSession(w http.ResponseWriter, r *http.Req
 // ListCommandLists operation middleware
 func (siw *ServerInterfaceWrapper) ListCommandLists(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCommandListsParams
+
+	// ------------- Optional query parameter "area" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "area", r.URL.Query(), &params.Area, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "area"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "area", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "unused" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "unused", r.URL.Query(), &params.Unused, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "unused"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unused", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListCommandLists(w, r)
+		siw.Handler.ListCommandLists(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3149,6 +3868,20 @@ func (siw *ServerInterfaceWrapper) CreateInvite(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ClaimInvite operation middleware
+func (siw *ServerInterfaceWrapper) ClaimInvite(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ClaimInvite(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RedeemInvite operation middleware
 func (siw *ServerInterfaceWrapper) RedeemInvite(w http.ResponseWriter, r *http.Request) {
 
@@ -3189,6 +3922,32 @@ func (siw *ServerInterfaceWrapper) DeleteInvite(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ApproveInvite operation middleware
+func (siw *ServerInterfaceWrapper) ApproveInvite(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id InviteID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveInvite(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMe operation middleware
 func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request) {
 
@@ -3208,6 +3967,46 @@ func (siw *ServerInterfaceWrapper) UpdateMe(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListOwnAssignments operation middleware
+func (siw *ServerInterfaceWrapper) ListOwnAssignments(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOwnAssignments(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LeaveAssignment operation middleware
+func (siw *ServerInterfaceWrapper) LeaveAssignment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LeaveAssignment(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3259,6 +4058,20 @@ func (siw *ServerInterfaceWrapper) SetEmail(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// ConfirmEmail operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmEmail(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmEmail(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetFavorites operation middleware
 func (siw *ServerInterfaceWrapper) GetFavorites(w http.ResponseWriter, r *http.Request) {
 
@@ -3278,6 +4091,58 @@ func (siw *ServerInterfaceWrapper) SetFavorites(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetFavorites(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AcceptInvite operation middleware
+func (siw *ServerInterfaceWrapper) AcceptInvite(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id InviteID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AcceptInvite(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeclineInvite operation middleware
+func (siw *ServerInterfaceWrapper) DeclineInvite(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id InviteID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeclineInvite(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3642,6 +4507,75 @@ func (siw *ServerInterfaceWrapper) ListProfiles(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListProfiles(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetServerAdmins operation middleware
+func (siw *ServerInterfaceWrapper) GetServerAdmins(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetServerAdmins(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApplyServerAdmins operation middleware
+func (siw *ServerInterfaceWrapper) ApplyServerAdmins(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ApplyServerAdminsParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApplyServerAdmins(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewServerAdmins operation middleware
+func (siw *ServerInterfaceWrapper) PreviewServerAdmins(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewServerAdmins(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4875,6 +5809,20 @@ func (siw *ServerInterfaceWrapper) ListUsers(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// ListUnassignedUsers operation middleware
+func (siw *ServerInterfaceWrapper) ListUnassignedUsers(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListUnassignedUsers(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteUser operation middleware
 func (siw *ServerInterfaceWrapper) DeleteUser(w http.ResponseWriter, r *http.Request) {
 
@@ -5123,6 +6071,181 @@ func (siw *ServerInterfaceWrapper) OpenWebSocket(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// ListZones operation middleware
+func (siw *ServerInterfaceWrapper) ListZones(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListZonesParams
+
+	// ------------- Optional query parameter "area_key" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "area_key", r.URL.Query(), &params.AreaKey, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "area_key"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "area_key", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListZones(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateZone operation middleware
+func (siw *ServerInterfaceWrapper) CreateZone(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateZone(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteZone operation middleware
+func (siw *ServerInterfaceWrapper) DeleteZone(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ZoneID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteZone(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetZone operation middleware
+func (siw *ServerInterfaceWrapper) GetZone(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ZoneID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetZone(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateZone operation middleware
+func (siw *ServerInterfaceWrapper) UpdateZone(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ZoneID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateZoneParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateZone(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MoveServersToZone operation middleware
+func (siw *ServerInterfaceWrapper) MoveServersToZone(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ZoneID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MoveServersToZone(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -5339,6 +6462,30 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/settings/smtp", wrapper.GetSMTPSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/settings/smtp", wrapper.UpdateSMTPSettings)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/settings/smtp/test", wrapper.TestSMTP)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/areas", wrapper.ListAreas)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/server-admins", wrapper.GetServerAdmins)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/server-admins/preview", wrapper.PreviewServerAdmins)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/server-admins/apply", wrapper.ApplyServerAdmins)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/zones", wrapper.ListZones)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/zones", wrapper.CreateZone)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/zones/{id}", wrapper.DeleteZone)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/zones/{id}", wrapper.GetZone)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/zones/{id}", wrapper.UpdateZone)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/zones/{id}/servers", wrapper.MoveServersToZone)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/assignments", wrapper.ListAssignments)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/assignments", wrapper.CreateAssignment)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/assignments/{id}", wrapper.DeleteAssignment)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/assignments/{id}", wrapper.GetAssignment)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/assignments/{id}", wrapper.UpdateAssignment)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/assignments/{id}/approve", wrapper.ApproveAssignment)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/assignments", wrapper.ListOwnAssignments)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/assignments/{id}/leave", wrapper.LeaveAssignment)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/invites/{id}/accept", wrapper.AcceptInvite)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/invites/{id}/decline", wrapper.DeclineInvite)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/invites/{id}/approve", wrapper.ApproveInvite)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/invites/claim", wrapper.ClaimInvite)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/users/unassigned", wrapper.ListUnassignedUsers)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/email/confirm", wrapper.ConfirmEmail)
 
 	return m
 }
@@ -5863,6 +7010,539 @@ func (response ListAgentContainers404ApplicationProblemPlusJSONResponse) VisitLi
 	return err
 }
 
+type ListAreasRequestObject struct {
+}
+
+type ListAreasResponseObject interface {
+	VisitListAreasResponse(w http.ResponseWriter) error
+}
+
+type ListAreas200JSONResponse AreaList
+
+func (response ListAreas200JSONResponse) VisitListAreasResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAreas401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListAreas401ApplicationProblemPlusJSONResponse) VisitListAreasResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssignmentsRequestObject struct {
+	Params ListAssignmentsParams
+}
+
+type ListAssignmentsResponseObject interface {
+	VisitListAssignmentsResponse(w http.ResponseWriter) error
+}
+
+type ListAssignments200JSONResponse AssignmentList
+
+func (response ListAssignments200JSONResponse) VisitListAssignmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssignments401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListAssignments401ApplicationProblemPlusJSONResponse) VisitListAssignmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAssignmentRequestObject struct {
+	Body *CreateAssignmentJSONRequestBody
+}
+
+type CreateAssignmentResponseObject interface {
+	VisitCreateAssignmentResponse(w http.ResponseWriter) error
+}
+
+type CreateAssignment201JSONResponse Assignment
+
+func (response CreateAssignment201JSONResponse) VisitCreateAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAssignment400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAssignment400ApplicationProblemPlusJSONResponse) VisitCreateAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAssignment401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAssignment401ApplicationProblemPlusJSONResponse) VisitCreateAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAssignment403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAssignment403ApplicationProblemPlusJSONResponse) VisitCreateAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAssignment404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAssignment404ApplicationProblemPlusJSONResponse) VisitCreateAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAssignment409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAssignment409ApplicationProblemPlusJSONResponse) VisitCreateAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAssignment422ApplicationProblemPlusJSONResponse struct {
+	InvalidApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAssignment422ApplicationProblemPlusJSONResponse) VisitCreateAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAssignmentRequestObject struct {
+	Id AssignmentID `json:"id"`
+}
+
+type DeleteAssignmentResponseObject interface {
+	VisitDeleteAssignmentResponse(w http.ResponseWriter) error
+}
+
+type DeleteAssignment204Response struct {
+}
+
+func (response DeleteAssignment204Response) VisitDeleteAssignmentResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteAssignment401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteAssignment401ApplicationProblemPlusJSONResponse) VisitDeleteAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAssignment403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteAssignment403ApplicationProblemPlusJSONResponse) VisitDeleteAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAssignment404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteAssignment404ApplicationProblemPlusJSONResponse) VisitDeleteAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAssignmentRequestObject struct {
+	Id AssignmentID `json:"id"`
+}
+
+type GetAssignmentResponseObject interface {
+	VisitGetAssignmentResponse(w http.ResponseWriter) error
+}
+
+type GetAssignment200JSONResponse Assignment
+
+func (response GetAssignment200JSONResponse) VisitGetAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAssignment401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetAssignment401ApplicationProblemPlusJSONResponse) VisitGetAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAssignment404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetAssignment404ApplicationProblemPlusJSONResponse) VisitGetAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAssignmentRequestObject struct {
+	Id     AssignmentID `json:"id"`
+	Params UpdateAssignmentParams
+	Body   *UpdateAssignmentJSONRequestBody
+}
+
+type UpdateAssignmentResponseObject interface {
+	VisitUpdateAssignmentResponse(w http.ResponseWriter) error
+}
+
+type UpdateAssignment200JSONResponse Assignment
+
+func (response UpdateAssignment200JSONResponse) VisitUpdateAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAssignment400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAssignment400ApplicationProblemPlusJSONResponse) VisitUpdateAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAssignment401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAssignment401ApplicationProblemPlusJSONResponse) VisitUpdateAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAssignment403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAssignment403ApplicationProblemPlusJSONResponse) VisitUpdateAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAssignment404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAssignment404ApplicationProblemPlusJSONResponse) VisitUpdateAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAssignment409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAssignment409ApplicationProblemPlusJSONResponse) VisitUpdateAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAssignment422ApplicationProblemPlusJSONResponse struct {
+	InvalidApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAssignment422ApplicationProblemPlusJSONResponse) VisitUpdateAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAssignment428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAssignment428ApplicationProblemPlusJSONResponse) VisitUpdateAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveAssignmentRequestObject struct {
+	Id AssignmentID `json:"id"`
+}
+
+type ApproveAssignmentResponseObject interface {
+	VisitApproveAssignmentResponse(w http.ResponseWriter) error
+}
+
+type ApproveAssignment200JSONResponse Assignment
+
+func (response ApproveAssignment200JSONResponse) VisitApproveAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveAssignment401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveAssignment401ApplicationProblemPlusJSONResponse) VisitApproveAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveAssignment403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveAssignment403ApplicationProblemPlusJSONResponse) VisitApproveAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveAssignment404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveAssignment404ApplicationProblemPlusJSONResponse) VisitApproveAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveAssignment409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveAssignment409ApplicationProblemPlusJSONResponse) VisitApproveAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListAuditRequestObject struct {
 	Params ListAuditParams
 }
@@ -6350,6 +8030,7 @@ func (response GetSession401ApplicationProblemPlusJSONResponse) VisitGetSessionR
 }
 
 type ListCommandListsRequestObject struct {
+	Params ListCommandListsParams
 }
 
 type ListCommandListsResponseObject interface {
@@ -7030,6 +8711,76 @@ func (response CreateInvite422ApplicationProblemPlusJSONResponse) VisitCreateInv
 	return err
 }
 
+type ClaimInviteRequestObject struct {
+	Body *ClaimInviteJSONRequestBody
+}
+
+type ClaimInviteResponseObject interface {
+	VisitClaimInviteResponse(w http.ResponseWriter) error
+}
+
+type ClaimInvite200JSONResponse Invite
+
+func (response ClaimInvite200JSONResponse) VisitClaimInviteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClaimInvite400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ClaimInvite400ApplicationProblemPlusJSONResponse) VisitClaimInviteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClaimInvite401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ClaimInvite401ApplicationProblemPlusJSONResponse) VisitClaimInviteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClaimInvite404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ClaimInvite404ApplicationProblemPlusJSONResponse) VisitClaimInviteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RedeemInviteRequestObject struct {
 	Body *RedeemInviteJSONRequestBody
 }
@@ -7199,6 +8950,92 @@ func (response DeleteInvite422ApplicationProblemPlusJSONResponse) VisitDeleteInv
 	return err
 }
 
+type ApproveInviteRequestObject struct {
+	Id InviteID `json:"id"`
+}
+
+type ApproveInviteResponseObject interface {
+	VisitApproveInviteResponse(w http.ResponseWriter) error
+}
+
+type ApproveInvite200JSONResponse Invite
+
+func (response ApproveInvite200JSONResponse) VisitApproveInviteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveInvite401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveInvite401ApplicationProblemPlusJSONResponse) VisitApproveInviteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveInvite403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveInvite403ApplicationProblemPlusJSONResponse) VisitApproveInviteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveInvite404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveInvite404ApplicationProblemPlusJSONResponse) VisitApproveInviteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveInvite409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveInvite409ApplicationProblemPlusJSONResponse) VisitApproveInviteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMeRequestObject struct {
 }
 
@@ -7306,6 +9143,91 @@ func (response UpdateMe422ApplicationProblemPlusJSONResponse) VisitUpdateMeRespo
 	return err
 }
 
+type ListOwnAssignmentsRequestObject struct {
+}
+
+type ListOwnAssignmentsResponseObject interface {
+	VisitListOwnAssignmentsResponse(w http.ResponseWriter) error
+}
+
+type ListOwnAssignments200JSONResponse OwnAssignments
+
+func (response ListOwnAssignments200JSONResponse) VisitListOwnAssignmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOwnAssignments401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListOwnAssignments401ApplicationProblemPlusJSONResponse) VisitListOwnAssignmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LeaveAssignmentRequestObject struct {
+	Id string `json:"id"`
+}
+
+type LeaveAssignmentResponseObject interface {
+	VisitLeaveAssignmentResponse(w http.ResponseWriter) error
+}
+
+type LeaveAssignment204Response struct {
+}
+
+func (response LeaveAssignment204Response) VisitLeaveAssignmentResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type LeaveAssignment401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response LeaveAssignment401ApplicationProblemPlusJSONResponse) VisitLeaveAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LeaveAssignment404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response LeaveAssignment404ApplicationProblemPlusJSONResponse) VisitLeaveAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteMyAvatarRequestObject struct {
 }
 
@@ -7392,6 +9314,22 @@ type SetEmailRequestObject struct {
 
 type SetEmailResponseObject interface {
 	VisitSetEmailResponse(w http.ResponseWriter) error
+}
+
+type SetEmail200Response struct {
+}
+
+func (response SetEmail200Response) VisitSetEmailResponse(w http.ResponseWriter) error {
+	w.WriteHeader(200)
+	return nil
+}
+
+type SetEmail202Response struct {
+}
+
+func (response SetEmail202Response) VisitSetEmailResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
 }
 
 type SetEmail204Response struct {
@@ -7484,6 +9422,70 @@ func (response SetEmail503ApplicationProblemPlusJSONResponse) VisitSetEmailRespo
 		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
 	}
 	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmEmailRequestObject struct {
+	Body *ConfirmEmailJSONRequestBody
+}
+
+type ConfirmEmailResponseObject interface {
+	VisitConfirmEmailResponse(w http.ResponseWriter) error
+}
+
+type ConfirmEmail200Response struct {
+}
+
+func (response ConfirmEmail200Response) VisitConfirmEmailResponse(w http.ResponseWriter) error {
+	w.WriteHeader(200)
+	return nil
+}
+
+type ConfirmEmail400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmEmail400ApplicationProblemPlusJSONResponse) VisitConfirmEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmEmail401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmEmail401ApplicationProblemPlusJSONResponse) VisitConfirmEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmEmail404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmEmail404ApplicationProblemPlusJSONResponse) VisitConfirmEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -7591,6 +9593,140 @@ func (response SetFavorites422ApplicationProblemPlusJSONResponse) VisitSetFavori
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptInviteRequestObject struct {
+	Id InviteID `json:"id"`
+}
+
+type AcceptInviteResponseObject interface {
+	VisitAcceptInviteResponse(w http.ResponseWriter) error
+}
+
+type AcceptInvite200JSONResponse OwnAssignments
+
+func (response AcceptInvite200JSONResponse) VisitAcceptInviteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptInvite401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response AcceptInvite401ApplicationProblemPlusJSONResponse) VisitAcceptInviteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptInvite404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response AcceptInvite404ApplicationProblemPlusJSONResponse) VisitAcceptInviteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptInvite409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response AcceptInvite409ApplicationProblemPlusJSONResponse) VisitAcceptInviteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeclineInviteRequestObject struct {
+	Id InviteID `json:"id"`
+}
+
+type DeclineInviteResponseObject interface {
+	VisitDeclineInviteResponse(w http.ResponseWriter) error
+}
+
+type DeclineInvite204Response struct {
+}
+
+func (response DeclineInvite204Response) VisitDeclineInviteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeclineInvite401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response DeclineInvite401ApplicationProblemPlusJSONResponse) VisitDeclineInviteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeclineInvite404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeclineInvite404ApplicationProblemPlusJSONResponse) VisitDeclineInviteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeclineInvite409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DeclineInvite409ApplicationProblemPlusJSONResponse) VisitDeclineInviteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -8749,6 +10885,296 @@ func (response ListProfiles401ApplicationProblemPlusJSONResponse) VisitListProfi
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetServerAdminsRequestObject struct {
+}
+
+type GetServerAdminsResponseObject interface {
+	VisitGetServerAdminsResponse(w http.ResponseWriter) error
+}
+
+type GetServerAdmins200JSONResponse ServerAdmins
+
+func (response GetServerAdmins200JSONResponse) VisitGetServerAdminsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetServerAdmins401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetServerAdmins401ApplicationProblemPlusJSONResponse) VisitGetServerAdminsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetServerAdmins403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetServerAdmins403ApplicationProblemPlusJSONResponse) VisitGetServerAdminsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApplyServerAdminsRequestObject struct {
+	Params ApplyServerAdminsParams
+	Body   *ApplyServerAdminsJSONRequestBody
+}
+
+type ApplyServerAdminsResponseObject interface {
+	VisitApplyServerAdminsResponse(w http.ResponseWriter) error
+}
+
+type ApplyServerAdmins200JSONResponse ServerAdmins
+
+func (response ApplyServerAdmins200JSONResponse) VisitApplyServerAdminsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApplyServerAdmins400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ApplyServerAdmins400ApplicationProblemPlusJSONResponse) VisitApplyServerAdminsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApplyServerAdmins401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ApplyServerAdmins401ApplicationProblemPlusJSONResponse) VisitApplyServerAdminsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApplyServerAdmins403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ApplyServerAdmins403ApplicationProblemPlusJSONResponse) VisitApplyServerAdminsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApplyServerAdmins404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ApplyServerAdmins404ApplicationProblemPlusJSONResponse) VisitApplyServerAdminsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApplyServerAdmins409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ApplyServerAdmins409ApplicationProblemPlusJSONResponse) VisitApplyServerAdminsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApplyServerAdmins422ApplicationProblemPlusJSONResponse struct {
+	InvalidApplicationProblemPlusJSONResponse
+}
+
+func (response ApplyServerAdmins422ApplicationProblemPlusJSONResponse) VisitApplyServerAdminsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApplyServerAdmins428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response ApplyServerAdmins428ApplicationProblemPlusJSONResponse) VisitApplyServerAdminsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewServerAdminsRequestObject struct {
+	Body *PreviewServerAdminsJSONRequestBody
+}
+
+type PreviewServerAdminsResponseObject interface {
+	VisitPreviewServerAdminsResponse(w http.ResponseWriter) error
+}
+
+type PreviewServerAdmins200JSONResponse ServerAdminsPreview
+
+func (response PreviewServerAdmins200JSONResponse) VisitPreviewServerAdminsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewServerAdmins400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewServerAdmins400ApplicationProblemPlusJSONResponse) VisitPreviewServerAdminsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewServerAdmins401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewServerAdmins401ApplicationProblemPlusJSONResponse) VisitPreviewServerAdminsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewServerAdmins403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewServerAdmins403ApplicationProblemPlusJSONResponse) VisitPreviewServerAdminsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewServerAdmins404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewServerAdmins404ApplicationProblemPlusJSONResponse) VisitPreviewServerAdminsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewServerAdmins422ApplicationProblemPlusJSONResponse struct {
+	InvalidApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewServerAdmins422ApplicationProblemPlusJSONResponse) VisitPreviewServerAdminsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -12173,6 +14599,59 @@ func (response ListUsers401ApplicationProblemPlusJSONResponse) VisitListUsersRes
 	return err
 }
 
+type ListUnassignedUsersRequestObject struct {
+}
+
+type ListUnassignedUsersResponseObject interface {
+	VisitListUnassignedUsersResponse(w http.ResponseWriter) error
+}
+
+type ListUnassignedUsers200JSONResponse UserList
+
+func (response ListUnassignedUsers200JSONResponse) VisitListUnassignedUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListUnassignedUsers401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListUnassignedUsers401ApplicationProblemPlusJSONResponse) VisitListUnassignedUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListUnassignedUsers404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListUnassignedUsers404ApplicationProblemPlusJSONResponse) VisitListUnassignedUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteUserRequestObject struct {
 	Id UserID `json:"id"`
 }
@@ -12879,6 +15358,535 @@ func (response OpenWebSocket403ApplicationProblemPlusJSONResponse) VisitOpenWebS
 	return err
 }
 
+type ListZonesRequestObject struct {
+	Params ListZonesParams
+}
+
+type ListZonesResponseObject interface {
+	VisitListZonesResponse(w http.ResponseWriter) error
+}
+
+type ListZones200JSONResponse ZoneList
+
+func (response ListZones200JSONResponse) VisitListZonesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListZones401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListZones401ApplicationProblemPlusJSONResponse) VisitListZonesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateZoneRequestObject struct {
+	Body *CreateZoneJSONRequestBody
+}
+
+type CreateZoneResponseObject interface {
+	VisitCreateZoneResponse(w http.ResponseWriter) error
+}
+
+type CreateZone201JSONResponse Zone
+
+func (response CreateZone201JSONResponse) VisitCreateZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateZone400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateZone400ApplicationProblemPlusJSONResponse) VisitCreateZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateZone401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateZone401ApplicationProblemPlusJSONResponse) VisitCreateZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateZone403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateZone403ApplicationProblemPlusJSONResponse) VisitCreateZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateZone404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateZone404ApplicationProblemPlusJSONResponse) VisitCreateZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateZone409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateZone409ApplicationProblemPlusJSONResponse) VisitCreateZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateZone422ApplicationProblemPlusJSONResponse struct {
+	InvalidApplicationProblemPlusJSONResponse
+}
+
+func (response CreateZone422ApplicationProblemPlusJSONResponse) VisitCreateZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteZoneRequestObject struct {
+	Id ZoneID `json:"id"`
+}
+
+type DeleteZoneResponseObject interface {
+	VisitDeleteZoneResponse(w http.ResponseWriter) error
+}
+
+type DeleteZone204Response struct {
+}
+
+func (response DeleteZone204Response) VisitDeleteZoneResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteZone401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteZone401ApplicationProblemPlusJSONResponse) VisitDeleteZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteZone403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteZone403ApplicationProblemPlusJSONResponse) VisitDeleteZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteZone404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteZone404ApplicationProblemPlusJSONResponse) VisitDeleteZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteZone409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteZone409ApplicationProblemPlusJSONResponse) VisitDeleteZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetZoneRequestObject struct {
+	Id ZoneID `json:"id"`
+}
+
+type GetZoneResponseObject interface {
+	VisitGetZoneResponse(w http.ResponseWriter) error
+}
+
+type GetZone200JSONResponse Zone
+
+func (response GetZone200JSONResponse) VisitGetZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetZone401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetZone401ApplicationProblemPlusJSONResponse) VisitGetZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetZone404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetZone404ApplicationProblemPlusJSONResponse) VisitGetZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateZoneRequestObject struct {
+	Id     ZoneID `json:"id"`
+	Params UpdateZoneParams
+	Body   *UpdateZoneJSONRequestBody
+}
+
+type UpdateZoneResponseObject interface {
+	VisitUpdateZoneResponse(w http.ResponseWriter) error
+}
+
+type UpdateZone200JSONResponse Zone
+
+func (response UpdateZone200JSONResponse) VisitUpdateZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateZone400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateZone400ApplicationProblemPlusJSONResponse) VisitUpdateZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateZone401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateZone401ApplicationProblemPlusJSONResponse) VisitUpdateZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateZone403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateZone403ApplicationProblemPlusJSONResponse) VisitUpdateZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateZone404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateZone404ApplicationProblemPlusJSONResponse) VisitUpdateZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateZone409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateZone409ApplicationProblemPlusJSONResponse) VisitUpdateZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateZone422ApplicationProblemPlusJSONResponse struct {
+	InvalidApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateZone422ApplicationProblemPlusJSONResponse) VisitUpdateZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateZone428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateZone428ApplicationProblemPlusJSONResponse) VisitUpdateZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveServersToZoneRequestObject struct {
+	Id   ZoneID `json:"id"`
+	Body *MoveServersToZoneJSONRequestBody
+}
+
+type MoveServersToZoneResponseObject interface {
+	VisitMoveServersToZoneResponse(w http.ResponseWriter) error
+}
+
+type MoveServersToZone200JSONResponse ZoneMoveResult
+
+func (response MoveServersToZone200JSONResponse) VisitMoveServersToZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveServersToZone400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response MoveServersToZone400ApplicationProblemPlusJSONResponse) VisitMoveServersToZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveServersToZone401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response MoveServersToZone401ApplicationProblemPlusJSONResponse) VisitMoveServersToZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveServersToZone403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response MoveServersToZone403ApplicationProblemPlusJSONResponse) VisitMoveServersToZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveServersToZone404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response MoveServersToZone404ApplicationProblemPlusJSONResponse) VisitMoveServersToZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveServersToZone422ApplicationProblemPlusJSONResponse struct {
+	InvalidApplicationProblemPlusJSONResponse
+}
+
+func (response MoveServersToZone422ApplicationProblemPlusJSONResponse) VisitMoveServersToZoneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetAbout Name, version, license and repository of the panel (UI-024, D-080).
@@ -12905,6 +15913,27 @@ type StrictServerInterface interface {
 	// ListAgentContainers The containers an agent offers, for the server form (SRV-001).
 	// (GET /agents/{id}/containers)
 	ListAgentContainers(ctx context.Context, request ListAgentContainersRequestObject) (ListAgentContainersResponseObject, error)
+	// ListAreas Areas the caller has a role in; the RCON admin sees all (ROLE-012, Design 9.1).
+	// (GET /areas)
+	ListAreas(ctx context.Context, request ListAreasRequestObject) (ListAreasResponseObject, error)
+	// ListAssignments Assignments the caller sees (ROLE-014, ROLE-016).
+	// (GET /assignments)
+	ListAssignments(ctx context.Context, request ListAssignmentsRequestObject) (ListAssignmentsResponseObject, error)
+	// CreateAssignment Assign a user to a zone as moderator or supporter (ROLE-014, field rights Design 9.3).
+	// (POST /assignments)
+	CreateAssignment(ctx context.Context, request CreateAssignmentRequestObject) (CreateAssignmentResponseObject, error)
+	// DeleteAssignment Remove an assignment (D-141); the user keeps his account.
+	// (DELETE /assignments/{id})
+	DeleteAssignment(ctx context.Context, request DeleteAssignmentRequestObject) (DeleteAssignmentResponseObject, error)
+	// GetAssignment An assignment the caller sees.
+	// (GET /assignments/{id})
+	GetAssignment(ctx context.Context, request GetAssignmentRequestObject) (GetAssignmentResponseObject, error)
+	// UpdateAssignment Change role, zone, list or supporter right of an assignment (ROLE-014, ROLE-019).
+	// (PATCH /assignments/{id})
+	UpdateAssignment(ctx context.Context, request UpdateAssignmentRequestObject) (UpdateAssignmentResponseObject, error)
+	// ApproveAssignment Approve an assignment waiting for approval; RCON admin or an admin of the area, never its creator (R2).
+	// (POST /assignments/{id}/approve)
+	ApproveAssignment(ctx context.Context, request ApproveAssignmentRequestObject) (ApproveAssignmentResponseObject, error)
 	// ListAudit Audit log, newest first (AUD-001, AUD-004).
 	// (GET /audit)
 	ListAudit(ctx context.Context, request ListAuditRequestObject) (ListAuditResponseObject, error)
@@ -12953,18 +15982,30 @@ type StrictServerInterface interface {
 	// CreateInvite Invite a new user with a role below the caller's (AUTH-001, UI-008).
 	// (POST /invites)
 	CreateInvite(ctx context.Context, request CreateInviteRequestObject) (CreateInviteResponseObject, error)
+	// ClaimInvite Bind an open invitation to the signed-in account (D-123).
+	// (POST /invites/claim)
+	ClaimInvite(ctx context.Context, request ClaimInviteRequestObject) (ClaimInviteResponseObject, error)
 	// RedeemInvite Create the invited user with own pseudonym and password.
 	// (POST /invites/redeem)
 	RedeemInvite(ctx context.Context, request RedeemInviteRequestObject) (RedeemInviteResponseObject, error)
 	// DeleteInvite Withdraw an unused invitation.
 	// (DELETE /invites/{id})
 	DeleteInvite(ctx context.Context, request DeleteInviteRequestObject) (DeleteInviteResponseObject, error)
+	// ApproveInvite Approve an invitation waiting for approval; an admin of the area, never its creator (R2).
+	// (POST /invites/{id}/approve)
+	ApproveInvite(ctx context.Context, request ApproveInviteRequestObject) (ApproveInviteResponseObject, error)
 	// GetMe The caller's own profile (AUTH-009).
 	// (GET /me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
 	// UpdateMe Change pseudonym, real name or contacts (AUTH-009).
 	// (PATCH /me)
 	UpdateMe(ctx context.Context, request UpdateMeRequestObject) (UpdateMeResponseObject, error)
+	// ListOwnAssignments The caller's assignments, server admin roles and open invitations (UI-027, D-126).
+	// (GET /me/assignments)
+	ListOwnAssignments(ctx context.Context, request ListOwnAssignmentsRequestObject) (ListOwnAssignmentsResponseObject, error)
+	// LeaveAssignment Leave an own assignment or server admin role; the managers get a panel message (D-140).
+	// (POST /me/assignments/{id}/leave)
+	LeaveAssignment(ctx context.Context, request LeaveAssignmentRequestObject) (LeaveAssignmentResponseObject, error)
 	// DeleteMyAvatar Remove the own profile picture.
 	// (DELETE /me/avatar)
 	DeleteMyAvatar(ctx context.Context, request DeleteMyAvatarRequestObject) (DeleteMyAvatarResponseObject, error)
@@ -12974,12 +16015,21 @@ type StrictServerInterface interface {
 	// SetEmail Change the own mail address for the recovery; needs the password and, with the second factor on, a code (AUTH-008).
 	// (PUT /me/email)
 	SetEmail(ctx context.Context, request SetEmailRequestObject) (SetEmailResponseObject, error)
+	// ConfirmEmail Confirm a new mail address with the token of the link; only the session of the same user (AUTH-012).
+	// (POST /me/email/confirm)
+	ConfirmEmail(ctx context.Context, request ConfirmEmailRequestObject) (ConfirmEmailResponseObject, error)
 	// GetFavorites The caller's favorite servers for the console (CMD-001).
 	// (GET /me/favorites)
 	GetFavorites(ctx context.Context, request GetFavoritesRequestObject) (GetFavoritesResponseObject, error)
 	// SetFavorites Replace the caller's favorite servers.
 	// (PUT /me/favorites)
 	SetFavorites(ctx context.Context, request SetFavoritesRequestObject) (SetFavoritesResponseObject, error)
+	// AcceptInvite Accept an invitation claimed by the caller (D-123); its assignments are created.
+	// (POST /me/invites/{id}/accept)
+	AcceptInvite(ctx context.Context, request AcceptInviteRequestObject) (AcceptInviteResponseObject, error)
+	// DeclineInvite Decline an invitation claimed by the caller.
+	// (POST /me/invites/{id}/decline)
+	DeclineInvite(ctx context.Context, request DeclineInviteRequestObject) (DeclineInviteResponseObject, error)
 	// ChangePassword Change the own password (AUTH-007).
 	// (POST /me/password)
 	ChangePassword(ctx context.Context, request ChangePasswordRequestObject) (ChangePasswordResponseObject, error)
@@ -13022,6 +16072,15 @@ type StrictServerInterface interface {
 	// ListProfiles Game profiles with their command catalog (CAT-001, CAT-002).
 	// (GET /profiles)
 	ListProfiles(ctx context.Context, request ListProfilesRequestObject) (ListProfilesResponseObject, error)
+	// GetServerAdmins The admin set of every server; RCON admin only (ROLE-012).
+	// (GET /server-admins)
+	GetServerAdmins(ctx context.Context, request GetServerAdminsRequestObject) (GetServerAdminsResponseObject, error)
+	// ApplyServerAdmins Apply a change of the admin assignment with all decisions (M-1 to M-7, M-12); RCON admin only.
+	// (POST /server-admins/apply)
+	ApplyServerAdmins(ctx context.Context, request ApplyServerAdminsRequestObject) (ApplyServerAdminsResponseObject, error)
+	// PreviewServerAdmins Effects of a change of the admin assignment and the decisions it needs, without writing (M-4); RCON admin only.
+	// (POST /server-admins/preview)
+	PreviewServerAdmins(ctx context.Context, request PreviewServerAdminsRequestObject) (PreviewServerAdminsResponseObject, error)
 	// ListServerGroups Server groups; RCON admin all, server admin those fully in his scope (SRV-003).
 	// (GET /server-groups)
 	ListServerGroups(ctx context.Context, request ListServerGroupsRequestObject) (ListServerGroupsResponseObject, error)
@@ -13139,6 +16198,9 @@ type StrictServerInterface interface {
 	// ListUsers Users the caller manages (Design 2.2, 3.6).
 	// (GET /users)
 	ListUsers(ctx context.Context, request ListUsersRequestObject) (ListUsersResponseObject, error)
+	// ListUnassignedUsers Accounts without assignment whose last zone the caller manages (D-125); RCON admin all.
+	// (GET /users/unassigned)
+	ListUnassignedUsers(ctx context.Context, request ListUnassignedUsersRequestObject) (ListUnassignedUsersResponseObject, error)
 	// DeleteUser Delete a managed user (soft delete, Design 4.1).
 	// (DELETE /users/{id})
 	DeleteUser(ctx context.Context, request DeleteUserRequestObject) (DeleteUserResponseObject, error)
@@ -13169,6 +16231,24 @@ type StrictServerInterface interface {
 	// OpenWebSocket WebSocket for live data (Design 2.3).
 	// (GET /ws)
 	OpenWebSocket(ctx context.Context, request OpenWebSocketRequestObject) (OpenWebSocketResponseObject, error)
+	// ListZones Zones of the areas the caller has a role in; RCON admin all (ROLE-013).
+	// (GET /zones)
+	ListZones(ctx context.Context, request ListZonesRequestObject) (ListZonesResponseObject, error)
+	// CreateZone Add an empty zone to an area; RCON admin or an admin of the area (ROLE-013).
+	// (POST /zones)
+	CreateZone(ctx context.Context, request CreateZoneRequestObject) (CreateZoneResponseObject, error)
+	// DeleteZone Delete an empty zone; with servers, assignments or invitations 409. The Unassigned zone stays.
+	// (DELETE /zones/{id})
+	DeleteZone(ctx context.Context, request DeleteZoneRequestObject) (DeleteZoneResponseObject, error)
+	// GetZone A zone the caller sees.
+	// (GET /zones/{id})
+	GetZone(ctx context.Context, request GetZoneRequestObject) (GetZoneResponseObject, error)
+	// UpdateZone Rename a zone or set its say prefix (D-131); RCON admin or an admin of the area.
+	// (PATCH /zones/{id})
+	UpdateZone(ctx context.Context, request UpdateZoneRequestObject) (UpdateZoneResponseObject, error)
+	// MoveServersToZone Move servers of the same area into this zone (G2); with dry_run only the effects (M-5).
+	// (POST /zones/{id}/servers)
+	MoveServersToZone(ctx context.Context, request MoveServersToZoneRequestObject) (MoveServersToZoneResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -13419,6 +16499,199 @@ func (sh *strictHandler) ListAgentContainers(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// ListAreas operation middleware
+func (sh *strictHandler) ListAreas(w http.ResponseWriter, r *http.Request) {
+	var request ListAreasRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAreas(ctx, request.(ListAreasRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAreas")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAreasResponseObject); ok {
+		if err := validResponse.VisitListAreasResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAssignments operation middleware
+func (sh *strictHandler) ListAssignments(w http.ResponseWriter, r *http.Request, params ListAssignmentsParams) {
+	var request ListAssignmentsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAssignments(ctx, request.(ListAssignmentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAssignments")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAssignmentsResponseObject); ok {
+		if err := validResponse.VisitListAssignmentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateAssignment operation middleware
+func (sh *strictHandler) CreateAssignment(w http.ResponseWriter, r *http.Request) {
+	var request CreateAssignmentRequestObject
+
+	var body CreateAssignmentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateAssignment(ctx, request.(CreateAssignmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAssignment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAssignmentResponseObject); ok {
+		if err := validResponse.VisitCreateAssignmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteAssignment operation middleware
+func (sh *strictHandler) DeleteAssignment(w http.ResponseWriter, r *http.Request, id AssignmentID) {
+	var request DeleteAssignmentRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteAssignment(ctx, request.(DeleteAssignmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteAssignment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteAssignmentResponseObject); ok {
+		if err := validResponse.VisitDeleteAssignmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAssignment operation middleware
+func (sh *strictHandler) GetAssignment(w http.ResponseWriter, r *http.Request, id AssignmentID) {
+	var request GetAssignmentRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAssignment(ctx, request.(GetAssignmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAssignment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAssignmentResponseObject); ok {
+		if err := validResponse.VisitGetAssignmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateAssignment operation middleware
+func (sh *strictHandler) UpdateAssignment(w http.ResponseWriter, r *http.Request, id AssignmentID, params UpdateAssignmentParams) {
+	var request UpdateAssignmentRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body UpdateAssignmentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateAssignment(ctx, request.(UpdateAssignmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateAssignment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateAssignmentResponseObject); ok {
+		if err := validResponse.VisitUpdateAssignmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApproveAssignment operation middleware
+func (sh *strictHandler) ApproveAssignment(w http.ResponseWriter, r *http.Request, id AssignmentID) {
+	var request ApproveAssignmentRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ApproveAssignment(ctx, request.(ApproveAssignmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveAssignment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveAssignmentResponseObject); ok {
+		if err := validResponse.VisitApproveAssignmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListAudit operation middleware
 func (sh *strictHandler) ListAudit(w http.ResponseWriter, r *http.Request, params ListAuditParams) {
 	var request ListAuditRequestObject
@@ -13618,8 +16891,10 @@ func (sh *strictHandler) GetSession(w http.ResponseWriter, r *http.Request) {
 }
 
 // ListCommandLists operation middleware
-func (sh *strictHandler) ListCommandLists(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) ListCommandLists(w http.ResponseWriter, r *http.Request, params ListCommandListsParams) {
 	var request ListCommandListsRequestObject
+
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.ListCommandLists(ctx, request.(ListCommandListsRequestObject))
@@ -13870,6 +17145,37 @@ func (sh *strictHandler) CreateInvite(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ClaimInvite operation middleware
+func (sh *strictHandler) ClaimInvite(w http.ResponseWriter, r *http.Request) {
+	var request ClaimInviteRequestObject
+
+	var body ClaimInviteJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ClaimInvite(ctx, request.(ClaimInviteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ClaimInvite")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ClaimInviteResponseObject); ok {
+		if err := validResponse.VisitClaimInviteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // RedeemInvite operation middleware
 func (sh *strictHandler) RedeemInvite(w http.ResponseWriter, r *http.Request) {
 	var request RedeemInviteRequestObject
@@ -13927,6 +17233,32 @@ func (sh *strictHandler) DeleteInvite(w http.ResponseWriter, r *http.Request, id
 	}
 }
 
+// ApproveInvite operation middleware
+func (sh *strictHandler) ApproveInvite(w http.ResponseWriter, r *http.Request, id InviteID) {
+	var request ApproveInviteRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ApproveInvite(ctx, request.(ApproveInviteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveInvite")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveInviteResponseObject); ok {
+		if err := validResponse.VisitApproveInviteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetMe operation middleware
 func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 	var request GetMeRequestObject
@@ -13975,6 +17307,56 @@ func (sh *strictHandler) UpdateMe(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateMeResponseObject); ok {
 		if err := validResponse.VisitUpdateMeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListOwnAssignments operation middleware
+func (sh *strictHandler) ListOwnAssignments(w http.ResponseWriter, r *http.Request) {
+	var request ListOwnAssignmentsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListOwnAssignments(ctx, request.(ListOwnAssignmentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListOwnAssignments")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListOwnAssignmentsResponseObject); ok {
+		if err := validResponse.VisitListOwnAssignmentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LeaveAssignment operation middleware
+func (sh *strictHandler) LeaveAssignment(w http.ResponseWriter, r *http.Request, id string) {
+	var request LeaveAssignmentRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.LeaveAssignment(ctx, request.(LeaveAssignmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LeaveAssignment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LeaveAssignmentResponseObject); ok {
+		if err := validResponse.VisitLeaveAssignmentResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -14065,6 +17447,37 @@ func (sh *strictHandler) SetEmail(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ConfirmEmail operation middleware
+func (sh *strictHandler) ConfirmEmail(w http.ResponseWriter, r *http.Request) {
+	var request ConfirmEmailRequestObject
+
+	var body ConfirmEmailJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ConfirmEmail(ctx, request.(ConfirmEmailRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmEmail")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmEmailResponseObject); ok {
+		if err := validResponse.VisitConfirmEmailResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetFavorites operation middleware
 func (sh *strictHandler) GetFavorites(w http.ResponseWriter, r *http.Request) {
 	var request GetFavoritesRequestObject
@@ -14113,6 +17526,58 @@ func (sh *strictHandler) SetFavorites(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetFavoritesResponseObject); ok {
 		if err := validResponse.VisitSetFavoritesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AcceptInvite operation middleware
+func (sh *strictHandler) AcceptInvite(w http.ResponseWriter, r *http.Request, id InviteID) {
+	var request AcceptInviteRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AcceptInvite(ctx, request.(AcceptInviteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AcceptInvite")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AcceptInviteResponseObject); ok {
+		if err := validResponse.VisitAcceptInviteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeclineInvite operation middleware
+func (sh *strictHandler) DeclineInvite(w http.ResponseWriter, r *http.Request, id InviteID) {
+	var request DeclineInviteRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeclineInvite(ctx, request.(DeclineInviteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeclineInvite")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeclineInviteResponseObject); ok {
+		if err := validResponse.VisitDeclineInviteResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -14507,6 +17972,94 @@ func (sh *strictHandler) ListProfiles(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListProfilesResponseObject); ok {
 		if err := validResponse.VisitListProfilesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetServerAdmins operation middleware
+func (sh *strictHandler) GetServerAdmins(w http.ResponseWriter, r *http.Request) {
+	var request GetServerAdminsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetServerAdmins(ctx, request.(GetServerAdminsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetServerAdmins")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetServerAdminsResponseObject); ok {
+		if err := validResponse.VisitGetServerAdminsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApplyServerAdmins operation middleware
+func (sh *strictHandler) ApplyServerAdmins(w http.ResponseWriter, r *http.Request, params ApplyServerAdminsParams) {
+	var request ApplyServerAdminsRequestObject
+
+	request.Params = params
+
+	var body ApplyServerAdminsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ApplyServerAdmins(ctx, request.(ApplyServerAdminsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApplyServerAdmins")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApplyServerAdminsResponseObject); ok {
+		if err := validResponse.VisitApplyServerAdminsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewServerAdmins operation middleware
+func (sh *strictHandler) PreviewServerAdmins(w http.ResponseWriter, r *http.Request) {
+	var request PreviewServerAdminsRequestObject
+
+	var body PreviewServerAdminsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PreviewServerAdmins(ctx, request.(PreviewServerAdminsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewServerAdmins")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewServerAdminsResponseObject); ok {
+		if err := validResponse.VisitPreviewServerAdminsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -15628,6 +19181,30 @@ func (sh *strictHandler) ListUsers(w http.ResponseWriter, r *http.Request, param
 	}
 }
 
+// ListUnassignedUsers operation middleware
+func (sh *strictHandler) ListUnassignedUsers(w http.ResponseWriter, r *http.Request) {
+	var request ListUnassignedUsersRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListUnassignedUsers(ctx, request.(ListUnassignedUsersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListUnassignedUsers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListUnassignedUsersResponseObject); ok {
+		if err := validResponse.VisitListUnassignedUsersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // DeleteUser operation middleware
 func (sh *strictHandler) DeleteUser(w http.ResponseWriter, r *http.Request, id UserID) {
 	var request DeleteUserRequestObject
@@ -15893,6 +19470,182 @@ func (sh *strictHandler) OpenWebSocket(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(OpenWebSocketResponseObject); ok {
 		if err := validResponse.VisitOpenWebSocketResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListZones operation middleware
+func (sh *strictHandler) ListZones(w http.ResponseWriter, r *http.Request, params ListZonesParams) {
+	var request ListZonesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListZones(ctx, request.(ListZonesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListZones")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListZonesResponseObject); ok {
+		if err := validResponse.VisitListZonesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateZone operation middleware
+func (sh *strictHandler) CreateZone(w http.ResponseWriter, r *http.Request) {
+	var request CreateZoneRequestObject
+
+	var body CreateZoneJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateZone(ctx, request.(CreateZoneRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateZone")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateZoneResponseObject); ok {
+		if err := validResponse.VisitCreateZoneResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteZone operation middleware
+func (sh *strictHandler) DeleteZone(w http.ResponseWriter, r *http.Request, id ZoneID) {
+	var request DeleteZoneRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteZone(ctx, request.(DeleteZoneRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteZone")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteZoneResponseObject); ok {
+		if err := validResponse.VisitDeleteZoneResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetZone operation middleware
+func (sh *strictHandler) GetZone(w http.ResponseWriter, r *http.Request, id ZoneID) {
+	var request GetZoneRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetZone(ctx, request.(GetZoneRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetZone")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetZoneResponseObject); ok {
+		if err := validResponse.VisitGetZoneResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateZone operation middleware
+func (sh *strictHandler) UpdateZone(w http.ResponseWriter, r *http.Request, id ZoneID, params UpdateZoneParams) {
+	var request UpdateZoneRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body UpdateZoneJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateZone(ctx, request.(UpdateZoneRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateZone")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateZoneResponseObject); ok {
+		if err := validResponse.VisitUpdateZoneResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MoveServersToZone operation middleware
+func (sh *strictHandler) MoveServersToZone(w http.ResponseWriter, r *http.Request, id ZoneID) {
+	var request MoveServersToZoneRequestObject
+
+	request.Id = id
+
+	var body MoveServersToZoneJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.MoveServersToZone(ctx, request.(MoveServersToZoneRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MoveServersToZone")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MoveServersToZoneResponseObject); ok {
+		if err := validResponse.VisitMoveServersToZoneResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

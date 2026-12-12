@@ -62,7 +62,7 @@ func TestROLE012ZoneMovesAsAWhole(t *testing.T) {
 	_, r := previewAdmins(t, ar.admin, each(ar.servers, ar.adminID))
 	r.want(t, "server admin asks for a preview", http.StatusForbidden)
 	ar.admin.do(http.MethodPost, "/server-admins/apply", map[string]any{"servers": each(ar.servers, ar.adminID), "decisions": []any{}},
-		"If-Match", etagOf(p.BaseVersion+1)).want(t, "server admin removes a co-admin", http.StatusForbidden)
+		"If-Match", etagOf(p.BaseVersion)).want(t, "server admin removes a co-admin", http.StatusForbidden)
 	ar.admin.do(http.MethodGet, "/server-admins", nil).want(t, "server admin reads the admin assignment", http.StatusForbidden)
 }
 
