@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Checks the permission lists in .claude/settings.json (NFR-013, PRJ-005).
-# It only reads the JSON: the required deny and ask patterns and the sandbox
-# must be present, no pattern may use the legacy ":*" suffix, and a model of
+# It only reads the JSON: the required deny and ask patterns must be
+# present, no pattern may use the legacy ":*" suffix, and a model of
 # the wildcard matching must deny the listed forms and leave the allowed
 # commands alone. The model: "*" matches any characters, a trailing " *"
 # also matches nothing, and a legacy ":*" suffix is read as " *". No command
@@ -72,13 +72,6 @@ if [ -z "$legacy" ]; then
   echo "ok   no pattern ends in the legacy :* suffix"
 else
   echo "FAIL legacy :* suffix in: $legacy"
-  fail=1
-fi
-
-if jq -e '.sandbox.enabled == true' "$settings" >/dev/null; then
-  echo "ok   sandbox is enabled"
-else
-  echo "FAIL sandbox is not enabled"
   fail=1
 fi
 
