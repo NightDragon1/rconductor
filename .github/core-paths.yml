@@ -30,6 +30,14 @@ authz:
   - internal/store/queries/sqlite/assignments.sql
   - internal/store/queries/sqlite/groups.sql
   - internal/store/queries/sqlite/users.sql
+# the structure and the assignments of the rights model 1.4 (Design 9):
+# zones, areas, server admins, invitations and accounts without assignment
+  - internal/zones/**
+  - internal/accounts/**
+  - internal/store/queries/sqlite/zones.sql
+  - internal/store/queries/sqlite/server_admins.sql
+  - internal/store/queries/sqlite/invites.sql
+  - internal/store/queries/sqlite/accounts.sql
 # the operations allowed while the second factor is being set up
   - internal/web/api_secondfactor.go
 # who sees which message (MSG-001, MSG-002), with the handlers and the

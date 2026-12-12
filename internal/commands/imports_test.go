@@ -33,7 +33,7 @@ var outsideCore = []string{
 var wholeCore = []string{
 	"internal/agentproto", "internal/audit", "internal/commands", "internal/connmgr", "internal/foreign",
 	"internal/logmask", "internal/netlimit", "internal/pattern", "internal/perm", "internal/auth", "internal/rcon", "internal/diag", "internal/syslog", "internal/messages",
-	"internal/logging",
+	"internal/logging", "internal/zones", "internal/accounts",
 }
 
 var (

@@ -43,6 +43,19 @@ type AgentToken struct {
 	AgentID   sql.NullString
 }
 
+type Assignment struct {
+	ID                  string
+	UserID              string
+	ZoneID              string
+	Role                string
+	CommandListID       string
+	MayManageSupporters int64
+	Status              string
+	AssignedBy          string
+	CreatedAt           string
+	Version             int64
+}
+
 type AuditLog struct {
 	ID         string
 	Ts         string
@@ -77,6 +90,7 @@ type CommandList struct {
 	UpdatedAt string
 	DeletedAt sql.NullString
 	Version   int64
+	AreaKey   sql.NullString
 }
 
 type CommandListEntry struct {
@@ -108,6 +122,14 @@ type Counter struct {
 	Value int64
 }
 
+type EmailChange struct {
+	UserID    string
+	NewEmail  string
+	TokenHash string
+	CreatedAt string
+	ExpiresAt string
+}
+
 type GameProfile struct {
 	ID          string
 	Slug        string
@@ -134,15 +156,24 @@ type Grant struct {
 }
 
 type Invite struct {
-	ID             string
-	TokenHash      string
-	CreatedBy      string
-	Role           string
-	TemplateUserID sql.NullString
-	CreatedAt      string
-	ExpiresAt      string
-	UsedAt         sql.NullString
-	UsedBy         sql.NullString
+	ID                  string
+	TokenHash           string
+	CreatedBy           string
+	Role                string
+	TemplateUserID      sql.NullString
+	CreatedAt           string
+	ExpiresAt           string
+	UsedAt              sql.NullString
+	UsedBy              sql.NullString
+	Status              sql.NullString
+	CommandListID       sql.NullString
+	MayManageSupporters int64
+	ClaimedBy           sql.NullString
+}
+
+type InviteZone struct {
+	InviteID string
+	ZoneID   string
 }
 
 type LoginPending struct {
@@ -201,6 +232,19 @@ type Server struct {
 	TlsFingerprint string
 	TlsNotAfter    sql.NullString
 	Number         sql.NullInt64
+	ZoneID         sql.NullString
+}
+
+type ServerAdmin struct {
+	ServerID   string
+	UserID     string
+	AssignedBy string
+	CreatedAt  string
+}
+
+type ServerAdminsVersion struct {
+	ID      int64
+	Version int64
 }
 
 type ServerGroup struct {
@@ -285,28 +329,33 @@ type TotpRecovery struct {
 }
 
 type User struct {
-	ID                 string
-	Pseudonym          string
-	RealName           sql.NullString
-	Contacts           string
-	Avatar             []byte
-	AvatarType         sql.NullString
-	Role               string
-	AuthSource         string
-	PasswordHash       string
-	IsEmergency        int64
-	SupportersAllowed  int64
-	CreatedBy          sql.NullString
-	CreatedAt          string
-	UpdatedAt          string
-	LastLoginAt        sql.NullString
-	DisabledAt         sql.NullString
-	DeletedAt          sql.NullString
-	MustChangePassword int64
-	TotpSecret         []byte
-	TotpPending        []byte
-	TotpLastStep       int64
-	Email              string
+	ID                      string
+	Pseudonym               string
+	RealName                sql.NullString
+	Contacts                string
+	Avatar                  []byte
+	AvatarType              sql.NullString
+	Role                    string
+	AuthSource              string
+	PasswordHash            string
+	IsEmergency             int64
+	SupportersAllowed       int64
+	CreatedBy               sql.NullString
+	CreatedAt               string
+	UpdatedAt               string
+	LastLoginAt             sql.NullString
+	DisabledAt              sql.NullString
+	DeletedAt               sql.NullString
+	MustChangePassword      int64
+	TotpSecret              []byte
+	TotpPending             []byte
+	TotpLastStep            int64
+	Email                   string
+	UnassignedSince         sql.NullString
+	DeletionMailsSent       int64
+	LastZoneID              sql.NullString
+	ApproveSupporterInvites int64
+	Version                 int64
 }
 
 type UserFavorite struct {
@@ -332,4 +381,16 @@ type UserGroupMember struct {
 	UserID      string
 	AddedBy     string
 	CreatedAt   string
+}
+
+type Zone struct {
+	ID           string
+	AreaKey      string
+	Name         string
+	IsUnassigned int64
+	SayPrefix    string
+	Version      int64
+	CreatedBy    sql.NullString
+	CreatedAt    string
+	DeletedAt    sql.NullString
 }

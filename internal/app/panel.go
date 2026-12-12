@@ -66,7 +66,27 @@ type PanelOptions struct {
 	Console io.Writer
 	// HashParams override the Argon2id cost, for tests only.
 	HashParams *password.Params
+	// ModelV2 switches the rights model 1.4 on (flag model.v2, Design 9,
+	// D-143), for tests only; it is no setting and no environment
+	// variable, and it goes with the migration 00027.
+	ModelV2 bool
+	// Now is the clock of deadlines and jobs; nil means time.Now. For
+	// tests only.
+	Now func() time.Time
+	// MailSink receives the mails the panel sends, in place of SMTP, for
+	// tests only.
+	MailSink func(to, subject, body string)
+	// Hooks gives tests a hand on the background jobs; RunPanel fills it.
+	Hooks *TestHooks
 }
+
+// TestHooks run a background job at once, for tests with a test clock.
+type TestHooks struct {
+	// RunAccounts runs the job of accounts without assignment (ROLE-017).
+	RunAccounts func(ctx context.Context) error
+}
+
+var errAccountsNotBuilt = fmt.Errorf("accounts job not built yet")
 
 // RunPanel starts the panel and blocks until ctx ends: migrations (with a
 // backup first), master key, backup schedule, web port. Errors are logged
@@ -195,6 +215,12 @@ func runPanel(ctx context.Context, cfg config.Panel, logs *logging.Factory, sink
 		return err
 	}
 	checker := perm.NewChecker(st, logs.Module("perm"))
+	if opts.ModelV2 {
+		checker.UseModelV2()
+	}
+	if opts.Hooks != nil {
+		opts.Hooks.RunAccounts = func(context.Context) error { return errAccountsNotBuilt }
+	}
 	userSvc := users.NewService(st, checker, logs.Module("users"), authSvc.RevokeUser)
 	userSvc.UseFeatures(features.Default())
 	serverSvc := servers.NewService(st, checker, box, logs.Module("servers"))
