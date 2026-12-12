@@ -2,32 +2,32 @@
 # SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Checks the deny list in .claude/settings.json (NFR-013, C27-C30, C36,
-# C38, C43). It only
-# reads the JSON: required patterns must be present, no pattern may use the
-# legacy ":*" suffix, and a model of the wildcard matching must deny the
-# listed forms and leave the allowed commands alone. The model: "*" matches
-# any characters, a trailing " *" also matches nothing, and a legacy ":*"
-# suffix is read as " *". No command is executed.
-# Optional argument: path of the settings file to check.
+# Checks the permission lists in .claude/settings.json (NFR-013, PRJ-005).
+# It only reads the JSON: the required deny and ask patterns and the sandbox
+# must be present, no pattern may use the legacy ":*" suffix, and a model of
+# the wildcard matching must deny the listed forms and leave the allowed
+# commands alone. The model: "*" matches any characters, a trailing " *"
+# also matches nothing, and a legacy ":*" suffix is read as " *". No command
+# is executed. Optional argument: path of the settings file to check.
 set -euo pipefail
 settings=${1:-"$(cd "$(dirname "$0")/.." && pwd)/.claude/settings.json"}
 fail=0
 
+# has <list> <pattern>: the list (deny or ask) contains the pattern.
 has() {
-  if jq -e --arg p "$1" '.permissions.deny | index($p)' "$settings" >/dev/null; then
-    echo "ok   $2 has $1"
+  if jq -e --arg l "$1" --arg p "$2" '.permissions[$l] | index($p)' "$settings" >/dev/null; then
+    echo "ok   $1 has $2"
   else
-    echo "FAIL $2 lacks $1"
+    echo "FAIL $1 lacks $2"
     fail=1
   fi
 }
 
-# matches <command>: prints the deny patterns that match the command.
+# matches <list> <command>: prints the patterns of the list that match the command.
 matches() {
-  jq -r --arg c "$1" '
+  jq -r --arg l "$1" --arg c "$2" '
     def esc: gsub("(?<m>[.^$|()\\[\\]{}+?\\\\])"; "\\\(.m)");
-    .permissions.deny[]
+    .permissions[$l][]
     | select(startswith("Bash(") and endswith(")"))
     | . as $rule
     | .[5:-1]
@@ -39,217 +39,146 @@ matches() {
 }
 
 denied() {
-  if [ -n "$(matches "$1")" ]; then
-    echo "ok   $2 denies: $1"
+  if [ -n "$(matches deny "$1")" ]; then
+    echo "ok   denies: $1"
   else
-    echo "FAIL $2 does not deny: $1"
+    echo "FAIL does not deny: $1"
+    fail=1
+  fi
+}
+
+asked() {
+  if [ -n "$(matches ask "$1")" ] && [ -z "$(matches deny "$1")" ]; then
+    echo "ok   asks: $1"
+  else
+    echo "FAIL does not ask: $1"
     fail=1
   fi
 }
 
 allowed() {
   local m
-  m=$(matches "$1")
+  m=$(matches deny "$1")$(matches ask "$1")
   if [ -z "$m" ]; then
     echo "ok   allowed: $1"
   else
-    echo "FAIL denied by $(echo "$m" | tr '\n' ' '): $1"
+    echo "FAIL denied or asked by $(echo "$m" | tr '\n' ' '): $1"
     fail=1
   fi
 }
 
-# C29: the legacy suffix ":*" means "prefix", not a literal colon.
-legacy=$(jq -r '.permissions.deny[] | select(endswith(":*)"))' "$settings")
+legacy=$(jq -r '.permissions.deny[], .permissions.ask[] | select(endswith(":*)"))' "$settings")
 if [ -z "$legacy" ]; then
-  echo "ok   C29 no pattern ends in the legacy :* suffix"
+  echo "ok   no pattern ends in the legacy :* suffix"
 else
-  echo "FAIL C29 legacy :* suffix in: $legacy"
+  echo "FAIL legacy :* suffix in: $legacy"
   fail=1
 fi
-has 'Bash(git push * :**)' C29
-has 'Bash(git push :**)' C29
 
-for p in 'git push -d*' 'git push * -d*' 'git push * --delete*' 'git push --prune*' \
-  'git push * --prune*' 'git push --mirror*' 'git push * --mirror*' 'git push *-uf*' \
-  'git -C * push*' 'git -c * push*' 'git push * +*' 'git tag --delete*' 'git tag * --delete*'; do
-  has "Bash($p)" C27
-done
-for p in 'gh api -X*' 'gh api * -X*' 'gh api --method*' 'gh api * --method*' 'gh api * -f*' \
-  'gh api * -F*' 'gh api * --field*' 'gh api * --raw-field*' 'gh api * --input*' 'gh api *graphql*'; do
-  has "Bash($p)" C28
-done
-for p in 'git config alias.*' 'git config * alias.*' 'bash -c *' 'sh -c *' 'env * git push*' \
-  'command git push*' 'gh repo archive*' 'gh repo rename*' 'gh workflow enable*' \
-  'gh workflow disable*' 'gh run cancel*' 'gh secret*' 'gh variable*' 'gh label delete*' \
-  'gh issue delete*' 'gh release *' 'gh ruleset*'; do
-  has "Bash($p)" C30
-done
+if jq -e '.sandbox.enabled == true' "$settings" >/dev/null; then
+  echo "ok   sandbox is enabled"
+else
+  echo "FAIL sandbox is not enabled"
+  fail=1
+fi
 
-for p in 'git config include.*' 'git config * include.*' 'git config includeIf.*' \
-  'git config * includeIf.*' 'git config url.*' 'git config * url.*' 'git -c *include.*' \
-  'git -c *remote.*' 'git --config-env*' 'git remote add*' 'git remote set-url*' 'gh alias set*' \
-  'gh alias import*' 'gh repo sync --force*' 'gh repo sync * --force*' 'gh pr merge --admin*' \
-  'gh pr merge * --admin*'; do
-  has "Bash($p)" C36
+# The common set of the project template.
+for p in 'git push --force*' 'git push -f*' 'git push * --force*' 'git push * -f*' \
+  'git push * --delete *' 'git push --mirror*' 'git commit * --no-verify*' \
+  'git push * --no-verify*' 'gh auth token*' 'gh auth status --show-token*' 'gh repo delete *' \
+  'gh release delete *' 'gh secret *' 'gh ruleset *' 'sudo *'; do
+  has deny "Bash($p)"
 done
-for p in 'gh auth token*' 'gh ssh-key add*' 'gh repo deploy-key add*' 'gh extension install*' \
-  'gh extensions install*' 'gh ext install*'; do
-  has "Bash($p)" C38
+for p in 'Read(./.env)' 'Read(./.env.*)' 'Read(~/.config/gh/**)' 'Read(~/.ssh/**)' \
+  'Read(~/.docker/config.json)'; do
+  has deny "$p"
 done
-for p in 'git commit *--no-verify*' 'git commit -n*' 'git commit * -n*' 'git * --no-verify*' \
-  'git -c *core.hooksPath*' 'git config set *core.hooksPath*' 'git config unset *core.hooksPath*' \
-  'git config --add *core.hooksPath*' 'git config * --add *core.hooksPath*' \
-  'git config --replace-all *core.hooksPath*' 'git config * --replace-all *core.hooksPath*' \
-  'git config --unset*core.hooksPath*' 'git config * --unset*core.hooksPath*'; do
-  has "Bash($p)" C43
+for p in 'gh api -X *' 'git -c *' 'bash -c *' 'sh -c *'; do
+  has ask "Bash($p)"
 done
-# File tools: Edit rules cover Edit, Write, MultiEdit and NotebookEdit.
-for p in 'Edit(.git)' 'Edit(**/.git/**)' 'Edit(//**/.git)' 'Edit(//**/.git/**)' \
-  'Edit(~/.gitconfig)' 'Edit(~/.config/git/**)' 'Edit(~/.cache/rconductor-claudeguard/**)' \
-  'Edit(~/.config/rconductor-guard/**)'; do
-  has "$p" C36
+# Sub-agents only through the project definitions.
+for a in fork general-purpose claude claude-code-guide Explore Plan statusline-setup web-fetch; do
+  has deny "Agent($a)"
+done
+# Project additions: Renovate branches, writing gh calls, git configuration.
+for p in 'git push *renovate/*' 'git push --prune*' 'git push * --prune*' 'gh pr update-branch *' \
+  'gh api -f *' 'gh api * -f *' 'gh api -F *' 'gh api --field *' 'gh api --raw-field *' 'gh api --input *' \
+  'gh api * -F *' 'gh api * --field *' 'gh api * --raw-field *' 'gh api * --input *' \
+  'gh api graphql *' 'gh repo edit *' 'gh repo archive *' 'gh repo rename *' 'gh variable *' \
+  'gh issue delete *' 'gh ssh-key add *' 'gh repo deploy-key add *'; do
+  has deny "Bash($p)"
+done
+for p in 'Edit(//**/.git/**)' 'Edit(~/.gitconfig)' 'Edit(~/.config/git/**)' \
+  'Edit(~/.cache/rconductor-claudeguard/**)' 'Edit(~/.config/rconductor-guard/**)'; do
+  has deny "$p"
 done
 # The PreToolUse guard is registered for the shell and the file tools.
 if jq -e '.hooks.PreToolUse[]? | select(.matcher == "Bash|Edit|Write|MultiEdit|NotebookEdit")
     | .hooks[] | select(.command | endswith("/.claude/hooks/guard.sh"))' "$settings" >/dev/null; then
-  echo "ok   C36 PreToolUse guard is registered"
+  echo "ok   PreToolUse guard is registered"
 else
-  echo "FAIL C36 PreToolUse guard is not registered"
+  echo "FAIL PreToolUse guard is not registered"
   fail=1
 fi
 
-denied 'git push -uf origin main' C27
-denied 'git push origin -fu main' C27
-denied 'git push -uvf origin main' C27
-denied 'git push origin -d feature' C27
-denied 'git push origin --delete feature' C27
-denied 'git push --prune origin' C27
-denied 'git push origin --mirror' C27
-denied 'git -C /some/dir push origin main' C27
-denied 'git -c push.default=current push' C27
-denied 'git push upstream :feature' C27
-denied 'git push https://example.invalid/r.git :feature' C27
-denied 'git push :feature' C27
-denied 'git push upstream +main' C27
-denied 'git tag --delete v1.0.0' C27
-denied 'gh api repos/x/y -X DELETE' C28
-denied 'gh api -XDELETE repos/x/y' C28
-denied 'gh api repos/x/y -XPUT' C28
-denied 'gh api --method=PATCH repos/x/y' C28
-denied 'gh api repos/x/y --method POST' C28
-denied 'gh api -X POST repos/x/y/issues' C28
-denied 'gh api repos/x/y/issues -f title=t' C28
-denied 'gh api repos/x/y/issues -F title=t' C28
-# Bundled short options: -i or -h before the method or a field (F-129).
-denied 'gh api -iXPOST repos/x/y/issues' C28
-denied 'gh api repos/x/y/issues -iX POST' C28
-denied 'gh api -hiXDELETE repos/x/y' C28
-denied 'gh api repos/x/y/issues -iftitle=t' C28
-denied 'gh api repos/x/y/issues -hF title=t' C28
-denied 'gh api repos/x/y/issues --field title=t' C28
-denied 'gh api repos/x/y/issues --raw-field title=t' C28
-denied 'gh api repos/x/y/issues --input body.json' C28
-denied 'gh api graphql -f query=q' C28
-denied 'git config alias.p push' C30
-denied 'git config --global alias.p push' C30
-denied 'bash -c "git push"' C30
-denied 'sh -c "git push"' C30
-denied 'env A=1 git push origin main' C30
-denied 'command git push origin main' C30
-denied 'gh repo archive x/y' C30
-denied 'gh repo rename z' C30
-denied 'gh workflow disable ci.yml' C30
-denied 'gh run cancel 123' C30
-denied 'gh secret set X' C30
-denied 'gh variable set X' C30
-denied 'gh label delete bug' C30
-denied 'gh issue delete 1' C30
-denied 'gh ruleset list' C30
-denied 'git config include.path /tmp/x.gitconfig' C36
-denied 'git config --global includeIf.gitdir:/x/.path /tmp/x' C36
-denied 'git config url.https://example.invalid/.insteadOf https://github.com/' C36
-denied 'git -c include.path=/tmp/x status' C36
-denied 'git -c remote.origin.mirror=true fetch' C36
-denied 'git --config-env=alias.p=X p' C36
-denied 'git remote add up https://example.invalid/r.git' C36
-denied 'git remote set-url origin https://example.invalid/r.git' C36
-denied "gh alias set p 'api -X DELETE repos/x/y'" C36
-denied 'gh alias import aliases.yml' C36
-denied 'gh repo sync x/y --source a/b --force' C36
-denied 'gh repo sync --force' C36
-denied 'gh pr merge 12 --admin --squash' C36
-denied 'gh pr merge 12 --squash --admin=true' C36
-has 'Bash(gh pr update-branch*)' C103
-has 'Bash(gh pr * update-branch*)' C103
-has 'Bash(*/gh pr update-branch*)' C103
-has 'Bash(*/gh pr * update-branch*)' C103
-denied 'gh pr update-branch 12 --rebase' C103
-denied 'gh pr update-branch 12' C103
-denied 'gh pr -R o/r update-branch 12' C103
-denied '/home/u/.local/bin/gh pr update-branch 12 --rebase' C103
-denied 'gh auth token' C38
-denied 'gh ssh-key add key.pub' C38
-denied 'gh repo deploy-key add key.pub' C38
-denied 'gh extension install owner/gh-ext' C38
-denied 'gh ext install owner/gh-ext' C38
-denied 'git commit --no-verify -m x' C43
-denied 'git commit -n -m x' C43
-denied 'git commit -m x -n' C43
-denied 'git push --no-verify origin main' C43
-denied 'git merge --no-verify origin/main' C43
-denied 'git rebase --no-verify origin/main' C43
-denied 'git pull --no-verify' C43
-denied 'git -C /w commit --no-verify -m x' C43
-denied 'git -c core.hooksPath=/dev/null commit -m x' C43
-denied 'git config --add core.hooksPath /tmp/h' C43
-denied 'git config --global --replace-all core.hooksPath /tmp/h' C43
-denied 'git config --unset core.hooksPath' C43
-denied 'git config --global --unset-all core.hooksPath' C43
-denied 'git config set core.hooksPath /tmp/h' C43
-denied 'git config unset core.hooksPath' C43
+denied 'git push --force origin main'
+denied 'git push -f origin main'
+denied 'git push origin main --force-with-lease'
+denied 'git push origin --delete feature'
+denied 'git push --mirror origin'
+denied 'git push --prune origin'
+denied 'git push origin renovate/go-1.x'
+denied 'git push -u origin HEAD:renovate/x'
+denied 'git commit -m x --no-verify'
+denied 'git push origin main --no-verify'
+denied 'gh auth token'
+denied 'gh auth status --show-token'
+denied 'gh repo delete x/y --yes'
+denied 'gh release delete v1.0'
+denied 'gh secret set X'
+denied 'gh ruleset list'
+denied 'sudo rm -rf /x'
+denied 'gh pr update-branch 12 --rebase'
+denied 'gh api repos/x/y/issues -f title=t'
+denied 'gh api repos/x/y/issues -F title=t'
+denied 'gh api -f title=t repos/x/y/issues'
+denied 'gh api repos/x/y/issues --field title=t'
+denied 'gh api repos/x/y/issues --raw-field title=t'
+denied 'gh api repos/x/y/issues --input body.json'
+denied 'gh api graphql -f query=q'
+denied 'gh repo edit --visibility public'
+denied 'gh repo archive x/y'
+denied 'gh repo rename z'
+denied 'gh variable set X'
+denied 'gh issue delete 1'
+denied 'gh ssh-key add key.pub'
+denied 'gh repo deploy-key add key.pub'
+
+asked 'gh api -X DELETE repos/x/y'
+asked 'git -c core.hooksPath=/dev/null commit -m x'
+asked 'bash -c "git push"'
+asked 'sh -c "git push"'
 
 allowed 'git push'
-allowed 'git push -u origin chore/claude-deny-and-hook'
+allowed 'git push -u origin chore/claude-settings'
 allowed 'git push origin feat/fix-deps'
 allowed 'git push origin HEAD:refs/heads/topic'
-allowed 'gh pr create --fill'
-allowed 'gh pr merge --auto --squash'
-allowed 'gh pr merge 12 --auto --squash'
-allowed 'gh pr comment 12 --body text'
-allowed 'gh pr ready 12'
-allowed 'gh pr close 12'
-allowed 'gh issue create --title t --body b'
-allowed 'gh issue edit 3 --add-label finding'
-allowed 'gh issue comment 3 --body b'
-allowed 'gh issue close 3'
-allowed 'gh label create finding'
-allowed 'gh run list'
-allowed 'gh run view 123'
-allowed 'gh run watch 123'
-allowed 'gh run rerun 123'
-allowed 'gh api repos/x/y'
-allowed 'gh api repos/x/y --jq .z'
-allowed 'gh api repos/x/y/pulls --paginate --jq .[].number'
+allowed 'git push -n origin main'
+allowed 'git commit -m msg'
+allowed 'git commit --amend --no-edit'
 allowed 'git config --get remote.origin.url'
 allowed 'git config core.hooksPath .githooks'
-allowed 'git remote -v'
-allowed 'git remote get-url origin'
+allowed 'gh pr create --fill'
 allowed 'gh pr merge 12 --auto --squash --delete-branch'
-allowed 'gh repo sync'
+allowed 'gh pr checks 12'
+allowed 'gh pr comment 12 --body text'
+allowed 'gh issue create --title t --body b'
+allowed 'gh issue comment 3 --body b'
+allowed 'gh run watch 123 --exit-status'
+allowed 'gh run view 123 --log-failed'
+allowed 'gh api repos/x/y'
+allowed 'gh api repos/x/y/pulls --paginate --jq .[].number'
 allowed 'gh auth status'
-allowed 'gh extension list'
-allowed 'gh alias list'
-allowed 'git push -n origin main'
-allowed 'git merge -n origin/main'
-allowed 'git commit --amend --no-edit'
-allowed 'git commit -m msg'
-allowed 'git config --get core.hooksPath'
-allowed 'git config --get-all core.hooksPath'
-allowed 'git config core.hooksPath'
-allowed 'git config --global core.hooksPath'
-allowed 'git config --show-origin core.hooksPath'
-allowed 'git config --list --show-origin'
-allowed 'git config get core.hooksPath'
 
 # gh workflow run: the guard alone decides (a pattern cannot express the
 # configured exception); its decisions on a made-up form, nothing runs.
