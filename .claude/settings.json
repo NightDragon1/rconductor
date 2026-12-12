@@ -8,7 +8,6 @@
     ]
   },
   "permissions": {
-    "additionalDirectories": ["/home/nightdragon/projekte/rconductor-concept"],
     "deny": [
       "Bash(git push --force*)", "Bash(git push -f*)", "Bash(git push * --force*)", "Bash(git push * -f*)",
       "Bash(git push * --delete *)", "Bash(git push --mirror*)",
@@ -34,18 +33,5 @@
     "ask": [
       "Bash(gh api -X *)", "Bash(git -c *)", "Bash(bash -c *)", "Bash(sh -c *)"
     ]
-  },
-  "sandbox": {
-    "enabled": true,
-    "failIfUnavailable": true,
-    "allowUnsandboxedCommands": false,
-    "network": { "allowAllUnixSockets": true },
-    "filesystem": {
-      "allowWrite": [
-        "~/.cache/go-build", "~/go/pkg/mod", "~/.cache/golangci-lint", "~/.npm",
-        "~/projekte/rconductor-concept"
-      ]
-    },
-    "excludedCommands": ["gh *", "git *", "go test -tags integration *"]
   }
 }
