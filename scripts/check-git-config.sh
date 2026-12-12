@@ -3,8 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Before every push (pre-push hook, PRJ-005): the local configuration of
-# the clone must have its fixed values, otherwise the push stops. The same
-# values may be set again from a tool call (tools/claudeguard/repair.go).
+# the clone must have its fixed values, otherwise the push stops.
 # Optional argument: the directory of the clone or a worktree of it.
 set -euo pipefail
 dir=${1:-.}

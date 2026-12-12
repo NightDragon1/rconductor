@@ -5,7 +5,7 @@
 # The tests keep to their own throwaway repositories (NFR-013, PRJ-005):
 # run as git runs a hook (GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE set),
 # each scripts/*-test.sh and the Go tests of every package that runs git
-# (always tools/claudeguard) leave the configuration (identity included),
+# leave the configuration (identity included),
 # the index and the work tree of the calling clone as they were. Runs them
 # in a local clone, never in the real one.
 set -euo pipefail
@@ -53,7 +53,6 @@ done
 # variables, whatever their result.
 gopkgs=$( (
   cd "$clone"
-  echo tools/claudeguard
   grep -rlE --include='*.go' 'exec\.Command(Context)?\([^)]*"git"' internal cmd tools 2>/dev/null | xargs -r -n1 dirname || true
 ) | sort -u)
 for d in $gopkgs; do

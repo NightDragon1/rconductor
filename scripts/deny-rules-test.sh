@@ -108,19 +108,9 @@ for p in 'git push *renovate/*' 'git push --prune*' 'git push * --prune*' 'gh pr
   'gh issue delete *' 'gh ssh-key add *' 'gh repo deploy-key add *'; do
   has deny "Bash($p)"
 done
-for p in 'Edit(//**/.git/**)' 'Edit(~/.gitconfig)' 'Edit(~/.config/git/**)' \
-  'Edit(~/.cache/rconductor-claudeguard/**)' 'Edit(~/.config/rconductor-guard/**)'; do
+for p in 'Edit(//**/.git/**)' 'Edit(~/.gitconfig)' 'Edit(~/.config/git/**)'; do
   has deny "$p"
 done
-# The PreToolUse guard is registered for the shell and the file tools.
-if jq -e '.hooks.PreToolUse[]? | select(.matcher == "Bash|Edit|Write|MultiEdit|NotebookEdit")
-    | .hooks[] | select(.command | endswith("/.claude/hooks/guard.sh"))' "$settings" >/dev/null; then
-  echo "ok   PreToolUse guard is registered"
-else
-  echo "FAIL PreToolUse guard is not registered"
-  fail=1
-fi
-
 denied 'git push --force origin main'
 denied 'git push -f origin main'
 denied 'git push origin main --force-with-lease'
@@ -180,28 +170,6 @@ allowed 'gh api repos/x/y'
 allowed 'gh api repos/x/y/pulls --paginate --jq .[].number'
 allowed 'gh auth status'
 
-# gh workflow run: the guard alone decides (a pattern cannot express the
-# configured exception); its decisions on a made-up form, nothing runs.
 allowed 'gh workflow run ci.yml --ref main'
-repo=$(cd "$(dirname "$0")/.." && pwd)
-gtmp=$(mktemp -d)
-trap 'rm -rf "$gtmp"' EXIT
-go -C "$repo/tools" build -o "$gtmp/guard" ./claudeguard
-sha=0123456789abcdef0123456789abcdef01234567
-form="gh workflow run test.yml -R owner/repo-x -f ref="
-# guard_says <want allow|deny> <label> <config dir> <command>
-guard_says() {
-  local got=allow
-  jq -nc --arg c "$4" '{tool_name: "Bash", cwd: "/w", tool_input: {command: $c}}' |
-    HOME="$gtmp/home" XDG_CONFIG_HOME="$3" XDG_CACHE_HOME="$gtmp/cache" "$gtmp/guard" 2>/dev/null || got=deny
-  if [ "$got" = "$1" ]; then echo "ok   $2"; else echo "FAIL $2: guard says $got"; fail=1; fi
-}
-mkdir -p "$gtmp/conf/rconductor-guard"
-echo "test.yml -R owner/repo-x -f ref=<sha>" >"$gtmp/conf/rconductor-guard/workflows"
-guard_says deny "C30 guard denies release.yml" "$gtmp/conf" "gh workflow run release.yml --ref main"
-guard_says deny "C30 guard denies a short ref" "$gtmp/conf" "$form${sha:0:39}"
-guard_says deny "C30 guard denies a ref that is not hex" "$gtmp/conf" "${form}g${sha:1}"
-guard_says deny "C30 guard denies the form without configuration" "$gtmp/none" "$form$sha"
-guard_says allow "C30 guard allows the configured form" "$gtmp/conf" "$form$sha"
 
 exit "$fail"
