@@ -80,7 +80,14 @@ func (c *client) do(method, path string, body any, headers ...string) response {
 	if method != http.MethodGet && method != http.MethodHead {
 		req.Header.Set("Origin", c.base)
 	}
+	// Every API request of the panel's own client carries this header
+	// (SEC-014, D-138). A header given with an empty value is left out.
+	req.Header.Set("X-RCD-Request", "1")
 	for i := 0; i+1 < len(headers); i += 2 {
+		if headers[i+1] == "" {
+			req.Header.Del(headers[i])
+			continue
+		}
 		req.Header.Set(headers[i], headers[i+1])
 	}
 	resp, err := c.http.Do(req)
