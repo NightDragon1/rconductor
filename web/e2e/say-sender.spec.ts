@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { APIRequestContext, Page } from '@playwright/test';
-import { expect, login, secret, test, type StackState } from './fixtures';
+import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
 // Say with sender (CMD-020, D-082): the prefix
 // of messages to the players is set per server group in the server
@@ -37,7 +37,7 @@ async function openGroup(page: Page, name = 'minecraft') {
 async function adminApi(playwright: Playwright, state: StackState) {
   const api = await playwright.request.newContext({
     baseURL: state.base_url,
-    extraHTTPHeaders: { Origin: new URL(state.base_url).origin },
+    extraHTTPHeaders: { ...rcd, Origin: new URL(state.base_url).origin },
   });
   const r = await api.post('api/v1/auth/login', {
     data: { pseudonym: 'admin', password: secret(state, 'admin') },
@@ -181,7 +181,7 @@ test.describe('say with sender on', () => {
         // A moderator has no server administration and the API refuses him.
         const mod = await playwright.request.newContext({
           baseURL: state.base_url,
-          extraHTTPHeaders: { Origin: new URL(state.base_url).origin },
+          extraHTTPHeaders: { ...rcd, Origin: new URL(state.base_url).origin },
         });
         try {
           await mod.post('api/v1/auth/login', {

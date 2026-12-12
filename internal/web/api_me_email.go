@@ -12,6 +12,6 @@ import (
 // Confirmation of a new mail address (AUTH-012). Stubs of contract first until the
 // handler is built (make stubs).
 
-func (s *apiServer) ConfirmEmail(_ context.Context, _ api.ConfirmEmailRequestObject) (api.ConfirmEmailResponseObject, error) {
-	return nil, notImplemented("confirmEmail")
+func (s *apiServer) ConfirmEmail(ctx context.Context, _ api.ConfirmEmailRequestObject) (api.ConfirmEmailResponseObject, error) {
+	return nil, s.stub(ctx, "confirmEmail", true)
 }

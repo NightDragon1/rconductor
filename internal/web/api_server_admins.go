@@ -12,14 +12,14 @@ import (
 // The admin assignment of the servers (ROLE-012, M-1 to M-12, Design 9.4). Stubs of contract first until the
 // handler is built (make stubs).
 
-func (s *apiServer) GetServerAdmins(_ context.Context, _ api.GetServerAdminsRequestObject) (api.GetServerAdminsResponseObject, error) {
-	return nil, notImplemented("getServerAdmins")
+func (s *apiServer) GetServerAdmins(ctx context.Context, _ api.GetServerAdminsRequestObject) (api.GetServerAdminsResponseObject, error) {
+	return nil, s.stub(ctx, "getServerAdmins", false)
 }
 
-func (s *apiServer) PreviewServerAdmins(_ context.Context, _ api.PreviewServerAdminsRequestObject) (api.PreviewServerAdminsResponseObject, error) {
-	return nil, notImplemented("previewServerAdmins")
+func (s *apiServer) PreviewServerAdmins(ctx context.Context, _ api.PreviewServerAdminsRequestObject) (api.PreviewServerAdminsResponseObject, error) {
+	return nil, s.stub(ctx, "previewServerAdmins", true)
 }
 
-func (s *apiServer) ApplyServerAdmins(_ context.Context, _ api.ApplyServerAdminsRequestObject) (api.ApplyServerAdminsResponseObject, error) {
-	return nil, notImplemented("applyServerAdmins")
+func (s *apiServer) ApplyServerAdmins(ctx context.Context, _ api.ApplyServerAdminsRequestObject) (api.ApplyServerAdminsResponseObject, error) {
+	return nil, s.stub(ctx, "applyServerAdmins", true)
 }

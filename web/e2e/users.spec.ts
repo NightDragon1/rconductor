@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Page } from '@playwright/test';
-import { expect, login, secret, test, type StackState } from './fixtures';
+import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
 const row = (page: Page, name: string) =>
   page.getByRole('row').filter({ has: page.getByRole('button', { name, exact: true }) });
@@ -311,7 +311,9 @@ test('O1: the server scope shows the stored assignments (ROLE-003)', async ({
   const headers = { Origin: new URL(state.base_url).origin };
   const req = page.request;
   const tag = Date.now() % 100000;
-  const outpost = await (await req.get(`api/v1/servers/${state.servers.outpost}`)).json();
+  const outpost = await (
+    await req.get(`api/v1/servers/${state.servers.outpost}`, { headers: rcd })
+  ).json();
   const ids: Record<string, string> = {};
   for (const n of ['a', 'b', 'c']) {
     const created = await req.post('api/v1/servers', {
@@ -322,14 +324,17 @@ test('O1: the server scope shows the stored assignments (ROLE-003)', async ({
         port: outpost.port,
         password: 'e2e-rcon',
       },
-      headers,
+      headers: { ...rcd, ...headers },
     });
     expect(created.status()).toBe(201);
     ids[n] = (await created.json()).id as string;
   }
 
   // A server admin of his own, so that no other test sees the scope.
-  const invite = await req.post('api/v1/invites', { data: { role: 'server_admin' }, headers });
+  const invite = await req.post('api/v1/invites', {
+    data: { role: 'server_admin' },
+    headers: { ...rcd, ...headers },
+  });
   const url = ((await invite.json()) as { url: string }).url;
   const name = `o1-${tag}`;
   const guest = await browser.newContext();
@@ -341,7 +346,7 @@ test('O1: the server scope shows the stored assignments (ROLE-003)', async ({
   await invitee.getByRole('button', { name: 'Create my account' }).click();
   await expect(invitee.getByRole('status')).toContainText('Your account is ready');
   await guest.close();
-  const list = (await (await req.get('api/v1/users')).json()) as {
+  const list = (await (await req.get('api/v1/users', { headers: rcd })).json()) as {
     items: { id: string; pseudonym: string }[];
   };
   const user = list.items.find((u) => u.pseudonym === name)?.id ?? '';
@@ -350,10 +355,12 @@ test('O1: the server scope shows the stored assignments (ROLE-003)', async ({
   try {
     const put = await req.put(`api/v1/users/${user}/assignments`, {
       data: { admin_scopes: ['a', 'b', 'c'].map((n) => ({ server_id: ids[n] })) },
-      headers,
+      headers: { ...rcd, ...headers },
     });
     expect(put.status()).toBe(200);
-    expect((await req.delete(`api/v1/servers/${ids.c}`, { headers })).status()).toBe(204);
+    expect(
+      (await req.delete(`api/v1/servers/${ids.c}`, { headers: { ...rcd, ...headers } })).status(),
+    ).toBe(204);
 
     const panel = page.getByRole('complementary', { name: `Details of ${name}` });
     const chips = panel.getByRole('region', { name: 'Server scope' }).getByRole('listitem');
@@ -377,12 +384,15 @@ test('O1: the server scope shows the stored assignments (ROLE-003)', async ({
 
     await open();
     await expect(chips).toHaveText([`o1-b-${tag}`]);
-    const stored = (await (await req.get(`api/v1/users/${user}/assignments`)).json()) as {
+    const stored = (await (
+      await req.get(`api/v1/users/${user}/assignments`, { headers: rcd })
+    ).json()) as {
       admin_scopes: { server_id?: string }[];
     };
     expect(stored.admin_scopes).toEqual([{ server_id: ids.b }]);
   } finally {
-    for (const n of ['a', 'b']) await req.delete(`api/v1/servers/${ids[n]}`, { headers });
-    await req.delete(`api/v1/users/${user}`, { headers });
+    for (const n of ['a', 'b'])
+      await req.delete(`api/v1/servers/${ids[n]}`, { headers: { ...rcd, ...headers } });
+    await req.delete(`api/v1/users/${user}`, { headers: { ...rcd, ...headers } });
   }
 });

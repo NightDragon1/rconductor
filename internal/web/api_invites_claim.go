@@ -12,10 +12,10 @@ import (
 // Invitations of existing accounts and their approval (ROLE-015, R2). Stubs of contract first until the
 // handler is built (make stubs).
 
-func (s *apiServer) ApproveInvite(_ context.Context, _ api.ApproveInviteRequestObject) (api.ApproveInviteResponseObject, error) {
-	return nil, notImplemented("approveInvite")
+func (s *apiServer) ApproveInvite(ctx context.Context, _ api.ApproveInviteRequestObject) (api.ApproveInviteResponseObject, error) {
+	return nil, s.stub(ctx, "approveInvite", true)
 }
 
-func (s *apiServer) ClaimInvite(_ context.Context, _ api.ClaimInviteRequestObject) (api.ClaimInviteResponseObject, error) {
-	return nil, notImplemented("claimInvite")
+func (s *apiServer) ClaimInvite(ctx context.Context, _ api.ClaimInviteRequestObject) (api.ClaimInviteResponseObject, error) {
+	return nil, s.stub(ctx, "claimInvite", true)
 }

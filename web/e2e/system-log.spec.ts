@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { APIRequestContext, Page } from '@playwright/test';
-import { expect, login, secret, test, type StackState } from './fixtures';
+import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
 // System log (UI-025, D-091) and the diagnostic export (NFR-018): only the
 // RCON admin sees the page.
@@ -16,7 +16,7 @@ async function api(
 ) {
   const c = await playwright.request.newContext({
     baseURL: state.base_url,
-    extraHTTPHeaders: { Origin: new URL(state.base_url).origin },
+    extraHTTPHeaders: { ...rcd, Origin: new URL(state.base_url).origin },
   });
   const r = await c.post('api/v1/auth/login', {
     data: { pseudonym: user, password: secret(state, user) },

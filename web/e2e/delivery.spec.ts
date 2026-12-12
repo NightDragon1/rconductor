@@ -62,6 +62,7 @@ test('X-Forwarded-For counts only from a trusted proxy', async ({ playwright, st
   const client = await playwright.request.newContext({
     baseURL: state.base_url,
     extraHTTPHeaders: {
+      ...rcd,
       Origin: new URL(state.base_url).origin,
       'X-Forwarded-For': '203.0.113.9',
     },
