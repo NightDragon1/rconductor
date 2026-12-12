@@ -45,6 +45,7 @@
         "~/projekte/rconductor-concept"
       ]
     },
-    "excludedCommands": ["gh *", "git *", "go test -tags integration *"]
+    "excludedCommands": ["gh *", "git *", "go test -tags integration *",
+      "git -C /home/nightdragon/projekte/rconductor-concept *"]
   }
 }
