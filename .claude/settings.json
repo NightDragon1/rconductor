@@ -40,7 +40,10 @@
     "allowUnsandboxedCommands": false,
     "network": { "allowAllUnixSockets": true },
     "filesystem": {
-      "allowWrite": ["~/.cache/go-build", "~/go/pkg/mod", "~/.cache/golangci-lint", "~/.npm"]
+      "allowWrite": [
+        "~/.cache/go-build", "~/go/pkg/mod", "~/.cache/golangci-lint", "~/.npm",
+        "~/projekte/rconductor-concept"
+      ]
     },
     "excludedCommands": ["gh *", "git *", "go test -tags integration *"]
   }
