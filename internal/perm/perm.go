@@ -86,6 +86,20 @@ func (r *Rights) Server(id string) (ServerRights, bool) {
 	return s, ok
 }
 
+// RoleOn is the role of the user on a server (ROLE-011): with the old
+// model the user's one role on every server of his scope, none outside.
+// Code that asks for a role asks it here, per server, never users.role
+// (Design 9.3).
+func (r *Rights) RoleOn(serverID string) Role {
+	if r.Role == RCONAdmin {
+		return RCONAdmin
+	}
+	if _, ok := r.servers[serverID]; ok {
+		return r.Role
+	}
+	return ""
+}
+
 // ServerIDs returns the servers in scope, sorted.
 func (r *Rights) ServerIDs() []string {
 	ids := make([]string, 0, len(r.servers))
@@ -105,6 +119,7 @@ type Checker struct {
 	gen     uint64
 	cache   map[string]*Rights
 	watches []func()
+	modelV2 bool
 }
 
 // OnInvalidate registers f to run after every Invalidate, for example to
@@ -114,6 +129,31 @@ func (c *Checker) OnInvalidate(f func()) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.watches = append(c.watches, f)
+}
+
+// RoleOn is the role of a user on a server, read through the cache.
+func (c *Checker) RoleOn(ctx context.Context, userID, serverID string) (Role, error) {
+	r, err := c.For(ctx, userID)
+	if err != nil {
+		return "", err
+	}
+	return r.RoleOn(serverID), nil
+}
+
+// UseModelV2 switches the rights model 1.4 on (flag model.v2, Design 9).
+// Only the test constructor of the panel calls it, never a setting or the
+// environment; the flag goes with the migration 00027.
+func (c *Checker) UseModelV2() {
+	c.mu.Lock()
+	c.modelV2 = true
+	c.mu.Unlock()
+}
+
+// ModelV2 reports whether the rights model 1.4 is on.
+func (c *Checker) ModelV2() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.modelV2
 }
 
 // NewChecker returns a checker on st.

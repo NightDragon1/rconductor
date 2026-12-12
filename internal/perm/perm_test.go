@@ -346,3 +346,37 @@ func TestManaged(t *testing.T) {
 		t.Errorf("after deleting sup2: %v", got)
 	}
 }
+
+// TestRoleOn: the role is asked per server (ROLE-011); with the old model
+// it is the user's role on the servers of his scope and none outside.
+func TestRoleOn(t *testing.T) {
+	w := newWorld(t)
+	ctx := context.Background()
+	for _, c := range []struct {
+		user, server string
+		want         Role
+	}{
+		{"admin", "s3", RCONAdmin},
+		{"sa", "s1", ServerAdmin},
+		{"sa", "s3", ""},
+		{"m", "s1", Moderator},
+		{"m2", "s4", ""},
+		{"sup", "s2", ""}, // supporters are off in this world
+		{"sup", "s3", ""},
+	} {
+		got, err := w.c.RoleOn(ctx, w.ids[c.user], c.server)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != c.want {
+			t.Errorf("RoleOn(%s, %s) = %q, want %q", c.user, c.server, got, c.want)
+		}
+	}
+	if w.c.ModelV2() {
+		t.Error("model 1.4 on by default")
+	}
+	w.c.UseModelV2()
+	if !w.c.ModelV2() {
+		t.Error("UseModelV2 did not switch")
+	}
+}
