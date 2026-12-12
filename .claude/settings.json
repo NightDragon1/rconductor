@@ -8,6 +8,7 @@
     ]
   },
   "permissions": {
+    "additionalDirectories": ["/home/nightdragon/projekte/rconductor-concept"],
     "deny": [
       "Bash(git push --force*)", "Bash(git push -f*)", "Bash(git push * --force*)", "Bash(git push * -f*)",
       "Bash(git push * --delete *)", "Bash(git push --mirror*)",
@@ -45,7 +46,6 @@
         "~/projekte/rconductor-concept"
       ]
     },
-    "excludedCommands": ["gh *", "git *", "go test -tags integration *",
-      "git -C /home/nightdragon/projekte/rconductor-concept *"]
+    "excludedCommands": ["gh *", "git *", "go test -tags integration *"]
   }
 }
