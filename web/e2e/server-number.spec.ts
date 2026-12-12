@@ -38,7 +38,7 @@ test.describe('server number on', () => {
     ).toHaveText(String(survival.number));
 
     // Delete and create again: a new, higher number (D-087).
-    const headers = { Origin: new URL(state.base_url).origin };
+    const headers = { ...rcd, Origin: new URL(state.base_url).origin };
     const body = (name: string) => ({
       data: {
         name,
@@ -49,21 +49,17 @@ test.describe('server number on', () => {
       },
       headers,
     });
-    const first = await (
-      await page.request.post('api/v1/servers', { ...body('num-a'), headers: rcd })
-    ).json();
-    expect(
-      (
-        await page.request.delete(`api/v1/servers/${first.id}`, { headers: { ...rcd, ...headers } })
-      ).status(),
-    ).toBe(204);
-    const again = await page.request.post('api/v1/servers', { ...body('num-a'), headers: rcd });
+    const first = await (await page.request.post('api/v1/servers', body('num-a'))).json();
+    expect((await page.request.delete(`api/v1/servers/${first.id}`, { headers })).status()).toBe(
+      204,
+    );
+    const again = await page.request.post('api/v1/servers', body('num-a'));
     expect(again.status()).toBe(201);
     const second = await again.json();
     try {
       expect(second.number).toBeGreaterThan(first.number);
     } finally {
-      await page.request.delete(`api/v1/servers/${second.id}`, { headers: { ...rcd, ...headers } });
+      await page.request.delete(`api/v1/servers/${second.id}`, { headers });
     }
   });
 
