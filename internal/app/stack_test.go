@@ -49,6 +49,7 @@ func (c *client) call(method, path string, body, out any) int {
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", c.base)
+	req.Header.Set("X-RCD-Request", "1")
 	if c.cookie != nil {
 		req.AddCookie(c.cookie)
 	}

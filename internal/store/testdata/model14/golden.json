@@ -1,0 +1,259 @@
+[
+  {
+    "user": "admin",
+    "server": "s1",
+    "role": "rcon_admin",
+    "all_commands": true,
+    "agent": true,
+    "commands": []
+  },
+  {
+    "user": "admin",
+    "server": "s2",
+    "role": "rcon_admin",
+    "all_commands": true,
+    "agent": true,
+    "commands": []
+  },
+  {
+    "user": "admin",
+    "server": "s3",
+    "role": "rcon_admin",
+    "all_commands": true,
+    "agent": true,
+    "commands": []
+  },
+  {
+    "user": "admin",
+    "server": "s4",
+    "role": "rcon_admin",
+    "all_commands": true,
+    "agent": true,
+    "commands": []
+  },
+  {
+    "user": "admin",
+    "server": "s6",
+    "role": "rcon_admin",
+    "all_commands": true,
+    "agent": true,
+    "commands": []
+  },
+  {
+    "user": "admin",
+    "server": "s7",
+    "role": "rcon_admin",
+    "all_commands": true,
+    "agent": true,
+    "commands": []
+  },
+  {
+    "user": "idle",
+    "server": "s1",
+    "role": "moderator",
+    "all_commands": false,
+    "agent": false,
+    "commands": [
+      "kick",
+      "whitelist add"
+    ]
+  },
+  {
+    "user": "m",
+    "server": "s1",
+    "role": "moderator",
+    "all_commands": false,
+    "agent": false,
+    "commands": [
+      "kick",
+      "say",
+      "time set",
+      "whitelist add"
+    ]
+  },
+  {
+    "user": "m",
+    "server": "s2",
+    "role": "moderator",
+    "all_commands": false,
+    "agent": false,
+    "commands": [
+      "say",
+      "time set"
+    ]
+  },
+  {
+    "user": "m",
+    "server": "s3",
+    "role": "moderator",
+    "all_commands": false,
+    "agent": false,
+    "commands": [
+      "list"
+    ]
+  },
+  {
+    "user": "m2",
+    "server": "s1",
+    "role": "moderator",
+    "all_commands": false,
+    "agent": false,
+    "commands": [
+      "kick",
+      "whitelist add"
+    ]
+  },
+  {
+    "user": "m3",
+    "server": "s1",
+    "role": "moderator",
+    "all_commands": false,
+    "agent": false,
+    "commands": [
+      "kick",
+      "whitelist add"
+    ]
+  },
+  {
+    "user": "m3",
+    "server": "s6",
+    "role": "moderator",
+    "all_commands": false,
+    "agent": false,
+    "commands": [
+      "ban",
+      "kick",
+      "say",
+      "whitelist add"
+    ]
+  },
+  {
+    "user": "m3",
+    "server": "s7",
+    "role": "moderator",
+    "all_commands": false,
+    "agent": false,
+    "commands": [
+      "kick",
+      "whitelist add"
+    ]
+  },
+  {
+    "user": "m4",
+    "server": "s1",
+    "role": "moderator",
+    "all_commands": false,
+    "agent": false,
+    "commands": [
+      "kick",
+      "whitelist add"
+    ]
+  },
+  {
+    "user": "m4",
+    "server": "s7",
+    "role": "moderator",
+    "all_commands": false,
+    "agent": false,
+    "commands": [
+      "kick",
+      "whitelist add"
+    ]
+  },
+  {
+    "user": "sa",
+    "server": "s1",
+    "role": "server_admin",
+    "all_commands": true,
+    "agent": true,
+    "commands": []
+  },
+  {
+    "user": "sa",
+    "server": "s2",
+    "role": "server_admin",
+    "all_commands": true,
+    "agent": true,
+    "commands": []
+  },
+  {
+    "user": "sa",
+    "server": "s4",
+    "role": "server_admin",
+    "all_commands": true,
+    "agent": true,
+    "commands": []
+  },
+  {
+    "user": "sa",
+    "server": "s6",
+    "role": "server_admin",
+    "all_commands": true,
+    "agent": true,
+    "commands": []
+  },
+  {
+    "user": "sa",
+    "server": "s7",
+    "role": "server_admin",
+    "all_commands": true,
+    "agent": true,
+    "commands": []
+  },
+  {
+    "user": "sa2",
+    "server": "s3",
+    "role": "server_admin",
+    "all_commands": true,
+    "agent": true,
+    "commands": []
+  },
+  {
+    "user": "sa3",
+    "server": "s1",
+    "role": "server_admin",
+    "all_commands": true,
+    "agent": true,
+    "commands": []
+  },
+  {
+    "user": "sa3",
+    "server": "s2",
+    "role": "server_admin",
+    "all_commands": true,
+    "agent": true,
+    "commands": []
+  },
+  {
+    "user": "sup",
+    "server": "s1",
+    "role": "supporter",
+    "all_commands": false,
+    "agent": false,
+    "commands": [
+      "kick",
+      "say"
+    ]
+  },
+  {
+    "user": "sup",
+    "server": "s2",
+    "role": "supporter",
+    "all_commands": false,
+    "agent": false,
+    "commands": [
+      "say"
+    ]
+  },
+  {
+    "user": "sup2",
+    "server": "s6",
+    "role": "supporter",
+    "all_commands": false,
+    "agent": false,
+    "commands": [
+      "kick",
+      "say"
+    ]
+  }
+]
