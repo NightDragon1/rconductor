@@ -19,7 +19,7 @@ RUN sh /src/scripts/web-build.sh
 # linked Go modules, for the panel also those of the bundled UI. A stage of
 # its own, so that the license tool never sees the built binaries; the build
 # stage embeds the list of the panel's Go modules into the UI.
-FROM --platform=$BUILDPLATFORM golang:1.27.4-trixie@sha256:b54b2639de8c1bfe538ec5ffc45f29b1932235ac5f6d63c059853646677112d9 AS licenses
+FROM --platform=$BUILDPLATFORM golang:1.27.5-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c AS licenses
 WORKDIR /src
 COPY go.mod go.sum ./
 COPY tools/go.mod tools/go.sum tools/
@@ -35,7 +35,7 @@ RUN mkdir -p /out/panel /out/agent /out/webui \
  && { cat /out/webui/third-party-go.txt && echo && cat /tmp/third-party-ui.txt; } > /out/panel/THIRD_PARTY \
  && scripts/third-party-go.sh go-licenses ./cmd/agent > /out/agent/THIRD_PARTY
 
-FROM --platform=$BUILDPLATFORM golang:1.27.4-trixie@sha256:b54b2639de8c1bfe538ec5ffc45f29b1932235ac5f6d63c059853646677112d9 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
