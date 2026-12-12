@@ -19,10 +19,10 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 NightDragon · ShadowGhost.NET"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
-# Files without comment syntax: JSON (also lockfiles), Go module files and
-# the checksum list of the acceptance tests.
+# Files without comment syntax: JSON (also lockfiles), Go module files, the
+# checksum list of the acceptance tests and SQLite test databases.
 [[annotations]]
-path = ["**/*.json", "**/go.mod", "**/go.sum", "acceptance/SHA256SUMS"]
+path = ["**/*.json", "**/go.mod", "**/go.sum", "acceptance/SHA256SUMS", "internal/**/testdata/**/*.db"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 NightDragon · ShadowGhost.NET"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
