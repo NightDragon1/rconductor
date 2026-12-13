@@ -14,6 +14,8 @@ import { Input } from '@/components/ui/input';
 import { reasonText } from '@/lib/admin';
 import { ProfileSecondFactor } from './ProfileSecondFactor';
 import { PageHeader } from '@/components/PageHeader';
+import { useModel14 } from '@/api/zones';
+import { ProfileTabs } from './ProfileAssignments';
 
 type Message = { ok: boolean; text: string } | null;
 
@@ -36,6 +38,7 @@ export function ProfilePage() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const { data: session } = useSession();
+  const model14 = useModel14();
   const me = useQuery({ queryKey: ['me'], queryFn: async () => must(await api.GET('/me')) });
   const [realName, setRealName] = useState<string | null>(null);
   const [contacts, setContacts] = useState<[string, string][] | null>(null);
@@ -116,6 +119,7 @@ export function ProfilePage() {
   return (
     <div className="flex max-w-2xl flex-col gap-5">
       <PageHeader title={t('nav.profile')} description={t('profile.explain')} />
+      {model14.on && <ProfileTabs current="profile" />}
 
       <form
         onSubmit={saveInfo}

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
   BookOpen,
+  Boxes,
   Bot,
   FileClock,
   LayoutGrid,
@@ -25,6 +26,10 @@ export type Role = components['schemas']['Role'];
 export interface NavContext {
   supportersEnabled: boolean;
   supportersAllowed: boolean;
+  // model14 is true under the rights model 1.4 and false under the old
+  // one; unknown (the route guard) shows both, and the page itself then
+  // answers "not found" (UI-028, until the old model is gone).
+  model14?: boolean;
 }
 
 export interface NavEntry {
@@ -37,10 +42,14 @@ export interface NavEntry {
 }
 
 // navContext takes what the entries need from the session.
-export function navContext(ui: components['schemas']['Session']['ui']): NavContext {
+export function navContext(
+  ui: components['schemas']['Session']['ui'],
+  model14?: boolean,
+): NavContext {
   return {
     supportersEnabled: ui.supporters_enabled,
     supportersAllowed: ui.supporters_allowed,
+    model14,
   };
 }
 
@@ -72,7 +81,19 @@ export const adminNav: NavEntry[] = [
     allowed: (r, me) =>
       admins(r) || (r === 'moderator' && me.supportersEnabled && me.supportersAllowed),
   },
-  { to: '/admin/groups', key: 'groups', icon: ShieldCheck, allowed: admins },
+  // Zones replace the groups in the rights model 1.4 (UI-026, UI-028).
+  {
+    to: '/admin/zones',
+    key: 'zones',
+    icon: Boxes,
+    allowed: (r, me) => admins(r) && me.model14 !== false,
+  },
+  {
+    to: '/admin/groups',
+    key: 'groups',
+    icon: ShieldCheck,
+    allowed: (r, me) => admins(r) && me.model14 !== true,
+  },
   { to: '/admin/command-lists', key: 'commandLists', icon: ListChecks, allowed: admins },
   { to: '/admin/agents', key: 'agents', icon: Bot, allowed: rconAdmin },
   { to: '/admin/settings', key: 'settings', icon: Settings, allowed: rconAdmin },

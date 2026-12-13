@@ -39,43 +39,37 @@ func TestROLE015InviteExistingAccount(t *testing.T) {
 	ar := newArea(t, a, 2)
 	u, uid := member(t, a, "invited")
 
-	var inv struct {
-		ID    string `json:"id"`
-		Token string `json:"token"`
-	}
+	var inv createdInvite
 	ar.admin.do(http.MethodPost, "/invites", map[string]any{"role": "moderator", "zone_ids": []string{ar.zone.ID}, "command_list_id": ar.list}).
 		want(t, "invite into the zone", http.StatusCreated).decode(t, &inv)
 	u.do(http.MethodPost, "/invites/claim", map[string]string{"token": inv.Token}).want(t, "claim signed in", http.StatusOK)
 	m := mine(t, u)
-	if len(m.Invites) != 1 || m.Invites[0].ID != inv.ID || m.Invites[0].Status != "claimed" {
+	if len(m.Invites) != 1 || m.Invites[0].ID != inv.Invite.ID || m.Invites[0].Status != "claimed" {
 		t.Fatalf("open invitations = %+v, want the claimed one", m.Invites)
 	}
 
 	other, _ := member(t, a, "other")
 	other.do(http.MethodPost, "/invites/claim", map[string]string{"token": inv.Token}).want(t, "claim by another account", http.StatusNotFound)
-	other.do(http.MethodPost, "/me/invites/"+inv.ID+"/accept", nil).want(t, "accept by another account", http.StatusNotFound)
+	other.do(http.MethodPost, "/me/invites/"+inv.Invite.ID+"/accept", nil).want(t, "accept by another account", http.StatusNotFound)
 	if len(mine(t, other).Invites) != 0 {
 		t.Fatal("another account sees the invitation")
 	}
 
-	u.do(http.MethodPost, "/me/invites/"+inv.ID+"/accept", nil).want(t, "accept", http.StatusOK)
+	u.do(http.MethodPost, "/me/invites/"+inv.Invite.ID+"/accept", nil).want(t, "accept", http.StatusOK)
 	m = mine(t, u)
 	if len(m.Assignments) != 1 || m.Assignments[0].ZoneID != ar.zone.ID || m.Assignments[0].Role != "moderator" || m.Assignments[0].UserID != uid {
 		t.Fatalf("assignments after accept = %+v", m.Assignments)
 	}
-	u.do(http.MethodPost, "/me/invites/"+inv.ID+"/accept", nil).want(t, "second accept", http.StatusConflict)
+	u.do(http.MethodPost, "/me/invites/"+inv.Invite.ID+"/accept", nil).want(t, "second accept", http.StatusConflict)
 
 	// An invitation waiting for approval (R2) cannot be claimed.
 	passable := list(t, ar.admin, ar.zone.AreaKey, entry{"say", true})
 	ar.admin.do(http.MethodPatch, "/me", map[string]any{"approve_supporter_invites": true}).want(t, "switch R2 on", http.StatusOK)
-	var waiting struct {
-		Token  string `json:"token"`
-		Status string `json:"status"`
-	}
+	var waiting createdInvite
 	ar.mod.do(http.MethodPost, "/invites", map[string]any{"role": "supporter", "zone_ids": []string{ar.zone.ID}, "command_list_id": passable}).
 		want(t, "moderator invites a supporter", http.StatusCreated).decode(t, &waiting)
-	if waiting.Status != "pending_approval" {
-		t.Fatalf("status = %q, want pending_approval", waiting.Status)
+	if waiting.Invite.Status != "pending_approval" {
+		t.Fatalf("status = %q, want pending_approval", waiting.Invite.Status)
 	}
 	other.do(http.MethodPost, "/invites/claim", map[string]string{"token": waiting.Token}).want(t, "claim before approval", http.StatusNotFound)
 

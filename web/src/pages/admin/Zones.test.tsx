@@ -1,0 +1,262 @@
+// SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { api } from '@/api/client';
+import { serversKey } from '@/api/servers';
+import { sessionKey } from '@/api/session';
+import { managedUsersKey } from '@/api/users';
+import { areasKey, serverAdminsKey, zoneAssignmentsKey, zonesKey } from '@/api/zones';
+import { renderPage, setLanguage, unmarked } from '@/test/render';
+import { GroupsPage } from './Groups';
+import { ZonesPage } from './Zones';
+
+const now = new Date().toISOString();
+const session = {
+  user: { id: 'root', pseudonym: 'boss', role: 'rcon_admin' },
+  expires_at: now,
+  must_change_password: false,
+  ui: { shortcuts_enabled: false, supporters_enabled: true, supporters_allowed: false },
+};
+const user = (id: string, pseudonym: string, role = 'member') => ({
+  id,
+  pseudonym,
+  role,
+  contacts: {},
+  has_avatar: false,
+  disabled: false,
+  is_emergency: false,
+  supporters_allowed: false,
+  created_at: now,
+  totp_enabled: false,
+  email_set: false,
+});
+const server = (id: string, name: string) => ({ id, name });
+const data = (more: [readonly unknown[], unknown][] = []): [readonly unknown[], unknown][] => [
+  [['areas', 'model'], true],
+  [sessionKey, session],
+  [serversKey, [server('s1', 'pvp-1'), server('s2', 'pvp-2'), server('s3', 'lone')]],
+  [managedUsersKey, [user('root', 'boss', 'rcon_admin'), user('a', 'anna'), user('b', 'ben')]],
+  [
+    serverAdminsKey,
+    {
+      version: '7',
+      servers: [
+        { server_id: 's1', admin_ids: ['a'] },
+        { server_id: 's2', admin_ids: ['a'] },
+      ],
+    },
+  ],
+  [
+    areasKey,
+    [
+      { key: 'a', admins: [{ id: 'a', pseudonym: 'anna' }], server_ids: ['s1', 's2'] },
+      { key: '', admins: [], server_ids: ['s3'] },
+    ],
+  ],
+  [
+    zonesKey,
+    [
+      {
+        id: 'z1',
+        area_key: 'a',
+        name: 'PvP',
+        is_unassigned: false,
+        say_prefix: '[PvP]',
+        version: '1',
+        server_ids: ['s1', 's2'],
+      },
+      {
+        id: 'z0',
+        area_key: 'a',
+        name: '',
+        is_unassigned: true,
+        say_prefix: '',
+        version: '1',
+        server_ids: [],
+      },
+    ],
+  ],
+  [zoneAssignmentsKey, []],
+  ...more,
+];
+
+const preview = {
+  base_version: '7',
+  effects: [{ zone_id: 'z1', kind: 'zone_split', text: 'Only pvp-1 gets admin ben.' }],
+  decisions: [
+    {
+      zone_id: 'z1',
+      kind: 'partial',
+      options: ['copy', 'unassigned', 'assign_all'],
+      default: 'copy',
+    },
+  ],
+};
+
+const ok = (data: unknown) => ({ data, response: new Response(null, { status: 200 }) });
+
+async function alsoAssign(server: string, to: string) {
+  const card = screen.getByRole('article', { name: server });
+  fireEvent.keyDown(within(card).getByRole('button', { name: `Actions for ${server}` }), {
+    key: 'Enter',
+  });
+  const sub = await screen.findByRole('menuitem', { name: 'Also assign to …' });
+  fireEvent.keyDown(sub, { key: 'ArrowRight' });
+  fireEvent.click(await screen.findByRole('menuitem', { name: to }));
+}
+
+describe('zones of the RCON admin (UI-026, D-132)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('shows a column per admin and one for servers without admin', async () => {
+    setLanguage('en');
+    await renderPage(ZonesPage, data());
+    expect(screen.getByRole('heading', { name: 'Zones', level: 1 })).toBeTruthy();
+    const anna = screen.getByRole('region', { name: 'anna' });
+    expect(
+      within(anna)
+        .getAllByRole('article')
+        .map((a) => a.getAttribute('aria-label')),
+    ).toEqual(['pvp-1', 'pvp-2']);
+    const none = screen.getByRole('region', { name: 'No admin' });
+    expect(within(none).getByRole('article', { name: 'lone' })).toBeTruthy();
+    // Nothing changed yet: no save.
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+  });
+
+  it('saves a partial change only after the preview with the chosen decision (M-3, M-4)', async () => {
+    setLanguage('en');
+    const post = vi
+      .spyOn(api, 'POST')
+      .mockImplementation(((path: string) =>
+        Promise.resolve(path === '/server-admins/preview' ? ok(preview) : ok({}))) as never);
+    await renderPage(ZonesPage, data());
+    await alsoAssign('pvp-1', 'ben');
+    expect(screen.getByRole('status').textContent).toContain('1 unsaved change');
+    // The card shows up in ben's column at once, locally.
+    expect(
+      within(screen.getByRole('region', { name: 'ben' })).getByRole('article', { name: 'pvp-1' }),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Preview changes' });
+    const zone = within(dialog).getByRole('region', { name: 'Zone PvP' });
+    expect(zone.textContent).toContain('Only pvp-1 gets admin ben.');
+    expect(within(zone).getByRole('radio', { name: /Copy as new zone/ })).toHaveProperty(
+      'checked',
+      true,
+    );
+    expect(post).toHaveBeenCalledWith('/server-admins/preview', {
+      body: { servers: [{ server_id: 's1', admin_ids: ['a', 'b'] }] },
+    });
+
+    // Back stores nothing.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(post.mock.calls.map((c) => c[0])).not.toContain('/server-admins/apply');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    const again = await screen.findByRole('dialog', { name: 'Preview changes' });
+    fireEvent.click(within(again).getByRole('radio', { name: /Put into Unassigned/ }));
+    fireEvent.click(within(again).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith('/server-admins/apply', {
+        params: { header: { 'If-Match': '"7"' } },
+        body: {
+          servers: [{ server_id: 's1', admin_ids: ['a', 'b'] }],
+          decisions: [{ zone_id: 'z1', choice: 'unassigned' }],
+        },
+      }),
+    );
+  });
+
+  it('keeps the changes and tells about a conflict (409)', async () => {
+    setLanguage('en');
+    vi.spyOn(api, 'POST').mockImplementation(((path: string) =>
+      Promise.resolve(
+        path === '/server-admins/preview'
+          ? ok(preview)
+          : {
+              error: { title: 'Conflict', status: 409, reason: 'conflict' },
+              response: new Response(null, { status: 409 }),
+            },
+      )) as never);
+    await renderPage(ZonesPage, data());
+    await alsoAssign('pvp-1', 'ben');
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Preview changes' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    expect((await within(dialog).findByRole('alert')).textContent).toContain(
+      'changed this meanwhile',
+    );
+  });
+
+  it('opens the one invite dialog (UI-028)', async () => {
+    setLanguage('en');
+    await renderPage(ZonesPage, data());
+    fireEvent.click(screen.getByRole('button', { name: 'Invite' }));
+    expect(await screen.findByRole('dialog', { name: 'Invite or assign' })).toBeTruthy();
+  });
+
+  it('has no text outside the language files (NFR-007)', async () => {
+    setLanguage('xx');
+    const { container } = await renderPage(ZonesPage, data());
+    const names = /^(aria-label=)?(pvp-1|pvp-2|lone|anna|ben|\+anna|\+ben)$/;
+    expect(unmarked(container).filter((s) => !names.test(s))).toEqual([]);
+    setLanguage('en');
+  });
+});
+
+describe('zones of an area (UI-026)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('moves a server to another zone after showing the effects (M-5)', async () => {
+    setLanguage('en');
+    const post = vi
+      .spyOn(api, 'POST')
+      .mockResolvedValue(
+        ok({ effects: [{ kind: 'access_lost', text: 'kai loses pvp-1.' }] }) as never,
+      );
+    await renderPage(ZonesPage, data());
+    fireEvent.click(screen.getByRole('tab', { name: 'Zones by area' }));
+    const card = await screen.findByRole('article', { name: 'pvp-1' });
+    fireEvent.keyDown(within(card).getByRole('button', { name: 'Actions for pvp-1' }), {
+      key: 'Enter',
+    });
+    fireEvent.keyDown(await screen.findByRole('menuitem', { name: 'Move to …' }), {
+      key: 'ArrowRight',
+    });
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Unassigned' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Move to zone Unassigned?' });
+    expect(dialog.textContent).toContain('kai loses pvp-1.');
+    expect(post).toHaveBeenCalledWith('/zones/{id}/servers', {
+      params: { path: { id: 'z0' } },
+      body: { server_ids: ['s1'], dry_run: true },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Move' }));
+    await waitFor(() =>
+      expect(post).toHaveBeenLastCalledWith('/zones/{id}/servers', {
+        params: { path: { id: 'z0' } },
+        body: { server_ids: ['s1'] },
+      }),
+    );
+  });
+});
+
+describe('model switch (UI-028)', () => {
+  it('the groups page does not exist in the model 1.4', async () => {
+    setLanguage('en');
+    await renderPage(GroupsPage, data());
+    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeTruthy();
+  });
+
+  it('the zones page does not exist in the old model', async () => {
+    setLanguage('en');
+    await renderPage(ZonesPage, [
+      [['areas', 'model'], false],
+      [sessionKey, session],
+    ]);
+    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeTruthy();
+  });
+});

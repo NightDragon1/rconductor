@@ -4,12 +4,19 @@
 package commands
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"strings"
 	"testing"
 
+	"github.com/NightDragon1/rconductor/internal/config"
+	"github.com/NightDragon1/rconductor/internal/logging"
+	"github.com/NightDragon1/rconductor/internal/perm"
 	"github.com/NightDragon1/rconductor/internal/profiles"
+	"github.com/NightDragon1/rconductor/internal/store/storetest"
 )
 
 // TestRenderTellrawGolden: the fixed form of minecraft-tellraw (D-081,
@@ -130,5 +137,60 @@ func TestC234UnknownRenderSaysSo(t *testing.T) {
 	}
 	if !strings.Contains(w.logs.String(), "unknown message render") {
 		t.Error("the fault of the profile is not logged")
+	}
+}
+
+// TestSayPrefixOfTheZone: with the model 1.4 a say carries the prefix of
+// the server's zone (D-131), cleaned like the sender: no §, no control or
+// format characters, at most 16 characters; a deleted zone or a server
+// without one gives none.
+func TestSayPrefixOfTheZone(t *testing.T) {
+	st := storetest.New(t)
+	log := logging.New(io.Discard, "panel", config.Log{}).Module("commands")
+	c := perm.NewChecker(st, log)
+	c.UseModelV2()
+	svc := NewService(st, c, nil, log)
+	ctx := context.Background()
+	for i, tc := range []struct {
+		name, prefix string
+		deleted      bool
+		zone         bool
+		want         string
+	}{
+		{"plain", "[PvP]", false, true, "[PvP]"},
+		{"none", "", false, true, ""},
+		{"section", "§c[R]", false, true, "c[R]"},
+		{"control", "[A\x01B]", false, true, "[AB]"},
+		{"bidi", "[\u202eX]", false, true, "[X]"},
+		{"long", strings.Repeat("x", 20), false, true, strings.Repeat("x", 16)},
+		{"space", "  [S]  ", false, true, "[S]"},
+		{"deleted zone", "[D]", true, true, ""},
+		{"no zone", "", false, false, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			zone, server := fmt.Sprintf("z%d", i), fmt.Sprintf("s%d", i)
+			var deleted, zoneID any
+			if tc.deleted {
+				deleted = "t"
+			}
+			if tc.zone {
+				zoneID = zone
+			}
+			if _, err := st.DB.ExecContext(ctx, `INSERT INTO zones (id, area_key, name, say_prefix, created_at, deleted_at) VALUES (?, '', ?, ?, 't', ?)`,
+				zone, zone, tc.prefix, deleted); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := st.DB.ExecContext(ctx, `INSERT INTO servers (id, name, zone_id, created_at, updated_at) VALUES (?, ?, ?, 't', 't')`,
+				server, server, zoneID); err != nil {
+				t.Fatal(err)
+			}
+			got, err := svc.sayPrefix(ctx, server)
+			if err != nil || got != tc.want {
+				t.Errorf("sayPrefix = %q, %v; want %q", got, err, tc.want)
+			}
+			if built, ok := renderMessage(profiles.RenderMinecraftTellraw, got, "a", "hi"); !ok || strings.Contains(built, "§") {
+				t.Errorf("rendered %q", built)
+			}
+		})
 	}
 }

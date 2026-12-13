@@ -33,9 +33,11 @@ import { MessagesPage } from '@/pages/Messages';
 import { RecoverPage } from '@/pages/Recover';
 import { SetupSecondFactorPage } from '@/pages/SetupSecondFactor';
 import { ProfilePage } from '@/pages/Profile';
+import { ProfileAssignmentsPage } from '@/pages/ProfileAssignments';
 import { CommandListsPage } from '@/pages/admin/CommandLists';
 import { GroupsPage } from '@/pages/admin/Groups';
 import { UsersPage } from '@/pages/admin/Users';
+import { ZonesPage } from '@/pages/admin/Zones';
 import { InvitePage } from '@/pages/Invite';
 import { LoginPage } from '@/pages/Login';
 import { NotFoundPage } from '@/pages/NotFound';
@@ -134,6 +136,7 @@ const pages = [
   guarded('/messages', 'messages', MessagesPage),
   guarded('/admin/users', 'users', UsersPage),
   guarded('/admin/groups', 'groups', GroupsPage),
+  guarded('/admin/zones', 'zones', ZonesPage),
   guarded('/admin/command-lists', 'commandLists', CommandListsPage),
   guarded('/admin/agents', 'agents', AgentsPage),
   guarded('/admin/settings', 'settings', SettingsPage),
@@ -217,6 +220,13 @@ const profileRoute = createRoute({
   component: ProfilePage,
 });
 
+// The own assignments (UI-027, D-126).
+const profileAssignmentsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'profile/assignments',
+  component: ProfileAssignmentsPage,
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
   inviteRoute,
@@ -228,6 +238,7 @@ const routeTree = rootRoute.addChildren([
     serversRoute,
     serverRoute.addChildren([serverIndexRoute, ...serverTabs]),
     profileRoute,
+    profileAssignmentsRoute,
     oldServersAdminRoute,
     ...pages,
   ]),

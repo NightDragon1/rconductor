@@ -51,7 +51,8 @@ func TestROLE016Visibility(t *testing.T) {
 	// supporter right does not.
 	ar.admin.do(http.MethodGet, "/users/unassigned", nil).want(t, "admin lists Unassigned", http.StatusOK)
 	_, sup := member(t, a, "sup")
-	passable := list(t, ar.admin, ar.zone.AreaKey, entry{"say", true})
+	passable := list(t, ar.admin, areaKey(ar.adminID, b), // the zone moved to the area of A and B
+		entry{"say", true})
 	_, etag := getAssignment(t, ar.admin, ar.modAssign.ID)
 	ar.admin.do(http.MethodPatch, "/assignments/"+ar.modAssign.ID, map[string]any{"may_manage_supporters": false}, "If-Match", etag).
 		want(t, "take the supporter right", http.StatusOK)

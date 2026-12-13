@@ -27,6 +27,8 @@ import { bufferOwner } from '@/lib/console';
 import { cn } from '@/lib/utils';
 import { applyTheme, storedTheme, themes, type Theme } from '@/lib/theme';
 import { adminNav, mainNav, navContext, shown, type NavEntry } from '@/nav';
+import { useModel14 } from '@/api/zones';
+import { DeletionBanner } from '@/components/DeletionBanner';
 
 const collapsedKey = 'rcd.nav.collapsed';
 
@@ -109,6 +111,7 @@ export function Shell() {
         <main className="min-w-0 flex-1 p-4 md:p-8">
           <LiveProvider key={account?.user.id}>
             <UndoProvider>
+              <DeletionBanner />
               <Outlet />
             </UndoProvider>
           </LiveProvider>
@@ -130,8 +133,9 @@ function Navigation({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?
   const { t } = useTranslation();
   const { data: session } = useSession();
   const unread = useUnreadMessages(!!session).data ?? 0;
+  const model14 = useModel14();
   if (!session) return null;
-  const ctx = navContext(session.ui);
+  const ctx = navContext(session.ui, model14.on);
   const visible = (list: NavEntry[]) => list.filter((e) => shown(e, session.user.role, ctx));
   const admin = visible(adminNav);
   const item = (e: NavEntry) => (
