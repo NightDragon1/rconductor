@@ -70,5 +70,17 @@ UPDATE invites SET status = 'declined' WHERE id = ? AND status = 'claimed' AND c
 -- name: RedeemZoneInvite :execrows
 UPDATE invites SET status = 'accepted', used_at = ?, used_by = ? WHERE id = ? AND status = 'open' AND used_at IS NULL;
 
+-- name: ListStrandedInvites :many
+-- Invitations that are not settled and name a dissolved zone, or zones of
+-- more than one area, after a change of the structure (M-6, M-2, Design 9.3).
+SELECT i.id, CAST(max(z.deleted_at IS NOT NULL) AS INTEGER) AS dissolved
+FROM invites i
+JOIN invite_zones iz ON iz.invite_id = i.id
+JOIN zones z ON z.id = iz.zone_id
+WHERE i.status IN ('pending_approval', 'open', 'claimed')
+GROUP BY i.id
+HAVING max(z.deleted_at IS NOT NULL) = 1 OR count(DISTINCT z.area_key) > 1
+ORDER BY i.id;
+
 -- SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 -- SPDX-License-Identifier: AGPL-3.0-or-later

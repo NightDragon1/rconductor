@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/NightDragon1/rconductor/internal/audit"
 	"github.com/NightDragon1/rconductor/internal/perm"
 	"github.com/NightDragon1/rconductor/internal/store"
 	"github.com/NightDragon1/rconductor/internal/store/sqlitedb"
@@ -187,6 +188,9 @@ func (s *Service) apply(ctx context.Context, q *sqlitedb.Queries, tx *sql.Tx, a 
 		return err
 	}
 	if err := p.write(ctx, q, a); err != nil {
+		return err
+	}
+	if err := withdrawStranded(ctx, q, tx, a); err != nil {
 		return err
 	}
 	if err := reconcileLists(ctx, q); err != nil {
@@ -572,6 +576,34 @@ func (c *zoneCopy) write(ctx context.Context, q *sqlitedb.Queries, a Actor, now 
 	return nil
 }
 
+// withdrawStranded withdraws, as DELETE /invites/{id} does, the
+// invitations that are not settled and name a dissolved zone (M-6) or,
+// after a move, zones of more than one area (M-2, Design 9.3): nobody
+// could manage or accept them any more. Each gets an audit entry.
+func withdrawStranded(ctx context.Context, q *sqlitedb.Queries, tx *sql.Tx, a Actor) error {
+	rows, err := q.ListStrandedInvites(ctx)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		if err := q.DeleteInvite(ctx, r.ID); err != nil {
+			return err
+		}
+		cause := "zones_in_several_areas"
+		if r.Dissolved == 1 {
+			cause = "zone_dissolved"
+		}
+		if _, err := audit.Write(ctx, tx, audit.Entry{
+			Kind: audit.KindAdmin, ActorID: a.UserID, ActorRole: a.Role, SessionID: a.SessionID,
+			TargetType: "invite", TargetID: r.ID, Action: "invite.delete", Result: audit.ResultOK,
+			Payload: map[string]string{"cause": cause},
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // listUse is one use of a list: an assignment, or an invitation that is
 // not settled, in the area of its zone.
 type listUse struct {
@@ -604,12 +636,9 @@ func reconcileLists(ctx context.Context, q *sqlitedb.Queries) error {
 	for _, r := range rows {
 		add(r, listUse{id: r.ID})
 	}
-	// An invitation names zones of one area; after a split it follows the
-	// first of them.
-	for i, r := range invites {
-		if i == 0 || invites[i-1].ID != r.ID {
-			add(sqlitedb.ListAssignmentListAreasRow(r), listUse{invite: true, id: r.ID})
-		}
+	// An invitation names zones of one area: withdrawStranded ran before.
+	for _, r := range invites {
+		add(sqlitedb.ListAssignmentListAreasRow(r), listUse{invite: true, id: r.ID})
 	}
 	for _, id := range slices.Sorted(maps.Keys(uses)) {
 		l, areas := lists[id], uses[id]
