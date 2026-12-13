@@ -646,7 +646,7 @@ func matrix() []matrixOp {
 		// Command lists of an area (Design 9.3): admins of the area write,
 		// moderators read their own.
 		{"GET", "/command-lists", "OOOOOFUP", at("/command-lists"), false},
-		{"POST", "/command-lists", "OOONNNUP", func(f *rightsFixture, role string) request {
+		{"POST", "/command-lists", "OOONNFUP", func(f *rightsFixture, role string) request {
 			area, _, _ := ownArea(f, role)
 			return request{path: "/command-lists", body: map[string]any{"name": f.unique("cl"), "area_key": area}}
 		}, false},

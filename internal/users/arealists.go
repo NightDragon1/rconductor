@@ -42,6 +42,33 @@ func (s *Service) listAccess(ctx context.Context, req Request, area string, writ
 	}), nil
 }
 
+// mayUseLists refuses who has no part in lists at all before anything is
+// looked up (403 before 404, D-169): only the RCON admin, server admins and
+// moderators read or write lists; a supporter does not (Design 9.3).
+func (s *Service) mayUseLists(ctx context.Context, req Request, action, id string) error {
+	if req.Actor.Role == perm.RCONAdmin {
+		return nil
+	}
+	areas, err := s.zones.ActorAreas(ctx, actorOf(req))
+	if err != nil {
+		return err
+	}
+	if len(areas) > 0 {
+		return nil
+	}
+	rows, err := s.st.Queries.ListZoneAssignments(ctx)
+	if err != nil {
+		return err
+	}
+	if slices.ContainsFunc(rows, func(r sqlitedb.ListZoneAssignmentsRow) bool {
+		return r.UserID == req.Actor.ID && r.Status == StatusActive && r.Role == string(perm.Moderator)
+	}) {
+		return nil
+	}
+	s.deniedOn(ctx, req, action, "command_list", id, "forbidden", nil)
+	return ErrForbidden
+}
+
 // normalizeEntries checks the entries of an area list; unlike a list of
 // the old model it may hold only passable commands (M-9).
 func normalizeEntries(in []Entry) ([]Entry, error) {
@@ -65,6 +92,9 @@ func normalizeEntries(in []Entry) ([]Entry, error) {
 // outside is ErrNotFound.
 func (s *Service) createAreaList(ctx context.Context, req Request, name, area string, entries []Entry) (CommandList, error) {
 	const action = "command_list.create"
+	if err := s.mayUseLists(ctx, req, action, ""); err != nil {
+		return CommandList{}, err
+	}
 	if area == "" {
 		return CommandList{}, &InvalidError{Detail: "area_key is required"}
 	}
@@ -116,6 +146,9 @@ func (s *Service) createAreaList(ctx context.Context, req Request, name, area st
 // areaList reads a list the caller reads (or writes); any other is
 // ErrNotFound, one he only reads is ErrForbidden for a write.
 func (s *Service) areaList(ctx context.Context, req Request, id string, write bool) (CommandList, error) {
+	if err := s.mayUseLists(ctx, req, "command_list.read", id); err != nil {
+		return CommandList{}, err
+	}
 	r, err := s.st.Queries.GetAreaList(ctx, id)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return CommandList{}, err
@@ -151,6 +184,9 @@ func (s *Service) areaList(ctx context.Context, req Request, id string, write bo
 
 // areaLists lists the lists the caller reads, of one area if given.
 func (s *Service) areaLists(ctx context.Context, req Request, area string) ([]CommandList, error) {
+	if err := s.mayUseLists(ctx, req, "command_list.list", ""); err != nil {
+		return nil, err
+	}
 	rows, err := s.st.Queries.ListAreaLists(ctx)
 	if err != nil {
 		return nil, err
