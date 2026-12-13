@@ -408,6 +408,47 @@ func (q *Queries) ListInvites(ctx context.Context) ([]ListInvitesRow, error) {
 	return items, nil
 }
 
+const listStrandedInvites = `-- name: ListStrandedInvites :many
+SELECT i.id, CAST(max(z.deleted_at IS NOT NULL) AS INTEGER) AS dissolved
+FROM invites i
+JOIN invite_zones iz ON iz.invite_id = i.id
+JOIN zones z ON z.id = iz.zone_id
+WHERE i.status IN ('pending_approval', 'open', 'claimed')
+GROUP BY i.id
+HAVING max(z.deleted_at IS NOT NULL) = 1 OR count(DISTINCT z.area_key) > 1
+ORDER BY i.id
+`
+
+type ListStrandedInvitesRow struct {
+	ID        string
+	Dissolved int64
+}
+
+// Invitations that are not settled and name a dissolved zone, or zones of
+// more than one area, after a change of the structure (M-6, M-2, Design 9.3).
+func (q *Queries) ListStrandedInvites(ctx context.Context) ([]ListStrandedInvitesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listStrandedInvites)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListStrandedInvitesRow{}
+	for rows.Next() {
+		var i ListStrandedInvitesRow
+		if err := rows.Scan(&i.ID, &i.Dissolved); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listZoneInvites = `-- name: ListZoneInvites :many
 SELECT id, created_by, role, template_user_id, created_at, expires_at, used_at, used_by,
        status, command_list_id, may_manage_supporters, claimed_by
