@@ -167,8 +167,9 @@ func (iv *Invites) Delete(ctx context.Context, req Request, id string) error {
 	s := iv.users
 	r, err := s.st.Queries.GetInvite(ctx, id)
 	allowed := err == nil && (req.Actor.Role == perm.RCONAdmin || r.CreatedBy == req.Actor.ID)
+	// byZones: an admin of the area withdraws an invitation into his zones.
+	var byZones *Invite
 	if err == nil && !allowed {
-		// An admin of the area withdraws an invitation into his zones.
 		zr, err := s.st.Queries.GetZoneInvite(ctx, id)
 		if err != nil {
 			return err
@@ -180,6 +181,7 @@ func (iv *Invites) Delete(ctx context.Context, req Request, id string) error {
 		if allowed, err = iv.managesInvite(ctx, req, inv); err != nil {
 			return err
 		}
+		byZones = &inv
 	}
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && !allowed) {
 		s.deniedOn(ctx, req, "invite.delete", "invite", id, "not_found", nil)
@@ -196,7 +198,13 @@ func (iv *Invites) Delete(ctx context.Context, req Request, id string) error {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if err := sqlitedb.New(tx).DeleteInvite(ctx, id); err != nil {
+	q := sqlitedb.New(tx)
+	if byZones != nil {
+		if err := iv.stillManages(ctx, q, req, *byZones); err != nil {
+			return err
+		}
+	}
+	if err := q.DeleteInvite(ctx, id); err != nil {
 		return err
 	}
 	if err := s.auditOn(ctx, tx, req, "invite.delete", "invite", id, nil); err != nil {

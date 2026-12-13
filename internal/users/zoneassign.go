@@ -284,6 +284,20 @@ func (s *Service) stillHolds(ctx context.Context, req Request, zoneID, area stri
 	return nil
 }
 
+// assignmentHolds repeats inside a write transaction what decided about
+// an assignment: it is still in the same zone, and the zone and the
+// caller's rights there are unchanged (Design 9.1); else ErrConflict.
+func (s *Service) assignmentHolds(ctx context.Context, q *sqlitedb.Queries, req Request, a ZoneAssignment, r zoneRights) error {
+	cur, err := s.loadAssignment(ctx, q, a.ID)
+	if errors.Is(err, ErrNotFound) || (err == nil && cur.ZoneID != a.ZoneID) {
+		return ErrConflict
+	}
+	if err != nil {
+		return err
+	}
+	return s.stillHolds(ctx, req, a.ZoneID, a.AreaKey, r)
+}
+
 // assignable reports whether the caller may name a user in an assignment:
 // a user he sees (ROLE-016), or an account without any role and without a
 // last zone (D-125, D-144). The RCON admin and the emergency account are
@@ -554,7 +568,11 @@ func (s *Service) DeleteAssignment(ctx context.Context, req Request, id string) 
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if err := removeAssignmentTx(ctx, sqlitedb.New(tx), a, s.Now()); err != nil {
+	q := sqlitedb.New(tx)
+	if err := s.assignmentHolds(ctx, q, req, a, r); err != nil {
+		return err
+	}
+	if err := removeAssignmentTx(ctx, q, a, s.Now()); err != nil {
 		return err
 	}
 	if err := s.auditOn(ctx, tx, req, action, "assignment", id, map[string]any{"user_id": a.UserID, "zone_id": a.ZoneID, "role": a.Role}); err != nil {
@@ -586,6 +604,9 @@ func (s *Service) ApproveAssignment(ctx context.Context, req Request, id string)
 	}
 	defer func() { _ = tx.Rollback() }()
 	q := sqlitedb.New(tx)
+	if err := s.assignmentHolds(ctx, q, req, a, r); err != nil {
+		return ZoneAssignment{}, err
+	}
 	n, err := q.ApproveZoneAssignment(ctx, id)
 	if err != nil {
 		return ZoneAssignment{}, err

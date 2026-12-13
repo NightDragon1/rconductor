@@ -122,6 +122,12 @@ func (s *Service) createAreaList(ctx context.Context, req Request, name, area st
 	}
 	defer func() { _ = tx.Rollback() }()
 	q := sqlitedb.New(tx)
+	// The area again under the write lock (Design 9.1).
+	if ok, err := s.listAccess(ctx, req, area, true); err != nil {
+		return CommandList{}, err
+	} else if !ok {
+		return CommandList{}, ErrConflict
+	}
 	now := store.Now()
 	if err := q.InsertAreaList(ctx, sqlitedb.InsertAreaListParams{
 		ID: id, Name: name, OwnerID: req.Actor.ID, AreaKey: sql.NullString{String: area, Valid: true}, CreatedAt: now, UpdatedAt: now,
