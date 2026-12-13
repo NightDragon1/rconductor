@@ -84,7 +84,7 @@ WHERE id = ?;
 -- name: ApproveZoneAssignment :execrows
 UPDATE assignments SET status = 'active', version = version + 1 WHERE id = ? AND status = 'pending_approval';
 
--- name: DeleteZoneAssignment :execrows
+-- name: DeleteAssignment :execrows
 DELETE FROM assignments WHERE id = ?;
 
 -- An account that loses its last role starts the countdown (ROLE-017) and

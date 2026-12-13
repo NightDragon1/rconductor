@@ -66,6 +66,18 @@ func (q *Queries) DeleteAdminScope(ctx context.Context, id string) error {
 	return err
 }
 
+const deleteAssignment = `-- name: DeleteAssignment :execrows
+DELETE FROM assignments WHERE id = ?
+`
+
+func (q *Queries) DeleteAssignment(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteAssignment, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deleteGrant = `-- name: DeleteGrant :exec
 DELETE FROM grants WHERE id = ?
 `
@@ -96,18 +108,6 @@ DELETE FROM supporter_grants WHERE id = ?
 func (q *Queries) DeleteSupporterGrant(ctx context.Context, id string) error {
 	_, err := q.db.ExecContext(ctx, deleteSupporterGrant, id)
 	return err
-}
-
-const deleteZoneAssignment = `-- name: DeleteZoneAssignment :execrows
-DELETE FROM assignments WHERE id = ?
-`
-
-func (q *Queries) DeleteZoneAssignment(ctx context.Context, id string) (int64, error) {
-	result, err := q.db.ExecContext(ctx, deleteZoneAssignment, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
 }
 
 const getActiveGroup = `-- name: GetActiveGroup :one
