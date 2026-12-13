@@ -3,7 +3,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api/client';
-import { agentsKey, profilesKey, serverGroupsKey, serversKey } from '@/api/servers';
+import { agentsKey, profilesKey, serversKey } from '@/api/servers';
 import { sessionKey } from '@/api/session';
 import { UndoProvider } from '@/lib/undo';
 import { renderPage, setLanguage } from '@/test/render';
@@ -38,7 +38,6 @@ const data = (role: string): [readonly unknown[], unknown][] => [
     },
   ],
   [serversKey, [existing]],
-  [serverGroupsKey, []],
   [profilesKey, [{ id: 'p1', name: 'Minecraft' }]],
   [agentsKey, []],
 ];

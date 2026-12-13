@@ -141,19 +141,33 @@ test('a scope change reaches an open page, the session stays (D-044, AUTH-006)',
   await expect(adminPage.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
   const users = await (await adminPage.request.get('api/v1/users', { headers: rcd })).json();
   const id = users.items.find((u: { pseudonym: string }) => u.pseudonym === 'sadmin').id;
-  const path = `api/v1/users/${id}/assignments`;
-  const before = (await (await adminPage.request.get(path, { headers: rcd })).json()).admin_scopes;
-  const put = async (admin_scopes: unknown[]) => {
-    const r = await adminPage.request.put(path, {
-      data: { admin_scopes },
-      headers: { ...rcd, Origin: new URL(state.base_url).origin },
+  const headers = { ...rcd, Origin: new URL(state.base_url).origin };
+  // The admins of outpost change through preview and apply with the
+  // default decisions (ROLE-012, M-4).
+  const put = async (admin_ids: string[]) => {
+    const servers = [{ server_id: state.servers.outpost, admin_ids }];
+    const p = await adminPage.request.post('api/v1/server-admins/preview', {
+      data: { servers },
+      headers,
+    });
+    expect(p.status()).toBe(200);
+    const preview = (await p.json()) as {
+      base_version: string;
+      decisions: { zone_id: string; default: string }[];
+    };
+    const r = await adminPage.request.post('api/v1/server-admins/apply', {
+      data: {
+        servers,
+        decisions: preview.decisions.map((d) => ({ zone_id: d.zone_id, choice: d.default })),
+      },
+      headers: { ...headers, 'If-Match': `"${preview.base_version}"` },
     });
     expect(r.status()).toBe(200);
   };
 
-  await put([...before, { server_id: state.servers.outpost }]);
+  await put([id]);
   await expect(card).toBeVisible();
-  await put(before);
+  await put([]);
   await expect(card).toHaveCount(0);
   await expect(page).not.toHaveURL(/login/);
   await admin.close();

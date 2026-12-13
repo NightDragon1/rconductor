@@ -3,7 +3,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api/client';
-import { agentsKey, profilesKey, serverGroupsKey, serversKey } from '@/api/servers';
+import { agentsKey, profilesKey, serversKey } from '@/api/servers';
 import { sessionKey } from '@/api/session';
 import { renderPage, setLanguage } from '@/test/render';
 import { certNotice } from '@/lib/cert';
@@ -43,7 +43,6 @@ const data = (notAfter?: string): [readonly unknown[], unknown][] => [
       },
     ],
   ],
-  [serverGroupsKey, []],
   [profilesKey, [{ id: 'sf', name: 'Satisfactory', protocol: 'http-api' }]],
   [agentsKey, []],
   [['settings'], { values: { 'agents.fingerprint_pairing': false }, etag: '"e"' }],

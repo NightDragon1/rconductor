@@ -4,27 +4,22 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, must } from '@/api/client';
-import { useServerGroups, useServers } from '@/api/servers';
+import { useServers } from '@/api/servers';
 import { useSession } from '@/api/session';
 import {
-  assignmentsKey,
-  fetchAssignments,
   invitesKey,
   patchUser,
   managedUsersKey,
   outcome,
-  sameSections,
-  useAllAssignments,
   useInvites,
   useManagedUsers,
-  useUserGroups,
-  type Assignments,
-  type AssignmentsUpdate,
   type Invite,
   type Outcome,
   type Role,
   type User,
 } from '@/api/users';
+import { useAreas, useZoneAssignments } from '@/api/zones';
+import { roleOf } from '@/nav';
 import { OwnedObjects } from '@/pages/admin/OwnedObjects';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { cell, headCell, rowButton } from '@/components/DenseTable';
@@ -37,10 +32,8 @@ import { useUndo } from '@/lib/undo';
 import { cn } from '@/lib/utils';
 import { BulkResults } from './BulkResults';
 import { Card, Cards } from './Cards';
-import { InviteDialog } from './InviteDialog';
 import { InviteAssignDialog } from './InviteAssign';
 import { UnassignedUsers } from './UnassignedUsers';
-import { useModel14 } from '@/api/zones';
 import { PhoneNote } from './PhoneNote';
 import { UserPanel } from './UserPanel';
 import { PageHeader } from '@/components/PageHeader';
@@ -66,21 +59,14 @@ export function UsersPage() {
   const now = useNow(30_000);
   const { saved, undoLast, guard } = useUndo();
   const { data: session } = useSession();
-  const role = session?.user.role;
+  const role = session ? roleOf(session) : undefined;
   const admin = role === 'rcon_admin' || role === 'server_admin';
   const users = useManagedUsers();
   const invites = useInvites();
-  const model14 = useModel14();
-  const groups = useUserGroups(admin);
   const servers = useServers();
-  const serverGroups = useServerGroups(admin);
+  const areas = useAreas(admin);
+  const assignments = useZoneAssignments();
   const list = users.data ?? [];
-  const assignments = useAllAssignments(list.map((u) => u.id));
-  const byId = new Map<string, Assignments>();
-  list.forEach((u, i) => {
-    const d = assignments[i]?.data;
-    if (d) byId.set(u.id, d);
-  });
 
   const [q, setQ] = useState('');
   const [roleFilter, setRoleFilter] = useState<Role | 'all'>('all');
@@ -88,15 +74,13 @@ export function UsersPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<string | null>(null);
   const [locking, setLocking] = useState(false);
-  const [invite, setInvite] = useState<{ template?: User; key: number } | null>(null);
+  const [invite, setInvite] = useState<{ key: number } | null>(null);
   const [results, setResults] = useState<{ title: string; items: Outcome[] } | null>(null);
   const [removing, setRemoving] = useState(false);
   const [withdrawing, setWithdrawing] = useState<Invite | null>(null);
   const search = useRef<HTMLInputElement>(null);
   const roleId = useId();
   const statusId = useId();
-  const groupId = useId();
-  const scopeId = useId();
 
   useShortcuts({
     '/': () => search.current?.focus(),
@@ -105,23 +89,29 @@ export function UsersPage() {
     z: undoLast,
   });
 
-  const groupNames = new Map((groups.data ?? []).map((g) => [g.id, g.name]));
   const serverNames = new Map((servers.data ?? []).map((s) => [s.id, s.name]));
-  const sgNames = new Map((serverGroups.data ?? []).map((g) => [g.id, g.name]));
-  // Names come from the lists; an ID missing there is unknown, never shown.
-  const namesReady = servers.isSuccess && (!admin || (groups.isSuccess && serverGroups.isSuccess));
+  // The servers a user administers and his assignments per zone (Design
+  // 9.6); names come from the lists, an ID missing there is never shown.
+  const adminOf = (u: User) =>
+    (areas.data ?? [])
+      .filter((a) => a.admins.some((x) => x.id === u.id))
+      .flatMap((a) => a.server_ids);
+  const zonesOf = (u: User) => (assignments.data ?? []).filter((a) => a.user_id === u.id);
+  // roleText is the highest role a member has somewhere (ROLE-011).
+  const roleText = (u: User): Role => {
+    if (u.role === 'rcon_admin' || adminOf(u).length > 0) {
+      return u.role === 'rcon_admin' ? 'rcon_admin' : 'server_admin';
+    }
+    const z = zonesOf(u);
+    if (z.some((a) => a.role === 'moderator')) return 'moderator';
+    return z.length > 0 ? 'supporter' : u.role;
+  };
   const scopeText = (u: User): string => {
-    const a = byId.get(u.id);
     if (u.role === 'rcon_admin') return t('admin.allServers');
-    if (!a || !namesReady) return '';
+    if (!servers.isSuccess) return '';
     return [
-      ...a.admin_scopes.map((s) =>
-        s.server_id
-          ? (serverNames.get(s.server_id) ?? t('admin.unknownServer'))
-          : (sgNames.get(s.server_group_id ?? '') ?? t('admin.unknownServerGroup')),
-      ),
-      ...a.groups.map((g) => groupNames.get(g) ?? t('admin.unknownGroup')),
-      ...a.supporter_grants.map((g) => serverNames.get(g.server_id) ?? t('admin.unknownServer')),
+      ...adminOf(u).map((id) => serverNames.get(id) ?? t('admin.unknownServer')),
+      ...zonesOf(u).map((a) => a.zone_name ?? ''),
     ]
       .filter(Boolean)
       .join(', ');
@@ -130,7 +120,7 @@ export function UsersPage() {
   const needle = q.trim().toLowerCase();
   const shown = list.filter(
     (u) =>
-      (roleFilter === 'all' || u.role === roleFilter) &&
+      (roleFilter === 'all' || roleText(u) === roleFilter) &&
       (status === 'all' ||
         (status === 'locked' ? u.disabled : status === 'active' ? !u.disabled : false)) &&
       (!needle ||
@@ -167,10 +157,7 @@ export function UsersPage() {
   const bulk = async (title: string, run: (u: User) => Promise<Restore | undefined>) => {
     const targets = chosen;
     const restores: Restore[] = [];
-    const refresh = () => {
-      void qc.invalidateQueries({ queryKey: managedUsersKey });
-      targets.forEach((u) => void qc.invalidateQueries({ queryKey: assignmentsKey(u.id) }));
-    };
+    const refresh = () => void qc.invalidateQueries({ queryKey: managedUsersKey });
     const items = await Promise.all(
       targets.map((u) =>
         outcome(u.id, async () => {
@@ -203,36 +190,6 @@ export function UsersPage() {
       await setDisabled(u, false);
       return undefined;
     });
-  const assign = async (u: User, body: AssignmentsUpdate) =>
-    must(await api.PUT('/users/{id}/assignments', { params: { path: { id: u.id } }, body }));
-  // Undo takes a section back only if it still is what this action made
-  // (Design 6.1).
-  const restore =
-    (u: User, key: 'groups' | 'admin_scopes', old: Assignments, after: Assignments): Restore =>
-    async () => {
-      let same = false;
-      const seen = await outcome(u.id, async () => {
-        same = sameSections(await fetchAssignments(u.id), after, [key]);
-      });
-      if (!seen.ok) return seen;
-      if (!same) return { id: u.id, ok: false, reason: 'conflict' };
-      return outcome(u.id, () => assign(u, { [key]: old[key] }));
-    };
-  const addGroup = (gid: string) =>
-    bulk(t('admin.bulk.groupTitle', { name: groupNames.get(gid) ?? '' }), async (u) => {
-      const cur = await fetchAssignments(u.id);
-      const after = await assign(u, { groups: [...new Set([...cur.groups, gid])] });
-      return restore(u, 'groups', cur, after);
-    });
-  const addScope = (v: string) => {
-    const target = v.startsWith('g:') ? { server_group_id: v.slice(2) } : { server_id: v.slice(2) };
-    const name = v.startsWith('g:') ? sgNames.get(v.slice(2)) : serverNames.get(v.slice(2));
-    void bulk(t('admin.bulk.scopeTitle', { name: name ?? '' }), async (u) => {
-      const cur = await fetchAssignments(u.id);
-      const after = await assign(u, { admin_scopes: [...cur.admin_scopes, target] });
-      return restore(u, 'admin_scopes', cur, after);
-    });
-  };
 
   const toggle = (id: string) =>
     setSelected((s) => {
@@ -261,20 +218,7 @@ export function UsersPage() {
           )}
           actions={
             !phone && (
-              <div className="flex flex-wrap gap-2">
-                {/* Templates go with the groups in the rights model 1.4 (UI-028). */}
-                {!model14.on && (
-                  <Button
-                    variant="outline"
-                    onClick={() => setInvite({ key: Date.now(), template: chosen[0] ?? list[0] })}
-                  >
-                    {t('admin.invite.fromTemplate')}
-                  </Button>
-                )}
-                <Button onClick={() => setInvite({ key: Date.now() })}>
-                  {t(model14.on ? 'invite14.title' : 'admin.invite.title')}
-                </Button>
-              </div>
+              <Button onClick={() => setInvite({ key: Date.now() })}>{t('invite14.title')}</Button>
             )
           }
         >
@@ -286,7 +230,7 @@ export function UsersPage() {
           </p>
         </PageHeader>
         <PhoneNote users />
-        {model14.on && <UnassignedUsers rconAdmin={role === 'rcon_admin'} readOnly={phone} />}
+        <UnassignedUsers rconAdmin={role === 'rcon_admin'} readOnly={phone} />
 
         <div className="flex flex-wrap gap-2">
           <Input
@@ -340,51 +284,6 @@ export function UsersPage() {
             <span className="font-semibold">
               {t('admin.bulk.selected', { count: chosen.length })}
             </span>
-            {admin && (groups.data ?? []).length > 0 && (
-              <>
-                <label htmlFor={groupId} className="sr-only">
-                  {t('admin.bulk.group')}
-                </label>
-                <select
-                  id={groupId}
-                  className={select}
-                  value=""
-                  onChange={(e) => e.target.value && addGroup(e.target.value)}
-                >
-                  <option value="">{t('admin.bulk.group')}</option>
-                  {(groups.data ?? []).map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.name}
-                    </option>
-                  ))}
-                </select>
-              </>
-            )}
-            {role === 'rcon_admin' && (
-              <>
-                <label htmlFor={scopeId} className="sr-only">
-                  {t('admin.bulk.scope')}
-                </label>
-                <select
-                  id={scopeId}
-                  className={select}
-                  value=""
-                  onChange={(e) => e.target.value && addScope(e.target.value)}
-                >
-                  <option value="">{t('admin.bulk.scope')}</option>
-                  {(serverGroups.data ?? []).map((g) => (
-                    <option key={g.id} value={`g:${g.id}`}>
-                      {g.name}
-                    </option>
-                  ))}
-                  {(servers.data ?? []).map((s) => (
-                    <option key={s.id} value={`s:${s.id}`}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </>
-            )}
             <Button variant="outline" size="sm" onClick={() => setLocking(true)}>
               {t('admin.lock')}
             </Button>
@@ -419,7 +318,7 @@ export function UsersPage() {
                 selected={open === u.id}
                 onOpen={() => guard(() => setOpen(u.id))}
                 facts={[
-                  { label: t('admin.role'), value: t(`role.${u.role}`) },
+                  { label: t('admin.role'), value: t(`role.${roleText(u)}`) },
                   {
                     label: t('admin.statusLabel'),
                     value: t(u.disabled ? 'admin.status.locked' : 'admin.status.active'),
@@ -517,7 +416,7 @@ export function UsersPage() {
                     </td>
                     <td className={cell}>
                       <span className="rounded border border-border px-1.5 text-xs">
-                        {t(`role.${u.role}`)}
+                        {t(`role.${roleText(u)}`)}
                       </span>
                     </td>
                     <td className={`max-w-64 wrap-anywhere md:truncate ${cell}`}>
@@ -589,40 +488,21 @@ export function UsersPage() {
       {panelUser && (
         <UserPanel
           key={panelUser.id}
-          model14={model14.on}
           user={panelUser}
           callerRole={role}
-          callerId={session?.user.id}
-          callerName={session?.user.pseudonym}
-          users={list}
-          groups={groups.data ?? []}
-          servers={servers.data ?? []}
-          serverGroups={serverGroups.data ?? []}
-          namesReady={namesReady}
           readOnly={phone}
-          onTemplate={(u) => setInvite({ key: Date.now(), template: u })}
           onClose={() => guard(() => setOpen(null))}
         />
       )}
 
-      {invite &&
-        (model14.on ? (
-          <InviteAssignDialog
-            key={invite.key}
-            open
-            rconAdmin={role === 'rcon_admin'}
-            onClose={() => setInvite(null)}
-          />
-        ) : (
-          <InviteDialog
-            key={invite.key}
-            open
-            callerRole={role}
-            users={list}
-            template={invite.template}
-            onClose={() => setInvite(null)}
-          />
-        ))}
+      {invite && (
+        <InviteAssignDialog
+          key={invite.key}
+          open
+          rconAdmin={role === 'rcon_admin'}
+          onClose={() => setInvite(null)}
+        />
+      )}
       <BulkResults
         title={results?.title ?? ''}
         results={results?.items ?? null}

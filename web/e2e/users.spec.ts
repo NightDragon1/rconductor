@@ -43,21 +43,52 @@ test('search and filters (UI-007)', async ({ page, state }) => {
 
 test('a mass action reports each user, also a refusal (UI-007)', async ({ page, state }) => {
   await openUsers(page, state);
+  // A member who is gone by the time the action runs: his part fails, the
+  // other user's goes through.
+  const name = `gone-${Date.now() % 100000}`;
+  const gone = await page.evaluate(async (pseudonym) => {
+    const h = { 'X-RCD-Request': '1', 'Content-Type': 'application/json' };
+    const inv = await fetch('api/v1/invites', {
+      method: 'POST',
+      headers: h,
+      body: JSON.stringify({ role: 'member' }),
+    }).then((r) => r.json() as Promise<{ token: string }>);
+    const u = await fetch('api/v1/invites/redeem', {
+      method: 'POST',
+      headers: h,
+      body: JSON.stringify({ token: inv.token, pseudonym, password: 'a fine member password' }),
+    }).then((r) => r.json() as Promise<{ id: string }>);
+    return u.id;
+  }, name);
+  await page.reload();
   await page.getByRole('checkbox', { name: 'Select sadmin', exact: true }).check();
-  await page.getByRole('checkbox', { name: 'Select mod', exact: true }).check();
+  await page.getByRole('checkbox', { name: `Select ${name}`, exact: true }).check();
   const bar = page.getByRole('toolbar', { name: 'Mass actions' });
   await expect(bar).toContainText('2 selected');
-  // A server scope fits only a server admin: the moderator gets 403.
-  await bar.getByLabel('Assign server scope').selectOption({ label: 'survival' });
+  const deleted = await page.evaluate(
+    (id) =>
+      fetch(`api/v1/users/${id}`, { method: 'DELETE', headers: { 'X-RCD-Request': '1' } }).then(
+        (r) => r.status,
+      ),
+    gone,
+  );
+  expect(deleted).toBe(204);
+  await bar.getByRole('button', { name: 'Lock', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Lock' }).click();
   const results = page.getByRole('dialog');
   await expect(results).toContainText('1 done, 1 failed.', afterUndo);
   const list = results.getByRole('list', { name: 'Result per user' });
   await expect(list.getByRole('listitem').filter({ hasText: 'sadmin' })).toContainText('done');
-  await expect(list.getByRole('listitem').filter({ hasText: /^mod/ })).toContainText(
-    'Not allowed for this user',
+  await expect(list.getByRole('listitem').filter({ hasNotText: 'sadmin' })).toContainText(
+    'Not found or not managed by you',
   );
   await expect(results).not.toContainText('Done for every user.');
   await results.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('checkbox', { name: 'Select sadmin', exact: true }).check();
+  await bar.getByRole('button', { name: 'Unlock' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Done for every user.', afterUndo);
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await expect(row(page, 'sadmin')).toContainText('active');
 
   // Lock and unlock two users: both change.
   for (const name of ['mod2', 'sup'])
@@ -79,19 +110,36 @@ test('undo restores a change; shortcuts are off by default (UI-008)', async ({ p
   await openUsers(page, state);
   await row(page, 'mod2').getByRole('button', { name: 'mod2' }).click();
   const panel = page.getByRole('complementary', { name: 'Details of mod2' });
-  const release = panel.getByRole('checkbox', { name: /May manage supporters/ });
-  const before = await release.isChecked();
-  await release.setChecked(!before);
-  await panel.getByRole('button', { name: 'Save' }).click();
-  const note = page.getByRole('status').filter({ hasText: 'assignments of mod2' });
-  await expect(note).toContainText('Undo brings back the rights, not the sessions');
-  await expect(release).toBeChecked({ checked: !before });
+  const locked = panel.getByRole('switch', { name: 'Locked' });
+  await locked.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Lock' }).click();
+  await expect(row(page, 'mod2')).toContainText('locked', afterUndo);
+  // An unlock goes at once; its Undo locks again, after the question.
+  await locked.click();
+  await expect(row(page, 'mod2')).toContainText('active', afterUndo);
+  const note = page.getByRole('status').filter({ hasText: 'mod2 unlocked' });
   await note.getByRole('button', { name: 'Undo' }).click();
-  // "Saved." still stands from the save; the box says when Undo is through.
-  await expect(release).toBeChecked({ checked: before });
+  await page.getByRole('dialog').getByRole('button', { name: 'Lock' }).click();
+  await expect(row(page, 'mod2')).toContainText('locked', afterUndo);
+  await page.reload();
+  await expect(row(page, 'mod2')).toContainText('locked');
+  await row(page, 'mod2').getByRole('button', { name: 'mod2' }).click();
+  await locked.click();
+  await expect(row(page, 'mod2')).toContainText('active', afterUndo);
+
+  // The supporter right of an assignment is stored at once (ROLE-014).
+  const release = panel.getByRole('checkbox', { name: 'May manage supporters' });
+  await expect(release).not.toBeChecked();
+  await release.click();
+  await expect(release).toBeChecked();
   await page.reload();
   await row(page, 'mod2').getByRole('button', { name: 'mod2' }).click();
-  await expect(release).toBeChecked({ checked: before });
+  await expect(release).toBeChecked();
+  await release.click();
+  await expect(release).not.toBeChecked();
+  await page.reload();
+  await row(page, 'mod2').getByRole('button', { name: 'mod2' }).click();
+  await expect(release).not.toBeChecked();
 
   // Shortcuts are off: "/" does not reach the search, "i" opens nothing.
   await page.locator('body').press('/');
@@ -113,9 +161,11 @@ test('the server admin sees his invitation open, then the new user (UI-008)', as
     .filter({ hasText: 'Invitation open' })
     .filter({ hasText: 'Moderator' });
   const before = await open.count();
-  await page.getByRole('button', { name: 'Create invitation link' }).click();
+  await page.getByRole('button', { name: 'Invite or assign' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Role').selectOption('moderator');
+  await dialog.getByRole('checkbox', { name: 'core' }).check();
+  await dialog.getByLabel('Command list').selectOption({ label: 'moderation' });
   await dialog.getByRole('button', { name: 'Create link' }).click();
   const url = (await dialog.locator('p.font-mono').textContent()) ?? '';
   expect(url).toMatch(/\/invite#/);
@@ -147,56 +197,28 @@ test('misuse: a moderator without supporter release has no users and no invitati
   await login(page, 'mod2', secret(state, 'mod2'));
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Users' })).toHaveCount(0);
-  const status = await page.evaluate(() =>
-    fetch('api/v1/invites', {
+  // Even into his own zone with a passable list (ROLE-015).
+  const status = await page.evaluate(async () => {
+    const h = { 'X-RCD-Request': '1', 'Content-Type': 'application/json' };
+    const zones = (await fetch('api/v1/zones', { headers: h }).then((r) => r.json())) as {
+      items: { id: string; name: string; area_key: string }[];
+    };
+    const zone = zones.items.find((z) => z.name === 'core');
+    const lists = (await fetch(
+      `api/v1/command-lists?area=${encodeURIComponent(zone?.area_key ?? '')}`,
+      { headers: h },
+    ).then((r) => r.json())) as { items: { id: string; name: string }[] };
+    return fetch('api/v1/invites', {
       method: 'POST',
-      headers: { 'X-RCD-Request': '1', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ role: 'supporter' }),
-    }).then((r) => r.status),
-  );
+      headers: h,
+      body: JSON.stringify({
+        role: 'supporter',
+        zone_ids: [zone?.id],
+        command_list_id: lists.items.find((l) => l.name === 'support')?.id,
+      }),
+    }).then((r) => r.status);
+  });
   expect(status).toBe(403);
-});
-
-test('a user from a template gets its assignments; a role change warns (UI-008)', async ({
-  page,
-  browser,
-  state,
-}) => {
-  await openUsers(page, state);
-  await row(page, 'mod').getByRole('button', { name: 'mod' }).click();
-  await page
-    .getByRole('complementary', { name: 'Details of mod' })
-    .getByRole('button', { name: 'Use as template' })
-    .click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog.getByLabel('Template')).toHaveValue(/.+/);
-  await dialog.getByRole('button', { name: 'Create link' }).click();
-  const url = (await dialog.locator('p.font-mono').textContent()) ?? '';
-  expect(url).toMatch(/\/invite#/);
-  await dialog.getByRole('button', { name: 'Close' }).click();
-
-  const name = `tmpl-${Date.now() % 100000}`;
-  const guest = await browser.newContext();
-  const invitee = await guest.newPage();
-  await invitee.goto(url);
-  await invitee.getByLabel('Username').fill(name);
-  await invitee.getByLabel('Password', { exact: true }).fill('a fine invited password');
-  await invitee.getByLabel('Repeat the new password').fill('a fine invited password');
-  await invitee.getByRole('button', { name: 'Create my account' }).click();
-  await expect(invitee.getByRole('status')).toContainText('Your account is ready');
-  await guest.close();
-
-  await page.reload();
-  // The template's moderator group came along.
-  await expect(row(page, name)).toContainText('moderators');
-  await row(page, name).getByRole('button', { name }).click();
-  const panel = page.getByRole('complementary', { name: `Details of ${name}` });
-  await panel.getByLabel('Role').selectOption('supporter');
-  const warn = page.getByRole('dialog');
-  await expect(warn).toContainText('Assignments of the old role will be removed; sessions end.');
-  await warn.getByRole('button', { name: 'Change role' }).click();
-  await expect(row(page, name)).toContainText('Supporter');
-  await expect(row(page, name)).not.toContainText('moderators');
 });
 
 test('profile data only for those who manage the user (AUTH-009)', async ({
@@ -223,53 +245,23 @@ test('profile data only for those who manage the user (AUTH-009)', async ({
   await expect(page.getByRole('complementary', { name: 'Details of sup' })).toContainText(
     'Sam Supporter',
   );
-  // The server admin does not manage this supporter: not in his list.
+  // The server admin of the zone manages him too (Design 9.3).
   await page.context().clearCookies();
   await openUsers(page, state, 'sadmin');
-  await expect(row(page, 'sup')).toHaveCount(0);
-});
-
-test('a role change ends the session at once, socket included (AUTH-006)', async ({
-  page,
-  browser,
-  state,
-}) => {
-  await openUsers(page, state);
-  const url = await page.evaluate(async () => {
-    const r = await fetch('api/v1/invites', {
-      method: 'POST',
-      headers: { 'X-RCD-Request': '1', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ role: 'moderator' }),
-    });
-    return ((await r.json()) as { url: string }).url;
-  });
-  const name = `role-${Date.now() % 100000}`;
-  const password = 'a fine invited password';
-  const second = await browser.newContext();
-  const modPage = await second.newPage();
-  await modPage.goto(url);
-  await modPage.getByLabel('Username').fill(name);
-  await modPage.getByLabel('Password', { exact: true }).fill(password);
-  await modPage.getByLabel('Repeat the new password').fill(password);
-  await modPage.getByRole('button', { name: 'Create my account' }).click();
-  await expect(modPage.getByRole('status')).toContainText('Your account is ready');
-
-  let closed = false;
-  modPage.on('websocket', (ws) => ws.on('close', () => (closed = true)));
-  await login(modPage, name, password);
-  await expect(modPage.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
-
-  await page.reload();
-  await row(page, name).getByRole('button', { name }).click();
-  const panel = page.getByRole('complementary', { name: `Details of ${name}` });
-  await panel.getByLabel('Role').selectOption('supporter');
-  await page.getByRole('dialog').getByRole('button', { name: 'Change role' }).click();
-  await expect(row(page, name)).toContainText('Supporter', afterUndo);
-
-  await expect.poll(() => closed, { timeout: 5000 }).toBe(true);
-  await modPage.reload();
-  await expect(modPage.getByRole('heading', { name: 'Sign in' })).toBeVisible();
-  await second.close();
+  await row(page, 'sup').getByRole('button', { name: 'sup' }).click();
+  await expect(page.getByRole('complementary', { name: 'Details of sup' })).toContainText(
+    'Sam Supporter',
+  );
+  // A moderator without the supporter right manages no one.
+  await page.context().clearCookies();
+  await login(page, 'mod2', secret(state, 'mod2'));
+  await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+  const seen = await page.evaluate(() =>
+    fetch('api/v1/users', { headers: { 'X-RCD-Request': '1' } }).then(async (r) =>
+      r.ok ? JSON.stringify(await r.json()) : String(r.status),
+    ),
+  );
+  expect(seen).not.toContain('Sam Supporter');
 });
 
 test('locking ends the session at once, socket included (AUTH-006)', async ({
@@ -299,9 +291,9 @@ test('locking ends the session at once, socket included (AUTH-006)', async ({
   await expect(row(page, 'sup')).toContainText('active', afterUndo);
 });
 
-// O1: the server scope of a server admin shows exactly what is stored, also
-// after one of its servers was deleted; a removal keeps the rest, and the
-// saved state comes back on reopening (ROLE-003, UI-007).
+// O1: the scope of a server admin shows exactly what is stored, also after
+// one of its servers was deleted, and never the ID of a server it does not
+// know (ROLE-003, UI-007).
 test('O1: the server scope shows the stored assignments (ROLE-003)', async ({
   page,
   browser,
@@ -332,7 +324,7 @@ test('O1: the server scope shows the stored assignments (ROLE-003)', async ({
 
   // A server admin of his own, so that no other test sees the scope.
   const invite = await req.post('api/v1/invites', {
-    data: { role: 'server_admin' },
+    data: { role: 'member' },
     headers: { ...rcd, ...headers },
   });
   const url = ((await invite.json()) as { url: string }).url;
@@ -353,43 +345,38 @@ test('O1: the server scope shows the stored assignments (ROLE-003)', async ({
   expect(user).not.toBe('');
 
   try {
-    const put = await req.put(`api/v1/users/${user}/assignments`, {
-      data: { admin_scopes: ['a', 'b', 'c'].map((n) => ({ server_id: ids[n] })) },
+    // Server admin of a, b and c through preview and apply (ROLE-012).
+    const servers = ['a', 'b', 'c'].map((n) => ({ server_id: ids[n], admin_ids: [user] }));
+    const preview = await req.post('api/v1/server-admins/preview', {
+      data: { servers },
       headers: { ...rcd, ...headers },
     });
-    expect(put.status()).toBe(200);
+    expect(preview.status()).toBe(200);
+    const p = (await preview.json()) as {
+      base_version: string;
+      decisions: { zone_id: string; default: string }[];
+    };
+    const apply = await req.post('api/v1/server-admins/apply', {
+      data: {
+        servers,
+        decisions: p.decisions.map((d) => ({ zone_id: d.zone_id, choice: d.default })),
+      },
+      headers: { ...rcd, ...headers, 'If-Match': `"${p.base_version}"` },
+    });
+    expect(apply.status()).toBe(200);
     expect(
       (await req.delete(`api/v1/servers/${ids.c}`, { headers: { ...rcd, ...headers } })).status(),
     ).toBe(204);
 
-    const panel = page.getByRole('complementary', { name: `Details of ${name}` });
-    const chips = panel.getByRole('region', { name: 'Server scope' }).getByRole('listitem');
-    const open = async () => {
-      await page.reload();
-      await row(page, name).getByRole('button', { name }).click();
-    };
-    await open();
-    // The order is that of the stored IDs, which one save writes at random.
-    await expect(chips).toHaveCount(2);
-    for (const n of ['a', 'b'])
-      await expect(chips.filter({ hasText: `o1-${n}-${tag}` })).toHaveCount(1);
-    await expect(panel).not.toContainText(ids.c);
-    await expect(row(page, name)).not.toContainText(ids.c);
-
-    await panel.getByRole('button', { name: `Remove o1-a-${tag}` }).click();
-    await expect(chips).toHaveText([`o1-b-${tag}`]);
-    await panel.getByRole('button', { name: 'Save' }).click();
-    await expect(panel.getByRole('status')).toHaveText('Saved.');
-    await expect(chips).toHaveText([`o1-b-${tag}`]);
-
-    await open();
-    await expect(chips).toHaveText([`o1-b-${tag}`]);
-    const stored = (await (
-      await req.get(`api/v1/users/${user}/assignments`, { headers: rcd })
-    ).json()) as {
-      admin_scopes: { server_id?: string }[];
-    };
-    expect(stored.admin_scopes).toEqual([{ server_id: ids.b }]);
+    await page.reload();
+    await expect(row(page, name)).toContainText('Server admin');
+    for (const n of ['a', 'b']) await expect(row(page, name)).toContainText(`o1-${n}-${tag}`);
+    await expect(row(page, name)).not.toContainText(`o1-c-${tag}`);
+    await expect(page.locator('body')).not.toContainText(ids.c);
+    await row(page, name).getByRole('button', { name }).click();
+    await expect(page.getByRole('complementary', { name: `Details of ${name}` })).not.toContainText(
+      ids.c,
+    );
   } finally {
     for (const n of ['a', 'b'])
       await req.delete(`api/v1/servers/${ids[n]}`, { headers: { ...rcd, ...headers } });

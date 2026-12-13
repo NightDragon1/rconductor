@@ -23,22 +23,6 @@ export const serverAdminsKey = ['server-admins'] as const;
 export const zoneAssignmentsKey = ['assignments'] as const;
 export const ownAssignmentsKey = ['me', 'assignments'] as const;
 
-// useModel14 tells whether the panel runs the rights model 1.4: the
-// areas answer only then. Until the old model is gone (Etappe 3) the
-// interface shows either the new pages or the old ones.
-export function useModel14() {
-  const q = useQuery({
-    queryKey: [...areasKey, 'model'],
-    queryFn: async () => {
-      const r = await api.GET('/areas');
-      return r.response.ok && Array.isArray(r.data?.items);
-    },
-    staleTime: 300_000,
-    retry: false,
-  });
-  return { known: q.isSuccess, on: q.data === true };
-}
-
 export function useAreas(enabled = true) {
   return useQuery({
     queryKey: areasKey,

@@ -14,6 +14,7 @@ import {
   type Result,
 } from '@/lib/console';
 import { useTopic } from '@/lib/live-context';
+import { roleOf } from '@/nav';
 
 interface Wire {
   request_id: string;
@@ -138,7 +139,11 @@ export function useConsoleFeed(id: string, logs: boolean) {
   // In the buffer, so a tab that remounts still knows what is under way.
   const count = (write: typeof updateBuffer, server: string, by: number) =>
     write(server, (b) => ({ ...b, running: Math.max(0, (b.running ?? 0) + by) }));
-  const own = { userId: me, pseudonym: session?.user.pseudonym, role: session?.user.role };
+  const own = {
+    userId: me,
+    pseudonym: session?.user.pseudonym,
+    role: session ? roleOf(session) : undefined,
+  };
   // The server travels with the command: the answer belongs to the server
   // it was sent to, also when the user has switched meanwhile (CMD-001),
   // and to the user who sent it (Design 6.3).

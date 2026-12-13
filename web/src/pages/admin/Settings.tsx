@@ -43,6 +43,8 @@ function storeHelp(on: boolean) {
 
 // Keys with their own label and help in the language file.
 const keyTexts = [
+  'accounts_unassigned_retention',
+  'email_confirm_lifetime',
   'auth_recovery_lifetime',
   'auth_recovery_per_hour',
   'auth_recovery_queue',

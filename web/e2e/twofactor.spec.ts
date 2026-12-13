@@ -23,7 +23,7 @@ function code(base32: string, offset = 0): string {
 
 const password = 'the password of the 2fa user';
 
-// freshUser invites a supporter-less moderator of its own, so that the
+// freshUser invites a member without role of its own, so that the
 // other tests keep their users.
 async function freshUser(
   admin: APIRequestContext,
@@ -32,7 +32,7 @@ async function freshUser(
 ): Promise<string> {
   const name = `tfa-${Date.now()}`;
   const created = await admin.post('api/v1/invites', {
-    data: { role: 'moderator' },
+    data: { role: 'member' },
     headers: { ...rcd, Origin: origin },
   });
   expect(created.status()).toBe(201);

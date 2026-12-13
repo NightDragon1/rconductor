@@ -9,13 +9,13 @@ import {
   useFavorites,
   useSetFavorites,
   useProfiles,
-  useServerGroups,
   type Server,
 } from '@/api/servers';
 import { useSession } from '@/api/session';
 import { DockerHost, dockerHostParts } from '@/components/DockerHost';
 import { ServerNumber } from '@/components/ServerNumber';
 import { useServer } from '@/api/live-servers';
+import { useZones } from '@/api/zones';
 import { decimal, gib, span, useNow } from '@/lib/format';
 import { usePhone } from '@/lib/phone';
 import { topProfile } from '@/lib/profiles';
@@ -24,6 +24,7 @@ import { cardStatus, toneOf, type Tone } from '@/lib/status';
 import { cn } from '@/lib/utils';
 import { ServerActions } from './ServerActions';
 import { ForeignText } from '@/components/ForeignText';
+import { roleOf } from '@/nav';
 
 const edge: Record<Tone, string> = {
   ok: 'border-l-ok',
@@ -193,11 +194,12 @@ function Head({ server, role }: { server: Server; role?: string }) {
 export function ServerLayout() {
   const { t } = useTranslation();
   const { data: session } = useSession();
-  const role = session?.user.role;
+  const role = session ? roleOf(session) : undefined;
   const server = useServer();
-  const groups = useServerGroups(isAdmin(role));
+  const zones = useZones(isAdmin(role));
   if (!server) return <p className="text-muted">{t('app.loading')}</p>;
-  const group = groups.data?.find((g) => server.groups.includes(g.id));
+  // The zone of the server, not the Unassigned one (Design 9.6).
+  const group = zones.data?.find((z) => !z.is_unassigned && z.server_ids.includes(server.id));
   const tabs = tabsFor(role, !!server.agent_id, agentCan(server, 'logs'));
   return (
     <div className="flex flex-col gap-5">
