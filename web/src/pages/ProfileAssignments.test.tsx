@@ -97,6 +97,30 @@ describe('my assignments (UI-027, D-126)', () => {
     expect(await screen.findByRole('alert')).toBeTruthy();
   });
 
+  it('F172 a server admin switches the approval of supporters (ROLE-014, ROLE-015)', async () => {
+    setLanguage('en');
+    const patch = vi.spyOn(api, 'PATCH').mockResolvedValue(ok() as never);
+    await renderPage(ProfileAssignmentsPage, [...data, [meKey, { id: 'me' }]]);
+    const box = screen.getByRole('checkbox', {
+      name: /Supporters added by moderators wait for my approval/,
+    });
+    expect((box as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(box);
+    await waitFor(() =>
+      expect(patch).toHaveBeenCalledWith('/me', { body: { approve_supporter_invites: true } }),
+    );
+  });
+
+  it('offers the approval switch only to a server admin', async () => {
+    setLanguage('en');
+    await renderPage(ProfileAssignmentsPage, [
+      [ownAssignmentsKey, { ...own, admin_areas: [] }],
+      [serversKey, [{ id: 's1', name: 'survival-1' }]],
+      [meKey, { id: 'me', approve_supporter_invites: true }],
+    ]);
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
   it('says so without any assignment', async () => {
     setLanguage('en');
     await renderPage(ProfileAssignmentsPage, [
