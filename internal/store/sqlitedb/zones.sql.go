@@ -277,6 +277,57 @@ func (q *Queries) ListAssignmentListAreas(ctx context.Context) ([]ListAssignment
 	return items, nil
 }
 
+const listInviteListAreas = `-- name: ListInviteListAreas :many
+SELECT DISTINCT i.id, l.id AS command_list_id, z.area_key, l.area_key AS list_area, l.owner_id, l.name AS list_name
+FROM invites i
+JOIN invite_zones iz ON iz.invite_id = i.id
+JOIN zones z ON z.id = iz.zone_id AND z.deleted_at IS NULL
+JOIN command_lists l ON l.id = i.command_list_id
+WHERE i.status IN ('pending_approval', 'open', 'claimed')
+ORDER BY i.id, z.area_key
+`
+
+type ListInviteListAreasRow struct {
+	ID            string
+	CommandListID string
+	AreaKey       string
+	ListArea      sql.NullString
+	OwnerID       string
+	ListName      string
+}
+
+// Every invitation that is not settled, with the areas of its live zones
+// and its list (M-8, M-9).
+func (q *Queries) ListInviteListAreas(ctx context.Context) ([]ListInviteListAreasRow, error) {
+	rows, err := q.db.QueryContext(ctx, listInviteListAreas)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListInviteListAreasRow{}
+	for rows.Next() {
+		var i ListInviteListAreasRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CommandListID,
+			&i.AreaKey,
+			&i.ListArea,
+			&i.OwnerID,
+			&i.ListName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLiveZones = `-- name: ListLiveZones :many
 SELECT id, area_key, name, is_unassigned, say_prefix, version, created_by, created_at, deleted_at FROM zones WHERE deleted_at IS NULL ORDER BY area_key, is_unassigned DESC, name COLLATE NOCASE
 `
@@ -537,6 +588,20 @@ type SetAssignmentListParams struct {
 
 func (q *Queries) SetAssignmentList(ctx context.Context, arg SetAssignmentListParams) error {
 	_, err := q.db.ExecContext(ctx, setAssignmentList, arg.CommandListID, arg.ID)
+	return err
+}
+
+const setInviteList = `-- name: SetInviteList :exec
+UPDATE invites SET command_list_id = ? WHERE id = ?
+`
+
+type SetInviteListParams struct {
+	CommandListID sql.NullString
+	ID            string
+}
+
+func (q *Queries) SetInviteList(ctx context.Context, arg SetInviteListParams) error {
+	_, err := q.db.ExecContext(ctx, setInviteList, arg.CommandListID, arg.ID)
 	return err
 }
 

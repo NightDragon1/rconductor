@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -204,6 +205,9 @@ func auditOK(ctx context.Context, tx *sql.Tx, a Actor, action, target string, pa
 // write runs f in a writing transaction; after the commit the rights are
 // dropped, which also checks the open WebSockets again (D-129).
 func (s *Service) write(ctx context.Context, f func(q *sqlitedb.Queries, tx *sql.Tx) error) error {
+	if s.beforeWrite != nil {
+		s.beforeWrite()
+	}
 	tx, err := s.st.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -266,17 +270,11 @@ func NewServerZone(ctx context.Context, q *sqlitedb.Queries, by string) (string,
 }
 
 // Create adds an empty zone to an area the actor administers (ROLE-013);
-// an area outside his own, or one without servers, is ErrNotFound.
+// an area outside his own, or one without servers, is ErrNotFound. The
+// area is checked in the transaction of the write (Design 9.1).
 func (s *Service) Create(ctx context.Context, a Actor, area, name string) (Zone, error) {
-	areas, err := s.ActorAreas(ctx, a)
+	name, err := CheckName(name)
 	if err != nil {
-		return Zone{}, err
-	}
-	if !slices.Contains(areas, area) || !manages(a, area) {
-		s.denied(ctx, a, "zone.create", "", "not_found")
-		return Zone{}, ErrNotFound
-	}
-	if name, err = CheckName(name); err != nil {
 		return Zone{}, err
 	}
 	id, err := store.NewID()
@@ -284,6 +282,13 @@ func (s *Service) Create(ctx context.Context, a Actor, area, name string) (Zone,
 		return Zone{}, err
 	}
 	err = s.write(ctx, func(q *sqlitedb.Queries, tx *sql.Tx) error {
+		areas, err := serverAreas(ctx, q)
+		if err != nil {
+			return err
+		}
+		if !slices.Contains(slices.Collect(maps.Values(areas)), area) || !manages(a, area) {
+			return ErrNotFound
+		}
 		if taken, err := q.ZoneNameTaken(ctx, sqlitedb.ZoneNameTakenParams{AreaKey: area, Name: name, ID: id}); err != nil {
 			return err
 		} else if taken > 0 {
@@ -295,6 +300,9 @@ func (s *Service) Create(ctx context.Context, a Actor, area, name string) (Zone,
 		}
 		return auditOK(ctx, tx, a, "zone.create", id, map[string]string{"area_key": area, "name": name})
 	})
+	if errors.Is(err, ErrNotFound) {
+		s.denied(ctx, a, "zone.create", "", "not_found")
+	}
 	if err != nil {
 		return Zone{}, err
 	}
@@ -373,7 +381,10 @@ func (s *Service) Delete(ctx context.Context, a Actor, id string) error {
 	if z.IsUnassigned {
 		return ErrConflict
 	}
-	return s.write(ctx, func(q *sqlitedb.Queries, tx *sql.Tx) error {
+	err = s.write(ctx, func(q *sqlitedb.Queries, tx *sql.Tx) error {
+		if _, err := managedIn(ctx, q, a, id); err != nil {
+			return err
+		}
 		n, err := q.ZoneInUse(ctx, id)
 		if err != nil {
 			return err
@@ -386,6 +397,20 @@ func (s *Service) Delete(ctx context.Context, a Actor, id string) error {
 		}
 		return auditOK(ctx, tx, a, "zone.delete", id, map[string]string{"name": z.Name})
 	})
+	if errors.Is(err, ErrNotFound) {
+		s.denied(ctx, a, "zone.delete", id, "not_found")
+	}
+	return err
+}
+
+// managedIn reads a zone again in the transaction of q: one that went to
+// an area the actor does not administer, or away, is ErrNotFound.
+func managedIn(ctx context.Context, q *sqlitedb.Queries, a Actor, id string) (sqlitedb.Zone, error) {
+	z, err := q.GetZone(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) || err == nil && !manages(a, z.AreaKey) {
+		return z, ErrNotFound
+	}
+	return z, err
 }
 
 // Move puts servers of the zone's area into the zone (G2); with dryRun it
@@ -418,6 +443,25 @@ func (s *Service) Move(ctx context.Context, a Actor, zoneID string, serverIDs []
 		return effects, err
 	}
 	err = s.write(ctx, func(q *sqlitedb.Queries, tx *sql.Tx) error {
+		// The checks again in the transaction: the zone and the servers
+		// may have gone to other admins since (Design 9.1).
+		z, err := managedIn(ctx, q, a, zoneID)
+		if err != nil {
+			return err
+		}
+		areas, err := serverAreas(ctx, q)
+		if err != nil {
+			return err
+		}
+		for _, id := range ids {
+			area, ok := areas[id]
+			if !ok || !manages(a, area) {
+				return ErrNotFound
+			}
+			if area != z.AreaKey {
+				return ErrConflict
+			}
+		}
 		for _, id := range ids {
 			if err := q.SetServerZone(ctx, sqlitedb.SetServerZoneParams{ZoneID: zoneID, ID: id}); err != nil {
 				return err
@@ -425,6 +469,9 @@ func (s *Service) Move(ctx context.Context, a Actor, zoneID string, serverIDs []
 		}
 		return auditOK(ctx, tx, a, "zone.move", zoneID, map[string]any{"server_ids": ids})
 	})
+	if errors.Is(err, ErrNotFound) {
+		s.denied(ctx, a, "zone.move", zoneID, "not_found")
+	}
 	return effects, err
 }
 

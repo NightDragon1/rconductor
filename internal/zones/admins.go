@@ -572,22 +572,44 @@ func (c *zoneCopy) write(ctx context.Context, q *sqlitedb.Queries, a Actor, now 
 	return nil
 }
 
-// reconcileLists keeps the lists of assignments in the area of their zone
-// (M-9): a list used only in one other area moves there; one used in
-// several areas is copied into each other area.
+// listUse is one use of a list: an assignment, or an invitation that is
+// not settled, in the area of its zone.
+type listUse struct {
+	invite bool
+	id     string
+}
+
+// reconcileLists keeps the lists of assignments and of invitations that
+// are not settled in the area of their zone (M-8, M-9): a list used only
+// in one other area moves there; one used in several areas is copied into
+// each other area.
 func reconcileLists(ctx context.Context, q *sqlitedb.Queries) error {
 	rows, err := q.ListAssignmentListAreas(ctx)
 	if err != nil {
 		return err
 	}
-	uses := map[string]map[string][]string{} // list → area → assignment IDs
+	invites, err := q.ListInviteListAreas(ctx)
+	if err != nil {
+		return err
+	}
+	uses := map[string]map[string][]listUse{} // list → area → uses
 	lists := map[string]sqlitedb.ListAssignmentListAreasRow{}
-	for _, r := range rows {
+	add := func(r sqlitedb.ListAssignmentListAreasRow, u listUse) {
 		if uses[r.CommandListID] == nil {
-			uses[r.CommandListID] = map[string][]string{}
+			uses[r.CommandListID] = map[string][]listUse{}
 		}
-		uses[r.CommandListID][r.AreaKey] = append(uses[r.CommandListID][r.AreaKey], r.ID)
+		uses[r.CommandListID][r.AreaKey] = append(uses[r.CommandListID][r.AreaKey], u)
 		lists[r.CommandListID] = r
+	}
+	for _, r := range rows {
+		add(r, listUse{id: r.ID})
+	}
+	// An invitation names zones of one area; after a split it follows the
+	// first of them.
+	for i, r := range invites {
+		if i == 0 || invites[i-1].ID != r.ID {
+			add(sqlitedb.ListAssignmentListAreasRow(r), listUse{invite: true, id: r.ID})
+		}
 	}
 	for _, id := range slices.Sorted(maps.Keys(uses)) {
 		l, areas := lists[id], uses[id]
@@ -611,14 +633,21 @@ func reconcileLists(ctx context.Context, q *sqlitedb.Queries) error {
 			if err != nil {
 				return err
 			}
-			for _, as := range areas[k] {
-				if err := q.SetAssignmentList(ctx, sqlitedb.SetAssignmentListParams{CommandListID: cp, ID: as}); err != nil {
+			for _, u := range areas[k] {
+				if err := setList(ctx, q, u, cp); err != nil {
 					return err
 				}
 			}
 		}
 	}
 	return nil
+}
+
+func setList(ctx context.Context, q *sqlitedb.Queries, u listUse, list string) error {
+	if u.invite {
+		return q.SetInviteList(ctx, sqlitedb.SetInviteListParams{CommandListID: sql.NullString{String: list, Valid: true}, ID: u.id})
+	}
+	return q.SetAssignmentList(ctx, sqlitedb.SetAssignmentListParams{CommandListID: list, ID: u.id})
 }
 
 func copyList(ctx context.Context, q *sqlitedb.Queries, l sqlitedb.ListAssignmentListAreasRow, area string) (string, error) {
