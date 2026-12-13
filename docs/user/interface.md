@@ -18,7 +18,7 @@ of an area.
 | --- | --- | --- | --- | --- |
 | Overview | yes | yes | yes | yes |
 | Servers, tab Cards | all | in scope | own | own |
-| Servers, tab Manage servers and server groups (new in 1.2) | yes | read-only, in scope; game profiles of a server | – | – |
+| Servers, tab Manage servers (new in 1.2) | yes | read-only, in scope; game profiles of a server | – | – |
 | Topology (new in 1.1) | yes | in scope, hosts without agent details | – | – |
 | Audit | yes | in scope | – | – |
 | Game profiles (new in 1.2) | yes | yes | yes | yes |
@@ -69,10 +69,11 @@ unhealthy instead of running; paused, restarting and dead are shown by name.
 ## Servers (new in 1.2)
 
 Servers has two tabs. Cards shows every server you may see as a card, with a search.
-Manage servers and server groups, for the RCON admin and the server admin, is where
-servers are created and edited and server groups are formed; the server admin only
-reads it, apart from the game profiles of a server. It replaces the entry Servers and
-groups under Administration; its old address leads to the tab.
+Manage servers, for the RCON admin and the server admin, is where servers are created
+and edited; the server admin only reads it, apart from the game profiles of a server.
+(changed in 1.4) A new server starts in the zone Unassigned of its area; zones are
+under [Zones](#zones-new-in-14). Server groups are gone. It replaces the entry
+Servers and groups under Administration; its old address leads to the tab.
 
 ## Topology (new in 1.1)
 
@@ -117,6 +118,7 @@ not answer. The console leaves the text as you typed it.
 
 Under Several servers in the console the RCON admin and the server admin send one
 command to several servers of their scope, for example a notice before maintenance.
+(changed in 1.4) A whole zone can be added at once.
 Each server checks the command on its own, with the syntax of its game profile and
 its own rate limit, as if it were typed there; the results come per server. A server
 outside the scope shows as not found. Up to `commands.multi_max_servers` servers go
@@ -149,8 +151,11 @@ Lists can be searched. (new in 1.2) From 1024 px wide they are dense tables. The
 mass actions. Details open in a panel at the side, the list stays visible.
 (new in 1.2) Open invitations stand in the user list too; whoever made one, and the
 RCON admin, can withdraw it.
-(changed in 1.3) Deleting a user deletes his user groups and command lists with
-him; the dialog names them first.
+(changed in 1.4) Deleting a user ends his assignments and withdraws his unused
+invitations; the dialog names the assignments. Zones and command lists stay with
+their area. Under Users, an assignment is made and removed in the side panel
+(**+ Assign to zone**, **Remove**, **Approve**), and the list **Unassigned** shows
+accounts without an assignment with the day they will be deleted.
 
 (new in 1.2) Settings are in groups such as Security, Users, Servers and commands,
 Agents and System. From 1024 px wide one group shows at a time, picked from

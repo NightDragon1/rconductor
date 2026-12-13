@@ -26,7 +26,9 @@ of that server. Without either, a server does not exist for you.
   area create, rename and delete zones and move servers between them. Each zone can
   have its own say prefix. Every area has a zone **Unassigned**; servers there are
   for the admins only.
+- A new server starts in **Unassigned** of its area.
 - A **command list** belongs to an area too.
+- Servers without any admin form one area as well; only the RCON admin manages it.
 
 When the RCON admin changes the admins of servers, the zones follow:
 
@@ -37,9 +39,12 @@ When the RCON admin changes the admins of servers, the zones follow:
 | Only part of a zone changes | you choose: **Copy as new zone** (default), **Put into Unassigned** or **Assign to all servers** |
 | The last admin of a zone goes | you choose: **Keep** the zone without admin (default) or **Dissolve** it |
 
+When a change moves a zone, its people, invitations and command lists move with it.
 Nothing is stored before you confirm **Preview changes**, which lists the effects
 zone by zone. If someone else changed the admins in the meantime, saving is refused
 and the current state loads.
+
+A zone can be deleted only when it is empty: no servers, assignments or invitations.
 
 ## Assignments (new in 1.4)
 
@@ -50,8 +55,11 @@ command list of the same area. A person has at most one assignment per zone.
 - A moderator manages supporters of his zones only if his assignment allows it
   (**May manage supporters**) and the global switch `supporters.enabled` is on.
 - A supporter list may only contain passable commands.
-- A server admin can require approval of supporter assignments and invitations of
-  moderators in his areas; until an admin approves, they wait as "awaiting approval".
+- A server admin can require approval of supporters that moderators assign or invite
+  in his areas; until an admin of the area approves, they wait as "awaiting
+  approval", and an invitation is invisible and cannot be used. The moderator who made
+  one cannot approve it. The switch is `approve_supporter_invites` on `PATCH /me`
+  of the API; the interface has no control for it yet.
 - Changes work at once, without a new sign-in.
 
 People are edited only under **Users**; **Zones** shows them read only.
@@ -62,6 +70,8 @@ People are edited only under **Users**; **Zones** shows them read only.
 assignment, or create a link. A link names a role, zones of one area, a command
 list and, for a moderator, whether he may manage supporters.
 
+- A link is valid for `invite.lifetime` (72 hours by default); an invitation for
+  zones sits in the zone and moves with it.
 - A new person opens the link and creates an account.
 - An existing account opens the link while signed in. The invitation then shows
   as **Invitation open** under **My profile › Assignments**, with Accept and
@@ -80,9 +90,13 @@ servers take over; without one, the RCON admin gets a message.
 
 An account that is neither server admin nor has an active assignment has no rights.
 It is not locked: a banner names the day it will be deleted, 90 days later by
-default (setting `accounts.unassigned_retention`, at least 8 days). With a mail
+default (setting `accounts.unassigned_retention`, 8 days to 10 years). With a mail
 server and an address, mails go out 14, 7 and 2 days before. An accepted assignment
 stops the countdown; an open invitation does not.
+
+Under **Users**, the list **Unassigned** shows these accounts to the RCON admin, to
+server admins (when their last zone was in one of their areas) and to moderators who
+manage supporters (when it was one of their zones); they can assign them again.
 
 ## Who may change accounts (changed in 1.4)
 
@@ -90,11 +104,42 @@ Only the RCON admin locks, deletes and deactivates accounts and resets password,
 two-factor sign-in and sessions. Server admins and moderators only remove
 assignments in their zones.
 
+## Deleting an account (changed in 1.4)
+
+Deleting an account ends its assignments and withdraws its unused invitations. A
+server admin who is deleted leaves his servers like with **Leave**: the other admins
+of those servers take over. Zones and command lists stay in their area.
+
 ## Changing your e-mail address (new in 1.4)
 
 With a mail server set up, a new address takes effect only after you click the link
-sent to it, while signed in as yourself. The link expires after a while (setting
-`email.confirm_lifetime`). Without a mail server the address changes at once.
+sent to it, while signed in as yourself; until then the old one stays. You confirm
+the change with your password, and with a code if two-factor sign-in is on. The link
+holds for `email.confirm_lifetime` (24 hours by default, 10 minutes to 7 days); a new
+request replaces the old link. Removing the address needs no link. Without a mail
+server the address changes at once.
+
+## Updating from 1.3 (new in 1.4)
+
+The first start of 1.4 rebuilds the rights once, after the usual backup, and either
+completes or leaves the database as it was. Nothing is lost, but the structure
+changes:
+
+| In 1.3 | In 1.4 |
+| --- | --- |
+| Server admin scope on a server group | server admin of each server of the group |
+| Server groups | gone; a zone per set of people with the same rights on the same servers, named after the group if one fits, else Zone 1, Zone 2, ... |
+| Servers no moderator or supporter works on | zone Unassigned of their area |
+| Moderator and supporter rights per server | one assignment per person and zone, with the combined command list; the right to manage supporters carries over |
+| Command lists of a moderator | lists of the area where they are used; a person who had several lists gets one new list |
+| say prefix per server | prefix of the zone; servers of one zone with different prefixes leave it empty |
+| General user groups | gone |
+| Accounts without server admin role and without rights | member accounts; their countdown to deletion starts at the update |
+
+The audit log gets one entry, `model.migrated`, and the log one line
+`db.migrate.rights_model_report`, naming the server groups and user groups that went,
+conflicting say prefixes, new lists and the accounts in the countdown. Check the
+zones after the update and, if you want, rename them.
 
 ## What ends a session
 
