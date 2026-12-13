@@ -1,0 +1,462 @@
+// SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package users
+
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/NightDragon1/rconductor/internal/auth"
+	"github.com/NightDragon1/rconductor/internal/perm"
+	"github.com/NightDragon1/rconductor/internal/store"
+	"github.com/NightDragon1/rconductor/internal/store/sqlitedb"
+)
+
+// Invitations of the rights model 1.4 (ROLE-015, D-123, R2): an invitation
+// names a role, zones of one area, a list and the supporter right. A new
+// account redeems it with the link; an existing one claims it signed in
+// and accepts or declines it. One waiting for approval is invisible and
+// cannot be used: it answers like an unknown one.
+
+// Status of an invitation.
+const (
+	InviteOpen     = "open"
+	InvitePending  = "pending_approval"
+	InviteClaimed  = "claimed"
+	InviteAccepted = "accepted"
+	InviteDeclined = "declined"
+)
+
+// maxInviteZones bounds the zones of one invitation (field length of the
+// contract).
+const maxInviteZones = 100
+
+// ZoneInviteInput is a new invitation into zones.
+type ZoneInviteInput struct {
+	Role                perm.Role
+	ZoneIDs             []string
+	CommandListID       string
+	MayManageSupporters bool
+}
+
+func toZoneInvite(r sqlitedb.GetZoneInviteRow, zoneIDs []string) Invite {
+	inv := toInvite(sqlitedb.ListInvitesRow{
+		ID: r.ID, CreatedBy: r.CreatedBy, Role: r.Role, TemplateUserID: r.TemplateUserID, CreatedAt: r.CreatedAt,
+		ExpiresAt: r.ExpiresAt, UsedAt: r.UsedAt, UsedBy: r.UsedBy,
+	})
+	inv.Status, inv.CommandListID, inv.ClaimedBy = r.Status.String, r.CommandListID.String, r.ClaimedBy.String
+	inv.MayManageSupporters = r.MayManageSupporters == 1
+	inv.ZoneIDs = zoneIDs
+	if inv.ZoneIDs == nil {
+		inv.ZoneIDs = []string{}
+	}
+	return inv
+}
+
+// inviteZones maps each invitation to its zones.
+func inviteZones(ctx context.Context, q *sqlitedb.Queries) (map[string][]string, error) {
+	rows, err := q.ListInviteZoneRows(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]string{}
+	for _, r := range rows {
+		out[r.InviteID] = append(out[r.InviteID], r.ZoneID)
+	}
+	return out, nil
+}
+
+func (iv *Invites) loadZoneInvite(ctx context.Context, q *sqlitedb.Queries, r sqlitedb.GetZoneInviteRow) (Invite, error) {
+	zs, err := inviteZones(ctx, q)
+	if err != nil {
+		return Invite{}, err
+	}
+	return toZoneInvite(r, zs[r.ID]), nil
+}
+
+// CreateInZones makes an invitation into zones (ROLE-015, Design 9.3):
+// the zones first (404, 403), the fields the caller may not set (403),
+// then the values (422); one of a moderator waits for approval when an
+// admin of the area asks for it (R2).
+func (iv *Invites) CreateInZones(ctx context.Context, req Request, in ZoneInviteInput) (Invite, string, error) {
+	s := iv.users
+	const action = "invite.create"
+	if err := s.model14(ctx, req, action); err != nil {
+		return Invite{}, "", err
+	}
+	if in.Role == RoleMember {
+		return iv.Create(ctx, req, RoleMember, "")
+	}
+	if len(in.ZoneIDs) == 0 || len(in.ZoneIDs) > maxInviteZones {
+		return Invite{}, "", &InvalidError{Detail: fmt.Sprintf("an invitation names 1 to %d zones", maxInviteZones)}
+	}
+	ids := slices.Compact(slices.Sorted(slices.Values(in.ZoneIDs)))
+	area, manage := "", true
+	for i, id := range ids {
+		z, r, err := s.targetZone(ctx, req, id, action)
+		if err != nil {
+			return Invite{}, "", err
+		}
+		if i > 0 && z.AreaKey != area {
+			return Invite{}, "", &InvalidError{Detail: "the zones of an invitation are of one area"}
+		}
+		if z.IsUnassigned {
+			return Invite{}, "", &InvalidError{Detail: "no invitation into the zone Unassigned"}
+		}
+		area, manage = z.AreaKey, manage && r.manage
+	}
+	if !manage && (in.Role != perm.Supporter || in.MayManageSupporters) {
+		s.deniedOn(ctx, req, action, "invite", "", "forbidden", map[string]any{"role": in.Role, "may_manage_supporters": in.MayManageSupporters})
+		return Invite{}, "", ErrForbidden
+	}
+	if !validRole(in.Role) {
+		return Invite{}, "", &InvalidError{Detail: "role must be member, moderator or supporter"}
+	}
+	if in.Role == perm.Supporter && in.MayManageSupporters {
+		return Invite{}, "", &InvalidError{Detail: "only a moderator may manage supporters"}
+	}
+	status := InviteOpen
+	if !manage {
+		if wait, err := s.needsApproval(ctx, area); err != nil {
+			return Invite{}, "", err
+		} else if wait {
+			status = InvitePending
+		}
+	}
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return Invite{}, "", err
+	}
+	token := base64.RawURLEncoding.EncodeToString(raw)
+	id, err := store.NewID()
+	if err != nil {
+		return Invite{}, "", err
+	}
+	now := iv.now().UTC()
+	expires := now.Add(iv.lifetime(ctx))
+	tx, err := s.st.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return Invite{}, "", err
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := sqlitedb.New(tx)
+	if err := s.checkAreaList(ctx, q, in.CommandListID, area, in.Role); err != nil {
+		return Invite{}, "", err
+	}
+	if err := q.InsertZoneInvite(ctx, sqlitedb.InsertZoneInviteParams{
+		ID: id, TokenHash: auth.HashToken(token), CreatedBy: req.Actor.ID, Role: string(in.Role),
+		CreatedAt: now.Format(store.TimeLayout), ExpiresAt: expires.Format(store.TimeLayout),
+		Status:        sql.NullString{String: status, Valid: true},
+		CommandListID: sql.NullString{String: in.CommandListID, Valid: true}, MayManageSupporters: boolInt(in.MayManageSupporters),
+	}); err != nil {
+		return Invite{}, "", err
+	}
+	for _, z := range ids {
+		if err := q.InsertInviteZone(ctx, sqlitedb.InsertInviteZoneParams{InviteID: id, ZoneID: z}); err != nil {
+			return Invite{}, "", err
+		}
+	}
+	// The audit names the invitation, never its token (ROLE-015).
+	if err := s.auditOn(ctx, tx, req, action, "invite", id, map[string]any{
+		"role": in.Role, "zone_ids": ids, "command_list_id": in.CommandListID, "may_manage_supporters": in.MayManageSupporters,
+		"status": status, "expires_at": expires.Format(time.RFC3339),
+	}); err != nil {
+		return Invite{}, "", err
+	}
+	if err := tx.Commit(); err != nil {
+		return Invite{}, "", err
+	}
+	r, err := s.st.Queries.GetZoneInvite(ctx, id)
+	if err != nil {
+		return Invite{}, "", err
+	}
+	inv, err := iv.loadZoneInvite(ctx, s.st.Queries, r)
+	return inv, token, err
+}
+
+// managesInvite reports whether the caller manages all zones of an
+// invitation.
+func (iv *Invites) managesInvite(ctx context.Context, req Request, inv Invite) (bool, error) {
+	if req.Actor.Role == perm.RCONAdmin {
+		return true, nil
+	}
+	for _, z := range inv.ZoneIDs {
+		ok, err := iv.users.zones.CanManageZone(ctx, actorOf(req), z)
+		if err != nil || !ok {
+			return false, err
+		}
+	}
+	return len(inv.ZoneIDs) > 0, nil
+}
+
+// ListZoneInvites lists the invitations the caller made or whose zones he
+// manages; the RCON admin sees all.
+func (iv *Invites) ListZoneInvites(ctx context.Context, req Request) ([]Invite, error) {
+	s := iv.users
+	rows, err := s.st.Queries.ListZoneInvites(ctx)
+	if err != nil {
+		return nil, err
+	}
+	zs, err := inviteZones(ctx, s.st.Queries)
+	if err != nil {
+		return nil, err
+	}
+	out := []Invite{}
+	for _, r := range rows {
+		inv := toZoneInvite(sqlitedb.GetZoneInviteRow(r), zs[r.ID])
+		ok := inv.CreatedBy == req.Actor.ID
+		if !ok {
+			if ok, err = iv.managesInvite(ctx, req, inv); err != nil {
+				return nil, err
+			}
+		}
+		if ok {
+			out = append(out, inv)
+		}
+	}
+	return out, nil
+}
+
+// ApproveInvite opens an invitation waiting for approval: the RCON admin
+// or an admin of its area, never its creator (R2).
+func (iv *Invites) ApproveInvite(ctx context.Context, req Request, id string) (Invite, error) {
+	s := iv.users
+	const action = "invite.approve"
+	if err := s.model14(ctx, req, action); err != nil {
+		return Invite{}, err
+	}
+	r, err := s.st.Queries.GetZoneInvite(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		s.deniedOn(ctx, req, action, "invite", id, "not_found", nil)
+		return Invite{}, ErrNotFound
+	}
+	if err != nil {
+		return Invite{}, err
+	}
+	inv, err := iv.loadZoneInvite(ctx, s.st.Queries, r)
+	if err != nil {
+		return Invite{}, err
+	}
+	manages, err := iv.managesInvite(ctx, req, inv)
+	if err != nil {
+		return Invite{}, err
+	}
+	if !manages && inv.CreatedBy != req.Actor.ID {
+		s.deniedOn(ctx, req, action, "invite", id, "not_found", nil)
+		return Invite{}, ErrNotFound
+	}
+	if !manages || (inv.CreatedBy == req.Actor.ID && req.Actor.Role != perm.RCONAdmin) {
+		s.deniedOn(ctx, req, action, "invite", id, "forbidden", nil)
+		return Invite{}, ErrForbidden
+	}
+	tx, err := s.st.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return Invite{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	n, err := sqlitedb.New(tx).ApproveZoneInvite(ctx, id)
+	if err != nil {
+		return Invite{}, err
+	}
+	if n == 0 {
+		return Invite{}, ErrConflict
+	}
+	if err := s.auditOn(ctx, tx, req, action, "invite", id, nil); err != nil {
+		return Invite{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Invite{}, err
+	}
+	inv.Status = InviteOpen
+	return inv, nil
+}
+
+// usable reports whether an invitation into zones can still be used now.
+func (iv *Invites) usable(r sqlitedb.GetZoneInviteRow) bool {
+	expires, err := time.Parse(store.TimeLayout, r.ExpiresAt)
+	return err == nil && !r.UsedAt.Valid && iv.now().Before(expires) && r.Role != string(RoleMember)
+}
+
+// Claim binds an open invitation to the signed-in account (D-123): it
+// shows as "Invitation open" there. Unknown, expired, used, waiting and
+// foreign invitations are all ErrNotFound.
+func (iv *Invites) Claim(ctx context.Context, req Request, token string) (Invite, error) {
+	s := iv.users
+	const action = "invite.claim"
+	if err := s.model14(ctx, req, action); err != nil {
+		return Invite{}, err
+	}
+	r, err := s.st.Queries.GetZoneInviteByToken(ctx, auth.HashToken(token))
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return Invite{}, err
+	}
+	row := sqlitedb.GetZoneInviteRow(r)
+	mine := row.Status.String == InviteClaimed && row.ClaimedBy.String == req.Actor.ID
+	if err != nil || !iv.usable(row) || (row.Status.String != InviteOpen && !mine) || req.Actor.Role == perm.RCONAdmin {
+		s.deniedOn(ctx, req, action, "invite", "", "not_found", nil)
+		return Invite{}, ErrNotFound
+	}
+	if !mine {
+		tx, err := s.st.DB.BeginTx(ctx, nil)
+		if err != nil {
+			return Invite{}, err
+		}
+		defer func() { _ = tx.Rollback() }()
+		n, err := sqlitedb.New(tx).ClaimZoneInvite(ctx, sqlitedb.ClaimZoneInviteParams{ClaimedBy: sql.NullString{String: req.Actor.ID, Valid: true}, ID: row.ID})
+		if err != nil {
+			return Invite{}, err
+		}
+		if n == 0 {
+			// Claimed by another account at the same time.
+			return Invite{}, ErrNotFound
+		}
+		if err := s.auditOn(ctx, tx, req, action, "invite", row.ID, nil); err != nil {
+			return Invite{}, err
+		}
+		if err := tx.Commit(); err != nil {
+			return Invite{}, err
+		}
+		row.Status = sql.NullString{String: InviteClaimed, Valid: true}
+		row.ClaimedBy = sql.NullString{String: req.Actor.ID, Valid: true}
+	}
+	return iv.loadZoneInvite(ctx, s.st.Queries, row)
+}
+
+// claimed reads an invitation the caller claimed; any other is
+// ErrNotFound.
+func (iv *Invites) claimed(ctx context.Context, req Request, id, action string) (Invite, error) {
+	s := iv.users
+	if err := s.model14(ctx, req, action); err != nil {
+		return Invite{}, err
+	}
+	r, err := s.st.Queries.GetZoneInvite(ctx, id)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return Invite{}, err
+	}
+	if err != nil || r.ClaimedBy.String != req.Actor.ID {
+		s.deniedOn(ctx, req, action, "invite", id, "not_found", nil)
+		return Invite{}, ErrNotFound
+	}
+	return iv.loadZoneInvite(ctx, s.st.Queries, r)
+}
+
+// assignInviteTx creates the assignments of an invitation for user in tx,
+// in the name of its creator; the user leaves the countdown (ROLE-017).
+func assignInviteTx(ctx context.Context, q *sqlitedb.Queries, inv Invite, user string) error {
+	for _, z := range inv.ZoneIDs {
+		id, err := store.NewID()
+		if err != nil {
+			return err
+		}
+		if err := q.InsertZoneAssignment(ctx, sqlitedb.InsertZoneAssignmentParams{
+			ID: id, UserID: user, ZoneID: z, Role: string(inv.Role), CommandListID: inv.CommandListID,
+			MayManageSupporters: boolInt(inv.MayManageSupporters), Status: StatusActive, AssignedBy: inv.CreatedBy, CreatedAt: store.Now(),
+		}); err != nil {
+			if strings.Contains(err.Error(), "UNIQUE") {
+				return ErrConflict
+			}
+			if strings.Contains(err.Error(), "FOREIGN KEY") {
+				return &InvalidError{Detail: "a zone or the list of the invitation is gone"}
+			}
+			return err
+		}
+	}
+	return q.ClearCountdown(ctx, user)
+}
+
+// Accept creates the assignments of an invitation the caller claimed
+// (D-123); a second accept is ErrConflict.
+func (iv *Invites) Accept(ctx context.Context, req Request, id string) error {
+	s := iv.users
+	const action = "invite.accept"
+	inv, err := iv.claimed(ctx, req, id, action)
+	if err != nil {
+		return err
+	}
+	if inv.Status != InviteClaimed {
+		return ErrConflict
+	}
+	if inv.ExpiresAt.Before(iv.now()) {
+		s.deniedOn(ctx, req, action, "invite", id, "not_found", nil)
+		return ErrNotFound
+	}
+	tx, err := s.st.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := sqlitedb.New(tx)
+	n, err := q.AcceptZoneInvite(ctx, sqlitedb.AcceptZoneInviteParams{
+		Now: sql.NullString{String: store.Now(), Valid: true}, UserID: sql.NullString{String: req.Actor.ID, Valid: true}, ID: id,
+	})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrConflict
+	}
+	if err := assignInviteTx(ctx, q, inv, req.Actor.ID); err != nil {
+		return err
+	}
+	if err := s.auditOn(ctx, tx, req, action, "invite", id, map[string]any{"zone_ids": inv.ZoneIDs, "role": inv.Role}); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.perm.Invalidate()
+	return nil
+}
+
+// Decline declines an invitation the caller claimed.
+func (iv *Invites) Decline(ctx context.Context, req Request, id string) error {
+	s := iv.users
+	const action = "invite.decline"
+	inv, err := iv.claimed(ctx, req, id, action)
+	if err != nil {
+		return err
+	}
+	tx, err := s.st.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	n, err := sqlitedb.New(tx).DeclineZoneInvite(ctx, sqlitedb.DeclineZoneInviteParams{ID: id, ClaimedBy: sql.NullString{String: req.Actor.ID, Valid: true}})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrConflict
+	}
+	if err := s.auditOn(ctx, tx, req, action, "invite", id, map[string]any{"zone_ids": inv.ZoneIDs}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// ownInvites are the invitations the caller claimed and has not answered.
+func (s *Service) ownInvites(ctx context.Context, req Request) ([]Invite, error) {
+	rows, err := s.st.Queries.ListZoneInvites(ctx)
+	if err != nil {
+		return nil, err
+	}
+	zs, err := inviteZones(ctx, s.st.Queries)
+	if err != nil {
+		return nil, err
+	}
+	out := []Invite{}
+	for _, r := range rows {
+		if r.ClaimedBy.String == req.Actor.ID && r.Status.String == InviteClaimed {
+			out = append(out, toZoneInvite(sqlitedb.GetZoneInviteRow(r), zs[r.ID]))
+		}
+	}
+	return out, nil
+}

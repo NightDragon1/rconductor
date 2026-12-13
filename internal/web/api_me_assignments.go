@@ -50,10 +50,21 @@ func (s *apiServer) LeaveAssignment(ctx context.Context, req api.LeaveAssignment
 	return api.LeaveAssignment204Response{}, nil
 }
 
-func (s *apiServer) AcceptInvite(ctx context.Context, _ api.AcceptInviteRequestObject) (api.AcceptInviteResponseObject, error) {
-	return nil, s.stub(ctx, "acceptInvite", true)
+func (s *apiServer) AcceptInvite(ctx context.Context, req api.AcceptInviteRequestObject) (api.AcceptInviteResponseObject, error) {
+	r := adminRequest(ctx)
+	if err := s.invites.Accept(ctx, r, req.Id.String()); err != nil {
+		return nil, s.assignmentError(ctx, "acceptInvite", true, err)
+	}
+	o, err := s.users.OwnAssignments(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	return api.AcceptInvite200JSONResponse(toAPIOwn(o)), nil
 }
 
-func (s *apiServer) DeclineInvite(ctx context.Context, _ api.DeclineInviteRequestObject) (api.DeclineInviteResponseObject, error) {
-	return nil, s.stub(ctx, "declineInvite", true)
+func (s *apiServer) DeclineInvite(ctx context.Context, req api.DeclineInviteRequestObject) (api.DeclineInviteResponseObject, error) {
+	if err := s.invites.Decline(ctx, adminRequest(ctx), req.Id.String()); err != nil {
+		return nil, s.assignmentError(ctx, "declineInvite", true, err)
+	}
+	return api.DeclineInvite204Response{}, nil
 }

@@ -53,6 +53,13 @@ type Invite struct {
 	ExpiresAt      time.Time
 	UsedAt         *time.Time
 	UsedBy         string
+	// The rights model 1.4 (ROLE-015): status, zones, list, supporter
+	// right and the account that claimed it.
+	Status              string
+	ZoneIDs             []string
+	CommandListID       string
+	MayManageSupporters bool
+	ClaimedBy           string
 }
 
 // Invites creates and redeems invitations.
@@ -203,11 +210,28 @@ func (iv *Invites) List(ctx context.Context, req Request) ([]Invite, error) {
 // admin).
 func (iv *Invites) Delete(ctx context.Context, req Request, id string) error {
 	s := iv.users
-	if err := s.mayManageUsers(ctx, req, "invite.delete"); err != nil {
-		return err
+	if !s.ModelV2() {
+		if err := s.mayManageUsers(ctx, req, "invite.delete"); err != nil {
+			return err
+		}
 	}
 	r, err := s.st.Queries.GetInvite(ctx, id)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && req.Actor.Role != perm.RCONAdmin && r.CreatedBy != req.Actor.ID) {
+	allowed := err == nil && (req.Actor.Role == perm.RCONAdmin || r.CreatedBy == req.Actor.ID)
+	if err == nil && !allowed && s.ModelV2() {
+		// An admin of the area withdraws an invitation into his zones.
+		zr, err := s.st.Queries.GetZoneInvite(ctx, id)
+		if err != nil {
+			return err
+		}
+		inv, err := iv.loadZoneInvite(ctx, s.st.Queries, zr)
+		if err != nil {
+			return err
+		}
+		if allowed, err = iv.managesInvite(ctx, req, inv); err != nil {
+			return err
+		}
+	}
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && !allowed) {
 		s.deniedOn(ctx, req, "invite.delete", "invite", id, "not_found", nil)
 		return ErrNotFound
 	}
@@ -248,6 +272,26 @@ func (iv *Invites) Redeem(ctx context.Context, token, pseudonym, pw, requestID s
 	if err != nil || inv.UsedAt.Valid || !iv.now().Before(expires) {
 		return User{}, ErrInviteInvalid
 	}
+	// Under the model 1.4 an invitation into zones is used by its
+	// registration (ROLE-015); one waiting for approval or claimed by an
+	// account answers like an unknown one.
+	var zoneInv *Invite
+	if s.ModelV2() {
+		r, err := s.st.Queries.GetZoneInvite(ctx, inv.ID)
+		if err != nil {
+			return User{}, err
+		}
+		if r.Status.Valid && r.Status.String != InviteOpen {
+			return User{}, ErrInviteInvalid
+		}
+		if r.Status.Valid {
+			z, err := iv.loadZoneInvite(ctx, s.st.Queries, r)
+			if err != nil {
+				return User{}, err
+			}
+			zoneInv = &z
+		}
+	}
 	if pseudonym, err = ValidPseudonym(pseudonym); err != nil {
 		return User{}, err
 	}
@@ -285,16 +329,28 @@ func (iv *Invites) Redeem(ctx context.Context, token, pseudonym, pw, requestID s
 		}
 		return User{}, err
 	}
-	n, err := q.UseInvite(ctx, sqlitedb.UseInviteParams{
-		UsedAt: sql.NullString{String: now, Valid: true}, UsedBy: sql.NullString{String: id, Valid: true}, ID: inv.ID,
-	})
+	var n int64
+	if zoneInv != nil {
+		n, err = q.RedeemZoneInvite(ctx, sqlitedb.RedeemZoneInviteParams{
+			UsedAt: sql.NullString{String: now, Valid: true}, UsedBy: sql.NullString{String: id, Valid: true}, ID: inv.ID,
+		})
+	} else {
+		n, err = q.UseInvite(ctx, sqlitedb.UseInviteParams{
+			UsedAt: sql.NullString{String: now, Valid: true}, UsedBy: sql.NullString{String: id, Valid: true}, ID: inv.ID,
+		})
+	}
 	if err != nil {
 		return User{}, err
 	}
 	if n != 1 {
 		return User{}, ErrInviteInvalid // redeemed concurrently
 	}
-	if s.ModelV2() {
+	if zoneInv != nil {
+		// The registration accepts the invitation (Design 9.4).
+		if err := assignInviteTx(ctx, q, *zoneInv, id); err != nil {
+			return User{}, err
+		}
+	} else if s.ModelV2() {
 		// A new account without assignment starts its countdown (ROLE-017).
 		if err := q.SetUnassignedSince(ctx, sqlitedb.SetUnassignedSinceParams{
 			UnassignedSince: sql.NullString{String: s.Now().Format(store.TimeLayout), Valid: true}, ID: id,
