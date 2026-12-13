@@ -12,12 +12,14 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
 
 	"github.com/NightDragon1/rconductor/internal/perm"
 	"github.com/NightDragon1/rconductor/internal/store"
+	"github.com/NightDragon1/rconductor/internal/store/sqlitedb"
 )
 
 // ErrNotBuilt answers every function until its logic is built (contract
@@ -38,10 +40,17 @@ type Zone struct {
 	ServerIDs    []string
 }
 
-// Actor is who asks.
+// Actor is who asks. Role, session and request only name him in the log
+// and the audit of a change; rights follow from UserID and RCONAdmin.
 type Actor struct {
 	UserID    string
 	RCONAdmin bool
+	Role      string
+	Pseudonym string
+	SessionID string
+	// SessionRef and RequestID tie a refusal in the log to the request.
+	SessionRef string
+	RequestID  string
 }
 
 // ZoneMoved tells that a zone went from one area to another (M-2, M-8):
@@ -85,37 +94,138 @@ func AdminsOf(areaKey string) []string {
 
 // AreaOf returns the area of a server.
 func (s *Service) AreaOf(ctx context.Context, serverID string) (string, error) {
-	return "", ErrNotBuilt
+	return areaOf(ctx, s.st.Queries, serverID)
+}
+
+func areaOf(ctx context.Context, q *sqlitedb.Queries, serverID string) (string, error) {
+	if _, err := q.GetLiveServerZone(ctx, serverID); errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	} else if err != nil {
+		return "", fmt.Errorf("load server: %w", err)
+	}
+	ids, err := q.ListAdminsOfServer(ctx, serverID)
+	if err != nil {
+		return "", fmt.Errorf("load admins: %w", err)
+	}
+	return AreaKey(ids), nil
+}
+
+// serverAreas maps every server that is not deleted to its area.
+func serverAreas(ctx context.Context, q *sqlitedb.Queries) (map[string]string, error) {
+	srv, err := q.ListZonedServers(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("load servers: %w", err)
+	}
+	rows, err := q.ListServerAdmins(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("load admins: %w", err)
+	}
+	admins := map[string][]string{}
+	for _, r := range rows {
+		admins[r.ServerID] = append(admins[r.ServerID], r.UserID)
+	}
+	out := make(map[string]string, len(srv))
+	for _, r := range srv {
+		out[r.ID] = AreaKey(admins[r.ID])
+	}
+	return out, nil
+}
+
+func toZone(z sqlitedb.Zone, serverIDs []string) Zone {
+	return Zone{ID: z.ID, AreaKey: z.AreaKey, Name: z.Name, IsUnassigned: z.IsUnassigned == 1,
+		SayPrefix: z.SayPrefix, Version: z.Version, ServerIDs: serverIDs}
+}
+
+func zoneByID(ctx context.Context, q *sqlitedb.Queries, id string) (Zone, error) {
+	z, err := q.GetZone(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Zone{}, ErrNotFound
+	}
+	if err != nil {
+		return Zone{}, fmt.Errorf("load zone: %w", err)
+	}
+	ids, err := q.ListZoneServers(ctx, sql.NullString{String: id, Valid: true})
+	if err != nil {
+		return Zone{}, fmt.Errorf("load zone servers: %w", err)
+	}
+	return toZone(z, ids), nil
 }
 
 // ZonesOfArea lists the zones of an area, the Unassigned zone first.
 func (s *Service) ZonesOfArea(ctx context.Context, areaKey string) ([]Zone, error) {
-	return nil, ErrNotBuilt
+	rows, err := s.st.Queries.ListZonesOfArea(ctx, areaKey)
+	if err != nil {
+		return nil, fmt.Errorf("load zones: %w", err)
+	}
+	out := make([]Zone, 0, len(rows))
+	for _, r := range rows {
+		ids, err := s.st.Queries.ListZoneServers(ctx, sql.NullString{String: r.ID, Valid: true})
+		if err != nil {
+			return nil, fmt.Errorf("load zone servers: %w", err)
+		}
+		out = append(out, toZone(r, ids))
+	}
+	return out, nil
 }
 
 // ZoneByID returns a zone that is not deleted.
 func (s *Service) ZoneByID(ctx context.Context, id string) (Zone, error) {
-	return Zone{}, ErrNotBuilt
+	return zoneByID(ctx, s.st.Queries, id)
 }
 
 // ActorAreas lists the areas in which the actor is a server admin; for
 // the RCON admin all areas. Every check of visibility and every write in
 // the users package starts here.
 func (s *Service) ActorAreas(ctx context.Context, a Actor) ([]string, error) {
-	return nil, ErrNotBuilt
+	areas, err := serverAreas(ctx, s.st.Queries)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, k := range areas {
+		if a.RCONAdmin || slices.Contains(AdminsOf(k), a.UserID) {
+			out = append(out, k)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out), nil
 }
 
 // CanManageZone reports whether the actor manages the zone: RCON admin, or
-// a server admin of its area.
+// a server admin of its area. A zone that does not exist is ErrNotFound.
 func (s *Service) CanManageZone(ctx context.Context, a Actor, zoneID string) (bool, error) {
-	return false, ErrNotBuilt
+	z, err := s.st.Queries.GetZone(ctx, zoneID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, ErrNotFound
+	}
+	if err != nil {
+		return false, fmt.Errorf("load zone: %w", err)
+	}
+	return manages(a, z.AreaKey), nil
+}
+
+// manages reports whether the actor is an admin of the area (all admins of
+// an area are equal, ROLE-013) or the RCON admin (R4).
+func manages(a Actor, areaKey string) bool {
+	return a.RCONAdmin || (a.UserID != "" && slices.Contains(AdminsOf(areaKey), a.UserID))
 }
 
 // CanManageSupporters reports whether the actor may manage supporters in
 // the zone: as above, or a moderator with an active assignment there that
 // may manage supporters while supporters are enabled (D-130).
 func (s *Service) CanManageSupporters(ctx context.Context, a Actor, zoneID string) (bool, error) {
-	return false, ErrNotBuilt
+	ok, err := s.CanManageZone(ctx, a, zoneID)
+	if err != nil || ok {
+		return ok, err
+	}
+	may, err := s.st.Queries.GetManagingAssignment(ctx, sqlitedb.GetManagingAssignmentParams{UserID: a.UserID, ZoneID: zoneID})
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("load assignment: %w", err)
+	}
+	return may == 1 && s.perm.SupportersOnTx(ctx, s.st.Queries), nil
 }
 
 // LeaveServerAdmin takes the actor out as admin of the servers, as a

@@ -65,17 +65,14 @@ func TestROLE014R2OwnApprovalRefused(t *testing.T) {
 	ar.mod.do(http.MethodPost, "/assignments/"+as.ID+"/approve", nil).want(t, "moderator approves his own assignment", http.StatusForbidden)
 	ar.admin.do(http.MethodPost, "/assignments/"+as.ID+"/approve", nil).want(t, "admin approves", http.StatusOK)
 
-	var inv struct {
-		ID     string `json:"id"`
-		Status string `json:"status"`
-	}
+	var inv createdInvite
 	ar.mod.do(http.MethodPost, "/invites", map[string]any{"role": "supporter", "zone_ids": []string{ar.zone.ID}, "command_list_id": passable}).
 		want(t, "moderator invites a supporter", http.StatusCreated).decode(t, &inv)
-	if inv.Status != "pending_approval" {
-		t.Fatalf("invite status = %q, want pending_approval", inv.Status)
+	if inv.Invite.Status != "pending_approval" {
+		t.Fatalf("invite status = %q, want pending_approval", inv.Invite.Status)
 	}
-	ar.mod.do(http.MethodPost, "/invites/"+inv.ID+"/approve", nil).want(t, "moderator approves his own invitation", http.StatusForbidden)
-	ar.admin.do(http.MethodPost, "/invites/"+inv.ID+"/approve", nil).want(t, "admin approves the invitation", http.StatusOK)
+	ar.mod.do(http.MethodPost, "/invites/"+inv.Invite.ID+"/approve", nil).want(t, "moderator approves his own invitation", http.StatusForbidden)
+	ar.admin.do(http.MethodPost, "/invites/"+inv.Invite.ID+"/approve", nil).want(t, "admin approves the invitation", http.StatusOK)
 }
 
 // ROLE-019: a change with the current version is stored; a stale version
