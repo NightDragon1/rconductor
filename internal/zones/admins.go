@@ -259,7 +259,7 @@ func newPlan(ctx context.Context, q *sqlitedb.Queries, changes []AdminSet, chose
 	}
 	inZone := map[string]bool{}
 	for _, z := range zones {
-		servers, err := q.ListZoneServers(ctx, sql.NullString{String: z.ID, Valid: true})
+		servers, err := q.ListZoneServers(ctx, z.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -407,7 +407,7 @@ func (p *plan) wholeZone(ctx context.Context, q *sqlitedb.Queries, z sqlitedb.Zo
 		p.effects = append(p.effects, Effect{ZoneID: z.ID, Kind: "last_admin", Text: "zone " + z.Name + " loses its last admin"})
 		if c == ChoiceDissolve {
 			p.dissolve = append(p.dissolve, z.ID)
-			servers, err := q.ListZoneServers(ctx, sql.NullString{String: z.ID, Valid: true})
+			servers, err := q.ListZoneServers(ctx, z.ID)
 			if err != nil {
 				return err
 			}
@@ -524,7 +524,7 @@ func (p *plan) write(ctx context.Context, q *sqlitedb.Queries, a Actor) error {
 				return err
 			}
 		}
-		if err := q.SetServerZone(ctx, sqlitedb.SetServerZoneParams{ZoneID: sql.NullString{String: zone, Valid: true}, ID: id}); err != nil {
+		if err := q.SetServerZone(ctx, sqlitedb.SetServerZoneParams{ZoneID: zone, ID: id}); err != nil {
 			return err
 		}
 	}
@@ -547,7 +547,7 @@ func (c *zoneCopy) write(ctx context.Context, q *sqlitedb.Queries, a Actor, now 
 		return err
 	}
 	for _, id := range c.servers {
-		if err := q.SetServerZone(ctx, sqlitedb.SetServerZoneParams{ZoneID: sql.NullString{String: c.id, Valid: true}, ID: id}); err != nil {
+		if err := q.SetServerZone(ctx, sqlitedb.SetServerZoneParams{ZoneID: c.id, ID: id}); err != nil {
 			return err
 		}
 	}

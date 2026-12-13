@@ -15,7 +15,7 @@ import (
 )
 
 // The admin assignment of the servers (ROLE-012, M-1 to M-12, Design
-// 9.4): RCON admin only, with the rights model 1.4 (flag model.v2).
+// 9.4): RCON admin only.
 
 func toAPIAdmins(version int64, sets []zones.AdminSet) api.ServerAdmins {
 	out := api.ServerAdmins{Version: versionString(version), Servers: make([]api.ServerAdminSet, 0, len(sets))}

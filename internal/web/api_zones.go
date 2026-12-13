@@ -15,8 +15,7 @@ import (
 	"github.com/NightDragon1/rconductor/internal/zones"
 )
 
-// Zones of an area (ROLE-013, D-131), with the rights model 1.4 only
-// (flag model.v2); without it the endpoints do not exist (404).
+// Zones of an area (ROLE-013, D-131).
 
 // zonesActor is the caller for the zones module.
 func zonesActor(ctx context.Context) zones.Actor {
@@ -25,10 +24,10 @@ func zonesActor(ctx context.Context) zones.Actor {
 		Pseudonym: p.Pseudonym, SessionID: p.SessionHash, SessionRef: p.SessionRef(), RequestID: RequestID(ctx)}
 }
 
-// model14 answers 404 while the rights model 1.4 is off; the session is
-// checked before by authenticate.
+// model14 answers 404 for a server built without the zones module (tests
+// of other modules); the session is checked before by authenticate.
 func (s *apiServer) model14() error {
-	if s.zones == nil || s.perm == nil || !s.perm.ModelV2() {
+	if s.zones == nil || s.perm == nil {
 		return &problem{status: http.StatusNotFound, reason: api.ReasonCodeNotFound}
 	}
 	return nil

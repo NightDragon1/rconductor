@@ -19,12 +19,14 @@ import (
 )
 
 // world is a panel with an RCON admin, two server admins and moderators
-// and a supporter; sa and mod1 share the server s1, mod2 has none.
+// and a supporter; sa and mod1 share the server s1; sa2 and mod2 share no
+// server with them.
 type world struct {
 	s                          *Service
 	admin, sa, sa2, mod1, mod2 users.Request
 	sup                        users.Request
 	clock                      time.Time
+	zone                       string // the zone of s1
 }
 
 func newWorld(t *testing.T) *world {
@@ -35,24 +37,23 @@ func newWorld(t *testing.T) *world {
 	w.sa2 = requestAs(t, w.s, perm.ServerAdmin, "sa2")
 	w.mod2 = requestAs(t, w.s, perm.Moderator, "mod2")
 	w.sup = request(t, w.s, perm.Supporter)
-	exec := func(q string, args ...any) {
-		t.Helper()
-		if _, err := w.s.st.DB.Exec(q, args...); err != nil {
-			t.Fatal(err)
-		}
+	// The model 1.4 (Design 9.3): sa administers s1, mod1 moderates its
+	// zone; sa2 administers s2 alone, mod2 moderates s3, which has no admin.
+	st := w.s.st
+	for _, id := range []string{"s1", "s2", "s3"} {
+		storetest.CreateServer(t, st, id, id)
 	}
-	exec(`INSERT INTO servers (id, name, created_at, updated_at) VALUES ('s1', 's1', 't', 't')`)
-	exec(`INSERT INTO admin_scopes (id, user_id, server_id, assigned_by, created_at) VALUES ('as1', ?, 's1', ?, 't')`, w.sa.Actor.ID, w.admin.Actor.ID)
-	exec(`INSERT INTO user_groups (id, name, kind, owner_id, created_at, updated_at) VALUES ('g1', 'mods', 'moderator', ?, 't', 't')`, w.sa.Actor.ID)
-	exec(`INSERT INTO user_group_members (user_group_id, user_id, added_by, created_at) VALUES ('g1', ?, ?, 't')`, w.mod1.Actor.ID, w.sa.Actor.ID)
-	exec(`INSERT INTO grants (id, user_group_id, server_id, granted_by, created_at) VALUES ('gr1', 'g1', 's1', ?, 't')`, w.sa.Actor.ID)
+	storetest.ServerAdmin(t, st, w.sa.Actor.ID, "s1")
+	storetest.ServerAdmin(t, st, w.sa2.Actor.ID, "s2")
+	w.zone, _ = storetest.Assign(t, st, storetest.Assignment{User: w.mod1.Actor.ID, Servers: []string{"s1"}})
+	storetest.Assign(t, st, storetest.Assignment{User: w.mod2.Actor.ID, Servers: []string{"s3"}})
 	return w
 }
 
 func requestAs(t *testing.T, s *Service, role perm.Role, name string) users.Request {
 	t.Helper()
 	id := storetest.CreateUser(t, s.st, storetest.User{Pseudonym: name, Role: string(role)})
-	return users.Request{Actor: perm.Actor{ID: id, Role: role}, Pseudonym: name}
+	return users.Request{Actor: perm.Actor{ID: id, Role: accountRole(role)}, Pseudonym: name}
 }
 
 func (w *world) set(t *testing.T, key string, v int) {

@@ -193,8 +193,7 @@ func TestC16FirstSentRunAfterRefusals(t *testing.T) {
 		t.Fatalf("unknown first: %+v, %v", items, err)
 	}
 	// b and c lie outside the scope of the server admin.
-	w.exec(`DELETE FROM admin_scopes WHERE id IN ('as-b', 'as-c')`)
-	w.c.Invalidate()
+	w.outOfScope(t, b, c)
 	_, items, err = svc.Multi(context.Background(), w.as("sa"), []string{b, c, w.server}, "list")
 	if err != nil || len(items) != 3 || items[0].Result != ResultNotFound || items[1].Result != ResultNotFound ||
 		items[2].Result != ResultOK {

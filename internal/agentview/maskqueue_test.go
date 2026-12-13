@@ -26,10 +26,11 @@ import (
 func nAgents(t *testing.T, n int, log *slog.Logger, bus Bus) *View {
 	t.Helper()
 	st := storetest.New(t)
+	storetest.NoAdminZone(t, st)
 	for i := range n {
 		for _, q := range []string{
 			fmt.Sprintf(`INSERT INTO agents (id, name, public_key, fingerprint, status, created_at) VALUES ('a%d', 'h%d', x'%02x', 'fp%d', 'active', 't')`, i, i, i, i),
-			fmt.Sprintf(`INSERT INTO servers (id, name, created_at, updated_at, agent_id, container_name) VALUES ('s%d', 's%d', 't', 't', 'a%d', 'mc')`, i, i, i),
+			fmt.Sprintf(`INSERT INTO servers (id, name, created_at, updated_at, agent_id, container_name, zone_id) VALUES ('s%d', 's%d', 't', 't', 'a%d', 'mc', (SELECT id FROM zones WHERE area_key = '' AND is_unassigned = 1))`, i, i, i),
 		} {
 			if _, err := st.DB.Exec(q); err != nil {
 				t.Fatal(err)

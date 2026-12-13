@@ -4,10 +4,8 @@
 package web
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
-	"strings"
 	"testing"
 
 	"github.com/NightDragon1/rconductor/internal/api"
@@ -30,7 +28,7 @@ func newFormattingFixture(t *testing.T) formattingFixture {
 	if err := f.st.DB.QueryRow(`SELECT password_hash FROM users WHERE id = ?`, f.userID).Scan(&hash); err != nil {
 		t.Fatal(err)
 	}
-	supID := storetest.CreateUser(t, f.st, storetest.User{Pseudonym: "Sup", Role: "supporter", PasswordHash: hash, CreatedBy: f.adminID})
+	supID := storetest.CreateUser(t, f.st, storetest.User{Pseudonym: "Sup", PasswordHash: hash, CreatedBy: f.adminID})
 	admin := f.login(t, "Boss")
 	if rec := f.do(t, call{method: http.MethodPatch, path: "/api/v1/settings", cookies: []*http.Cookie{admin}, origin: "http://panel.lan",
 		body: `{"supporters.enabled":true}`}); rec.Code != http.StatusOK {
@@ -67,36 +65,12 @@ func (f formattingFixture) server(t *testing.T, name string, slugs ...string) st
 	return srv.Id.String()
 }
 
-// grant puts the servers into one server group, grants it to a moderator
-// group with the moderator, and the moderator grants each server to the
-// supporter.
+// grant puts the servers into one zone with the moderator, who manages
+// supporters, and the supporter (Design 9.3).
 func (f formattingFixture) grant(t *testing.T, ids ...string) {
 	t.Helper()
-	rec := f.do(t, call{method: http.MethodPost, path: "/api/v1/server-groups", cookies: []*http.Cookie{f.admin}, origin: "http://panel.lan",
-		body: `{"name":"fmt","server_ids":["` + strings.Join(ids, `","`) + `"]}`})
-	var g api.ServerGroup
-	if err := json.Unmarshal(rec.Body.Bytes(), &g); err != nil || rec.Code != http.StatusCreated {
-		t.Fatalf("group = %d %s", rec.Code, rec.Body.String())
-	}
-	for _, q := range []struct {
-		sql  string
-		args []any
-	}{
-		{`INSERT INTO user_groups (id, name, kind, owner_id, created_at, updated_at) VALUES ('mg', 'mg', 'moderator', ?, 't', 't')`, []any{f.adminID}},
-		{`INSERT INTO user_group_members (user_group_id, user_id, added_by, created_at) VALUES ('mg', ?, ?, 't')`, []any{f.userID, f.adminID}},
-		{`UPDATE users SET supporters_allowed = 1 WHERE id = ?`, []any{f.userID}},
-		{`INSERT INTO grants (id, user_group_id, server_group_id, granted_by, created_at) VALUES ('g', 'mg', ?, ?, 't')`, []any{g.Id.String(), f.adminID}},
-	} {
-		if _, err := f.st.DB.ExecContext(context.Background(), q.sql, q.args...); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, id := range ids {
-		if _, err := f.st.DB.Exec(`INSERT INTO supporter_grants (id, supporter_id, moderator_id, server_id, granted_by, created_at) VALUES (?, ?, ?, ?, ?, 't')`,
-			"sg-"+id, f.supID, f.userID, id, f.userID); err != nil {
-			t.Fatal(err)
-		}
-	}
+	zone, _ := storetest.Assign(t, f.st, storetest.Assignment{User: f.userID, Servers: ids, MayManageSupporters: true})
+	storetest.Assign(t, f.st, storetest.Assignment{User: f.supID, Role: "supporter", Zone: zone})
 	f.checker.Invalidate()
 }
 

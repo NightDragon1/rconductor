@@ -33,10 +33,9 @@ func TestC259SeparatorInBuiltCommand(t *testing.T) {
 // gives no command to send: the say is refused.
 func TestC259PrefixReadFails(t *testing.T) {
 	w := newWorld(t)
-	w.exec(`INSERT INTO server_groups (id, name, created_at, updated_at) VALUES ('ga', 'a', 't', 't')`)
-	w.exec(`INSERT INTO server_group_members (server_group_id, server_id) VALUES ('ga', ?)`, w.server)
+	w.exec(`UPDATE zones SET say_prefix = '[a]' WHERE id = ?`, w.zone)
 	syn := Syntax{Message: &profiles.MessageCommand{Path: "say", Render: profiles.RenderMinecraftTellraw}}
-	w.exec(`ALTER TABLE settings RENAME TO settings_gone`)
+	w.exec(`ALTER TABLE zones RENAME COLUMN say_prefix TO say_prefix_gone`)
 	if built, err := w.svc.message(context.Background(), w.as("admin"), w.server, "say hi", syn, false); err == nil {
 		t.Errorf("say with an unreadable prefix = %q", built)
 	}

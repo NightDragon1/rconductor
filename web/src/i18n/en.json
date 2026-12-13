@@ -16,7 +16,7 @@
     "version": "Version",
     "commit": "Commit",
     "buildDate": "Build date",
-    "author": "\u00a9 2026 NightDragon",
+    "author": "© 2026 NightDragon",
     "license": "Licensed under AGPL-3.0-or-later. This program comes with ABSOLUTELY NO WARRANTY.",
     "more": "For more see",
     "licenseText": "License text",
@@ -82,9 +82,8 @@
     "profiles": "Game profiles",
     "admin": "Administration",
     "users": "Users",
-    "groups": "Groups",
     "commandLists": "Command lists",
-    "serverAdmin": "Servers and server groups",
+    "serverAdmin": "Manage servers",
     "agents": "Agents",
     "settings": "Settings",
     "profile": "Your profile",
@@ -97,17 +96,12 @@
     "title": "Overview",
     "summaryServers_one": "{{count}} server",
     "summaryServers_other": "{{count}} servers",
-    "summaryGroups_one": "{{count}} server group",
-    "summaryGroups_other": "{{count}} server groups",
     "summaryAgents_one": "{{count}} agent",
     "summaryAgents_other": "{{count}} agents",
     "search": "Search servers …",
     "searchLabel": "Search servers by name",
-    "ungrouped": "Other servers",
     "empty": "No servers yet.",
     "noMatch": "No server matches the search.",
-    "groupSummary_one": "{{count}} server · {{ok}} up",
-    "groupSummary_other": "{{count}} servers · {{ok}} up",
     "hostUnnamed": "Host {{n}}",
     "withoutAgent": "Servers without agent",
     "hostSummary_one": "{{count}} server · running {{running}} · stopped {{stopped}} · error {{error}}",
@@ -566,7 +560,7 @@
     },
     "statusLabel": "Status",
     "role": "Role",
-    "groupsScope": "Moderator groups / scope",
+    "groupsScope": "Servers / zones",
     "lastActive": "Last active",
     "never": "never",
     "allServers": "all servers",
@@ -587,10 +581,6 @@
     "bulk": {
       "label": "Mass actions",
       "selected": "{{count}} selected",
-      "group": "Assign group",
-      "scope": "Assign server scope",
-      "groupTitle": "Moderator group {{name}} assigned",
-      "scopeTitle": "Server scope {{name}} assigned",
       "results": "Result per user",
       "allDone": "Done for every user.",
       "someFailed": "{{ok}} done, {{failed}} failed.",
@@ -614,30 +604,18 @@
     "removeTitle_one": "Remove {{count}} user?",
     "removeTitle_other": "Remove {{count}} users?",
     "removeText": "The users lose their access and assignments at once. This cannot be undone.",
-    "removeOwned": "Their user groups and command lists are deleted with them; groups lose their grants.",
-    "removeGroups": "User groups:",
-    "removeLists": "Command lists:",
+    "removeAssignments": "Assignments that end:",
+    "removeServerAdmin_one": "Server admin of {{count}} server; an area without another admin goes to you.",
+    "removeServerAdmin_other": "Server admin of {{count}} servers; an area without another admin goes to you.",
+    "removeKept": "Zones and command lists of the areas stay.",
     "close": "Close",
     "closePanel": "Close the details",
     "panel": "Details of {{name}}",
     "created": "created {{time}}",
     "lastLogin": "last sign-in {{time}}",
     "realName": "Real name",
-    "groups": "Moderator groups",
-    "addGroup": "+ Moderator group",
-    "scope": "Server scope",
-    "addScope": "+ Server or server group",
-    "supportersAllowed": "May manage supporters",
-    "supportersAllowedHint": "Only passable commands of the own list",
-    "supportersOf": "Supporters of this moderator",
-    "supporterGrants": "Servers",
-    "addServer": "+ Server",
-    "none": "none",
     "unknownServer": "unknown server",
-    "unknownServerGroup": "unknown server group",
-    "unknownGroup": "unknown moderator group",
     "removeItem": "Remove {{name}}",
-    "useTemplate": "Use as template",
     "endSessions": "End sessions",
     "sessionsEnded": "All sessions ended.",
     "resetPassword": "Reset password",
@@ -646,25 +624,10 @@
     "resetDone": "Password reset.",
     "tempPassword": "Temporary password, shown only now:",
     "copyPassword": "Copy the password",
-    "roleTitle": "Make {{name}} {{role}}?",
-    "roleWarning": "Assignments of the old role will be removed; sessions end.",
-    "changeRole": "Change role",
     "saved": "Saved.",
     "undo": {
       "unlocked": "{{name}} unlocked",
-      "changed": "assignments of {{name}}",
-      "sessionsEnded": "assignments of {{name}}. The sessions of this user ended; Undo brings back the rights, not the sessions",
       "bulk": "{{action}}: {{count}} users"
-    },
-    "invite": {
-      "title": "Create invitation link",
-      "fromTemplate": "Create from template",
-      "explain": "The invited person chooses username and password. A template passes on rights and assignments.",
-      "template": "Template",
-      "noTemplate": "No template",
-      "create": "Create link",
-      "once": "This link is shown only now. It holds the invitation in its fragment.",
-      "copy": "Copy the link"
     },
     "summary_one": "{{count}} user · {{locked}} locked",
     "summary_other": "{{count}} users · {{locked}} locked",
@@ -681,7 +644,12 @@
     "resetFactor": "Reset second factor",
     "resetFactorTitle": "Reset the second factor of {{name}}?",
     "resetFactorText": "Two-factor sign-in of this user is switched off and all sessions end.",
-    "resetFactorDone": "Second factor reset."
+    "resetFactorDone": "Second factor reset.",
+    "invite": {
+      "create": "Create link",
+      "once": "This link is shown only now. It holds the invitation in its fragment.",
+      "copy": "Copy the link"
+    }
   },
   "lists": {
     "intro": "Lists of the commands a moderator group may send; passable commands can also be given to supporters.",
@@ -712,42 +680,12 @@
       "changed": "List {{name}} changed"
     }
   },
-  "groups": {
-    "explain": "Moderator groups bundle members and a command list; user groups bundle members only. Which servers they work on is set by the grant.",
-    "summary_one": "{{count}} group",
-    "summary_other": "{{count}} groups",
-    "search": "Group name …",
-    "searchLabel": "Search groups",
-    "newName": "Name of a new group",
-    "create": "Create group",
-    "kindLabel": "Type",
-    "kind": {
-      "moderator": "Moderator group",
-      "general": "User group"
-    },
-    "name": "Name",
-    "list": "Command list",
-    "noList": "No list",
-    "members": "Members",
-    "memberCount_one": "{{count}} member",
-    "memberCount_other": "{{count}} members",
-    "addMember": "+ Member",
-    "grants": "Servers and server groups",
-    "addGrant": "+ Server or server group",
-    "none": "No groups.",
-    "delete": "Delete group …",
-    "deleteTitle": "Delete the group {{name}}?",
-    "deleteText": "Its members lose the servers and commands of this group at once. This cannot be undone.",
-    "undo": {
-      "changed": "Group {{name}} changed"
-    }
-  },
   "servers": {
     "explainCards": "Every server you may see as a card; open one to send commands and see its history.",
     "tabs": "Server views",
     "tab": {
       "cards": "Cards",
-      "manage": "Manage servers and server groups"
+      "manage": "Manage servers"
     },
     "id": "ID",
     "numberLabel": "Server number {{number}}",
@@ -784,7 +722,7 @@
     "certExpired": "The trusted certificate ended on {{date}}. The trust holds; when the server makes a new certificate, test and trust it again.",
     "delete": "Delete server …",
     "deleteTitle": "Delete the server {{name}}?",
-    "deleteText": "Its history stays in the audit; server groups and grants lose it at once. This cannot be undone.",
+    "deleteText": "Its history stays in the audit; its zone loses it at once. This cannot be undone.",
     "name": "Name",
     "profile": "Game profile",
     "specificProfile": "{{name}} (specific)",
@@ -816,34 +754,9 @@
     "portName": "Name",
     "addPort": "+ Port",
     "address": "Address",
-    "groups": "Server groups",
-    "serverGroups": "Server groups",
-    "groupServers": "Servers of the server group",
-    "addToGroup": "+ Server",
-    "newGroupName": "Name of a new server group",
-    "createGroup": "Create server group",
-    "noGroups": "No server groups.",
-    "sayPrefix": {
-      "label": "Message prefix",
-      "placeholder": "e.g. [R]",
-      "hint": "Shown before the sender's name in messages to the players. At most 16 characters, no §. Empty: no prefix.",
-      "problem": "At most 16 printable characters and no § – the panel will refuse this prefix.",
-      "save": "Save prefix",
-      "clear": "Clear prefix",
-      "saved": "Prefix saved.",
-      "cleared": "Prefix cleared.",
-      "invalid": "Not saved: at most 16 printable characters, no §.",
-      "undo": "Message prefix of {{name}} changed",
-      "several": "Servers in several server groups use the prefix of the first server group by name.",
-      "uses": "{{server}} uses the prefix of {{group}}.",
-      "usesNone": "{{server}} has no prefix in any of its server groups."
-    },
-    "deleteGroup": "Delete server group …",
-    "deleteGroupTitle": "Delete the server group {{name}}?",
-    "deleteGroupText": "Grants and scopes on this server group end at once; the servers stay. This cannot be undone.",
-    "explainAdmin": "Create servers, set their agent and container, and form server groups.",
-    "explainRead": "The servers and server groups of your scope, read only.",
-    "explainProfiles": "The servers and server groups of your scope; you may change the game profiles of a server.",
+    "explainAdmin": "Create servers and set their agent and container; zones group them under Zones.",
+    "explainRead": "The servers of your scope, read only.",
+    "explainProfiles": "The servers of your scope; you may change the game profiles of a server.",
     "credentials": {
       "missing": "No RCON password stored. Enter one.",
       "reenter": "The RCON password was stored with another master key. Enter it again."
@@ -853,11 +766,11 @@
       "reenter": "enter password again"
     },
     "undo": {
-      "changed": "Server {{name}} changed",
-      "groupChanged": "Server group {{name}} changed"
+      "changed": "Server {{name}} changed"
     },
     "search": "Name or host …",
-    "searchLabel": "Search servers and server groups"
+    "searchLabel": "Search servers",
+    "zone": "Zone"
   },
   "agents": {
     "explain": "One agent per host, the machine your game servers run on. Pair new agents and give each host its display name.",
@@ -1137,6 +1050,14 @@
       "auth_recovery_queue": {
         "label": "Recovery queue",
         "help": "Recovery requests waiting in the background; further ones are dropped with the same answer."
+      },
+      "accounts_unassigned_retention": {
+        "label": "Accounts without role kept for",
+        "help": "How long an account without server admin role or assignment stays before it is deleted."
+      },
+      "email_confirm_lifetime": {
+        "label": "Email confirmation lifetime",
+        "help": "How long the link that confirms a new email address can be used."
       }
     },
     "badDuration": "Use a number and h, min or s, e.g. 72 h."

@@ -59,9 +59,10 @@ func (*logBus) PublishRuntime(string, any, any, any) {}
 // line unmasked; what the queue cannot take is dropped.
 func TestLogFloodDoesNotHoldAnswers(t *testing.T) {
 	st := storetest.New(t)
+	storetest.NoAdminZone(t, st)
 	for _, q := range []string{
 		`INSERT INTO agents (id, name, public_key, fingerprint, status, created_at) VALUES ('a1', 'host', x'00', 'fp', 'active', 't')`,
-		`INSERT INTO servers (id, name, created_at, updated_at, agent_id, container_name) VALUES ('s1', 's1', 't', 't', 'a1', 'mc')`,
+		`INSERT INTO servers (id, name, created_at, updated_at, agent_id, container_name, zone_id) VALUES ('s1', 's1', 't', 't', 'a1', 'mc', (SELECT id FROM zones WHERE area_key = '' AND is_unassigned = 1))`,
 	} {
 		if _, err := st.DB.Exec(q); err != nil {
 			t.Fatal(err)
@@ -109,9 +110,10 @@ func TestLogFloodDoesNotHoldAnswers(t *testing.T) {
 // sends no line as it is (fail closed).
 func TestLogsWithoutMasking(t *testing.T) {
 	st := storetest.New(t)
+	storetest.NoAdminZone(t, st)
 	for _, q := range []string{
 		`INSERT INTO agents (id, name, public_key, fingerprint, status, created_at) VALUES ('a1', 'host', x'00', 'fp', 'active', 't')`,
-		`INSERT INTO servers (id, name, created_at, updated_at, agent_id, container_name) VALUES ('s1', 's1', 't', 't', 'a1', 'mc')`,
+		`INSERT INTO servers (id, name, created_at, updated_at, agent_id, container_name, zone_id) VALUES ('s1', 's1', 't', 't', 'a1', 'mc', (SELECT id FROM zones WHERE area_key = '' AND is_unassigned = 1))`,
 	} {
 		if _, err := st.DB.Exec(q); err != nil {
 			t.Fatal(err)
@@ -130,9 +132,10 @@ func TestLogsWithoutMasking(t *testing.T) {
 func twoAgents(t *testing.T, log *slog.Logger, bus Bus) *View {
 	t.Helper()
 	st := storetest.New(t)
+	storetest.NoAdminZone(t, st)
 	for _, q := range []string{
 		`INSERT INTO agents (id, name, public_key, fingerprint, status, created_at) VALUES ('a1', 'h1', x'00', 'fp1', 'active', 't'), ('a2', 'h2', x'01', 'fp2', 'active', 't')`,
-		`INSERT INTO servers (id, name, created_at, updated_at, agent_id, container_name) VALUES ('s1', 's1', 't', 't', 'a1', 'mc'), ('s2', 's2', 't', 't', 'a2', 'mc')`,
+		`INSERT INTO servers (id, name, created_at, updated_at, agent_id, container_name, zone_id) VALUES ('s1', 's1', 't', 't', 'a1', 'mc', (SELECT id FROM zones WHERE area_key = '' AND is_unassigned = 1)), ('s2', 's2', 't', 't', 'a2', 'mc', (SELECT id FROM zones WHERE area_key = '' AND is_unassigned = 1))`,
 	} {
 		if _, err := st.DB.Exec(q); err != nil {
 			t.Fatal(err)

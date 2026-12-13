@@ -40,7 +40,7 @@ SELECT id, zone_id FROM servers WHERE id = ? AND deleted_at IS NULL
 
 type GetLiveServerZoneRow struct {
 	ID     string
-	ZoneID sql.NullString
+	ZoneID string
 }
 
 func (q *Queries) GetLiveServerZone(ctx context.Context, id string) (GetLiveServerZoneRow, error) {
@@ -433,7 +433,7 @@ const listZoneServers = `-- name: ListZoneServers :many
 SELECT id FROM servers WHERE zone_id = ? AND deleted_at IS NULL ORDER BY name COLLATE NOCASE
 `
 
-func (q *Queries) ListZoneServers(ctx context.Context, zoneID sql.NullString) ([]string, error) {
+func (q *Queries) ListZoneServers(ctx context.Context, zoneID string) ([]string, error) {
 	rows, err := q.db.QueryContext(ctx, listZoneServers, zoneID)
 	if err != nil {
 		return nil, err
@@ -462,7 +462,7 @@ SELECT id, zone_id FROM servers WHERE deleted_at IS NULL ORDER BY name COLLATE N
 
 type ListZonedServersRow struct {
 	ID     string
-	ZoneID sql.NullString
+	ZoneID string
 }
 
 // The zone of every server that is not deleted.
@@ -559,7 +559,7 @@ UPDATE servers SET zone_id = ? WHERE id = ?
 `
 
 type SetServerZoneParams struct {
-	ZoneID sql.NullString
+	ZoneID string
 	ID     string
 }
 
@@ -617,7 +617,7 @@ SELECT (SELECT count(*) FROM servers s WHERE s.zone_id = ?1 AND s.deleted_at IS 
 `
 
 // Servers, assignments and invitations of a zone: only an empty zone goes.
-func (q *Queries) ZoneInUse(ctx context.Context, id sql.NullString) (int64, error) {
+func (q *Queries) ZoneInUse(ctx context.Context, id string) (int64, error) {
 	row := q.db.QueryRowContext(ctx, zoneInUse, id)
 	var n int64
 	err := row.Scan(&n)

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { cleanup, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { agentsKey, profilesKey, serverGroupsKey, serversKey } from '@/api/servers';
+import { agentsKey, profilesKey, serversKey } from '@/api/servers';
 import { sessionKey } from '@/api/session';
 import { ServerNumber } from '@/components/ServerNumber';
 import { UndoProvider } from '@/lib/undo';
@@ -31,7 +31,6 @@ const session = (role: string) => ({
 const data = (role: string): [readonly unknown[], unknown][] => [
   [sessionKey, session(role)],
   [serversKey, [server]],
-  [serverGroupsKey, []],
   [profilesKey, []],
   [agentsKey, []],
 ];

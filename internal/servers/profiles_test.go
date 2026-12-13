@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/NightDragon1/rconductor/internal/store/storetest"
 	"github.com/NightDragon1/rconductor/internal/users"
 )
 
@@ -97,17 +98,14 @@ func TestProfileList(t *testing.T) {
 // TestProfileListRights is the rights matrix for profile_ids (SRV-008,
 // D-074): the RCON admin changes everything; a server admin, in its scope,
 // only the profile list; with any other field 403 and nothing changes;
-// outside its scope 404; a moderator 403.
+// outside its scope 404; a moderator on the server 403.
 func TestProfileListRights(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	mc, gtnh := f.profileID(t, "minecraft-java"), f.profileID(t, "minecraft-gtnh")
 	in, out := f.create("in-scope"), f.create("out-of-scope")
-	g, err := f.svc.CreateGroup(ctx, f.as("admin"), "scope", []string{in.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.exec(`INSERT INTO admin_scopes (id, user_id, server_group_id, assigned_by, created_at) VALUES ('s1', ?, ?, ?, 't')`, f.ids["sa"], g.ID, f.ids["admin"])
+	storetest.ServerAdmin(t, f.st, f.ids["sa"], in.ID)
+	storetest.Assign(t, f.st, storetest.Assignment{User: f.ids["m"], Servers: []string{in.ID}})
 	f.c.Invalidate()
 
 	both := []string{gtnh, mc}
@@ -169,11 +167,7 @@ func TestProfileListKeepsPortC10(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g, err := f.svc.CreateGroup(ctx, f.as("admin"), "scope", []string{sv.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.exec(`INSERT INTO admin_scopes (id, user_id, server_group_id, assigned_by, created_at) VALUES ('c10', ?, ?, ?, 't')`, f.ids["sa"], g.ID, f.ids["admin"])
+	storetest.ServerAdmin(t, f.st, f.ids["sa"], sv.ID)
 	f.c.Invalidate()
 	got, err := f.svc.Update(ctx, f.as("sa"), sv.ID, Input{ProfileIDs: &[]string{src}, Version: f.version(sv.ID)})
 	if err != nil {

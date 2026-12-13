@@ -66,6 +66,7 @@ type fixture struct {
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	st := storetest.New(t)
+	storetest.NoAdminZone(t, st)
 	ctx := context.Background()
 	if err := users.EnsureAuditDefaults(ctx, st); err != nil {
 		t.Fatal(err)
@@ -93,7 +94,8 @@ func newFixture(t *testing.T) *fixture {
 	})
 	f.addr = (<-ready).String()
 	adminID := storetest.CreateUser(t, st, storetest.User{Pseudonym: "admin", Role: "rcon_admin"})
-	saID := storetest.CreateUser(t, st, storetest.User{Pseudonym: "sa", Role: "server_admin", CreatedBy: adminID})
+	saID := storetest.CreateUser(t, st, storetest.User{Pseudonym: "sa", CreatedBy: adminID})
+	storetest.ServerAdmin(t, st, saID, storetest.CreateServer(t, st, "", "sa-server")) // a server admin of the model 1.4
 	f.admin = users.Request{Actor: perm.Actor{ID: adminID, Role: perm.RCONAdmin}, Pseudonym: "admin", RequestID: "req-admin"}
 	f.sa = users.Request{Actor: perm.Actor{ID: saID, Role: perm.ServerAdmin}, Pseudonym: "sa", RequestID: "req-sa"}
 	return f
@@ -283,7 +285,7 @@ func TestRevoke(t *testing.T) {
 	if err := f.svc.Delete(ctx, f.sa, w.AgentID); !errors.Is(err, users.ErrForbidden) {
 		t.Fatalf("server admin revokes: %v", err)
 	}
-	if _, err := f.st.DB.ExecContext(ctx, `INSERT INTO servers (id, name, created_at, updated_at, agent_id, container_name) VALUES ('s1', 'mc', 't', 't', ?, 'mc')`, w.AgentID); err != nil {
+	if _, err := f.st.DB.ExecContext(ctx, `INSERT INTO servers (id, name, created_at, updated_at, agent_id, container_name, zone_id) VALUES ('s1', 'mc', 't', 't', ?, 'mc', (SELECT id FROM zones WHERE area_key = '' AND is_unassigned = 1))`, w.AgentID); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.svc.Delete(ctx, f.admin, w.AgentID); err != nil {

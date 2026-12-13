@@ -2,34 +2,37 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useTranslation } from 'react-i18next';
 import { useSession } from '@/api/session';
-import { useCommandLists, useUserGroups } from '@/api/users';
+import { useServerAdmins, useZoneAssignments } from '@/api/zones';
+import { roleOf } from '@/nav';
 
-// OwnedObjects names the user groups and command lists that go with the
-// users about to be deleted (D-106). It shows what the caller may read; the
-// backend deletes them anyway.
+// OwnedObjects names what ends with the users about to be deleted (D-106):
+// their assignments and their server admin roles. Zones and lists of the
+// areas stay. Only the RCON admin deletes (D-141); the backend decides.
 export function OwnedObjects({ ids }: { ids: string[] }) {
   const { t } = useTranslation();
   const { data: session } = useSession();
-  const role = session?.user.role;
-  const admin = role === 'rcon_admin' || role === 'server_admin';
-  const groups = (useUserGroups(admin).data ?? []).filter((g) => ids.includes(g.owner_id));
-  const lists = (useCommandLists(admin).data ?? []).filter((l) => ids.includes(l.owner_id));
-  if (groups.length === 0 && lists.length === 0) return null;
+  const admin = session ? roleOf(session) === 'rcon_admin' : false;
+  const assignments = (useZoneAssignments(admin).data ?? []).filter((a) => ids.includes(a.user_id));
+  const servers = (useServerAdmins(admin).data?.servers ?? []).filter((s) =>
+    s.admin_ids.some((id) => ids.includes(id)),
+  ).length;
+  if (assignments.length === 0 && servers === 0) return null;
   return (
     <div className="grid gap-2 text-sm">
-      <p>{t('admin.removeOwned')}</p>
-      {groups.length > 0 && (
-        <p>
-          <span className="text-muted">{t('admin.removeGroups')}</span>{' '}
-          {groups.map((g) => g.name).join(', ')}
-        </p>
+      {assignments.length > 0 && (
+        <div>
+          <p className="text-muted">{t('admin.removeAssignments')}</p>
+          <ul className="list-disc pl-5">
+            {assignments.map((a) => (
+              <li key={a.id}>
+                <bdi>{a.zone_name}</bdi> ({t(`role.${a.role}`)})
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
-      {lists.length > 0 && (
-        <p>
-          <span className="text-muted">{t('admin.removeLists')}</span>{' '}
-          {lists.map((l) => l.name).join(', ')}
-        </p>
-      )}
+      {servers > 0 && <p>{t('admin.removeServerAdmin', { count: servers })}</p>}
+      <p className="text-muted">{t('admin.removeKept')}</p>
     </div>
   );
 }

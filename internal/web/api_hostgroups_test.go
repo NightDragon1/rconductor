@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/NightDragon1/rconductor/internal/api"
+	"github.com/NightDragon1/rconductor/internal/store/storetest"
 )
 
 // TestHostGroups covers UI-021 and D-089: the RCON admin sets the display
@@ -23,11 +24,12 @@ func TestHostGroups(t *testing.T) {
 	f := newAPIFixture(t, Proxies{})
 	admin := f.login(t, "Boss")
 	a, b := "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000b2"
+	storetest.NoAdminZone(t, f.st)
 	for _, q := range []string{
 		`INSERT INTO agents (id, name, public_key, fingerprint, status, created_at) VALUES ('` + a + `', 'nas-a', x'00', 'fa', 'active', 't'), ('` + b + `', 'nas-b', x'00', 'fb', 'active', 't')`,
-		`INSERT INTO servers (id, name, agent_id, created_at, updated_at) VALUES ('00000000-0000-4000-8000-000000000001', 'a1', '` + a + `', 't', 't'),
-			('00000000-0000-4000-8000-000000000002', 'a2', '` + a + `', 't', 't'), ('00000000-0000-4000-8000-000000000003', 'b', '` + b + `', 't', 't'),
-			('00000000-0000-4000-8000-000000000004', 'none', NULL, 't', 't')`,
+		`INSERT INTO servers (id, name, agent_id, created_at, updated_at, zone_id) VALUES ('00000000-0000-4000-8000-000000000001', 'a1', '` + a + `', 't', 't', (SELECT id FROM zones WHERE area_key = '' AND is_unassigned = 1)),
+			('00000000-0000-4000-8000-000000000002', 'a2', '` + a + `', 't', 't', (SELECT id FROM zones WHERE area_key = '' AND is_unassigned = 1)), ('00000000-0000-4000-8000-000000000003', 'b', '` + b + `', 't', 't', (SELECT id FROM zones WHERE area_key = '' AND is_unassigned = 1)),
+			('00000000-0000-4000-8000-000000000004', 'none', NULL, 't', 't', (SELECT id FROM zones WHERE area_key = '' AND is_unassigned = 1))`,
 	} {
 		if _, err := f.st.DB.Exec(q); err != nil {
 			t.Fatal(err)

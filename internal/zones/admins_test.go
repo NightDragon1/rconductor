@@ -42,10 +42,10 @@ func (f *fixture) apply(choices map[string]string, sets ...AdminSet) Preview {
 func (f *fixture) zoneOf(server string) Zone {
 	f.t.Helper()
 	r, err := f.st.Queries.GetLiveServerZone(context.Background(), server)
-	if err != nil || !r.ZoneID.Valid {
+	if err != nil {
 		f.t.Fatalf("zone of %s: %v", server, err)
 	}
-	z, err := f.svc.ZoneByID(context.Background(), r.ZoneID.String)
+	z, err := f.svc.ZoneByID(context.Background(), r.ZoneID)
 	if err != nil {
 		f.t.Fatal(err)
 	}

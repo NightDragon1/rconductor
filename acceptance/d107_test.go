@@ -52,7 +52,7 @@ func TestD107BuiltInPatternsWithMaskingOff(t *testing.T) {
 
 	// A user whose pseudonym carries a bearer form (event auth.invite.used).
 	since := time.Now().UTC().Add(-2 * time.Second).Format(time.RFC3339)
-	invite(t, a, "supporter", "Bearer "+bearerSecret, "Acct-Supporter-107!")
+	invite(t, a, "member", "Bearer "+bearerSecret, "Acct-Supporter-107!")
 
 	// Diagnostic package: no file holds the secrets.
 	r := a.do(http.MethodGet, "/diagnostics", nil).want(t, "GET /diagnostics", http.StatusOK)

@@ -36,11 +36,6 @@ func versionString(v int64) string { return strconv.FormatInt(v, 10) }
 // versions maps the IDs of one kind of object to their versions.
 type versions map[string]string
 
-func (s *apiServer) groupVersions(ctx context.Context) versions {
-	rows, _ := s.store.Queries.ListUserGroupVersions(ctx)
-	return mapVersions(rows, func(r sqlitedb.ListUserGroupVersionsRow) (string, int64) { return r.ID, r.Version })
-}
-
 func (s *apiServer) listVersions(ctx context.Context) versions {
 	rows, _ := s.store.Queries.ListCommandListVersions(ctx)
 	return mapVersions(rows, func(r sqlitedb.ListCommandListVersionsRow) (string, int64) { return r.ID, r.Version })
@@ -49,11 +44,6 @@ func (s *apiServer) listVersions(ctx context.Context) versions {
 func (s *apiServer) serverVersions(ctx context.Context) versions {
 	rows, _ := s.store.Queries.ListServerVersions(ctx)
 	return mapVersions(rows, func(r sqlitedb.ListServerVersionsRow) (string, int64) { return r.ID, r.Version })
-}
-
-func (s *apiServer) serverGroupVersions(ctx context.Context) versions {
-	rows, _ := s.store.Queries.ListServerGroupVersions(ctx)
-	return mapVersions(rows, func(r sqlitedb.ListServerGroupVersionsRow) (string, int64) { return r.ID, r.Version })
 }
 
 func mapVersions[R any](rows []R, f func(R) (string, int64)) versions {

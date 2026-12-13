@@ -136,7 +136,7 @@ export function AreaZones({
           {error}
         </p>
       )}
-      <div className="flex items-start gap-4 overflow-x-auto pb-2">
+      <div data-scrolls className="flex items-start gap-4 overflow-x-auto pb-2">
         {own.map((z) => {
           const label = z.is_unassigned ? t('zones.unassigned') : z.name;
           const people = assignments.filter((a) => a.zone_id === z.id);
@@ -151,7 +151,9 @@ export function AreaZones({
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold">{label}</h2>
+                <h2 className="text-sm font-semibold">
+                  {z.is_unassigned ? label : <bdi>{label}</bdi>}
+                </h2>
                 {!z.is_unassigned && !phone && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -187,6 +189,7 @@ export function AreaZones({
                   key={id}
                   aria-label={serverName(id)}
                   data-server-id={id}
+                  data-zone-move=""
                   draggable={!phone}
                   onDragStart={(e) => e.dataTransfer.setData('text/x-rcd-server', id)}
                   className="flex min-h-11 items-center gap-2 rounded-md border border-border bg-surface-raised px-3 py-1"
@@ -223,7 +226,7 @@ export function AreaZones({
                 <ul className="flex flex-col gap-1 border-t border-border pt-2 text-sm">
                   {people.map((a) => (
                     <li key={a.id} className="flex justify-between gap-2">
-                      <span>{userName(a.user_id)}</span>
+                      <bdi>{userName(a.user_id)}</bdi>
                       <span className="text-muted">
                         {t(`role.${a.role}`)}
                         {a.status === 'pending_approval' && ` · ${t('zones.awaitingApproval')}`}

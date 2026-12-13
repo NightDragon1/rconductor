@@ -2,11 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { byGroups } from '@/lib/groups';
 import { byHost, hostCounts } from '@/lib/hostgroups';
 import { ForeignText } from '@/components/ForeignText';
-import { useProfiles, useServerGroups, type Server } from '@/api/servers';
-import { useSession } from '@/api/session';
+import { useProfiles, type Server } from '@/api/servers';
 import { useLiveServers } from '@/api/live-servers';
 import { GroupFrame } from '@/components/GroupFrame';
 import { PageHeader } from '@/components/PageHeader';
@@ -14,7 +12,6 @@ import { ServerCard } from '@/components/ServerCard';
 import { Input } from '@/components/ui/input';
 import { useNow } from '@/lib/format';
 import { topProfile } from '@/lib/profiles';
-import { isUp } from '@/lib/status';
 
 function Cards({
   servers,
@@ -58,26 +55,16 @@ export function ServerBoard({
   hosts?: boolean;
 }) {
   const { t } = useTranslation();
-  const { data: session } = useSession();
-  const role = session?.user.role;
-  const admin = role === 'rcon_admin' || role === 'server_admin';
   const servers = useLiveServers();
-  const groups = useServerGroups(admin);
   const profiles = useProfiles();
   const now = useNow();
   const [query, setQuery] = useState('');
-  const groupSummary = (list: Server[]) =>
-    t('home.groupSummary', { count: list.length, ok: list.filter(isUp).length });
 
   const all = servers.data ?? [];
   const q = query.trim().toLowerCase();
   const shown = q ? all.filter((s) => s.name.toLowerCase().includes(q)) : all;
   const profileNames = profiles.data ?? [];
-  const line = [
-    t('home.summaryServers', { count: all.length }),
-    admin && groups.data ? t('home.summaryGroups', { count: groups.data.length }) : undefined,
-    ...summary,
-  ].filter(Boolean);
+  const line = [t('home.summaryServers', { count: all.length }), ...summary].filter(Boolean);
 
   let cards: ReactNode;
   if (servers.isPending) {
@@ -113,22 +100,6 @@ export function ServerBoard({
             name={t('home.withoutAgent')}
             summary={t('home.hostSummary', { count: rest.length, ...hostCounts(rest) })}
           >
-            <Cards servers={rest} profiles={profileNames} now={now} />
-          </GroupFrame>
-        )}
-      </>
-    );
-  } else if (admin && groups.data && byGroups(shown, groups.data).groups.length > 0) {
-    const { groups: sections, rest } = byGroups(shown, groups.data);
-    cards = (
-      <>
-        {sections.map((g) => (
-          <GroupFrame key={g.group.id} name={g.group.name} summary={groupSummary(g.servers)}>
-            <Cards servers={g.servers} profiles={profileNames} now={now} />
-          </GroupFrame>
-        ))}
-        {rest.length > 0 && (
-          <GroupFrame name={t('home.ungrouped')} summary={groupSummary(rest)}>
             <Cards servers={rest} profiles={profileNames} now={now} />
           </GroupFrame>
         )}

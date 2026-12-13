@@ -148,17 +148,19 @@ func newStack(t *testing.T, addr, rconPassword string) *stack {
 		"ratelimit.rcon_admin.burst": 100, "ratelimit.server_admin.burst": 100,
 	}, nil, http.StatusOK)
 
+	// Two server admins of the server (Design 9.4).
+	var admins []string
 	for _, name := range []string{"sa1", "sa2"} {
 		var inv struct{ Token string }
-		admin.must(http.MethodPost, "/invites", map[string]string{"role": "server_admin"}, &inv, http.StatusCreated)
+		admin.must(http.MethodPost, "/invites", map[string]string{"role": "member"}, &inv, http.StatusCreated)
 		var u struct{ ID string }
 		anon := &client{t: t, base: s.base}
-		pw := "password of " + name
-		anon.must(http.MethodPost, "/invites/redeem", map[string]string{"token": inv.Token, "pseudonym": name, "password": pw}, &u, http.StatusCreated)
-		admin.must(http.MethodPut, "/users/"+u.ID+"/assignments", map[string]any{
-			"admin_scopes": []map[string]string{{"server_id": s.server}},
-		}, nil, http.StatusOK)
-		s.users[name] = login(t, s.base, name, pw)
+		anon.must(http.MethodPost, "/invites/redeem", map[string]string{"token": inv.Token, "pseudonym": name, "password": "password of " + name}, &u, http.StatusCreated)
+		admins = append(admins, u.ID)
+	}
+	applyAdmins(t, admin, map[string][]string{s.server: admins})
+	for _, name := range []string{"sa1", "sa2"} {
+		s.users[name] = login(t, s.base, name, "password of "+name)
 	}
 	s.waitStatus("connected")
 	return s
@@ -174,7 +176,7 @@ func (s *stack) waitStatus(want string) {
 			return
 		}
 		if time.Now().After(deadline) {
-			s.t.Fatalf("server status %s, want %s", srv.Status, want)
+			s.t.Fatalf("server status %s, want %s; RCON events of the panel:\n%s", srv.Status, want, rconLines(s.logs.String()))
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
@@ -342,7 +344,7 @@ func TestThroughTheStack(t *testing.T) {
 
 // versionedPath names the objects saved as a whole with optimistic
 // locking (revision 2.4 candidate 24).
-var versionedPath = regexp.MustCompile(`^/(users|user-groups|command-lists|servers|server-groups)/[^/?]+$|^/servers/[^/?]+/templates/[^/?]+$|^/server-groups/[^/?]+/say-prefix$|^/settings$|^/settings/smtp$|^/settings/log-masking$`)
+var versionedPath = regexp.MustCompile(`^/(users|command-lists|servers|zones|assignments)/[^/?]+$|^/servers/[^/?]+/templates/[^/?]+$|^/server-admins/apply$|^/settings$|^/settings/smtp$|^/settings/log-masking$`)
 
 // version reads the current version of a versioned object with the
 // client's session, for If-Match; empty if the session cannot read it.
@@ -370,4 +372,16 @@ func (c *client) version(path string) string {
 	var o struct{ Version string }
 	_ = json.NewDecoder(resp.Body).Decode(&o)
 	return o.Version
+}
+
+// rconLines keeps the lines of the panel log about RCON, so that a server
+// that does not connect shows why (#235).
+func rconLines(log string) string {
+	var out []string
+	for _, l := range strings.Split(log, "\n") {
+		if strings.Contains(l, `"event":"rcon.`) {
+			out = append(out, l)
+		}
+	}
+	return strings.Join(out, "\n")
 }

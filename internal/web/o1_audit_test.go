@@ -6,14 +6,19 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/pressly/goose/v3"
 
 	"github.com/NightDragon1/rconductor/internal/api"
+	"github.com/NightDragon1/rconductor/internal/config"
+	"github.com/NightDragon1/rconductor/internal/logging"
+	"github.com/NightDragon1/rconductor/internal/store"
 	"github.com/NightDragon1/rconductor/migrations"
 )
 
@@ -22,36 +27,43 @@ import (
 // and server and pages through them like every other entry, and gives them
 // without actor, role and session.
 func TestO1MigrationEntriesInAuditAPI(t *testing.T) {
-	f := newAPIFixture(t, Proxies{})
-	admin := f.login(t, "Boss")
+	// A database of 1.0 before 00018, with the scopes of a user on a
+	// deleted server and a deleted group; then all migrations, as on an
+	// update from 1.0.
 	ctx := context.Background()
-	exec := func(q string, args ...any) {
-		t.Helper()
-		if _, err := f.st.DB.ExecContext(ctx, q, args...); err != nil {
-			t.Fatalf("%s: %v", q, err)
-		}
-	}
-	dead, group, live := uuid.NewString(), uuid.NewString(), uuid.NewString()
-	exec(`INSERT INTO servers (id, name, created_at, updated_at, deleted_at) VALUES (?, 'gone', 't', 't', 't'), (?, 'live', 't', 't', NULL)`, dead, live)
-	exec(`INSERT INTO server_groups (id, name, created_at, updated_at, deleted_at) VALUES (?, 'gone', 't', 't', 't')`, group)
-	scopeServer, scopeGroup := uuid.NewString(), uuid.NewString()
-	exec(`INSERT INTO admin_scopes (id, user_id, server_id, assigned_by, created_at) VALUES (?, ?, ?, ?, 't')`, scopeServer, f.userID, dead, f.adminID)
-	exec(`INSERT INTO admin_scopes (id, user_id, server_group_id, assigned_by, created_at) VALUES (?, ?, ?, ?, 't')`, scopeGroup, f.userID, group, f.adminID)
-	// Normal entries before and after: one on the live server, a later login.
-	exec(`INSERT INTO audit_log (id, ts, kind, actor_id, actor_role, server_id, action, result) VALUES (?, '2000-01-01T00:00:00.000Z', 'admin', ?, 'rcon_admin', ?, 'server.update', 'ok')`,
-		uuid.NewString(), f.adminID, live)
-
-	// Run 00018 again on this database, as on an update from 1.0.
-	p, err := goose.NewProvider(goose.DialectSQLite3, f.st.DB, migrations.SQLite(), goose.WithGoMigrations(migrations.SQLiteGo()...))
+	st, err := store.Open(ctx, filepath.Join(t.TempDir(), "data"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.DownTo(ctx, 17); err != nil {
+	t.Cleanup(func() { _ = st.Close() })
+	p, err := goose.NewProvider(goose.DialectSQLite3, st.DB, migrations.SQLite(), goose.WithGoMigrations(migrations.SQLiteGo()...))
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Up(ctx); err != nil {
+	if _, err := p.UpTo(ctx, 17); err != nil {
 		t.Fatal(err)
 	}
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := st.DB.ExecContext(ctx, q, args...); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	old, oldAdmin, dead, group, live := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
+	exec(`INSERT INTO users (id, pseudonym, role, password_hash, created_at, updated_at) VALUES (?, 'Old', 'server_admin', 'x', 't', 't'), (?, 'OldBoss', 'rcon_admin', 'x', 't', 't')`, old, oldAdmin)
+	exec(`INSERT INTO servers (id, name, created_at, updated_at, deleted_at) VALUES (?, 'gone', 't', 't', 't'), (?, 'live', 't', 't', NULL)`, dead, live)
+	exec(`INSERT INTO server_groups (id, name, created_at, updated_at, deleted_at) VALUES (?, 'gone', 't', 't', 't')`, group)
+	scopeServer, scopeGroup := uuid.NewString(), uuid.NewString()
+	exec(`INSERT INTO admin_scopes (id, user_id, server_id, assigned_by, created_at) VALUES (?, ?, ?, ?, 't')`, scopeServer, old, dead, oldAdmin)
+	exec(`INSERT INTO admin_scopes (id, user_id, server_group_id, assigned_by, created_at) VALUES (?, ?, ?, ?, 't')`, scopeGroup, old, group, oldAdmin)
+	// Normal entries before and after: one on the live server, a later login.
+	exec(`INSERT INTO audit_log (id, ts, kind, actor_id, actor_role, server_id, action, result) VALUES (?, '2000-01-01T00:00:00.000Z', 'admin', ?, 'rcon_admin', ?, 'server.update', 'ok')`,
+		uuid.NewString(), oldAdmin, live)
+	if _, err := st.Migrate(ctx, logging.New(io.Discard, "panel", config.Log{}).Module("db"), store.MigrateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	f := newAPIFixtureOn(t, st, Proxies{}, nil, nil)
+	admin := f.login(t, "Boss")
 	f.login(t, "Mod") // a later auth entry
 
 	get := func(q url.Values) api.AuditPage {
@@ -84,7 +96,7 @@ func TestO1MigrationEntriesInAuditAPI(t *testing.T) {
 	}
 	for id, e := range got {
 		if e.ActorId != nil || e.ActorRole != nil || e.Session != nil || e.Kind != api.AuditEntryKindAdmin || e.Result != api.AuditEntryResultOk ||
-			e.TargetType == nil || *e.TargetType != "user" || e.TargetId == nil || *e.TargetId != f.userID ||
+			e.TargetType == nil || *e.TargetType != "user" || e.TargetId == nil || *e.TargetId != old ||
 			e.Payload["cause"] != "target_deleted" || e.Payload["section"] != "admin_scopes" {
 			t.Errorf("entry for %s = %+v", id, e)
 		}

@@ -92,6 +92,7 @@ type insightFixture struct {
 func newInsightFixture(t *testing.T, caps ...string) *insightFixture {
 	t.Helper()
 	st := storetest.New(t)
+	storetest.NoAdminZone(t, st)
 	ctx := context.Background()
 	if err := EnsureDefaults(ctx, st); err != nil {
 		t.Fatal(err)
@@ -106,7 +107,7 @@ func newInsightFixture(t *testing.T, caps ...string) *insightFixture {
 		VALUES ('p1', 'mc', 'mc', 'source-rcon', 25575, '{"version":{"pattern":"version (\\S+)"}}', 'f', 'h', 't')`)
 	exec(`INSERT INTO agents (id, name, public_key, fingerprint, status, created_at) VALUES ('a1', 'host', x'00', 'fp', 'active', 't')`)
 	for id, container := range map[string]string{"s1": "mc", "s2": "mc2"} {
-		exec(`INSERT INTO servers (id, name, created_at, updated_at, agent_id, container_name) VALUES (?, ?, 't', 't', 'a1', ?)`, id, id, container)
+		exec(`INSERT INTO servers (id, name, created_at, updated_at, agent_id, container_name, zone_id) VALUES (?, ?, 't', 't', 'a1', ?, (SELECT id FROM zones WHERE area_key = '' AND is_unassigned = 1))`, id, id, container)
 		exec(`INSERT INTO server_profiles (server_id, profile_id, position) VALUES (?, 'p1', 0)`, id)
 	}
 	log := slog.New(slog.DiscardHandler)

@@ -23,9 +23,8 @@ func TestRecheckClientWithdraws(t *testing.T) {
 	ctx := context.Background()
 	log := logging.New(io.Discard, "panel", config.Log{}).Module("events")
 	c := perm.NewChecker(st, log)
-	c.UseModelV2()
 	admin := storetest.CreateUser(t, st, storetest.User{Pseudonym: "a", Role: "rcon_admin"})
-	mod := storetest.CreateUser(t, st, storetest.User{Pseudonym: "m", Role: "supporter"})
+	mod := storetest.CreateUser(t, st, storetest.User{Pseudonym: "m"})
 	for _, q := range []string{
 		`INSERT INTO zones (id, area_key, name, created_at) VALUES ('z', '', 'z', 't')`,
 		`INSERT INTO servers (id, name, zone_id, created_at, updated_at) VALUES ('s', 's', 'z', 't', 't')`,

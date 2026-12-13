@@ -14,21 +14,23 @@ import (
 	"github.com/NightDragon1/rconductor/internal/store/sqlitedb"
 )
 
-// TestC397ServerAdminDeletes (D-106): a server admin deletes a moderator
-// he manages; the moderator's general group goes with him, its members
-// keep their sessions.
+// TestC397ServerAdminDeletes (D-106, D-141): a server admin no longer
+// deletes accounts (403); when the RCON admin deletes a moderator, the
+// supporters of his zone keep their sessions: their assignments are their
+// own (D-129).
 func TestC397ServerAdminDeletes(t *testing.T) {
 	f := newFixture(t)
-	f.exec(`INSERT INTO user_groups (id, name, kind, owner_id, created_at, updated_at) VALUES ('gg', 'general', 'general', ?, 't', 't')`, f.ids["m"])
-	f.exec(`INSERT INTO user_group_members (user_group_id, user_id, added_by, created_at) VALUES ('gg', ?, ?, 't')`, f.ids["sup"], f.ids["m"])
-	if err := f.svc.Delete(context.Background(), f.as("sa"), f.ids["m"]); err != nil {
+	if err := f.svc.Delete(context.Background(), f.as("sa"), f.ids["m"]); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("server admin deletes his moderator: %v", err)
 	}
-	if n := f.count(`SELECT count(*) FROM user_groups WHERE id = 'gg' AND deleted_at IS NOT NULL`); n != 1 {
-		t.Error("the general group of the deleted user is still there")
+	if err := f.svc.Delete(context.Background(), f.as("admin"), f.ids["m"]); err != nil {
+		t.Fatalf("RCON admin deletes the moderator: %v", err)
 	}
 	if slices.Contains(f.revoked, f.ids["sup"]) {
-		t.Errorf("a member of a general group lost the session: revoked %v", f.revoked)
+		t.Errorf("a supporter of the zone lost the session: revoked %v", f.revoked)
+	}
+	if f.count(`SELECT count(*) FROM assignments WHERE user_id = ?`, f.ids["sup"]) != 1 {
+		t.Error("the supporter's assignment went with the moderator")
 	}
 }
 

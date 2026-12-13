@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//go:build rcd14
-
 package store_test
 
 // ROLE-018: the migration of the rights model (00027, 00028) on the
@@ -71,39 +69,47 @@ func snapshot(t *testing.T, db *sql.DB) string {
 	}
 	var out bytes.Buffer
 	var tables []string
-	for rows.Next() {
-		var typ, name, q string
-		if err := rows.Scan(&typ, &name, &q); err != nil {
-			t.Fatal(err)
-		}
-		fmt.Fprintf(&out, "%s %s %s\n", typ, name, q)
-		if typ == "table" {
-			tables = append(tables, name)
-		}
-	}
-	_ = rows.Close()
-	for _, tb := range tables {
-		r, err := db.QueryContext(ctx, `SELECT * FROM "`+tb+`" ORDER BY 1`)
-		if err != nil {
-			t.Fatal(err)
-		}
-		cols, _ := r.Columns()
-		h := sha256.New()
-		for r.Next() {
-			vals := make([]any, len(cols))
-			ptrs := make([]any, len(cols))
-			for i := range vals {
-				ptrs[i] = &vals[i]
-			}
-			if err := r.Scan(ptrs...); err != nil {
+	func() {
+		defer func() { _ = rows.Close() }()
+		for rows.Next() {
+			var typ, name, q string
+			if err := rows.Scan(&typ, &name, &q); err != nil {
 				t.Fatal(err)
 			}
-			fmt.Fprintf(h, "%v\n", vals)
+			fmt.Fprintf(&out, "%s %s %s\n", typ, name, q)
+			if typ == "table" {
+				tables = append(tables, name)
+			}
 		}
-		_ = r.Close()
-		fmt.Fprintf(&out, "rows %s %s\n", tb, hex.EncodeToString(h.Sum(nil)))
+	}()
+	for _, tb := range tables {
+		fmt.Fprintf(&out, "rows %s %s\n", tb, tableHash(t, db, tb))
 	}
 	return out.String()
+}
+
+// tableHash is a hash of every row of a table.
+func tableHash(t *testing.T, db *sql.DB, table string) string {
+	t.Helper()
+	r, err := db.QueryContext(context.Background(), `SELECT * FROM "`+table+`" ORDER BY 1`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = r.Close() }()
+	cols, _ := r.Columns()
+	h := sha256.New()
+	for r.Next() {
+		vals := make([]any, len(cols))
+		ptrs := make([]any, len(cols))
+		for i := range vals {
+			ptrs[i] = &vals[i]
+		}
+		if err := r.Scan(ptrs...); err != nil {
+			t.Fatal(err)
+		}
+		_, _ = fmt.Fprintf(h, "%v\n", vals)
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 type effectiveRight struct {
@@ -121,10 +127,19 @@ func TestROLE018Equivalence(t *testing.T) {
 	if v := schemaVersion(t, st.DB); v != 26 {
 		t.Fatalf("fixture at schema %d, want 26", v)
 	}
+	// A command of 1.0, stored without the author's role (D-067).
+	if _, err := st.DB.ExecContext(ctx, `INSERT INTO audit_log (id, ts, kind, actor_id, server_id, action, result)
+		SELECT 'cmd-10', 't', 'command', id, 's1', 'cmd.sent', 'ok' FROM users WHERE pseudonym = 'm'`); err != nil {
+		t.Fatal(err)
+	}
 	var logs bytes.Buffer
 	log := logging.New(&logs, "panel", config.Log{Format: "json"})
 	if _, err := st.Migrate(ctx, log.Root(), store.MigrateOptions{}); err != nil {
 		t.Fatalf("migrate: %v\n%s", err, logs.String())
+	}
+	var role string
+	if err := st.DB.QueryRowContext(ctx, `SELECT coalesce(actor_role, '') FROM audit_log WHERE id = 'cmd-10'`).Scan(&role); err != nil || role != "moderator" {
+		t.Errorf("command of 1.0 after the migration: role %q, %v; want moderator (D-067)", role, err)
 	}
 	c := perm.NewChecker(st, log.Module("perm"))
 
@@ -170,7 +185,7 @@ func TestROLE018Equivalence(t *testing.T) {
 		t.Fatalf("effective rights after the migration differ from the golden file:\n%s\nlog:\n%s", b, logs.String())
 	}
 	// The report (D-105): the dropped groups and the prefix conflict.
-	for _, ev := range []string{"db.migrate.model14_report"} {
+	for _, ev := range []string{"db.migrate.rights_model_report"} {
 		if !bytes.Contains(logs.Bytes(), []byte(ev)) {
 			t.Errorf("no log event %s", ev)
 		}

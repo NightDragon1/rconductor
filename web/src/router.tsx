@@ -10,7 +10,7 @@ import {
   redirect,
 } from '@tanstack/react-router';
 import { fetchSession, sessionKey } from '@/api/session';
-import { entryFor, navContext, shown } from '@/nav';
+import { entryFor, navContext, roleOf, shown } from '@/nav';
 import { placeholder } from '@/pages/Placeholder';
 import { ChangePasswordPage } from '@/pages/ChangePassword';
 import { HomePage } from '@/pages/Home';
@@ -35,7 +35,6 @@ import { SetupSecondFactorPage } from '@/pages/SetupSecondFactor';
 import { ProfilePage } from '@/pages/Profile';
 import { ProfileAssignmentsPage } from '@/pages/ProfileAssignments';
 import { CommandListsPage } from '@/pages/admin/CommandLists';
-import { GroupsPage } from '@/pages/admin/Groups';
 import { UsersPage } from '@/pages/admin/Users';
 import { ZonesPage } from '@/pages/admin/Zones';
 import { InvitePage } from '@/pages/Invite';
@@ -123,7 +122,7 @@ function guarded(path: string, key: string, component?: () => React.JSX.Element 
       const entry = entryFor(path);
       const s = await sessionRoute(context);
       if (!entry || !s) throw notFound();
-      if (!shown(entry, s.user.role, navContext(s.ui))) throw notFound();
+      if (!shown(entry, roleOf(s), navContext(s.ui))) throw notFound();
     },
     component: component ?? placeholder(key),
   });
@@ -135,13 +134,12 @@ const pages = [
   guarded('/profiles', 'profiles', ProfilesPage),
   guarded('/messages', 'messages', MessagesPage),
   guarded('/admin/users', 'users', UsersPage),
-  guarded('/admin/groups', 'groups', GroupsPage),
   guarded('/admin/zones', 'zones', ZonesPage),
   guarded('/admin/command-lists', 'commandLists', CommandListsPage),
   guarded('/admin/agents', 'agents', AgentsPage),
   guarded('/admin/settings', 'settings', SettingsPage),
   guarded('/admin/system-log', 'systemLog', SystemLogPage),
-  // The management of servers and server groups is the second tab of
+  // The management of servers is the second tab of
   // Servers; the static segment ranks before servers/$serverId, and server
   // IDs are UUIDs.
   guarded('/servers/manage', 'serverAdmin', ServersManagePage),
@@ -181,7 +179,7 @@ const serverIndexRoute = createRoute({
   beforeLoad: async ({ context, params }) => {
     const s = await sessionRoute(context);
     throw redirect({
-      to: `/servers/$serverId/${defaultTab(s?.user.role)}`,
+      to: `/servers/$serverId/${defaultTab(s ? roleOf(s) : undefined)}`,
       params: { serverId: params.serverId },
       replace: true,
     });
@@ -197,7 +195,7 @@ function serverTab(tab: Tab, component: () => React.JSX.Element | null) {
     path: tab,
     beforeLoad: async ({ context, params }) => {
       const s = await sessionRoute(context);
-      const role = s?.user.role;
+      const role = s ? roleOf(s) : undefined;
       if (!tabsFor(role, true).includes(tab)) throw notFound();
       if (tab === 'logs') {
         const list = await context.queryClient.ensureQueryData(serversQuery);

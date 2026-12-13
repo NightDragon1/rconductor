@@ -18,7 +18,7 @@ test('an invitation link keeps its token out of paths and logs (UI-008)', async 
     const r = await fetch('api/v1/invites', {
       method: 'POST',
       headers: { 'X-RCD-Request': '1', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ role: 'supporter' }),
+      body: JSON.stringify({ role: 'member' }),
     });
     return (await r.json()) as { token: string; url: string };
   });
@@ -59,7 +59,7 @@ test('the pseudonym is required and unique (AUTH-009)', async ({ page, browser, 
     const r = await fetch('api/v1/invites', {
       method: 'POST',
       headers: { 'X-RCD-Request': '1', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ role: 'supporter' }),
+      body: JSON.stringify({ role: 'member' }),
     });
     return ((await r.json()) as { url: string }).url;
   });

@@ -24,7 +24,24 @@ func request(t *testing.T, s *Service, role perm.Role) users.Request {
 		stored = perm.Supporter // a session whose role is not known, on a stored user
 	}
 	id := storetest.CreateUser(t, s.st, storetest.User{Pseudonym: "u" + string(role), Role: string(stored)})
-	return users.Request{Actor: perm.Actor{ID: id, Role: role}, Pseudonym: string(role)}
+	// The role on a server comes from the records of the model 1.4.
+	switch role {
+	case perm.ServerAdmin:
+		storetest.ServerAdmin(t, s.st, id, storetest.CreateServer(t, s.st, "", "srv-"+string(role)))
+	case perm.Moderator, perm.Supporter:
+		storetest.Assign(t, s.st, storetest.Assignment{User: id, Role: string(role), Servers: []string{storetest.CreateServer(t, s.st, "", "srv-"+string(role))}})
+	}
+	return users.Request{Actor: perm.Actor{ID: id, Role: accountRole(role)}, Pseudonym: string(role)}
+}
+
+// accountRole is the role of the account a session carries: rcon_admin,
+// or member for every other known role, whose roles come from the
+// servers (D-147); an unknown role stays as it is.
+func accountRole(role perm.Role) perm.Role {
+	if role.Valid() && role != perm.RCONAdmin {
+		return users.RoleMember
+	}
+	return role
 }
 
 func newService(t *testing.T) *Service {

@@ -26,8 +26,7 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/s
 import { bufferOwner } from '@/lib/console';
 import { cn } from '@/lib/utils';
 import { applyTheme, storedTheme, themes, type Theme } from '@/lib/theme';
-import { adminNav, mainNav, navContext, shown, type NavEntry } from '@/nav';
-import { useModel14 } from '@/api/zones';
+import { adminNav, mainNav, navContext, roleOf, shown, type NavEntry } from '@/nav';
 import { DeletionBanner } from '@/components/DeletionBanner';
 
 const collapsedKey = 'rcd.nav.collapsed';
@@ -133,10 +132,9 @@ function Navigation({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?
   const { t } = useTranslation();
   const { data: session } = useSession();
   const unread = useUnreadMessages(!!session).data ?? 0;
-  const model14 = useModel14();
   if (!session) return null;
-  const ctx = navContext(session.ui, model14.on);
-  const visible = (list: NavEntry[]) => list.filter((e) => shown(e, session.user.role, ctx));
+  const ctx = navContext(session.ui);
+  const visible = (list: NavEntry[]) => list.filter((e) => shown(e, roleOf(session), ctx));
   const admin = visible(adminNav);
   const item = (e: NavEntry) => (
     <li key={e.to}>
@@ -287,7 +285,7 @@ function UserBlock({ collapsed }: { collapsed: boolean }) {
         ) : (
           <span className="min-w-0 leading-tight">
             <span className="block wrap-anywhere md:truncate text-sm font-medium">{name}</span>
-            <span className="block text-xs text-muted">{t(`role.${session.user.role}`)}</span>
+            <span className="block text-xs text-muted">{t(`role.${roleOf(session)}`)}</span>
           </span>
         )}
       </Link>

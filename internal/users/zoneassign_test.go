@@ -307,7 +307,7 @@ func TestAssignmentVisibility(t *testing.T) {
 		t.Fatalf("own list = %+v, %v", mine, err)
 	}
 	all, err := f.svc.ListAssignments(ctx, f.as("admin"), AssignmentFilter{})
-	if err != nil || len(all) != 2 {
+	if err != nil || len(all) != f.count(`SELECT count(*) FROM assignments`) {
 		t.Fatalf("RCON admin list = %+v, %v", all, err)
 	}
 	if _, err := f.svc.Assignment(ctx, f.as("u1"), f.modAs.ID); !errors.Is(err, ErrNotFound) {
@@ -378,14 +378,5 @@ func TestParallelCreate(t *testing.T) {
 	}
 	if ok != 1 {
 		t.Fatalf("%d assignments created, want 1", ok)
-	}
-}
-
-// TestAssignmentsNeedTheModel: without the flag the operations are not
-// there.
-func TestAssignmentsNeedTheModel(t *testing.T) {
-	f := newFixture(t)
-	if _, err := f.svc.ListAssignments(context.Background(), f.as("admin"), AssignmentFilter{}); !errors.Is(err, ErrNotBuilt) {
-		t.Fatalf("without the flag: %v", err)
 	}
 }

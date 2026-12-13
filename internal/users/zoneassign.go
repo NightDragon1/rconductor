@@ -119,14 +119,6 @@ func (r zoneRights) edits(a ZoneAssignment) bool {
 	return r.manage || (r.supporters && a.Role == perm.Supporter)
 }
 
-func (s *Service) model14(ctx context.Context, req Request, action string) error {
-	if !s.ModelV2() || s.zones == nil {
-		s.deniedOn(ctx, req, action, "assignment", "", "not_found", nil)
-		return ErrNotBuilt
-	}
-	return nil
-}
-
 func (s *Service) loadAssignment(ctx context.Context, q *sqlitedb.Queries, id string) (ZoneAssignment, error) {
 	r, err := q.GetZoneAssignment(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -141,9 +133,6 @@ func (s *Service) loadAssignment(ctx context.Context, q *sqlitedb.Queries, id st
 // visibleAssignment reads an assignment the caller sees, with his rights
 // in its zone; any other is ErrNotFound (ROLE-016).
 func (s *Service) visibleAssignment(ctx context.Context, req Request, id, action string) (ZoneAssignment, zoneRights, error) {
-	if err := s.model14(ctx, req, action); err != nil {
-		return ZoneAssignment{}, zoneRights{}, err
-	}
 	a, err := s.loadAssignment(ctx, s.st.Queries, id)
 	if err != nil && !errors.Is(err, ErrNotFound) {
 		return a, zoneRights{}, err
@@ -172,9 +161,6 @@ type AssignmentFilter struct{ UserID, ZoneID string }
 
 // ListAssignments lists the assignments the caller sees.
 func (s *Service) ListAssignments(ctx context.Context, req Request, f AssignmentFilter) ([]ZoneAssignment, error) {
-	if err := s.model14(ctx, req, "assignment.list"); err != nil {
-		return nil, err
-	}
 	rows, err := s.st.Queries.ListZoneAssignments(ctx)
 	if err != nil {
 		return nil, err
@@ -273,9 +259,6 @@ func validRole(r perm.Role) bool { return r == perm.Moderator || r == perm.Suppo
 // and zone (409).
 func (s *Service) CreateAssignment(ctx context.Context, req Request, in AssignmentInput) (ZoneAssignment, error) {
 	const action = "assignment.create"
-	if err := s.model14(ctx, req, action); err != nil {
-		return ZoneAssignment{}, err
-	}
 	z, r, err := s.targetZone(ctx, req, in.ZoneID, action)
 	if err != nil {
 		return ZoneAssignment{}, err
@@ -565,9 +548,6 @@ func managersOf(ctx context.Context, q *sqlitedb.Queries, a ZoneAssignment, self
 // someone else is 404.
 func (s *Service) LeaveAssignment(ctx context.Context, req Request, id string, notices Notices) error {
 	const action = "assignment.leave"
-	if err := s.model14(ctx, req, action); err != nil {
-		return err
-	}
 	if area, ok := strings.CutPrefix(id, "area:"); ok {
 		return s.leaveArea(ctx, req, area, notices)
 	}
@@ -684,9 +664,6 @@ type Own struct {
 
 // OwnAssignments lists what the caller holds.
 func (s *Service) OwnAssignments(ctx context.Context, req Request) (Own, error) {
-	if err := s.model14(ctx, req, "assignment.own"); err != nil {
-		return Own{}, err
-	}
 	out := Own{Assignments: []ZoneAssignment{}, AdminAreas: []AdminArea{}, Invites: []Invite{}}
 	rows, err := s.st.Queries.ListZoneAssignments(ctx)
 	if err != nil {

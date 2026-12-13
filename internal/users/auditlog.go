@@ -106,10 +106,7 @@ func (s *Service) Audit(ctx context.Context, req Request, q AuditQuery) ([]Audit
 		}
 		// The scope of the role (R3, AUD-004): the servers on which he
 		// is server admin; in the old model all servers of his scope.
-		scope := r.ServerIDs()
-		if s.perm.ModelV2() {
-			scope = r.ServersWithRole(perm.ServerAdmin)
-		}
+		scope := r.ServersWithRole(perm.ServerAdmin)
 		servers, _ := json.Marshal(scope)
 		users, _ := json.Marshal(keys(managed))
 		rows, err = s.st.Queries.ListAuditScoped(ctx, sqlitedb.ListAuditScopedParams{

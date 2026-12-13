@@ -11,14 +11,14 @@ const design62: Record<string, { main: string[]; admin: string[] }> = {
   // RCON admin: everything.
   admin: {
     main: ['Overview', 'Servers', 'Topology', 'Audit', 'Game profiles', 'Messages'],
-    admin: ['Users', 'Groups', 'Command lists', 'Agents', 'Settings', 'System log'],
+    admin: ['Users', 'Zones', 'Command lists', 'Agents', 'Settings', 'System log'],
   },
-  // Server admin: users (his moderators and supporters), moderator
-  // groups, own lists; servers read-only in scope (a tab of Servers); no
+  // Server admin: users (his moderators and supporters), the zones of
+  // his areas, own lists; servers read-only in scope (a tab of Servers); no
   // agents, no settings.
   sadmin: {
     main: ['Overview', 'Servers', 'Topology', 'Audit', 'Game profiles', 'Messages'],
-    admin: ['Users', 'Groups', 'Command lists'],
+    admin: ['Users', 'Zones', 'Command lists'],
   },
   // Moderator with supporters on (global and for him): his supporters.
   mod: { main: ['Overview', 'Servers', 'Game profiles', 'Messages'], admin: ['Users'] },
@@ -90,7 +90,7 @@ test('moderator without the global supporter switch', async ({ page, playwright,
 test('pages outside the role do not exist', async ({ page, state }) => {
   await login(page, 'mod', secret(state, 'mod'));
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
-  for (const path of ['admin/agents', 'admin/settings', 'audit', 'admin/groups', 'topology']) {
+  for (const path of ['admin/agents', 'admin/settings', 'audit', 'admin/zones', 'topology']) {
     await page.goto(path);
     await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
   }
@@ -99,10 +99,10 @@ test('pages outside the role do not exist', async ({ page, state }) => {
 });
 
 // Servers has two tabs: the cards for every role, the management of
-// servers and server groups for the admins only; the old address leads to
+// servers for the admins only; the old address leads to
 // the tab (Design 6.2). Moderator and supporter see no tabs and the tab's
 // address does not exist for them.
-const manage = 'Manage servers and server groups';
+const manage = 'Manage servers';
 for (const user of ['admin', 'sadmin']) {
   test(`the servers tabs of ${user}`, async ({ page, state }) => {
     await login(page, user, secret(state, user));
@@ -112,9 +112,7 @@ for (const user of ['admin', 'sadmin']) {
     await expect(tabs.getByRole('link', { name: 'Cards' })).toHaveAttribute('aria-current', 'page');
     await tabs.getByRole('link', { name: manage }).click();
     await expect(page).toHaveURL(/servers\/manage$/);
-    await expect(
-      page.getByRole('heading', { name: 'Servers and server groups', level: 1 }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Manage servers', level: 1 })).toBeVisible();
     await expect(
       page
         .getByRole('navigation', { name: 'Main navigation' })
@@ -126,9 +124,7 @@ for (const user of ['admin', 'sadmin']) {
     );
     await page.goto('admin/servers');
     await expect(page).toHaveURL(/servers\/manage$/);
-    await expect(
-      page.getByRole('heading', { name: 'Servers and server groups', level: 1 }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Manage servers', level: 1 })).toBeVisible();
   });
 }
 

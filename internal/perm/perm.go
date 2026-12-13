@@ -126,7 +126,6 @@ type Checker struct {
 	gen     uint64
 	cache   map[string]*Rights
 	watches []func()
-	modelV2 bool
 }
 
 // OnInvalidate registers f to run after every Invalidate, for example to
@@ -145,22 +144,6 @@ func (c *Checker) RoleOn(ctx context.Context, userID, serverID string) (Role, er
 		return "", err
 	}
 	return r.RoleOn(serverID), nil
-}
-
-// UseModelV2 switches the rights model 1.4 on (flag model.v2, Design 9).
-// Only the test constructor of the panel calls it, never a setting or the
-// environment; the flag goes with the migration 00027.
-func (c *Checker) UseModelV2() {
-	c.mu.Lock()
-	c.modelV2 = true
-	c.mu.Unlock()
-}
-
-// ModelV2 reports whether the rights model 1.4 is on.
-func (c *Checker) ModelV2() bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.modelV2
 }
 
 // NewChecker returns a checker on st.
@@ -229,56 +212,21 @@ func (c *Checker) compute(ctx context.Context, q *sqlitedb.Queries, userID strin
 	if u.DisabledAt.Valid || u.DeletedAt.Valid {
 		return r, nil
 	}
-	// The model 1.4 knows no account role but rcon_admin (D-147).
-	if r.Role != RCONAdmin && c.ModelV2() {
-		if err := c.computeV2(ctx, q, r); err != nil {
-			return nil, err
-		}
-		return r, nil
-	}
-	if !r.Role.Valid() {
-		return r, nil
-	}
-
-	switch r.Role {
-	case RCONAdmin, ServerAdmin:
-		ids, err := c.adminServers(ctx, q, userID, r.Role)
+	// users.role counts only as rcon_admin (D-147, D-169).
+	if r.Role == RCONAdmin {
+		ids, err := q.ListActiveServerIDs(ctx)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("load servers: %w", err)
 		}
 		for _, id := range ids {
 			r.servers[id] = ServerRights{AllCommands: true, Agent: true}
 		}
-	case Moderator:
-		lists, err := c.moderatorLists(ctx, q, userID)
-		if err != nil {
-			return nil, err
-		}
-		for id, l := range lists {
-			r.servers[id] = ServerRights{Commands: l.paths(false), Passable: l.paths(true)}
-		}
-	case Supporter:
-		if err := c.supporterRights(ctx, q, userID, r); err != nil {
-			return nil, err
-		}
+		return r, nil
+	}
+	if err := c.computeV2(ctx, q, r); err != nil {
+		return nil, err
 	}
 	return r, nil
-}
-
-// adminServers returns all servers for the RCON admin and the scope of a
-// server admin (ROLE-002, ROLE-003).
-func (c *Checker) adminServers(ctx context.Context, q *sqlitedb.Queries, userID string, role Role) ([]string, error) {
-	var ids []string
-	var err error
-	if role == RCONAdmin {
-		ids, err = q.ListActiveServerIDs(ctx)
-	} else {
-		ids, err = q.ListAdminScopeServerIDs(ctx, userID)
-	}
-	if err != nil {
-		return nil, fmt.Errorf("load admin scope: %w", err)
-	}
-	return ids, nil
 }
 
 // list is a command list as union of entries: path → passable.
@@ -293,127 +241,6 @@ func (l list) paths(passableOnly bool) []string {
 	}
 	slices.Sort(out)
 	return out
-}
-
-// moderatorLists returns, per server, the union of the lists of all
-// moderator groups through which the moderator has that server (ROLE-010),
-// limited to the scope of each group's owner (Design 3.2).
-func (c *Checker) moderatorLists(ctx context.Context, q *sqlitedb.Queries, userID string) (map[string]list, error) {
-	grants, err := q.ListModeratorGrants(ctx, userID)
-	if err != nil {
-		return nil, fmt.Errorf("load grants: %w", err)
-	}
-	ownerScope := map[string]map[string]bool{}
-	entries := map[string]list{}
-	out := map[string]list{}
-	for _, g := range grants {
-		scope, ok := ownerScope[g.OwnerID]
-		if !ok {
-			if scope, err = c.ownerScope(ctx, q, g.OwnerID); err != nil {
-				return nil, err
-			}
-			ownerScope[g.OwnerID] = scope
-		}
-		if !scope[g.ServerID] {
-			continue
-		}
-		l := list{}
-		if g.CommandListID.Valid {
-			if l, ok = entries[g.CommandListID.String]; !ok {
-				rows, err := q.ListCommandListEntries(ctx, g.CommandListID.String)
-				if err != nil {
-					return nil, fmt.Errorf("load command list: %w", err)
-				}
-				l = list{}
-				for _, e := range rows {
-					l[e.Path] = e.Passable == 1
-				}
-				entries[g.CommandListID.String] = l
-			}
-		}
-		merged := out[g.ServerID]
-		if merged == nil {
-			merged = list{}
-			out[g.ServerID] = merged
-		}
-		for p, passable := range l {
-			merged[p] = merged[p] || passable
-		}
-	}
-	return out, nil
-}
-
-// ownerScope is the server set of the owner of a moderator group: an
-// active RCON admin or server admin; any other owner grants nothing.
-func (c *Checker) ownerScope(ctx context.Context, q *sqlitedb.Queries, ownerID string) (map[string]bool, error) {
-	o, err := q.GetRightsUser(ctx, ownerID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return map[string]bool{}, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("load group owner: %w", err)
-	}
-	role := Role(o.Role)
-	if o.DisabledAt.Valid || o.DeletedAt.Valid || (role != RCONAdmin && role != ServerAdmin) {
-		return map[string]bool{}, nil
-	}
-	ids, err := c.adminServers(ctx, q, ownerID, role)
-	if err != nil {
-		return nil, err
-	}
-	set := make(map[string]bool, len(ids))
-	for _, id := range ids {
-		set[id] = true
-	}
-	return set, nil
-}
-
-// supporterRights gives a supporter, per assigned server, the passable
-// commands of the list that applies to his moderator there (ROLE-007).
-// Nothing applies while the global switch is off or the moderator is not
-// allowed to have supporters (ROLE-006).
-func (c *Checker) supporterRights(ctx context.Context, q *sqlitedb.Queries, userID string, r *Rights) error {
-	if !c.supportersOn(ctx, q) {
-		return nil
-	}
-	grants, err := q.ListSupporterGrants(ctx, userID)
-	if err != nil {
-		return fmt.Errorf("load supporter grants: %w", err)
-	}
-	moderators := map[string]map[string]list{}
-	for _, g := range grants {
-		lists, ok := moderators[g.ModeratorID]
-		if !ok {
-			m, err := q.GetRightsUser(ctx, g.ModeratorID)
-			switch {
-			case errors.Is(err, sql.ErrNoRows):
-				lists = nil
-			case err != nil:
-				return fmt.Errorf("load moderator: %w", err)
-			case m.DisabledAt.Valid || m.DeletedAt.Valid || Role(m.Role) != Moderator || m.SupportersAllowed != 1:
-				lists = nil
-			default:
-				if lists, err = c.moderatorLists(ctx, q, g.ModeratorID); err != nil {
-					return err
-				}
-			}
-			moderators[g.ModeratorID] = lists
-		}
-		l, ok := lists[g.ServerID]
-		if !ok {
-			continue // the server left the moderator's scope
-		}
-		s := r.servers[g.ServerID]
-		s.Commands = mergeSorted(s.Commands, l.paths(true))
-		r.servers[g.ServerID] = s
-	}
-	return nil
-}
-
-func mergeSorted(a, b []string) []string {
-	out := slices.Concat(a, b)
-	slices.Sort(out)
-	return slices.Compact(out)
 }
 
 // VisibleAuthors lists the roles whose commands a viewer sees in the

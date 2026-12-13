@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '@/api/session';
 import { ServerBoard } from '@/components/ServerBoard';
-import { navContext, serverViews, shown } from '@/nav';
+import { navContext, roleOf, serverViews, shown } from '@/nav';
 import { ServersAdminPage } from '@/pages/admin/ServersAdmin';
 
 // ServerViews are the tabs of the main entry Servers (Design 6.2): a tab
@@ -14,7 +14,7 @@ function ServerViews({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const { data: session } = useSession();
   const tabs = session
-    ? serverViews.filter((e) => shown(e, session.user.role, navContext(session.ui)))
+    ? serverViews.filter((e) => shown(e, roleOf(session), navContext(session.ui)))
     : [];
   return (
     <div className="flex flex-col gap-5">

@@ -5,10 +5,11 @@ import { useTranslation } from 'react-i18next';
 import { useServers } from '@/api/servers';
 import { useSession } from '@/api/session';
 import { useManagedUsers } from '@/api/users';
-import { useAreas, useModel14, useServerAdmins, useZoneAssignments, useZones } from '@/api/zones';
+import { useAreas, useServerAdmins, useZoneAssignments, useZones } from '@/api/zones';
 import { PageHeader } from '@/components/PageHeader';
+import { usePhone } from '@/lib/phone';
+import { PhoneNote } from './PhoneNote';
 import { Button } from '@/components/ui/button';
-import { NotFoundPage } from '@/pages/NotFound';
 import { InviteAssignDialog } from './InviteAssign';
 import { AdminColumns } from './ZonesAdmins';
 import { areaLabel } from '@/lib/zones';
@@ -16,26 +17,22 @@ import { AreaZones } from './ZonesArea';
 
 // ZonesPage is the structure of the rights model 1.4 (UI-026, D-127): the
 // RCON admin assigns server admins in columns, and every admin arranges
-// the zones of his areas. People are edited under Users only. Without the
-// model the page does not exist (until the old model is gone).
+// the zones of his areas. People are edited under Users only.
 export function ZonesPage() {
   const { t } = useTranslation();
-  const model = useModel14();
   const { data: session } = useSession();
+  const phone = usePhone();
   const rcon = session?.user.role === 'rcon_admin';
   const [tab, setTab] = useState<'admins' | 'areas'>(rcon ? 'admins' : 'areas');
   const [area, setArea] = useState<string | null>(null);
   const [invite, setInvite] = useState<{ zone?: string; key: number } | null>(null);
-  const on = model.on;
   const servers = useServers();
   const users = useManagedUsers();
-  const admins = useServerAdmins(on && rcon);
-  const areas = useAreas(on);
-  const zones = useZones(on);
-  const assignments = useZoneAssignments(on);
+  const admins = useServerAdmins(rcon);
+  const areas = useAreas();
+  const zones = useZones();
+  const assignments = useZoneAssignments();
 
-  if (!model.known) return null;
-  if (!on) return <NotFoundPage />;
   const zoneName = (id: string) => zones.data?.find((z) => z.id === id)?.name ?? id;
   const list = areas.data ?? [];
   const current = list.find((a) => a.key === area) ?? list[0];
@@ -46,9 +43,13 @@ export function ZonesPage() {
         title={t('zones.title')}
         description={t('zones.description')}
         actions={
-          <Button onClick={() => setInvite({ key: Date.now() })}>{t('zones.invite')}</Button>
+          !phone && (
+            <Button onClick={() => setInvite({ key: Date.now() })}>{t('zones.invite')}</Button>
+          )
         }
       />
+      {/* A phone reads; only a server moves with "Move to …" (D-128). */}
+      <PhoneNote />
       <div role="tablist" aria-label={t('zones.title')} className="flex flex-wrap gap-1">
         {rcon && (
           <TabButton active={tab === 'admins'} onClick={() => setTab('admins')}>

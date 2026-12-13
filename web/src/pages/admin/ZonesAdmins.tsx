@@ -124,6 +124,7 @@ export function AdminColumns({
         key={s.id}
         aria-label={s.name}
         data-server-id={s.id}
+        data-zone-move=""
         draggable={!phone}
         onDragStart={(e) => e.dataTransfer.setData('text/x-rcd-server', s.id)}
         className={`flex min-h-11 items-center gap-2 rounded-md border bg-surface-raised px-3 py-2 ${
@@ -133,7 +134,7 @@ export function AdminColumns({
         <span className="flex-1 truncate font-mono text-sm">{s.name}</span>
         {others.map((a) => (
           <span key={a} className="rounded-full border border-border px-2 text-xs">
-            +{name(a)}
+            +<bdi>{name(a)}</bdi>
           </span>
         ))}
         <DropdownMenu>
@@ -155,7 +156,7 @@ export function AdminColumns({
                 </DropdownMenuItem>
                 {candidates.map((u) => (
                   <DropdownMenuItem key={u.id} onSelect={() => set(s.id, [u.id])}>
-                    {u.pseudonym}
+                    <bdi>{u.pseudonym}</bdi>
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuSubContent>
@@ -171,7 +172,7 @@ export function AdminColumns({
                         key={u.id}
                         onSelect={() => set(s.id, [...adminsOf(s.id), u.id])}
                       >
-                        {u.pseudonym}
+                        <bdi>{u.pseudonym}</bdi>
                       </DropdownMenuItem>
                     ))}
                 </DropdownMenuSubContent>
@@ -211,7 +212,7 @@ export function AdminColumns({
         }`}
       >
         <div className="flex items-baseline justify-between">
-          <h2 className="text-sm font-semibold">{title}</h2>
+          <h2 className="text-sm font-semibold">{admin === null ? title : <bdi>{title}</bdi>}</h2>
           <span className="text-xs text-muted">{t('zones.servers', { count: list.length })}</span>
         </div>
         {list.map((s) => card(s, admin))}
@@ -224,7 +225,7 @@ export function AdminColumns({
       <p className="text-sm text-muted">
         {t(phone ? 'zones.adminsHintPhone' : 'zones.adminsHint')}
       </p>
-      <div className="flex items-start gap-4 overflow-x-auto pb-2">
+      <div data-scrolls className="flex items-start gap-4 overflow-x-auto pb-2">
         {column(null)}
         {columns.map((a) => column(a))}
       </div>

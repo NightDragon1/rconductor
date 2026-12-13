@@ -12,15 +12,14 @@ import (
 
 const getRightsUser = `-- name: GetRightsUser :one
 
-SELECT id, role, supporters_allowed, disabled_at, deleted_at FROM users WHERE id = ?
+SELECT id, role, disabled_at, deleted_at FROM users WHERE id = ?
 `
 
 type GetRightsUserRow struct {
-	ID                string
-	Role              string
-	SupportersAllowed int64
-	DisabledAt        sql.NullString
-	DeletedAt         sql.NullString
+	ID         string
+	Role       string
+	DisabledAt sql.NullString
+	DeletedAt  sql.NullString
 }
 
 // Inputs of the permission module (Design 3.2, 4.3). Soft-deleted servers,
@@ -31,7 +30,6 @@ func (q *Queries) GetRightsUser(ctx context.Context, id string) (GetRightsUserRo
 	err := row.Scan(
 		&i.ID,
 		&i.Role,
-		&i.SupportersAllowed,
 		&i.DisabledAt,
 		&i.DeletedAt,
 	)
@@ -44,41 +42,6 @@ SELECT id FROM servers WHERE deleted_at IS NULL ORDER BY id
 
 func (q *Queries) ListActiveServerIDs(ctx context.Context) ([]string, error) {
 	rows, err := q.db.QueryContext(ctx, listActiveServerIDs)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []string{}
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listAdminScopeServerIDs = `-- name: ListAdminScopeServerIDs :many
-SELECT s.id FROM admin_scopes a
-JOIN servers s ON s.id = a.server_id AND s.deleted_at IS NULL
-WHERE a.user_id = ?1
-UNION
-SELECT s.id FROM admin_scopes a
-JOIN server_groups g ON g.id = a.server_group_id AND g.deleted_at IS NULL
-JOIN server_group_members m ON m.server_group_id = g.id
-JOIN servers s ON s.id = m.server_id AND s.deleted_at IS NULL
-WHERE a.user_id = ?1
-`
-
-func (q *Queries) ListAdminScopeServerIDs(ctx context.Context, userID string) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listAdminScopeServerIDs, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -176,14 +139,13 @@ func (q *Queries) ListCommandListEntries(ctx context.Context, commandListID stri
 
 const listManageCandidates = `-- name: ListManageCandidates :many
 
-SELECT id, role, created_by, supporters_allowed FROM users WHERE deleted_at IS NULL
+SELECT id, role, created_by FROM users WHERE deleted_at IS NULL
 `
 
 type ListManageCandidatesRow struct {
-	ID                string
-	Role              string
-	CreatedBy         sql.NullString
-	SupportersAllowed int64
+	ID        string
+	Role      string
+	CreatedBy sql.NullString
 }
 
 // Inputs of the management relation (Design 3.6).
@@ -196,96 +158,7 @@ func (q *Queries) ListManageCandidates(ctx context.Context) ([]ListManageCandida
 	items := []ListManageCandidatesRow{}
 	for rows.Next() {
 		var i ListManageCandidatesRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Role,
-			&i.CreatedBy,
-			&i.SupportersAllowed,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listModeratorGrants = `-- name: ListModeratorGrants :many
-SELECT DISTINCT s.id AS server_id, g.id AS group_id, g.command_list_id, g.owner_id
-FROM grants gr
-JOIN user_groups g ON g.id = gr.user_group_id AND g.kind = 'moderator' AND g.deleted_at IS NULL
-JOIN user_group_members m ON m.user_group_id = g.id AND m.user_id = ?1
-JOIN servers s ON s.deleted_at IS NULL AND (
-    s.id = gr.server_id OR s.id IN (
-        SELECT sgm.server_id FROM server_group_members sgm
-        JOIN server_groups sg ON sg.id = sgm.server_group_id AND sg.deleted_at IS NULL
-        WHERE sgm.server_group_id = gr.server_group_id))
-WHERE gr.user_id IS NULL OR gr.user_id = ?1
-`
-
-type ListModeratorGrantsRow struct {
-	ServerID      string
-	GroupID       string
-	CommandListID sql.NullString
-	OwnerID       string
-}
-
-// Servers a moderator reaches through grants of moderator groups he is a
-// member of: grants to the whole group, or to him by name. Each row names
-// the group's command list and owner, the responsible server admin.
-func (q *Queries) ListModeratorGrants(ctx context.Context, userID string) ([]ListModeratorGrantsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listModeratorGrants, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListModeratorGrantsRow{}
-	for rows.Next() {
-		var i ListModeratorGrantsRow
-		if err := rows.Scan(
-			&i.ServerID,
-			&i.GroupID,
-			&i.CommandListID,
-			&i.OwnerID,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listModeratorGroupOwners = `-- name: ListModeratorGroupOwners :many
-SELECT m.user_id, g.owner_id FROM user_group_members m
-JOIN user_groups g ON g.id = m.user_group_id AND g.kind = 'moderator' AND g.deleted_at IS NULL
-`
-
-type ListModeratorGroupOwnersRow struct {
-	UserID  string
-	OwnerID string
-}
-
-func (q *Queries) ListModeratorGroupOwners(ctx context.Context) ([]ListModeratorGroupOwnersRow, error) {
-	rows, err := q.db.QueryContext(ctx, listModeratorGroupOwners)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListModeratorGroupOwnersRow{}
-	for rows.Next() {
-		var i ListModeratorGroupOwnersRow
-		if err := rows.Scan(&i.UserID, &i.OwnerID); err != nil {
+		if err := rows.Scan(&i.ID, &i.Role, &i.CreatedBy); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -364,70 +237,6 @@ func (q *Queries) ListServerAdminServerIDs(ctx context.Context, userID string) (
 			return nil, err
 		}
 		items = append(items, id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listSupporterGrants = `-- name: ListSupporterGrants :many
-SELECT moderator_id, server_id FROM supporter_grants WHERE supporter_id = ?
-`
-
-type ListSupporterGrantsRow struct {
-	ModeratorID string
-	ServerID    string
-}
-
-func (q *Queries) ListSupporterGrants(ctx context.Context, supporterID string) ([]ListSupporterGrantsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listSupporterGrants, supporterID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListSupporterGrantsRow{}
-	for rows.Next() {
-		var i ListSupporterGrantsRow
-		if err := rows.Scan(&i.ModeratorID, &i.ServerID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listSupporterLinks = `-- name: ListSupporterLinks :many
-SELECT DISTINCT supporter_id, moderator_id FROM supporter_grants
-`
-
-type ListSupporterLinksRow struct {
-	SupporterID string
-	ModeratorID string
-}
-
-func (q *Queries) ListSupporterLinks(ctx context.Context) ([]ListSupporterLinksRow, error) {
-	rows, err := q.db.QueryContext(ctx, listSupporterLinks)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListSupporterLinksRow{}
-	for rows.Next() {
-		var i ListSupporterLinksRow
-		if err := rows.Scan(&i.SupporterID, &i.ModeratorID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

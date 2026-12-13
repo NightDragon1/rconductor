@@ -21,6 +21,11 @@ UPDATE invites SET used_at = ?, used_by = ? WHERE id = ? AND used_at IS NULL;
 -- name: DeleteInvite :exec
 DELETE FROM invites WHERE id = ?;
 
+-- A deleted user takes his unused invitations with him, those he made and
+-- those he claimed (D-106).
+-- name: DeleteUserOpenInvites :many
+DELETE FROM invites WHERE used_at IS NULL AND (created_by = ?1 OR claimed_by = ?1) RETURNING id;
+
 -- Invitations of the rights model 1.4 (ROLE-015, D-123, R2): status,
 -- list, supporter right, the zones, and the account that claimed one.
 

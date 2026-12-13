@@ -86,7 +86,7 @@ func overviewRuntime(t *testing.T, f *rightsFixture, role, server string) json.R
 // in every answer with server data (UI-005, UI-006, D-056): the RCON admin
 // gets host, RCON port and all ports; the server admin in scope only the
 // game ports, neither host nor RCON port; moderator and supporter neither
-// host nor any port, in the server list, the server, the server groups,
+// host nor any port, in the server list, the server, the zones,
 // servers.overview and the audit log alike.
 func TestO6HostAndPortsByRole(t *testing.T) {
 	f := newRightsFixture(t)
@@ -173,21 +173,14 @@ func TestO6HostAndPortsByRole(t *testing.T) {
 		}
 	}
 
-	// Server groups carry IDs only; moderator and supporter may not read
-	// them (Design 2.2).
+	// Zones, which replace the server groups (Design 9), carry server IDs
+	// only, for every role that sees them.
 	for _, role := range []string{rA, rSI, rMR, rMN, rSU} {
-		for _, path := range []string{"/server-groups", "/server-groups/" + f.serverGroup} {
+		for _, path := range []string{"/zones", "/zones/" + f.zone} {
 			status, b := f.rawBody(role, http.MethodGet, path, nil)
-			switch role {
-			case rA, rSI:
-				if status != http.StatusOK || strings.Contains(string(b), `"host"`) || strings.Contains(string(b), conn.Host) ||
-					strings.Contains(string(b), `"port"`) {
-					t.Errorf("O6 %s %s: %d %s", role, path, status, b)
-				}
-			default:
-				if status != http.StatusForbidden {
-					t.Errorf("O6 %s %s: %d, want 403", role, path, status)
-				}
+			if status != http.StatusOK || strings.Contains(string(b), `"host"`) || strings.Contains(string(b), conn.Host) ||
+				strings.Contains(string(b), `"port"`) {
+				t.Errorf("O6 %s %s: %d %s", role, path, status, b)
 			}
 		}
 	}

@@ -1,18 +1,16 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//go:build rcd14
-
 package app
 
 // Acceptance criteria of 1.4 that need what the black-box run in
 // acceptance/ cannot give: a game server, a test clock, received mails
-// (acceptance.md section 12). The panel runs with the rights model 1.4
-// (flag model.v2 through the test constructor, D-143).
+// (acceptance.md section 12). The panel runs with the rights model 1.4.
 
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net"
 	"net/http"
 	"regexp"
@@ -97,7 +95,7 @@ func newModel14(t *testing.T) *model14 {
 	go func() {
 		errc <- RunPanel(ctx, cfg, &out, PanelOptions{
 			Ready: func(a net.Addr) { ready <- a.String() }, Console: &console, HashParams: &fastHash,
-			ModelV2: true, Now: m.clock.Now, MailSink: m.mails.add, Hooks: m.hooks,
+			Now: m.clock.Now, MailSink: m.mails.add, Hooks: m.hooks,
 		})
 	}()
 	select {
@@ -110,7 +108,12 @@ func newModel14(t *testing.T) *model14 {
 		cancel()
 		t.Fatalf("panel not ready in time:\n%s", out.String())
 	}
-	t.Cleanup(func() { cancel(); <-errc })
+	t.Cleanup(func() {
+		cancel()
+		if err := <-errc; err != nil {
+			t.Logf("panel: %v", err)
+		}
+	})
 	pw := regexp.MustCompile(`password: (\S+)`).FindStringSubmatch(console.String())[1]
 	m.admin = login(t, m.base, "admin", pw)
 	m.admin.must(http.MethodPost, "/me/password", map[string]string{"current_password": pw, "new_password": model14Password}, nil, http.StatusNoContent)
@@ -154,9 +157,32 @@ func (m *model14) server(name, host string, port int) string {
 // the default decisions.
 func (m *model14) admins(serverIDs []string, adminIDs ...string) {
 	m.t.Helper()
-	var change []map[string]any
+	change := map[string][]string{}
 	for _, id := range serverIDs {
-		change = append(change, map[string]any{"server_id": id, "admin_ids": adminIDs})
+		change[id] = adminIDs
+	}
+	applyAdmins(m.t, m.admin, change)
+}
+
+// zone adds a zone in the area of the servers and moves them into it.
+func (m *model14) zone(c *client, name string, serverIDs ...string) string {
+	m.t.Helper()
+	return addZone(m.t, c, name, serverIDs...)
+}
+
+func (m *model14) areaOfZone(c *client, zoneID string) string {
+	m.t.Helper()
+	return zoneArea(m.t, c, zoneID)
+}
+
+// applyAdmins sets the admin set of each server (server ID to admin IDs)
+// through preview and apply of the RCON admin, with the default of every
+// decision the preview asks for (M-4).
+func applyAdmins(t *testing.T, admin *client, change map[string][]string) {
+	t.Helper()
+	var servers []map[string]any
+	for _, id := range slices.Sorted(maps.Keys(change)) {
+		servers = append(servers, map[string]any{"server_id": id, "admin_ids": change[id]})
 	}
 	var p struct {
 		BaseVersion string `json:"base_version"`
@@ -165,18 +191,19 @@ func (m *model14) admins(serverIDs []string, adminIDs ...string) {
 			Default string `json:"default"`
 		} `json:"decisions"`
 	}
-	m.admin.must(http.MethodPost, "/server-admins/preview", map[string]any{"servers": change}, &p, http.StatusOK)
+	admin.must(http.MethodPost, "/server-admins/preview", map[string]any{"servers": servers}, &p, http.StatusOK)
 	dec := []map[string]string{}
 	for _, d := range p.Decisions {
 		dec = append(dec, map[string]string{"zone_id": d.ZoneID, "choice": d.Default})
 	}
-	m.admin.mustWith(http.MethodPost, "/server-admins/apply", `"`+p.BaseVersion+`"`,
-		map[string]any{"servers": change, "decisions": dec}, nil, http.StatusOK)
+	admin.mustWith(http.MethodPost, "/server-admins/apply", `"`+p.BaseVersion+`"`,
+		map[string]any{"servers": servers, "decisions": dec}, nil, http.StatusOK)
 }
 
-// zone adds a zone in the area of the servers and moves them into it.
-func (m *model14) zone(c *client, name string, serverIDs ...string) string {
-	m.t.Helper()
+// addZone adds a zone through c in the area of the servers and moves them
+// into it.
+func addZone(t *testing.T, c *client, name string, serverIDs ...string) string {
+	t.Helper()
 	var l struct {
 		Items []struct {
 			ID        string   `json:"id"`
@@ -197,8 +224,9 @@ func (m *model14) zone(c *client, name string, serverIDs ...string) string {
 	return z.ID
 }
 
-func (m *model14) areaOfZone(c *client, zoneID string) string {
-	m.t.Helper()
+// zoneArea returns the area key of a zone c sees.
+func zoneArea(t *testing.T, c *client, zoneID string) string {
+	t.Helper()
 	var z struct {
 		AreaKey string `json:"area_key"`
 	}

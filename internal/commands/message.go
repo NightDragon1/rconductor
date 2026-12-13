@@ -17,7 +17,6 @@ import (
 	"github.com/NightDragon1/rconductor/internal/foreign"
 	"github.com/NightDragon1/rconductor/internal/profiles"
 	"github.com/NightDragon1/rconductor/internal/rcon/source"
-	"github.com/NightDragon1/rconductor/internal/store/sqlitedb"
 	"github.com/NightDragon1/rconductor/internal/users"
 )
 
@@ -98,43 +97,16 @@ func messageText(cmd string, m *profiles.MessageCommand, caseSensitive bool) (st
 	return rest, true
 }
 
-// sayPrefix is the prefix for a server: that of the first of its groups,
-// by name in byte order and then by ID, that has one (D-082).
+// sayPrefix is the prefix for a server: that of its zone (D-131).
 func (s *Service) sayPrefix(ctx context.Context, serverID string) (string, error) {
-	// The model 1.4: the prefix of the server's zone (D-131).
-	if s.perm.ModelV2() {
-		p, err := s.st.Queries.GetServerSayPrefix(ctx, serverID)
-		if errors.Is(err, sql.ErrNoRows) {
-			return "", nil
-		}
-		if err != nil {
-			return "", err
-		}
-		return cleanPart(p, sayconf.MaxPrefix), nil
+	p, err := s.st.Queries.GetServerSayPrefix(ctx, serverID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
 	}
-	// Only the groups of this server, in one read: a say costs no more
-	// than its own groups (CMD-020).
-	ids, err := s.st.Queries.ListGroupsOfServer(ctx, serverID)
 	if err != nil {
 		return "", err
 	}
-	for _, id := range ids {
-		v, err := s.st.Queries.GetSetting(ctx, sqlitedb.GetSettingParams{Key: sayconf.Setting, ScopeType: sayconf.ScopeServerGroup, ScopeID: id})
-		if errors.Is(err, sql.ErrNoRows) {
-			continue // no prefix for this group
-		}
-		if err != nil {
-			// A read that fails is no "no prefix": the say is refused.
-			return "", err
-		}
-		var p string
-		if json.Unmarshal([]byte(v), &p) == nil {
-			if p = cleanPart(p, sayconf.MaxPrefix); p != "" {
-				return p, nil
-			}
-		}
-	}
-	return "", nil
+	return cleanPart(p, sayconf.MaxPrefix), nil
 }
 
 // message is the command to send for cmd: the message in the form of the

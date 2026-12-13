@@ -10,34 +10,8 @@ import (
 	"testing"
 )
 
-// TestAllPassableListRefused covers the storage rule of ROLE-007: a list
-// in which every command would be passable cannot be saved.
-func TestAllPassableListRefused(t *testing.T) {
-	f := withMore(t)
-	ctx := context.Background()
-	sa := f.as("sa")
-	var inv *InvalidError
-	if _, err := f.svc.CreateCommandList(ctx, sa, "all open", []Entry{{Path: "kick", Passable: true}, {Path: "say", Passable: true}}); !errors.As(err, &inv) {
-		t.Errorf("all passable on create: %v", err)
-	}
-	l, err := f.svc.CreateCommandList(ctx, sa, "basic", []Entry{{Path: "  whitelist   add ", Passable: false}, {Path: "say", Passable: true}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if l.Entries[0].Path != "say" || l.Entries[1].Path != "whitelist add" {
-		t.Errorf("entries = %+v", l.Entries)
-	}
-	all := []Entry{{Path: "say", Passable: true}, {Path: "whitelist add", Passable: true}}
-	if _, err := f.svc.UpdateCommandList(ctx, sa, l.ID, nil, &all, f.version("command_lists", l.ID)); !errors.As(err, &inv) {
-		t.Errorf("all passable on update: %v", err)
-	}
-	if got, _ := f.svc.CommandList(ctx, sa, l.ID); !slices.Equal(got.Entries, l.Entries) {
-		t.Error("refused update changed the list")
-	}
-}
-
 func TestCommandListRules(t *testing.T) {
-	f := withMore(t)
+	f := newFixture(t)
 	ctx := context.Background()
 	sa := f.as("sa")
 	var inv *InvalidError
@@ -46,15 +20,18 @@ func TestCommandListRules(t *testing.T) {
 		"control char": {{Path: "say a\nop x"}},
 		"empty":        {{Path: "   "}},
 	} {
-		if _, err := f.svc.CreateCommandList(ctx, sa, name, entries); !errors.As(err, &inv) {
+		if _, err := f.svc.CreateCommandListIn(ctx, sa, name, f.ids["sa"], entries); !errors.As(err, &inv) {
 			t.Errorf("%s accepted: %v", name, err)
 		}
 	}
 	// CAT-002: any command, also one without catalog entry.
-	if _, err := f.svc.CreateCommandList(ctx, sa, "custom", []Entry{{Path: "mymod reload"}}); err != nil {
+	custom, err := f.svc.CreateCommandListIn(ctx, sa, "custom", f.ids["sa"], []Entry{{Path: "mymod reload"}})
+	if err != nil {
 		t.Errorf("command without catalog entry: %v", err)
 	}
-	if _, err := f.svc.CreateCommandList(ctx, f.as("m"), "x", nil); !errors.Is(err, ErrForbidden) {
+	// A moderator reads the lists of his area; writing it is for its
+	// admins, outside them the area is not found (Design 9.3).
+	if _, err := f.svc.CreateCommandListIn(ctx, f.as("m"), "x", f.ids["sa"], nil); !errors.Is(err, ErrNotFound) {
 		t.Errorf("moderator creates a list: %v", err)
 	}
 	if _, err := f.svc.CommandList(ctx, f.as("sa2"), "l1"); !errors.Is(err, ErrNotFound) {
@@ -73,11 +50,15 @@ func TestCommandListRules(t *testing.T) {
 	if len(f.revoked) != 0 {
 		t.Errorf("list change ended sessions of %v", f.revoked)
 	}
-	if err := f.svc.DeleteCommandList(ctx, sa, "l1"); err != nil {
-		t.Fatal(err)
+	// A list in use is not deleted (M-9); an unused one is.
+	if err := f.svc.DeleteCommandList(ctx, sa, "l1"); !errors.As(err, &inv) {
+		t.Errorf("delete a list in use: %v", err)
 	}
 	r, _ = f.checker.For(ctx, f.ids["m"])
-	if s, _ := r.Server("s1"); len(s.Commands) != 0 {
-		t.Errorf("deleted list still grants %v", s.Commands)
+	if s, _ := r.Server("s1"); !slices.Equal(s.Commands, []string{"list"}) {
+		t.Errorf("refused delete changed the moderator's commands: %v", s.Commands)
+	}
+	if err := f.svc.DeleteCommandList(ctx, sa, custom.ID); err != nil {
+		t.Errorf("delete an unused list: %v", err)
 	}
 }

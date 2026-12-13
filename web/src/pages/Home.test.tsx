@@ -2,14 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import {
-  agentsKey,
-  profilesKey,
-  serverGroupsKey,
-  serversKey,
-  usersKey,
-  type Server,
-} from '@/api/servers';
+import { agentsKey, profilesKey, serversKey, usersKey, type Server } from '@/api/servers';
 import { sessionKey } from '@/api/session';
 import { renderPage, setLanguage, unmarked } from '@/test/render';
 import { HomePage } from './Home';
@@ -47,7 +40,7 @@ const full: Server[] = [
     id: 's1',
     name: 'alpha',
     profile_ids: ['p1'],
-    groups: ['g1'],
+    groups: [],
     status: 'connected',
     status_since: now,
     version: 'v',
@@ -92,7 +85,6 @@ const reduced: Server[] = full.map(
 );
 
 const profiles = [{ id: 'p1', name: 'Minecraft Java' }];
-const groups = [{ id: 'g1', name: 'main', server_ids: ['s1'] }];
 const agents = [
   { id: 'a1', name: 'host-1', status: 'active', connected: true },
   { id: 'a2', name: 'host-2', status: 'active', connected: false, last_seen_at: now },
@@ -107,14 +99,13 @@ function adminData(role = 'rcon_admin') {
     [sessionKey, session(role)],
     [serversKey, full],
     [profilesKey, profiles],
-    [serverGroupsKey, groups],
     [agentsKey, agents],
     [usersKey, users],
   ] as [readonly unknown[], unknown][];
 }
 
 // Data, not texts: names, numbers and the image.
-const data = /^(aria-label=)?(alpha|beta|main|host-2|kiwi|itzg\/mc|beta, |#|[\d\s/]+|, )+$/;
+const data = /^(aria-label=)?(alpha|beta|host-2|kiwi|itzg\/mc|beta, |#|[\d\s/]+|, )+$/;
 
 describe('landing pages', () => {
   it('shows the RCON admin the health overview with links (UI-003)', async () => {
@@ -171,7 +162,6 @@ describe('landing pages', () => {
         ],
       ],
       [profilesKey, profiles],
-      [serverGroupsKey, []],
       [agentsKey, []],
       [usersKey, []],
     ]);
@@ -198,13 +188,12 @@ describe('landing pages', () => {
     expect(within(beta).getByText('itzg/mc')).toBeTruthy();
   });
 
-  it('groups the cards by server group on the page Servers (UI-004)', async () => {
+  it('shows the cards on the page Servers without server groups (UI-004, UI-028)', async () => {
     setLanguage('en');
     await renderPage(ServersPage, adminData('server_admin'));
-    const main = screen.getByRole('region', { name: 'main' });
-    expect(within(main).getByRole('article', { name: 'alpha' })).toBeTruthy();
-    const other = screen.getByRole('region', { name: 'Other servers' });
-    expect(within(other).getByRole('article', { name: 'beta' })).toBeTruthy();
+    expect(screen.getByRole('article', { name: 'alpha' })).toBeTruthy();
+    expect(screen.getByRole('article', { name: 'beta' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Other servers' })).toBeNull();
   });
 
   it('gives moderators reduced cards without agent data (UI-006)', async () => {

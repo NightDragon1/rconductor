@@ -214,7 +214,10 @@ func settings(t *testing.T, c *client) (map[string]any, string) {
 	return m, r.header.Get("ETag")
 }
 
-// invite creates an invited user with the given role through c and logs him in.
+// invite creates an invited user with the given role through c and logs him
+// in. Under the rights model 1.4 an invitation without zones has the role
+// member (an account without a role, D-144); roles on servers come from
+// /server-admins and /assignments (see model14_helpers_test.go).
 func invite(t *testing.T, c *client, role, pseudonym, password string) (*client, string) {
 	t.Helper()
 	r := c.do(http.MethodPost, "/invites", map[string]string{"role": role}).want(t, "invite "+role, http.StatusCreated)

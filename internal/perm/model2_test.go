@@ -18,7 +18,7 @@ import (
 // world14 is a small installation of the model 1.4 (Design 9.3):
 //
 //	area "a": s1, s2 in zone z1; s5 (deleted) in z1
-//	area "a,b": s3 in zone z2; s4 without zone
+//	area "a,b": s3 in zone z2; s4 without admin in the Unassigned zone z0
 //	lists l1 {kick passable, ban}, l2 {say passable}
 //	m: moderator in z1 (l1, may manage supporters) and z2 (l2)
 //	b: server admin of s3, moderator in z1 (l2)
@@ -35,15 +35,15 @@ func newWorld14(t *testing.T) *world14 {
 	logs := &bytes.Buffer{}
 	w := &world14{&world{t: t, st: st, log: logs, ids: map[string]string{},
 		c: NewChecker(st, logging.New(logs, "panel", config.Log{Format: "json"}).Module("perm"))}}
-	model14(w.c)
 	w.ids["admin"] = storetest.CreateUser(t, st, storetest.User{Pseudonym: "admin", Role: "rcon_admin"})
-	// New accounts of the model 1.4 carry the placeholder role (D-147).
+	// Every account but the RCON admin is a member (D-147).
 	for _, p := range []string{"a", "b", "m", "sp", "pend", "none"} {
-		w.ids[p] = storetest.CreateUser(t, st, storetest.User{Pseudonym: p, Role: "supporter"})
+		w.ids[p] = storetest.CreateUser(t, st, storetest.User{Pseudonym: p})
 	}
 	w.exec(`INSERT INTO zones (id, area_key, name, created_at) VALUES ('z1', ?, 'z1', 't'), ('z2', ?, 'z2', 't')`,
 		w.ids["a"], strings.Join(sortedIDs(w.ids["a"], w.ids["b"]), ","))
-	for _, s := range [][2]any{{"s1", "z1"}, {"s2", "z1"}, {"s3", "z2"}, {"s4", nil}, {"s5", "z1"}} {
+	w.exec(`INSERT INTO zones (id, area_key, name, is_unassigned, created_at) VALUES ('z0', '', 'Unassigned', 1, 't')`)
+	for _, s := range [][2]any{{"s1", "z1"}, {"s2", "z1"}, {"s3", "z2"}, {"s4", "z0"}, {"s5", "z1"}} {
 		w.exec(`INSERT INTO servers (id, name, zone_id, created_at, updated_at) VALUES (?, ?, ?, 't', 't')`, s[0], s[0], s[1])
 	}
 	w.exec(`UPDATE servers SET deleted_at = 't' WHERE id = 's5'`)
@@ -66,10 +66,6 @@ func newWorld14(t *testing.T) *world14 {
 	w.exec(`UPDATE assignments SET status = 'pending_approval' WHERE user_id = ?`, w.ids["pend"])
 	return w
 }
-
-// model14 switches the model 1.4 on; without the flag (stage 3 of 1.4) it
-// is the only model and this does nothing.
-func model14(c *Checker) { c.UseModelV2() }
 
 func sortedIDs(ids ...string) []string {
 	s := slices.Clone(ids)
@@ -165,53 +161,21 @@ func TestModel14Live(t *testing.T) {
 	}
 }
 
-// TestD147PlaceholderRoleGrantsNothing: accounts of the model 1.4 store the
-// placeholder role supporter until migration 00027 (D-147); rights come
-// only from server_admins and assignments. Neither the placeholder nor
-// any record of the old model (supporter grants, groups, admin scopes)
-// grants anything, also with supporters enabled.
+// TestD147PlaceholderRoleGrantsNothing (D-147, D-169): users.role counts
+// only as rcon_admin; the role member alone, without server admins and
+// assignments, grants nothing, also with supporters enabled.
 func TestD147PlaceholderRoleGrantsNothing(t *testing.T) {
-	t.Run("model.v2", d147OldRecords)
-	t.Run("without the flag", d147NewRecords)
-}
-
-// d147NewRecords: accounts created under the model 1.4 (placeholder role,
-// server admins and assignments only) get nothing through the old path
-// either, should the old model read them while the flag is off.
-func d147NewRecords(t *testing.T) {
 	w := newWorld14(t)
 	w.supporters(true)
-	w.c = NewChecker(w.st, logging.New(w.log, "panel", config.Log{Format: "json"}).Module("perm"))
-	if w.c.ModelV2() {
-		t.Skip("the model 1.4 is the only model; covered by the subtest model.v2")
+	r := w.rights("none")
+	if ids := r.ServerIDs(); len(ids) != 0 || r.Role != "" {
+		t.Errorf("member without records: role %q, servers %v, want none", r.Role, ids)
 	}
-	for _, u := range []string{"a", "b", "m", "sp", "pend", "none"} {
-		if ids := w.rights(u).ServerIDs(); len(ids) != 0 {
-			t.Errorf("%s: servers %v through the old path, want none", u, ids)
-		}
+	if ok, err := w.c.MayManageUsers(context.Background(), Actor{ID: w.ids["none"], Role: "member"}); err != nil || ok {
+		t.Errorf("member without records manages users: %v %v", ok, err)
 	}
-}
-
-func d147OldRecords(t *testing.T) {
-	w := newWorld(t) // old model: sup, m, sa have rights through old records
-	w.change(`UPDATE settings SET value = 'true' WHERE key = ?`, SettingSupportersEnabled)
-	w.exec(`UPDATE users SET supporters_allowed = 1 WHERE id = ?`, w.ids["m"])
-	if ids := w.rights("sup").ServerIDs(); len(ids) == 0 {
-		t.Fatal("the old records give the supporter nothing; the test would prove nothing")
-	}
-	model14(w.c)
-	w.c.Invalidate()
-	for _, u := range []string{"sup", "m", "m2", "sa", "sa2"} {
-		r := w.rights(u)
-		if ids := r.ServerIDs(); len(ids) != 0 || r.Role != "" {
-			t.Errorf("%s: role %q, servers %v under the model 1.4, want none", u, r.Role, ids)
-		}
-	}
-	if ok, err := w.c.MayManageUsers(context.Background(), Actor{ID: w.ids["m"], Role: Moderator}); err != nil || ok {
-		t.Errorf("moderator of the old model manages users: %v %v", ok, err)
-	}
-	if m, err := w.c.Managed(context.Background(), Actor{ID: w.ids["sa"], Role: ServerAdmin}); err != nil || len(m) != 0 {
-		t.Errorf("server admin of the old model manages %v %v", m, err)
+	if m, err := w.c.Managed(context.Background(), Actor{ID: w.ids["none"], Role: "member"}); err != nil || len(m) != 0 {
+		t.Errorf("member without records manages %v %v", m, err)
 	}
 	if ids := w.rights("admin").ServerIDs(); len(ids) != 4 {
 		t.Errorf("RCON admin has %v", ids)

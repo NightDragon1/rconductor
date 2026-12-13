@@ -137,7 +137,7 @@ test.describe('log masking on', () => {
 
       // The system log too: a new user whose name holds the text.
       const created = await page.request.post('api/v1/invites', {
-        data: { role: 'moderator' },
+        data: { role: 'member' },
         headers: { ...rcd, Origin: origin },
       });
       expect(created.status()).toBe(201);

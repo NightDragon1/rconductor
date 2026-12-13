@@ -15,8 +15,7 @@ import (
 )
 
 // Assignments of moderators and supporters to zones (ROLE-014, ROLE-016,
-// ROLE-019). They exist with the rights model 1.4 (flag model.v2); without
-// it the operations stay stubs of contract first.
+// ROLE-019).
 
 func toAPIAssignment(a users.ZoneAssignment) api.Assignment {
 	id, _ := uuid.Parse(a.ID)

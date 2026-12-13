@@ -8,11 +8,11 @@ import { expect, login, secret, test } from './fixtures';
 const urls: Record<string, string> = {
   audit: 'Audit',
   'admin/users': 'Users',
-  'admin/groups': 'Groups',
+  'admin/zones': 'Zones',
   'admin/command-lists': 'Command lists',
-  'servers/manage': 'Servers and server groups',
+  'servers/manage': 'Manage servers',
   // The former address leads to the tab of Servers.
-  'admin/servers': 'Servers and server groups',
+  'admin/servers': 'Manage servers',
   'admin/agents': 'Agents',
   'admin/settings': 'Settings',
 };
@@ -21,7 +21,7 @@ const allowed: Record<string, string[]> = {
   sadmin: [
     'audit',
     'admin/users',
-    'admin/groups',
+    'admin/zones',
     'admin/command-lists',
     'servers/manage',
     'admin/servers',

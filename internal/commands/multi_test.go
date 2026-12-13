@@ -14,10 +14,11 @@ import (
 
 	"github.com/NightDragon1/rconductor/internal/logging"
 	"github.com/NightDragon1/rconductor/internal/servers"
+	"github.com/NightDragon1/rconductor/internal/store/storetest"
 	"github.com/NightDragon1/rconductor/internal/users"
 )
 
-// second adds a server without a game behind it, in the scope of sa.
+// second adds a server without a game behind it, administered by sa.
 func (w *world) second(t *testing.T, name string) string {
 	t.Helper()
 	var profile string
@@ -27,9 +28,20 @@ func (w *world) second(t *testing.T, name string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.exec(`INSERT INTO admin_scopes (id, user_id, server_id, assigned_by, created_at) VALUES (?, ?, ?, ?, 't')`, "as-"+name, w.ids["sa"], s.ID, w.ids["admin"])
+	storetest.ServerAdmin(t, w.st, w.ids["sa"], s.ID)
 	w.c.Invalidate()
 	return s.ID
+}
+
+// outOfScope takes servers out of the scope of sa: without admin, in the
+// Unassigned zone of the servers without admin (M-1).
+func (w *world) outOfScope(t *testing.T, ids ...string) {
+	t.Helper()
+	for _, id := range ids {
+		w.exec(`DELETE FROM server_admins WHERE server_id = ? AND user_id = ?`, id, w.ids["sa"])
+		w.exec(`UPDATE servers SET zone_id = ? WHERE id = ?`, storetest.NoAdminZone(t, w.st), id)
+	}
+	w.c.Invalidate()
 }
 
 func (w *world) setting(key string, v int) {
@@ -45,8 +57,7 @@ func TestMultiPerServer(t *testing.T) {
 	ctx := context.Background()
 	other := w.second(t, "other")
 	outside := w.second(t, "outside")
-	w.exec(`DELETE FROM admin_scopes WHERE id = 'as-outside'`)
-	w.c.Invalidate()
+	w.outOfScope(t, outside)
 	ids := []string{w.server, other, outside, "01900000-0000-7000-8000-000000000000", w.server}
 	batch, items, err := w.svc.Multi(ctx, w.as("sa"), ids, "say hi")
 	if err != nil {

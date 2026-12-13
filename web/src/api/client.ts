@@ -30,27 +30,22 @@ export const api = createClient<paths>({
 // API file.
 export type VersionedPath =
   | '/servers/{id}'
-  | '/server-groups/{id}'
-  | '/user-groups/{id}'
   | '/command-lists/{id}'
   | '/servers/{id}/templates/{template_id}'
   | '/settings'
   | '/settings/log-masking'
   | '/settings/smtp'
-  | '/server-groups/{id}/say-prefix'
   | '/zones/{id}'
   | '/assignments/{id}'
   | '/users/{id}'
   | '/server-admins/apply';
 
-// PatchPath are the versioned writes by PATCH; /settings/smtp (putVersioned)
-// and the say prefix of a group (CMD-020, putSayPrefix) are PUTs.
+// PatchPath are the versioned writes by PATCH; /settings/smtp
+// (putVersioned) and /settings/log-masking are PUTs, the apply of the
+// server admins a POST.
 type PatchPath = Exclude<
   VersionedPath,
-  | '/settings/smtp'
-  | '/settings/log-masking'
-  | '/server-groups/{id}/say-prefix'
-  | '/server-admins/apply'
+  '/settings/smtp' | '/settings/log-masking' | '/server-admins/apply'
 >;
 
 type Patch<P extends PatchPath> = paths[P]['patch'];
@@ -87,21 +82,6 @@ export function putVersioned(
   body: SMTPPut['requestBody']['content']['application/json'],
 ) {
   return api.PUT(path, { params: { header: { 'If-Match': version } }, body });
-}
-
-type SayPrefixPut = paths['/server-groups/{id}/say-prefix']['put'];
-
-// putSayPrefix sets the say prefix of a server group with If-Match set to
-// version (CMD-020, D-082); an empty prefix removes it.
-export function putSayPrefix(
-  id: string,
-  version: string,
-  body: SayPrefixPut['requestBody']['content']['application/json'],
-) {
-  return api.PUT('/server-groups/{id}/say-prefix', {
-    params: { path: { id }, header: { 'If-Match': version } },
-    body,
-  });
 }
 
 // ApiError carries the Problem Details of a failed call (RFC 9457).
