@@ -19,7 +19,7 @@ func TestC85ProfilePortsSupporter(t *testing.T) {
 	if err := f.st.DB.QueryRow(`SELECT password_hash FROM users WHERE id = ?`, f.userID).Scan(&hash); err != nil {
 		t.Fatal(err)
 	}
-	storetest.CreateUser(t, f.st, storetest.User{Pseudonym: "Sup", Role: "supporter", PasswordHash: hash, CreatedBy: f.adminID})
+	f.giveRole(t, storetest.CreateUser(t, f.st, storetest.User{Pseudonym: "Sup", PasswordHash: hash, CreatedBy: f.adminID}), "supporter")
 	admin := f.login(t, "Boss")
 	if rec := f.do(t, call{method: http.MethodPatch, path: "/api/v1/settings", cookies: []*http.Cookie{admin}, origin: "http://panel.lan",
 		body: `{"supporters.enabled":true}`}); rec.Code != http.StatusOK {

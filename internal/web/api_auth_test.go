@@ -113,7 +113,7 @@ func newAPIFixtureOn(t *testing.T, st *store.Store, proxies Proxies, flags *feat
 		t.Fatal(err)
 	}
 	adminID := storetest.CreateUser(t, st, storetest.User{Pseudonym: "Boss", Role: "rcon_admin", PasswordHash: hash})
-	id := storetest.CreateUser(t, st, storetest.User{Pseudonym: "Mod", Role: "moderator", PasswordHash: hash, CreatedBy: adminID})
+	id := storetest.CreateUser(t, st, storetest.User{Pseudonym: "Mod", PasswordHash: hash, CreatedBy: adminID}) // a member without role; tests give him one
 	logs := &lockedBuffer{}
 	log := logging.New(logs, "panel", config.Log{Level: slog.LevelDebug, Format: "json"}).Module("web")
 	if err := perm.EnsureDefaults(ctx, st); err != nil {
@@ -569,4 +569,25 @@ func TestPublicBodiesAreSmall(t *testing.T) {
 	if rec := f.do(t, call{method: http.MethodPost, path: "/api/v1/auth/login", body: loginBody("Mod", testPassword), origin: "http://panel.lan"}); rec.Code != http.StatusOK {
 		t.Errorf("normal login = %d", rec.Code)
 	}
+}
+
+// giveRole gives a member the role on a new server of his own (Design
+// 9.3): server_admin, moderator or supporter, with supporters on; any
+// other role leaves him as he is.
+func (f *apiFixture) giveRole(t *testing.T, userID, role string) {
+	t.Helper()
+	switch role {
+	case "server_admin":
+		storetest.ServerAdmin(t, f.st, userID, storetest.CreateServer(t, f.st, "", "srv-"+userID))
+	case "moderator", "supporter":
+		if role == "supporter" {
+			if _, err := f.st.DB.Exec(`UPDATE settings SET value = 'true' WHERE key = 'supporters.enabled'`); err != nil {
+				t.Fatal(err)
+			}
+		}
+		storetest.Assign(t, f.st, storetest.Assignment{User: userID, Role: role, Servers: []string{storetest.CreateServer(t, f.st, "", "srv-"+userID)}})
+	default:
+		return
+	}
+	f.checker.Invalidate()
 }
