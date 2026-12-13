@@ -9,6 +9,63 @@ import (
 	"context"
 )
 
+const deleteServerAdmins = `-- name: DeleteServerAdmins :exec
+DELETE FROM server_admins WHERE server_id = ?
+`
+
+func (q *Queries) DeleteServerAdmins(ctx context.Context, serverID string) error {
+	_, err := q.db.ExecContext(ctx, deleteServerAdmins, serverID)
+	return err
+}
+
+const insertServerAdmin = `-- name: InsertServerAdmin :exec
+INSERT INTO server_admins (server_id, user_id, assigned_by, created_at) VALUES (?, ?, ?, ?)
+`
+
+type InsertServerAdminParams struct {
+	ServerID   string
+	UserID     string
+	AssignedBy string
+	CreatedAt  string
+}
+
+func (q *Queries) InsertServerAdmin(ctx context.Context, arg InsertServerAdminParams) error {
+	_, err := q.db.ExecContext(ctx, insertServerAdmin,
+		arg.ServerID,
+		arg.UserID,
+		arg.AssignedBy,
+		arg.CreatedAt,
+	)
+	return err
+}
+
+const listAdminsOfServer = `-- name: ListAdminsOfServer :many
+SELECT user_id FROM server_admins WHERE server_id = ? ORDER BY user_id
+`
+
+func (q *Queries) ListAdminsOfServer(ctx context.Context, serverID string) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listAdminsOfServer, serverID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var user_id string
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listServerAdmins = `-- name: ListServerAdmins :many
 SELECT sa.server_id, sa.user_id
 FROM server_admins sa JOIN servers s ON s.id = sa.server_id

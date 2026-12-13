@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useQueryClient } from '@tanstack/react-query';
+import { useModel14 } from '@/api/zones';
+import { NotFoundPage } from '@/pages/NotFound';
 import { X } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -345,7 +347,15 @@ function GroupPanel({
 // GroupsPage manages user groups and moderator groups with their command
 // list, members and grants (ROLE-004, ROLE-005): all for the RCON admin,
 // his own for a server admin; the backend decides.
+// GroupsPage is gone in the rights model 1.4 (UI-028): there it answers
+// "not found"; the page goes with the old model.
 export function GroupsPage() {
+  const model = useModel14();
+  if (!model.known) return null;
+  return model.on ? <NotFoundPage /> : <OldGroupsPage />;
+}
+
+function OldGroupsPage() {
   const { t } = useTranslation();
   const phone = usePhone();
   const qc = useQueryClient();

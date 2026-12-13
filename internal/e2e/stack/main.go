@@ -104,13 +104,16 @@ func main() {
 	logPath := flag.String("log", "", "file that gets the panel's log lines too")
 	trusted := flag.String("trusted", "", "RCD_TRUSTED_PROXIES of the panel, as behind a configured proxy")
 	host := flag.String("host", "", "host name the browser uses instead of the address, e.g. rcon.lan for a page outside a secure context")
+	// The rights model 1.4 only through this test binary (flag model.v2,
+	// D-143): web/e2e/model14.spec.ts runs with RCD_MODEL14=1.
+	model14 := flag.Bool("model14", false, "switch the rights model 1.4 on (flag model.v2)")
 	flag.Parse()
-	if err := run(*addr, *host, *dist, *base, *trusted, *statePath, *logPath); err != nil {
+	if err := run(*addr, *host, *dist, *base, *trusted, *statePath, *logPath, *model14); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func run(addr, host, dist, base, trusted, statePath, logPath string) error {
+func run(addr, host, dist, base, trusted, statePath, logPath string, model14 bool) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	root, err := os.MkdirTemp("", "rcd-e2e-")
@@ -170,6 +173,7 @@ func run(addr, host, dist, base, trusted, statePath, logPath string) error {
 		done <- app.RunPanel(ctx, cfg, panelLog, app.PanelOptions{
 			UI: webui.NewAt(os.DirFS(dist), base), Ready: func(a net.Addr) { ready <- a },
 			AgentReady: func(a net.Addr) { agentReady <- a }, Console: &console, HashParams: &fast,
+			ModelV2: model14,
 		})
 	}()
 	var panelAddr net.Addr
