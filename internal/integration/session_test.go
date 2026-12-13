@@ -134,8 +134,9 @@ func TestRoleChangeEndsSession(t *testing.T) {
 		}
 	}()
 
-	version := admin.call(http.MethodGet, "/users/"+created.ID, nil, nil, nil, http.StatusOK).Get("ETag")
-	admin.call(http.MethodPatch, "/users/"+created.ID, http.Header{"If-Match": {version}},
+	var user struct{ Version string }
+	admin.call(http.MethodGet, "/users/"+created.ID, nil, nil, &user, http.StatusOK)
+	admin.call(http.MethodPatch, "/users/"+created.ID, http.Header{"If-Match": {`"` + user.Version + `"`}},
 		map[string]string{"role": "supporter"}, nil, http.StatusOK)
 
 	mod.call(http.MethodGet, "/auth/session", nil, nil, nil, http.StatusUnauthorized)
