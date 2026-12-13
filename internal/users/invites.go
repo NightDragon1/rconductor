@@ -104,6 +104,10 @@ func ValidPseudonym(p string) (string, error) {
 // mayInvite: a role strictly below the caller's; a moderator invites
 // supporters only while supporters are enabled for him (ROLE-006).
 func (iv *Invites) mayInvite(ctx context.Context, req Request, role perm.Role) (bool, error) {
+	// An account without a role comes only from the RCON admin (D-144).
+	if role == RoleMember {
+		return iv.users.ModelV2() && req.Actor.Role == perm.RCONAdmin, nil
+	}
 	if !role.Valid() || !req.Actor.Role.Above(role) {
 		return false, nil
 	}
@@ -266,8 +270,14 @@ func (iv *Invites) Redeem(ctx context.Context, token, pseudonym, pw, requestID s
 	defer func() { _ = tx.Rollback() }()
 	q := sqlitedb.New(tx)
 	now := store.Now()
+	role := inv.Role
+	if s.ModelV2() {
+		// Until 00027 users.role knows no member (D-147); the rights come
+		// from server admins and assignments only.
+		role = string(placeholderRole)
+	}
 	if err := q.InsertUser(ctx, sqlitedb.InsertUserParams{
-		ID: id, Pseudonym: pseudonym, Role: inv.Role, PasswordHash: hash,
+		ID: id, Pseudonym: pseudonym, Role: role, PasswordHash: hash,
 		CreatedBy: sql.NullString{String: inv.CreatedBy, Valid: true}, CreatedAt: now, UpdatedAt: now,
 	}); err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
@@ -283,6 +293,14 @@ func (iv *Invites) Redeem(ctx context.Context, token, pseudonym, pw, requestID s
 	}
 	if n != 1 {
 		return User{}, ErrInviteInvalid // redeemed concurrently
+	}
+	if s.ModelV2() {
+		// A new account without assignment starts its countdown (ROLE-017).
+		if err := q.SetUnassignedSince(ctx, sqlitedb.SetUnassignedSinceParams{
+			UnassignedSince: sql.NullString{String: s.Now().Format(store.TimeLayout), Valid: true}, ID: id,
+		}); err != nil {
+			return User{}, err
+		}
 	}
 	if _, err := audit.Write(ctx, tx, audit.Entry{
 		Kind: audit.KindAuth, ActorID: id, ActorRole: inv.Role, TargetType: "invite", TargetID: inv.ID,

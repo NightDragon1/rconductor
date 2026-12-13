@@ -122,6 +122,9 @@ type Service struct {
 	roots *x509.CertPool
 	// timeout overrides smtp.timeout below its minimum, for tests only.
 	timeout time.Duration
+	// sink receives the mails in place of the SMTP server, for the test
+	// constructor of the panel only.
+	sink func(to, subject, body string)
 
 	mu      sync.Mutex
 	testers map[string]*window
@@ -502,13 +505,65 @@ const (
 // SendRecovery sends the recovery mail of the second factor and returns
 // the category of a failure, or "" (NFR-017, AUTH-008).
 func (s *Service) SendRecovery(ctx context.Context, to, link string) string {
-	attrs := []any{slog.String("domain", domainOf(to)), slog.String("purpose", "recovery")}
+	return s.sendFixed(ctx, "recovery", to, recoverySubject, fmt.Sprintf(recoveryBody, link))
+}
+
+// UseSink makes the service hand its mails to sink instead of the SMTP
+// server, and UseClock sets its clock; for the test constructor of the
+// panel only (D-146). The SMTP setup must still be there.
+func (s *Service) UseSink(sink func(to, subject, body string)) { s.sink = sink }
+
+// UseClock sets the clock of the service.
+func (s *Service) UseClock(now func() time.Time) { s.now = now }
+
+// The notice before the deletion of an account without assignment
+// (ROLE-017) and the link that confirms a new address (AUTH-012) are fixed
+// but for the date and the link; the token is in the fragment of the link
+// and never logged.
+const (
+	deletionSubject = "RCONductor: your account will be deleted"
+	deletionBody    = "Your RCONductor account has no assignment to any server.\r\n\r\n" +
+		"It will be deleted on %s unless an administrator assigns you again before then.\r\n" +
+		"Nothing is needed from you if you no longer use it.\r\n"
+	confirmSubject = "RCONductor: confirm your new mail address"
+	confirmBody    = "Someone asked to use this address for an RCONductor account.\r\n\r\n" +
+		"If it was you, open this link while signed in, within the time it is valid:\r\n\r\n%s\r\n\r\n" +
+		"If it was not you, ignore this mail; nothing changes.\r\n"
+)
+
+// SendDeletionNotice tells an account without assignment when it will be
+// deleted (ROLE-017) and returns the category of a failure, or "".
+func (s *Service) SendDeletionNotice(ctx context.Context, to string, at time.Time) string {
+	return s.sendFixed(ctx, "deletion", to, deletionSubject, fmt.Sprintf(deletionBody, at.UTC().Format("2 January 2006, 15:04 UTC")))
+}
+
+// SendEmailConfirm sends the link that confirms a new address (AUTH-012)
+// and returns the category of a failure, or "".
+func (s *Service) SendEmailConfirm(ctx context.Context, to, link string) string {
+	return s.sendFixed(ctx, "email_confirm", to, confirmSubject, fmt.Sprintf(confirmBody, link))
+}
+
+// Configured reports whether an SMTP server is set up.
+func (s *Service) Configured(ctx context.Context) bool {
+	r, err := s.st.Queries.GetSMTPSettings(ctx)
+	return err == nil && r.Host != "" && r.Sender != ""
+}
+
+// sendFixed sends one of the fixed mails; the log names only the domain of
+// the recipient, the purpose and the reason of a failure (NFR-017).
+func (s *Service) sendFixed(ctx context.Context, purpose, to, subject, body string) string {
+	attrs := []any{slog.String("domain", domainOf(to)), slog.String("purpose", purpose)}
 	r, err := s.st.Queries.GetSMTPSettings(ctx)
 	if err != nil || r.Host == "" || r.Sender == "" {
 		s.log.Warn("mail not sent", append(attrs, logging.Event(logging.MailFailed), slog.String(logging.KeyReason, CategoryConnect))...)
 		return CategoryConnect
 	}
-	category := s.send(ctx, r, to, recoverySubject, fmt.Sprintf(recoveryBody, link))
+	category := ""
+	if s.sink != nil {
+		s.sink(to, subject, body)
+	} else {
+		category = s.send(ctx, r, to, subject, body)
+	}
 	if category == "" {
 		s.log.Info("mail sent", append(attrs, logging.Event(logging.MailSent))...)
 	} else {

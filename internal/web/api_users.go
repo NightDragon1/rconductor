@@ -59,6 +59,12 @@ func toAPIUser(u users.User) api.User {
 	if u.RealName != "" {
 		out.RealName = &u.RealName
 	}
+	v := versionString(u.Version)
+	out.Version = &v
+	out.DeletionAt = u.DeletionAt
+	if u.ApproveSupporterInvites {
+		out.ApproveSupporterInvites = &u.ApproveSupporterInvites
+	}
 	return out
 }
 
