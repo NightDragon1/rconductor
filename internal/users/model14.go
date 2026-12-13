@@ -37,8 +37,8 @@ const (
 	MinEmailConfirmLifetime     = 10 * time.Minute
 )
 
-// modelV2Rules are the settings that exist only with the rights model 1.4;
-// they join settingRules when the flag goes.
+// modelV2Rules are the settings of the accounts of the rights model 1.4
+// (ROLE-017, AUTH-012), checked like settingRules.
 var modelV2Rules = map[string]rule{
 	SettingUnassignedRetention:  durationRule(MinUnassignedRetention, 10*365*24*time.Hour),
 	SettingEmailConfirmLifetime: durationRule(MinEmailConfirmLifetime, 7*24*time.Hour),

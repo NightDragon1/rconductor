@@ -16,8 +16,8 @@ import (
 // R1, G3): an entry in server_admins makes a server admin; otherwise the
 // active assignment of the user in the zone of the server gives the role
 // and the list, a supporter only the passable commands while supporters
-// are enabled. users.role counts only as rcon_admin: any other value,
-// such as the placeholder of a new account (D-147), grants nothing.
+// are enabled. users.role counts only as rcon_admin: member grants
+// nothing by itself (D-147).
 func (c *Checker) computeV2(ctx context.Context, q *sqlitedb.Queries, r *Rights) error {
 	admin, err := q.ListServerAdminServerIDs(ctx, r.UserID)
 	if err != nil {
