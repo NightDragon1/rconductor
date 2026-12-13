@@ -206,20 +206,6 @@ func (s *Service) managedTx(ctx context.Context, q *sqlitedb.Queries, req Reques
 	return m[target], err
 }
 
-// mayManageUsers rejects callers without user administration with
-// ErrForbidden, logged as perm.denied and audited (Design 2.2, 3.6).
-func (s *Service) mayManageUsers(ctx context.Context, req Request, action string) error {
-	ok, err := s.perm.MayManageUsers(ctx, req.Actor)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		s.deniedOn(ctx, req, action, "user", "", "forbidden", nil)
-		return ErrForbidden
-	}
-	return nil
-}
-
 // mustManage rejects callers without user administration with
 // ErrForbidden and targets outside the caller's scope with ErrNotFound,
 // logged as perm.denied and audited (ROLE-004, ROLE-008).
@@ -269,10 +255,10 @@ func (s *Service) Update(ctx context.Context, req Request, id string, u Update) 
 	if err := s.mustManage(ctx, req, id, "user.update"); err != nil {
 		return User{}, err
 	}
-	cur, err := s.load(ctx, id)
-	if err != nil {
+	if _, err := s.load(ctx, id); err != nil {
 		return User{}, err
 	}
+	var cur User
 	if err := s.checkUpdate(ctx, req, id, &u); err != nil {
 		return User{}, err
 	}

@@ -64,7 +64,7 @@ func TestSayPrefix(t *testing.T) {
 	if got != http.StatusOK || p.SayPrefix != "" {
 		t.Fatalf("GET = %d %+v, want no prefix", got, p)
 	}
-	for _, bad := range []string{strings.Repeat("x", 17), "[§cR]", "a\u0001", "a‮b", "a\nb"} {
+	for _, bad := range []string{strings.Repeat("x", 17), "[§cR]", "a\u0001", "a\u202eb", "a\nb"} {
 		body, _ := json.Marshal(map[string]string{"say_prefix": bad})
 		if got, b := putSayPrefix(t, f, admin, id, string(body), p.Version); got != http.StatusUnprocessableEntity {
 			t.Errorf("prefix %q = %d %s, want 422", bad, got, b)

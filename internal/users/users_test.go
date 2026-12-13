@@ -242,11 +242,6 @@ func TestDisableAndDelete(t *testing.T) {
 	}
 }
 
-func storeUser(t *testing.T, f *fixture, name, role, by string) string {
-	t.Helper()
-	return storetest.CreateUser(t, f.st, storetest.User{Pseudonym: name, Role: role, CreatedBy: f.ids[by]})
-}
-
 // version reads the stored version of an object for a versioned write
 // (revision 2.4 candidate 24); table "settings" means the settings.
 func (f *fixture) version(table, id string) *int64 {

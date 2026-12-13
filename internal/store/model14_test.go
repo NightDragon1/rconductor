@@ -69,39 +69,47 @@ func snapshot(t *testing.T, db *sql.DB) string {
 	}
 	var out bytes.Buffer
 	var tables []string
-	for rows.Next() {
-		var typ, name, q string
-		if err := rows.Scan(&typ, &name, &q); err != nil {
-			t.Fatal(err)
-		}
-		fmt.Fprintf(&out, "%s %s %s\n", typ, name, q)
-		if typ == "table" {
-			tables = append(tables, name)
-		}
-	}
-	_ = rows.Close()
-	for _, tb := range tables {
-		r, err := db.QueryContext(ctx, `SELECT * FROM "`+tb+`" ORDER BY 1`)
-		if err != nil {
-			t.Fatal(err)
-		}
-		cols, _ := r.Columns()
-		h := sha256.New()
-		for r.Next() {
-			vals := make([]any, len(cols))
-			ptrs := make([]any, len(cols))
-			for i := range vals {
-				ptrs[i] = &vals[i]
-			}
-			if err := r.Scan(ptrs...); err != nil {
+	func() {
+		defer func() { _ = rows.Close() }()
+		for rows.Next() {
+			var typ, name, q string
+			if err := rows.Scan(&typ, &name, &q); err != nil {
 				t.Fatal(err)
 			}
-			fmt.Fprintf(h, "%v\n", vals)
+			fmt.Fprintf(&out, "%s %s %s\n", typ, name, q)
+			if typ == "table" {
+				tables = append(tables, name)
+			}
 		}
-		_ = r.Close()
-		fmt.Fprintf(&out, "rows %s %s\n", tb, hex.EncodeToString(h.Sum(nil)))
+	}()
+	for _, tb := range tables {
+		fmt.Fprintf(&out, "rows %s %s\n", tb, tableHash(t, db, tb))
 	}
 	return out.String()
+}
+
+// tableHash is a hash of every row of a table.
+func tableHash(t *testing.T, db *sql.DB, table string) string {
+	t.Helper()
+	r, err := db.QueryContext(context.Background(), `SELECT * FROM "`+table+`" ORDER BY 1`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = r.Close() }()
+	cols, _ := r.Columns()
+	h := sha256.New()
+	for r.Next() {
+		vals := make([]any, len(cols))
+		ptrs := make([]any, len(cols))
+		for i := range vals {
+			ptrs[i] = &vals[i]
+		}
+		if err := r.Scan(ptrs...); err != nil {
+			t.Fatal(err)
+		}
+		_, _ = fmt.Fprintf(h, "%v\n", vals)
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 type effectiveRight struct {

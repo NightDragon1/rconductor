@@ -126,16 +126,13 @@ type Input struct {
 	Version *int64
 }
 
-// Service administers servers and server groups.
+// Service administers servers.
 type Service struct {
-	// beforeWrite runs before a writing transaction of the say prefix; set
-	// by tests only, to change the database in between.
-	beforeWrite func()
-	st          *store.Store
-	perm        *perm.Checker
-	box         *secret.Box
-	log         *slog.Logger
-	conns       Connections
+	st    *store.Store
+	perm  *perm.Checker
+	box   *secret.Box
+	log   *slog.Logger
+	conns Connections
 	// onChange is told about every changed server, after the connection.
 	onChange func(id string)
 	// agents and rcon carry out actions (AGT-003, AGT-009).

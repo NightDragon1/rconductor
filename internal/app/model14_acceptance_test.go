@@ -41,7 +41,12 @@ func TestModel14BlackBox(t *testing.T) {
 		cancel()
 		t.Fatal("panel not ready in time")
 	}
-	t.Cleanup(func() { cancel(); <-errc })
+	t.Cleanup(func() {
+		cancel()
+		if err := <-errc; err != nil {
+			t.Logf("panel: %v", err)
+		}
+	})
 	pw := regexp.MustCompile(`password: (\S+)`).FindStringSubmatch(console.String())[1]
 	args := []string{"test", "-count=1", "./..."}
 	if run := os.Getenv("RCD_ACCEPTANCE_RUN"); run != "" {

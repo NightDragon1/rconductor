@@ -53,30 +53,6 @@ func normalizePath(p string) (string, error) {
 	return p, nil
 }
 
-// checkEntries normalizes entries and enforces that at least one command
-// of a non-empty list stays locked for supporters (ROLE-007, Design 3.6).
-func checkEntries(in []Entry) ([]Entry, error) {
-	out := make([]Entry, 0, len(in))
-	seen := map[string]bool{}
-	locked := false
-	for _, e := range in {
-		p, err := normalizePath(e.Path)
-		if err != nil {
-			return nil, err
-		}
-		if seen[p] {
-			return nil, &InvalidError{Detail: fmt.Sprintf("the command %q is listed twice", p)}
-		}
-		seen[p] = true
-		locked = locked || !e.Passable
-		out = append(out, Entry{Path: p, Passable: e.Passable})
-	}
-	if len(out) > 0 && !locked {
-		return nil, &InvalidError{Detail: "at least one command of the list must stay locked for supporters"}
-	}
-	return out, nil
-}
-
 // CommandLists returns the lists of the areas the caller reads (M-9).
 func (s *Service) CommandLists(ctx context.Context, req Request) ([]CommandList, error) {
 	return s.CommandListsOf(ctx, req, "", false)

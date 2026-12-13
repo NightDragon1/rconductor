@@ -108,7 +108,12 @@ func newModel14(t *testing.T) *model14 {
 		cancel()
 		t.Fatalf("panel not ready in time:\n%s", out.String())
 	}
-	t.Cleanup(func() { cancel(); <-errc })
+	t.Cleanup(func() {
+		cancel()
+		if err := <-errc; err != nil {
+			t.Logf("panel: %v", err)
+		}
+	})
 	pw := regexp.MustCompile(`password: (\S+)`).FindStringSubmatch(console.String())[1]
 	m.admin = login(t, m.base, "admin", pw)
 	m.admin.must(http.MethodPost, "/me/password", map[string]string{"current_password": pw, "new_password": model14Password}, nil, http.StatusNoContent)
