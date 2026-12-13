@@ -107,7 +107,7 @@ func TestV1BodiesStayWithinMemory(t *testing.T) {
 	for _, role := range []string{"rcon_admin", "server_admin", "moderator", "supporter"} {
 		t.Run(role, func(t *testing.T) {
 			name := "load-" + role
-			storetest.CreateUser(t, f.st, storetest.User{Pseudonym: name, Role: role, PasswordHash: hash, CreatedBy: f.adminID})
+			f.giveRole(t, storetest.CreateUser(t, f.st, storetest.User{Pseudonym: name, Role: role, PasswordHash: hash, CreatedBy: f.adminID}), role)
 			session := f.login(t, name)
 			var served atomic.Int32
 			peak := peakHeap(func() {
@@ -261,7 +261,7 @@ func TestR4B1PictureBombStaysWithinMemory(t *testing.T) {
 		t.Skip("load test")
 	}
 	f := newAPIFixture(t, Proxies{})
-	storetest.CreateUser(t, f.st, storetest.User{Pseudonym: "low", Role: "supporter", PasswordHash: f.passwordHash(t), CreatedBy: f.adminID})
+	f.giveRole(t, storetest.CreateUser(t, f.st, storetest.User{Pseudonym: "low", PasswordHash: f.passwordHash(t), CreatedBy: f.adminID}), "supporter")
 	session := f.login(t, "low")
 	body := pictureBomb(t)
 	var served atomic.Int32

@@ -20,8 +20,8 @@ func TestC280C303EveryOtherRoleRefused(t *testing.T) {
 	if err := f.st.DB.QueryRow(`SELECT password_hash FROM users WHERE id = ?`, f.userID).Scan(&hash); err != nil {
 		t.Fatal(err)
 	}
-	storetest.CreateUser(t, f.st, storetest.User{Pseudonym: "SA", Role: "server_admin", PasswordHash: hash, CreatedBy: f.adminID})
-	storetest.CreateUser(t, f.st, storetest.User{Pseudonym: "Sup", Role: "supporter", PasswordHash: hash, CreatedBy: f.adminID})
+	f.giveRole(t, storetest.CreateUser(t, f.st, storetest.User{Pseudonym: "SA", PasswordHash: hash, CreatedBy: f.adminID}), "server_admin")
+	f.giveRole(t, storetest.CreateUser(t, f.st, storetest.User{Pseudonym: "Sup", PasswordHash: hash, CreatedBy: f.adminID}), "supporter")
 	const origin, id = "http://panel.lan", "00000000-0000-4000-8000-000000000001"
 	calls := []call{
 		{method: http.MethodPatch, path: "/api/v1/agents/" + id, body: `{"display_name":"Rack 1"}`, origin: origin},

@@ -19,6 +19,7 @@ import (
 // comes with Retry-After.
 func TestC290CommentsOverHTTP(t *testing.T) {
 	f := newAPIFixture(t, Proxies{})
+	storetest.Assign(t, f.st, storetest.Assignment{User: f.userID, Servers: []string{storetest.CreateServer(t, f.st, "", "mc")}})
 	admin, mod := f.login(t, "Boss"), f.login(t, "Mod")
 	const origin = "http://panel.lan"
 	rec := f.do(t, call{method: http.MethodPost, path: "/api/v1/messages", cookies: []*http.Cookie{admin}, origin: origin,

@@ -16,7 +16,7 @@ import (
 // multi-server path builds it the same way.
 func TestC394SayThroughThePipeline(t *testing.T) {
 	w := newWorld(t)
-	w.exec(`INSERT INTO command_list_entries (id, command_list_id, path, passable) VALUES ('esay', 'l', 'say', 1)`)
+	w.exec(`INSERT INTO command_list_entries (id, command_list_id, path, passable) VALUES ('esay', 'l', 'say', 1), ('esay-s', 'ls', 'say', 1)`)
 	w.c.Invalidate()
 	last := func() string {
 		t.Helper()

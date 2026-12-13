@@ -101,7 +101,7 @@ func TestAUTH008AuditEnable(t *testing.T) {
 		t.Fatalf("totp.enable entries = %+v", got)
 	}
 	e := got[0]
-	if e.Kind != "auth" || e.ActorID != id || e.ActorRole != "moderator" || e.SessionID == "" ||
+	if e.Kind != "auth" || e.ActorID != id || e.ActorRole != "member" || e.SessionID == "" ||
 		e.TargetType != "user" || e.TargetID != id || e.Result != "ok" {
 		t.Errorf("entry = %+v", e)
 	}
@@ -209,7 +209,7 @@ func TestAUTH008AuditRecoveryRedeem(t *testing.T) {
 		t.Fatalf("totp.disable entries = %+v", got)
 	}
 	e := got[0]
-	if e.Kind != "auth" || e.ActorID != id || e.ActorRole != "moderator" || e.SessionID != "" ||
+	if e.Kind != "auth" || e.ActorID != id || e.ActorRole != "member" || e.SessionID != "" ||
 		e.TargetType != "user" || e.TargetID != id || e.Result != "ok" {
 		t.Errorf("entry = %+v", e)
 	}

@@ -374,11 +374,7 @@ func TestProfileListKeepsProtocolC11(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g, err := h.svc.CreateGroup(ctx, h.f.as("admin"), "scope", []string{sv.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	h.f.exec(`INSERT INTO admin_scopes (id, user_id, server_group_id, assigned_by, created_at) VALUES ('c11', ?, ?, ?, 't')`, h.f.ids["sa"], g.ID, h.f.ids["admin"])
+	storetest.ServerAdmin(t, h.f.st, h.f.ids["sa"], sv.ID)
 	h.f.c.Invalidate()
 	var rcon string
 	if err := h.f.st.DB.QueryRow(`SELECT id FROM game_profiles WHERE slug = 'minecraft-java'`).Scan(&rcon); err != nil {

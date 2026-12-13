@@ -20,7 +20,10 @@ func TestMessagesOperations(t *testing.T) {
 	if err := f.st.DB.QueryRow(`SELECT password_hash FROM users WHERE id = ?`, f.userID).Scan(&hash); err != nil {
 		t.Fatal(err)
 	}
-	storetest.CreateUser(t, f.st, storetest.User{Pseudonym: "SA", Role: "server_admin", PasswordHash: hash, CreatedBy: f.adminID})
+	// The roles of the model 1.4 on servers of their own (Design 9.3).
+	saID := storetest.CreateUser(t, f.st, storetest.User{Pseudonym: "SA", PasswordHash: hash, CreatedBy: f.adminID})
+	storetest.ServerAdmin(t, f.st, saID, storetest.CreateServer(t, f.st, "", "s1"))
+	storetest.Assign(t, f.st, storetest.Assignment{User: f.userID, Servers: []string{storetest.CreateServer(t, f.st, "", "s2")}})
 	admin, sa, mod := f.login(t, "Boss"), f.login(t, "SA"), f.login(t, "Mod")
 	const origin, id, uid = "http://panel.lan", "00000000-0000-4000-8000-000000000001", `"00000000-0000-4000-8000-000000000002"`
 	send := func(body string) call {

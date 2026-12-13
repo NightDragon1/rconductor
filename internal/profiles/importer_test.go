@@ -216,7 +216,7 @@ func TestImportKeepsProtocolC25(t *testing.T) {
 	if err := f.st.DB.QueryRowContext(ctx, `SELECT id FROM game_profiles WHERE slug = 'game'`).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.st.DB.ExecContext(ctx, `INSERT INTO servers (id, name, created_at, updated_at) VALUES ('s1', 's1', 't', 't')`); err != nil {
+	if _, err := f.st.DB.ExecContext(ctx, `INSERT INTO servers (id, name, zone_id, created_at, updated_at) VALUES ('s1', 's1', ?, 't', 't')`, storetest.NoAdminZone(t, f.st)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.st.DB.ExecContext(ctx, `INSERT INTO server_profiles (server_id, profile_id, position) VALUES ('s1', ?, 0)`, id); err != nil {
@@ -257,7 +257,7 @@ func TestImportKeepsProtocolWithParallelProfileChangeC41(t *testing.T) {
 	if err := f.st.DB.QueryRowContext(ctx, `SELECT id FROM game_profiles WHERE slug = 'game'`).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.st.DB.ExecContext(ctx, `INSERT INTO servers (id, name, protocol, created_at, updated_at) VALUES ('s1', 's1', 'source-rcon', 't', 't')`); err != nil {
+	if _, err := f.st.DB.ExecContext(ctx, `INSERT INTO servers (id, name, protocol, zone_id, created_at, updated_at) VALUES ('s1', 's1', 'source-rcon', ?, 't', 't')`, storetest.NoAdminZone(t, f.st)); err != nil {
 		t.Fatal(err)
 	}
 	// The profile list change in its own write transaction, as

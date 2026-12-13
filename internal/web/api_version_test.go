@@ -22,11 +22,16 @@ func TestSessionCarriesPanelVersion(t *testing.T) {
 
 	f := newAPIFixture(t, Proxies{})
 	hash := f.passwordHash(t)
-	storetest.CreateUser(t, f.st, storetest.User{Pseudonym: "Sadmin", Role: "server_admin", PasswordHash: hash, CreatedBy: f.adminID})
-	storetest.CreateUser(t, f.st, storetest.User{Pseudonym: "Low", Role: "supporter", PasswordHash: hash, CreatedBy: f.adminID})
+	sadmin := storetest.CreateUser(t, f.st, storetest.User{Pseudonym: "Sadmin", PasswordHash: hash, CreatedBy: f.adminID})
+	low := storetest.CreateUser(t, f.st, storetest.User{Pseudonym: "Low", PasswordHash: hash, CreatedBy: f.adminID})
+	server := storetest.CreateServer(t, f.st, "", "mc")
+	storetest.ServerAdmin(t, f.st, sadmin, server)
+	zone, _ := storetest.Assign(t, f.st, storetest.Assignment{User: f.userID, Servers: []string{server}})
+	storetest.Assign(t, f.st, storetest.Assignment{User: low, Role: "supporter", Zone: zone})
 
-	for _, tc := range []struct{ pseudonym, role string }{
-		{"Boss", "rcon_admin"}, {"Sadmin", "server_admin"}, {"Mod", "moderator"}, {"Low", "supporter"},
+	// The session names the account role: rcon_admin or member (Design 9.1).
+	for _, tc := range []struct{ pseudonym, role, account string }{
+		{"Boss", "rcon_admin", "rcon_admin"}, {"Sadmin", "server_admin", "member"}, {"Mod", "moderator", "member"}, {"Low", "supporter", "member"},
 	} {
 		t.Run(tc.role, func(t *testing.T) {
 			rec := f.do(t, call{method: http.MethodPost, path: "/api/v1/auth/login", body: loginBody(tc.pseudonym, testPassword), origin: "http://panel.lan"})
@@ -43,7 +48,7 @@ func TestSessionCarriesPanelVersion(t *testing.T) {
 			if err := json.Unmarshal(rec.Body.Bytes(), &s); err != nil || rec.Code != http.StatusOK {
 				t.Fatalf("session = %d %s", rec.Code, rec.Body.String())
 			}
-			if string(s.User.Role) != tc.role || s.PanelVersion != "0.10" {
+			if string(s.User.Role) != tc.account || s.PanelVersion != "0.10" {
 				t.Errorf("session role %q panel_version %q", s.User.Role, s.PanelVersion)
 			}
 		})

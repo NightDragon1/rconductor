@@ -64,7 +64,7 @@ func TestServerProfileEffectiveView(t *testing.T) {
 	if err := f.st.DB.QueryRow(`SELECT password_hash FROM users WHERE id = ?`, f.userID).Scan(&hash); err != nil {
 		t.Fatal(err)
 	}
-	storetest.CreateUser(t, f.st, storetest.User{Pseudonym: "SA", Role: "server_admin", PasswordHash: hash, CreatedBy: f.adminID})
+	storetest.CreateUser(t, f.st, storetest.User{Pseudonym: "SA", PasswordHash: hash, CreatedBy: f.adminID})
 	admin := f.login(t, "Boss")
 	const origin = "http://panel.lan"
 	var list api.ProfileList
@@ -84,31 +84,14 @@ func TestServerProfileEffectiveView(t *testing.T) {
 		t.Fatalf("create = %d %s", rec.Code, rec.Body.String())
 	}
 	id := srv.Id.String()
-	// Scope: the server group as admin scope of the server admin and as
-	// grant to a moderator group of the RCON admin with the moderator.
-	rec = f.do(t, call{method: http.MethodPost, path: "/api/v1/server-groups", cookies: []*http.Cookie{admin}, origin: origin,
-		body: `{"name":"mc","server_ids":["` + id + `"]}`})
-	var g api.ServerGroup
-	if err := json.Unmarshal(rec.Body.Bytes(), &g); err != nil || rec.Code != http.StatusCreated {
-		t.Fatalf("group = %d %s", rec.Code, rec.Body.String())
-	}
+	// Scope: SA administers the server, the moderator moderates its zone
+	// (Design 9.3).
 	var saID string
 	if err := f.st.DB.QueryRow(`SELECT id FROM users WHERE pseudonym = 'SA'`).Scan(&saID); err != nil {
 		t.Fatal(err)
 	}
-	for _, q := range []struct {
-		sql  string
-		args []any
-	}{
-		{`INSERT INTO user_groups (id, name, kind, owner_id, created_at, updated_at) VALUES ('mg', 'mg', 'moderator', ?, 't', 't')`, []any{f.adminID}},
-		{`INSERT INTO user_group_members (user_group_id, user_id, added_by, created_at) VALUES ('mg', ?, ?, 't')`, []any{f.userID, f.adminID}},
-		{`INSERT INTO admin_scopes (id, user_id, server_group_id, assigned_by, created_at) VALUES ('as', ?, ?, ?, 't')`, []any{saID, g.Id.String(), f.adminID}},
-		{`INSERT INTO grants (id, user_group_id, server_group_id, granted_by, created_at) VALUES ('g', 'mg', ?, ?, 't')`, []any{g.Id.String(), f.adminID}},
-	} {
-		if _, err := f.st.DB.ExecContext(ctx, q.sql, q.args...); err != nil {
-			t.Fatal(err)
-		}
-	}
+	storetest.ServerAdmin(t, f.st, saID, id)
+	storetest.Assign(t, f.st, storetest.Assignment{User: f.userID, Servers: []string{id}})
 	f.checker.Invalidate()
 
 	view := func(who string) (map[string]json.RawMessage, api.EffectiveProfile) {

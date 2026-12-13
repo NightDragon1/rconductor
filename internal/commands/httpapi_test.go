@@ -18,6 +18,7 @@ import (
 	"github.com/NightDragon1/rconductor/internal/rcon/httpapi"
 	"github.com/NightDragon1/rconductor/internal/rcon/httpapi/httpapitest"
 	"github.com/NightDragon1/rconductor/internal/servers"
+	"github.com/NightDragon1/rconductor/internal/store/storetest"
 )
 
 // TestHTTPAPIThroughThePipeline is the pipeline part of the common suite
@@ -51,8 +52,8 @@ func TestHTTPAPIThroughThePipeline(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		w.exec(`INSERT INTO admin_scopes (id, user_id, server_id, assigned_by, created_at) VALUES (?, ?, ?, ?, 't')`, "as-"+d, w.ids["sa"], sv.ID, w.ids["admin"])
-		w.exec(`INSERT INTO grants (id, user_group_id, server_id, granted_by, created_at) VALUES (?, 'mg', ?, ?, 't')`, "g-"+d, sv.ID, w.ids["sa"])
+		storetest.ServerAdmin(t, w.st, w.ids["sa"], sv.ID)
+		w.exec(`UPDATE servers SET zone_id = ? WHERE id = ?`, w.zone, sv.ID) // the zone of m
 		w.c.Invalidate()
 		deadline := time.Now().Add(10 * time.Second)
 		for {
