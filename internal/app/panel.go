@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/NightDragon1/rconductor/internal/accounts"
 	"github.com/NightDragon1/rconductor/internal/agenthub"
 	agentadmin "github.com/NightDragon1/rconductor/internal/agents"
 	"github.com/NightDragon1/rconductor/internal/agentview"
@@ -50,6 +51,7 @@ import (
 	"github.com/NightDragon1/rconductor/internal/syslog"
 	"github.com/NightDragon1/rconductor/internal/users"
 	"github.com/NightDragon1/rconductor/internal/web"
+	"github.com/NightDragon1/rconductor/internal/zones"
 	builtinprofiles "github.com/NightDragon1/rconductor/profiles"
 )
 
@@ -85,8 +87,6 @@ type TestHooks struct {
 	// RunAccounts runs the job of accounts without assignment (ROLE-017).
 	RunAccounts func(ctx context.Context) error
 }
-
-var errAccountsNotBuilt = fmt.Errorf("accounts job not built yet")
 
 // RunPanel starts the panel and blocks until ctx ends: migrations (with a
 // backup first), master key, backup schedule, web port. Errors are logged
@@ -205,11 +205,31 @@ func runPanel(ctx context.Context, cfg config.Panel, logs *logging.Factory, sink
 	// Second factor with recovery by mail (AUTH-008, NFR-017); the link
 	// needs the public URL, a link from the request could name any host.
 	mailSvc := mail.NewService(st, box, logs.Module("mail"))
+	if opts.Now != nil {
+		mailSvc.UseClock(opts.Now)
+	}
+	if opts.MailSink != nil {
+		mailSvc.UseSink(opts.MailSink)
+	}
 	linkBase := ""
 	if cfg.PublicURL != nil {
 		linkBase = cfg.PublicURL.String()
 	}
-	authSvc.SetSecondFactor(auth.SecondFactor{Box: box, Mail: mailSvc, LinkBase: linkBase})
+	secondFactor := auth.SecondFactor{Box: box, Mail: mailSvc, LinkBase: linkBase}
+	clock := opts.Now
+	if clock == nil {
+		clock = time.Now
+	}
+	if opts.ModelV2 {
+		// A new address waits for its link (AUTH-012).
+		secondFactor.EmailConfirm = &auth.EmailConfirm{
+			Send: mailSvc.SendEmailConfirm, Configured: mailSvc.Configured, Now: clock,
+			Lifetime: func(ctx context.Context) time.Duration {
+				return users.EmailConfirmLifetime(ctx, st, logs.Module("users"))
+			},
+		}
+	}
+	authSvc.SetSecondFactor(secondFactor)
 	defer authSvc.WaitMail()
 	if err := auth.EnsureSecondFactorDefaults(ctx, st); err != nil {
 		return err
@@ -218,12 +238,24 @@ func runPanel(ctx context.Context, cfg config.Panel, logs *logging.Factory, sink
 	if opts.ModelV2 {
 		checker.UseModelV2()
 	}
-	if opts.Hooks != nil {
-		opts.Hooks.RunAccounts = func(context.Context) error { return errAccountsNotBuilt }
-	}
 	userSvc := users.NewService(st, checker, logs.Module("users"), authSvc.RevokeUser)
 	userSvc.UseFeatures(features.Default())
+	if opts.Now != nil {
+		userSvc.SetClock(opts.Now)
+	}
+	// Accounts without assignment (ROLE-017) exist only in the rights
+	// model 1.4.
+	accountsJob := accounts.New(st, userSvc, mailSvc, logs.Module("users"))
+	if opts.Hooks != nil {
+		opts.Hooks.RunAccounts = accountsJob.Run
+	}
+	if opts.ModelV2 {
+		if err := users.EnsureModelV2Defaults(ctx, st); err != nil {
+			return err
+		}
+	}
 	serverSvc := servers.NewService(st, checker, box, logs.Module("servers"))
+	zoneSvc := zones.New(st, checker, logs.Module("zones"))
 	if err := serverSvc.CheckCredentials(ctx); err != nil {
 		return err
 	}
@@ -266,6 +298,9 @@ func runPanel(ctx context.Context, cfg config.Panel, logs *logging.Factory, sink
 	defer wg.Wait()
 	wg.Go(func() { backup.Schedule(ctx, st, backups) })
 	wg.Go(func() { cleanup.Schedule(ctx, st, logs.Module("audit")) })
+	if opts.ModelV2 {
+		wg.Go(func() { accountsJob.Schedule(ctx) })
+	}
 	// A changed profile can change a connection (end marker, dialect): the
 	// servers concerned reconnect at once, not at the next break (PROT-001).
 	importer.OnImported(func() {
@@ -326,7 +361,7 @@ func runPanel(ctx context.Context, cfg config.Panel, logs *logging.Factory, sink
 	}
 	handler := web.NewHandler(web.Options{Features: features.Default(), Log: webLog, UI: opts.UI, Proxies: proxies, Store: st, Servers: serverSvc, Commands: cmdSvc, Cache: runtime, Hub: hub, Auth: authSvc, Perm: checker, Users: userSvc, Mail: mailSvc, Masking: maskSettings,
 		Invites: users.NewInvites(userSvc, hasher), Profiles: users.NewProfiles(userSvc, hasher, authSvc.RevokeOtherSessions),
-		Agents: agentSvc, Runtime: views, Diag: diagSvc,
+		Agents: agentSvc, Runtime: views, Diag: diagSvc, Zones: zoneSvc,
 	})
 	return web.Serve(ctx, cfg.HTTPAddr, netlimit.Options{Max: cfg.MaxConnections, PerClient: cfg.MaxClientConnections, MaxAge: cfg.MaxAnonymousAge, Exempt: proxies.Trust}, handler, webLog,
 		func(addr net.Addr) {

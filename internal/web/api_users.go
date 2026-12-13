@@ -59,6 +59,12 @@ func toAPIUser(u users.User) api.User {
 	if u.RealName != "" {
 		out.RealName = &u.RealName
 	}
+	v := versionString(u.Version)
+	out.Version = &v
+	out.DeletionAt = u.DeletionAt
+	if u.ApproveSupporterInvites {
+		out.ApproveSupporterInvites = &u.ApproveSupporterInvites
+	}
 	return out
 }
 
@@ -100,6 +106,12 @@ func (s *apiServer) UpdateUser(ctx context.Context, req api.UpdateUserRequestObj
 	}
 	u.Disabled = req.Body.Disabled
 	u.SupportersAllowed = req.Body.SupportersAllowed
+	u.RealName = req.Body.RealName
+	u.Email = req.Body.Email
+	// If-Match is optional until the contract requires it (ROLE-019).
+	if h := httpOf(ctx).r.Header.Get("If-Match"); h != "" {
+		u.Version = ifMatch(&h)
+	}
 	got, err := s.users.Update(ctx, adminRequest(ctx), req.Id.String(), u)
 	if err != nil {
 		return nil, adminError(err)

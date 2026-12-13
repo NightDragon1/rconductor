@@ -5501,6 +5501,12 @@ components:
                 The user's own supporter release (moderators); with
                 supporters_enabled it shows whether he manages supporters.
                 The interface needs nothing else to hide entries.
+            server_admin:
+              type: boolean
+              description: >-
+                Model 1.4: the user is server admin of at least one server,
+                so the interface shows zones, users and command lists
+                (UI-026). Only hides entries; the backend decides.
         must_change_password:
           type: boolean
           description: >-
@@ -5542,6 +5548,7 @@ components:
         - message_too_long
         - too_many_recipients
         - time_budget
+        - decision_required
 
     Problem:
       type: object

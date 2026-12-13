@@ -652,16 +652,24 @@ func matrix() []matrixOp {
 		// Rights model 1.4 (Design 9.3), contract first: no request until
 		// the handler is built; the gate review needs every row
 		// (TestMatrixComplete).
-		{"GET", "/areas", notBuilt, nil, false},
-		{"GET", "/server-admins", notBuilt, nil, false},
-		{"POST", "/server-admins/preview", notBuilt, nil, false},
-		{"POST", "/server-admins/apply", notBuilt, nil, false},
-		{"GET", "/zones", notBuilt, nil, false},
-		{"POST", "/zones", notBuilt, nil, false},
-		{"GET", "/zones/{id}", notBuilt, nil, false},
+		{"GET", "/areas", "NNNNNNUP", at("/areas"), false},
+		{"GET", "/server-admins", "NNNNNNUP", at("/server-admins"), false},
+		{"POST", "/server-admins/preview", "NNNNNNUP", func(f *rightsFixture, _ string) request {
+			return request{path: "/server-admins/preview", body: map[string]any{"servers": []map[string]any{{"server_id": f.server, "admin_ids": []string{}}}}}
+		}, false},
+		{"POST", "/server-admins/apply", notBuilt, nil, false}, // versioned, see PATCH /zones/{id}
+		{"GET", "/zones", "NNNNNNUP", at("/zones"), false},
+		{"POST", "/zones", "NNNNNNUP", func(*rightsFixture, string) request {
+			return request{path: "/zones", body: map[string]string{"area_key": "", "name": "z"}}
+		}, false},
+		{"GET", "/zones/{id}", "NNNNNNUP", at("/zones/" + noZone), false},
+		// Versioned: its If-Match check needs a role that may write, which
+		// comes with the matrix of the model 1.4; so does apply above.
 		{"PATCH", "/zones/{id}", notBuilt, nil, false},
-		{"DELETE", "/zones/{id}", notBuilt, nil, false},
-		{"POST", "/zones/{id}/servers", notBuilt, nil, false},
+		{"DELETE", "/zones/{id}", "NNNNNNUP", at("/zones/" + noZone), false},
+		{"POST", "/zones/{id}/servers", "NNNNNNUP", func(f *rightsFixture, _ string) request {
+			return request{path: "/zones/" + noZone + "/servers", body: map[string]any{"server_ids": []string{f.server}}}
+		}, false},
 		{"GET", "/assignments", notBuilt, nil, false},
 		{"POST", "/assignments", notBuilt, nil, false},
 		{"GET", "/assignments/{id}", notBuilt, nil, false},
@@ -678,6 +686,11 @@ func matrix() []matrixOp {
 		{"POST", "/me/email/confirm", notBuilt, nil, false},
 	}
 }
+
+// noZone is a zone ID that does not exist. Without the rights model 1.4
+// (flag model.v2) the zones endpoints do not exist for anyone (404); their
+// rights under the model run in TestModel14* and the acceptance tests.
+const noZone = "00000000-0000-4000-8000-000000000001"
 
 // notBuilt is the expectation of a row whose operation is a stub.
 const notBuilt = "--------"

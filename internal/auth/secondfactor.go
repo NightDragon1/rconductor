@@ -93,6 +93,9 @@ type SecondFactor struct {
 	// it no recovery mail goes out: a link built from the request could
 	// point to any host the requester names.
 	LinkBase string
+	// EmailConfirm makes a new address wait for its link (AUTH-012); nil
+	// changes it at once.
+	EmailConfirm *EmailConfirm
 }
 
 type recoveryWindow struct {
@@ -889,4 +892,115 @@ func (s *Service) RedeemRecovery(ctx context.Context, token, pw string, c Client
 		return err
 	}
 	return s.RevokeUser(ctx, r.UserID, "totp_recovery", c.RequestID)
+}
+
+// EmailConfirm makes a new own address wait for the link in a mail to it
+// (AUTH-012, D-134); without an SMTP setup the address changes at once as
+// before. The token is stored only as its hash and never logged.
+type EmailConfirm struct {
+	// Send mails the link; it returns the category of a failure, or "".
+	Send func(ctx context.Context, to, link string) string
+	// Configured reports whether an SMTP server is set up.
+	Configured func(ctx context.Context) bool
+	// Lifetime is the validity of a link (email.confirm_lifetime).
+	Lifetime func(ctx context.Context) time.Duration
+	// Now is the clock of the links.
+	Now func() time.Time
+}
+
+// ErrConfirmInvalid answers every unusable link alike: unknown, expired,
+// or of another account.
+var ErrConfirmInvalid = errors.New("the link is invalid or has expired")
+
+// ErrMailFailed means the confirmation mail did not go out.
+var ErrMailFailed = errors.New("the confirmation mail could not be sent")
+
+// RequestEmail changes the own address like SetEmail, but with SMTP set up
+// a new address waits for its link to linkBase (AUTH-012): pending is then
+// true, and the old address stays. Removing the address needs no link.
+func (s *Service) RequestEmail(ctx context.Context, p Principal, c Client, email, pw, code, linkBase string) (pending bool, err error) {
+	ec := s.sf.cfg.EmailConfirm
+	email = strings.TrimSpace(email)
+	if ec == nil || email == "" || !ec.Configured(ctx) {
+		return false, s.SetEmail(ctx, p, c, email, pw, code)
+	}
+	a, err := mail.ParseAddress(email)
+	if len(email) > maxEmail || hasControl(email) || err != nil || a.Name != "" || a.Address != email {
+		return false, ErrInvalidEmail
+	}
+	if _, err := s.confirmSelf(ctx, p, c, pw, code); err != nil {
+		return false, err
+	}
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return false, err
+	}
+	token := base64.RawURLEncoding.EncodeToString(raw)
+	now := ec.Now().UTC()
+	tx, err := s.st.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	// One open change per user: a new request replaces the link before.
+	if err := sqlitedb.New(tx).UpsertEmailChange(ctx, sqlitedb.UpsertEmailChangeParams{
+		UserID: p.UserID, NewEmail: email, TokenHash: HashToken(token),
+		CreatedAt: now.Format(store.TimeLayout), ExpiresAt: now.Add(ec.Lifetime(ctx)).Format(store.TimeLayout),
+	}); err != nil {
+		return false, err
+	}
+	if _, err := audit.Write(ctx, tx, audit.Entry{
+		Kind: audit.KindAuth, ActorID: p.UserID, ActorRole: p.Role, SessionID: p.SessionHash,
+		TargetType: "user", TargetID: p.UserID, Action: "profile.email.requested", Result: audit.ResultOK,
+	}); err != nil {
+		return false, err
+	}
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
+	link := strings.TrimRight(linkBase, "/") + "/confirm-email#" + token
+	if ec.Send(ctx, email, link) != "" {
+		return false, ErrMailFailed
+	}
+	return true, nil
+}
+
+// ConfirmEmail makes the address of the link the own one: only with the
+// session of the user who asked, before the link expires (AUTH-012).
+func (s *Service) ConfirmEmail(ctx context.Context, p Principal, token string) error {
+	ec := s.sf.cfg.EmailConfirm
+	if ec == nil {
+		return ErrConfirmInvalid
+	}
+	tx, err := s.st.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := sqlitedb.New(tx)
+	r, err := q.GetEmailChangeByToken(ctx, HashToken(token))
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrConfirmInvalid
+	}
+	if err != nil {
+		return err
+	}
+	expires, err := time.Parse(store.TimeLayout, r.ExpiresAt)
+	if r.UserID != p.UserID || err != nil || !ec.Now().Before(expires) {
+		return ErrConfirmInvalid
+	}
+	if err := q.SetEmail(ctx, sqlitedb.SetEmailParams{Email: r.NewEmail, UpdatedAt: store.Now(), ID: p.UserID}); err != nil {
+		return err
+	}
+	if err := q.DeleteEmailChange(ctx, p.UserID); err != nil {
+		return err
+	}
+	if _, err := audit.Write(ctx, tx, audit.Entry{
+		Kind: audit.KindAuth, ActorID: p.UserID, ActorRole: p.Role, SessionID: p.SessionHash,
+		TargetType: "user", TargetID: p.UserID, Action: "profile.email", Result: audit.ResultOK,
+		Payload: map[string]bool{"set": true, "confirmed": true},
+	}); err != nil {
+		return err
+	}
+	return tx.Commit()
 }

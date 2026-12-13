@@ -273,6 +273,10 @@ func (h *Hub) Serve(ctx context.Context, conn *websocket.Conn, p auth.Principal,
 		if err != nil {
 			return
 		}
+		// Every message works on the rights of now: what a change of
+		// rights took ends here at the latest, also when the recheck after
+		// the change has not reached this socket yet (D-129).
+		h.recheckClient(ctx, c)
 		var m message
 		if json.Unmarshal(data, &m) != nil {
 			c.send(message{Type: "error", Reason: ReasonInvalid})
@@ -555,43 +559,48 @@ func (h *Hub) Recheck() {
 	}
 	h.mu.Unlock()
 	for _, c := range clients {
-		// Rights that cannot be read end what depends on them: standard is
-		// refusal, and the client can subscribe again (B1).
-		rights, err := h.perm.For(ctx, c.p.UserID)
-		var ids []string
-		if err == nil {
-			ids = rights.ServerIDs()
-		}
-		var gone, moved []*subscription
-		h.mu.Lock()
-		for topic, s := range c.subs {
-			if s.server == "" {
-				if err == nil && !slices.Equal(s.scope, ids) {
-					moved = append(moved, s)
-				}
-				continue
+		h.recheckClient(ctx, c)
+	}
+}
+
+// recheckClient evaluates the subscriptions of one socket again.
+func (h *Hub) recheckClient(ctx context.Context, c *client) {
+	// Rights that cannot be read end what depends on them: standard is
+	// refusal, and the client can subscribe again (B1).
+	rights, err := h.perm.For(ctx, c.p.UserID)
+	var ids []string
+	if err == nil {
+		ids = rights.ServerIDs()
+	}
+	var gone, moved []*subscription
+	h.mu.Lock()
+	for topic, s := range c.subs {
+		if s.server == "" {
+			if err == nil && !slices.Equal(s.scope, ids) {
+				moved = append(moved, s)
 			}
-			if err != nil {
-				delete(c.subs, topic)
-				gone = append(gone, s)
-				continue
-			}
-			if sr, ok := rights.Server(s.server); !ok || (agentKind(s.kind) && !sr.Agent) {
-				delete(c.subs, topic)
-				gone = append(gone, s)
-			}
+			continue
 		}
-		h.mu.Unlock()
-		for _, s := range gone {
-			if s.release != nil {
-				s.release()
-			}
-			h.log.Info("subscription withdrawn", append(h.attrs(c), slog.String("topic", s.topic), slog.String(logging.KeyReason, ReasonRevoked))...)
-			c.send(message{Type: "error", Topic: s.topic, Reason: ReasonRevoked})
+		if err != nil {
+			delete(c.subs, topic)
+			gone = append(gone, s)
+			continue
 		}
-		for _, s := range moved {
-			h.follow(ctx, c, s, ids)
+		if sr, ok := rights.Server(s.server); !ok || (agentKind(s.kind) && !sr.Agent) {
+			delete(c.subs, topic)
+			gone = append(gone, s)
 		}
+	}
+	h.mu.Unlock()
+	for _, s := range gone {
+		if s.release != nil {
+			s.release()
+		}
+		h.log.Info("subscription withdrawn", append(h.attrs(c), slog.String("topic", s.topic), slog.String(logging.KeyReason, ReasonRevoked))...)
+		c.send(message{Type: "error", Topic: s.topic, Reason: ReasonRevoked})
+	}
+	for _, s := range moved {
+		h.follow(ctx, c, s, ids)
 	}
 }
 

@@ -68,7 +68,11 @@ func (s *Service) multiSetting(ctx context.Context, key string, def, lo, hi int)
 // the panel makes.
 func (s *Service) Multi(ctx context.Context, req users.Request, serverIDs []string, input string) (string, []MultiItem, error) {
 	// The role comes before anything else (revision 2.4 candidate 14).
-	if req.Actor.Role != perm.RCONAdmin && req.Actor.Role != perm.ServerAdmin {
+	top, err := s.perm.TopRole(ctx, req.Actor)
+	if err != nil {
+		return "", nil, err
+	}
+	if !perm.IsAdmin(top) {
 		perm.LogDenied(s.log, perm.Denial{
 			RequestID: req.RequestID, SessionRef: req.SessionRef, User: req.Pseudonym,
 			Role: req.Actor.Role, Reason: "forbidden", Action: "command.multi",
