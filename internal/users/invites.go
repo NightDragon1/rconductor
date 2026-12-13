@@ -294,7 +294,7 @@ func (iv *Invites) Redeem(ctx context.Context, token, pseudonym, pw, requestID s
 	}
 	if zoneInv != nil {
 		// The registration accepts the invitation (Design 9.4).
-		if err := assignInviteTx(ctx, q, *zoneInv, id); err != nil {
+		if err := s.assignInviteTx(ctx, q, *zoneInv, id); err != nil {
 			return User{}, err
 		}
 	} else {
