@@ -1,0 +1,721 @@
+// SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package users
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/NightDragon1/rconductor/internal/perm"
+	"github.com/NightDragon1/rconductor/internal/store"
+	"github.com/NightDragon1/rconductor/internal/store/sqlitedb"
+	"github.com/NightDragon1/rconductor/internal/zones"
+)
+
+// Assignments of the rights model 1.4 (ROLE-014, ROLE-016, ROLE-019,
+// Design 9.3): a user in a zone as moderator or supporter, with a list of
+// the zone's area. Who manages a zone and its supporters comes only from
+// the structure (internal/zones, Design 9.8).
+
+// Structure is what the users package reads of internal/zones.
+type Structure interface {
+	ZoneByID(ctx context.Context, id string) (zones.Zone, error)
+	ActorAreas(ctx context.Context, a zones.Actor) ([]string, error)
+	CanManageZone(ctx context.Context, a zones.Actor, zoneID string) (bool, error)
+	CanManageSupporters(ctx context.Context, a zones.Actor, zoneID string) (bool, error)
+	LeaveServerAdmin(ctx context.Context, tx *sql.Tx, a zones.Actor, serverIDs []string) error
+}
+
+// UseStructure sets the structure of zones and areas.
+func (s *Service) UseStructure(z Structure) { s.zones = z }
+
+// Status of an assignment.
+const (
+	StatusActive  = "active"
+	StatusPending = "pending_approval"
+)
+
+// ZoneAssignment is an assignment as the API shows it.
+type ZoneAssignment struct {
+	ID, UserID, ZoneID, ZoneName, AreaKey string
+	Role                                  perm.Role
+	CommandListID                         string
+	MayManageSupporters                   bool
+	Status                                string
+	AssignedBy                            string
+	CreatedAt                             time.Time
+	Version                               int64
+}
+
+func toZoneAssignment(r sqlitedb.GetZoneAssignmentRow) ZoneAssignment {
+	a := ZoneAssignment{
+		ID: r.ID, UserID: r.UserID, ZoneID: r.ZoneID, ZoneName: r.ZoneName, AreaKey: r.AreaKey, Role: perm.Role(r.Role),
+		CommandListID: r.CommandListID, MayManageSupporters: r.MayManageSupporters == 1, Status: r.Status,
+		AssignedBy: r.AssignedBy, Version: r.Version,
+	}
+	a.CreatedAt, _ = time.Parse(store.TimeLayout, r.CreatedAt)
+	return a
+}
+
+// AssignmentInput is a new assignment.
+type AssignmentInput struct {
+	UserID, ZoneID      string
+	Role                perm.Role
+	CommandListID       string
+	MayManageSupporters bool
+}
+
+// AssignmentChange holds the changes of a PATCH; nil fields stay.
+type AssignmentChange struct {
+	Role                *perm.Role
+	ZoneID              *string
+	CommandListID       *string
+	MayManageSupporters *bool
+	// Version is the version read before (If-Match, ROLE-019).
+	Version *int64
+}
+
+// ErrNotBuilt answers the operations of the rights model 1.4 without the
+// structure or the flag.
+var ErrNotBuilt = errors.New("not available")
+
+func actorOf(req Request) zones.Actor {
+	return zones.Actor{UserID: req.Actor.ID, RCONAdmin: req.Actor.Role == perm.RCONAdmin}
+}
+
+// zoneRights are the rights of the caller in one zone: manage is the RCON
+// admin or an admin of the area, supporters adds a moderator who may
+// manage supporters there (D-130).
+type zoneRights struct{ manage, supporters bool }
+
+func (s *Service) rightsIn(ctx context.Context, req Request, zoneID string) (zoneRights, error) {
+	a := actorOf(req)
+	m, err := s.zones.CanManageZone(ctx, a, zoneID)
+	if err != nil {
+		return zoneRights{}, err
+	}
+	if m {
+		return zoneRights{manage: true, supporters: true}, nil
+	}
+	sup, err := s.zones.CanManageSupporters(ctx, a, zoneID)
+	return zoneRights{supporters: sup}, err
+}
+
+// sees reports whether the caller sees an assignment: his own, one in a
+// zone he manages, or a supporter in a zone whose supporters he manages
+// (ROLE-016).
+func (r zoneRights) sees(req Request, a ZoneAssignment) bool {
+	return a.UserID == req.Actor.ID || r.manage || (r.supporters && a.Role == perm.Supporter)
+}
+
+// edits reports whether the caller may change or remove the assignment.
+func (r zoneRights) edits(a ZoneAssignment) bool {
+	return r.manage || (r.supporters && a.Role == perm.Supporter)
+}
+
+func (s *Service) model14(ctx context.Context, req Request, action string) error {
+	if !s.ModelV2() || s.zones == nil {
+		s.deniedOn(ctx, req, action, "assignment", "", "not_found", nil)
+		return ErrNotBuilt
+	}
+	return nil
+}
+
+func (s *Service) loadAssignment(ctx context.Context, q *sqlitedb.Queries, id string) (ZoneAssignment, error) {
+	r, err := q.GetZoneAssignment(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ZoneAssignment{}, ErrNotFound
+	}
+	if err != nil {
+		return ZoneAssignment{}, err
+	}
+	return toZoneAssignment(r), nil
+}
+
+// visibleAssignment reads an assignment the caller sees, with his rights
+// in its zone; any other is ErrNotFound (ROLE-016).
+func (s *Service) visibleAssignment(ctx context.Context, req Request, id, action string) (ZoneAssignment, zoneRights, error) {
+	if err := s.model14(ctx, req, action); err != nil {
+		return ZoneAssignment{}, zoneRights{}, err
+	}
+	a, err := s.loadAssignment(ctx, s.st.Queries, id)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return a, zoneRights{}, err
+	}
+	var r zoneRights
+	if err == nil {
+		if r, err = s.rightsIn(ctx, req, a.ZoneID); err != nil {
+			return a, r, err
+		}
+	}
+	if err != nil || !r.sees(req, a) {
+		s.deniedOn(ctx, req, action, "assignment", id, "not_found", nil)
+		return ZoneAssignment{}, zoneRights{}, ErrNotFound
+	}
+	return a, r, nil
+}
+
+// Assignment returns an assignment the caller sees.
+func (s *Service) Assignment(ctx context.Context, req Request, id string) (ZoneAssignment, error) {
+	a, _, err := s.visibleAssignment(ctx, req, id, "assignment.read")
+	return a, err
+}
+
+// AssignmentFilter narrows ListAssignments.
+type AssignmentFilter struct{ UserID, ZoneID string }
+
+// ListAssignments lists the assignments the caller sees.
+func (s *Service) ListAssignments(ctx context.Context, req Request, f AssignmentFilter) ([]ZoneAssignment, error) {
+	if err := s.model14(ctx, req, "assignment.list"); err != nil {
+		return nil, err
+	}
+	rows, err := s.st.Queries.ListZoneAssignments(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rights := map[string]zoneRights{}
+	out := []ZoneAssignment{}
+	for _, row := range rows {
+		a := toZoneAssignment(sqlitedb.GetZoneAssignmentRow(row))
+		if (f.UserID != "" && a.UserID != f.UserID) || (f.ZoneID != "" && a.ZoneID != f.ZoneID) {
+			continue
+		}
+		r, ok := rights[a.ZoneID]
+		if !ok {
+			if r, err = s.rightsIn(ctx, req, a.ZoneID); err != nil {
+				return nil, err
+			}
+			rights[a.ZoneID] = r
+		}
+		if r.sees(req, a) {
+			out = append(out, a)
+		}
+	}
+	return out, nil
+}
+
+// targetZone reads a zone the caller manages or whose supporters he
+// manages; a zone outside is ErrNotFound, one he only works in is
+// ErrForbidden (D-125, D-130).
+func (s *Service) targetZone(ctx context.Context, req Request, zoneID, action string) (zones.Zone, zoneRights, error) {
+	z, err := s.zones.ZoneByID(ctx, zoneID)
+	if errors.Is(err, zones.ErrNotFound) {
+		s.deniedOn(ctx, req, action, "zone", zoneID, "not_found", nil)
+		return z, zoneRights{}, ErrNotFound
+	}
+	if err != nil {
+		return z, zoneRights{}, err
+	}
+	r, err := s.rightsIn(ctx, req, z.ID)
+	if err != nil {
+		return z, r, err
+	}
+	if !r.supporters {
+		in, err := s.st.Queries.UserInZone(ctx, sqlitedb.UserInZoneParams{UserID: req.Actor.ID, ZoneID: z.ID})
+		if err != nil {
+			return z, r, err
+		}
+		if in == 0 {
+			s.deniedOn(ctx, req, action, "zone", zoneID, "not_found", nil)
+			return z, r, ErrNotFound
+		}
+		s.deniedOn(ctx, req, action, "zone", zoneID, "forbidden", nil)
+		return z, r, ErrForbidden
+	}
+	return z, r, nil
+}
+
+// checkAreaList checks the list of an assignment: of the zone's area, and for
+// a supporter only passable commands (ROLE-014, M-9).
+func (s *Service) checkAreaList(ctx context.Context, q *sqlitedb.Queries, listID, area string, role perm.Role) error {
+	l, err := q.GetAreaList(ctx, listID)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && (!l.AreaKey.Valid || l.AreaKey.String != area)) {
+		return &InvalidError{Detail: "the list must be one of the area of the zone"}
+	}
+	if err != nil {
+		return err
+	}
+	if role == perm.Supporter && l.Locked > 0 {
+		return &InvalidError{Detail: "a supporter list holds only passable commands"}
+	}
+	return nil
+}
+
+// needsApproval reports whether an admin of the area wants to approve
+// the supporters of moderators (R2).
+func (s *Service) needsApproval(ctx context.Context, area string) (bool, error) {
+	for _, id := range zones.AdminsOf(area) {
+		u, err := s.st.Queries.GetUser(ctx, id)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		if u.ApproveSupporterInvites == 1 {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func validRole(r perm.Role) bool { return r == perm.Moderator || r == perm.Supporter }
+
+// CreateAssignment assigns a user to a zone (ROLE-014, field rights
+// Design 9.3): the zone first (404, 403), then the fields the caller may
+// not set (403), then the values (422), then the one assignment per user
+// and zone (409).
+func (s *Service) CreateAssignment(ctx context.Context, req Request, in AssignmentInput) (ZoneAssignment, error) {
+	const action = "assignment.create"
+	if err := s.model14(ctx, req, action); err != nil {
+		return ZoneAssignment{}, err
+	}
+	z, r, err := s.targetZone(ctx, req, in.ZoneID, action)
+	if err != nil {
+		return ZoneAssignment{}, err
+	}
+	if !r.manage && (in.Role != perm.Supporter || in.MayManageSupporters) {
+		s.deniedOn(ctx, req, action, "zone", z.ID, "forbidden", map[string]any{"role": in.Role, "may_manage_supporters": in.MayManageSupporters})
+		return ZoneAssignment{}, ErrForbidden
+	}
+	if !validRole(in.Role) {
+		return ZoneAssignment{}, &InvalidError{Detail: "role must be moderator or supporter"}
+	}
+	if in.Role == perm.Supporter && in.MayManageSupporters {
+		return ZoneAssignment{}, &InvalidError{Detail: "only a moderator may manage supporters"}
+	}
+	if z.IsUnassigned {
+		return ZoneAssignment{}, &InvalidError{Detail: "no assignment to the zone Unassigned"}
+	}
+	target, err := s.st.Queries.GetUser(ctx, in.UserID)
+	if errors.Is(err, sql.ErrNoRows) {
+		s.deniedOn(ctx, req, action, "user", in.UserID, "not_found", nil)
+		return ZoneAssignment{}, ErrNotFound
+	}
+	if err != nil {
+		return ZoneAssignment{}, err
+	}
+	if perm.Role(target.Role) == perm.RCONAdmin || target.IsEmergency == 1 {
+		return ZoneAssignment{}, &InvalidError{Detail: "the RCON admin needs no assignment"}
+	}
+	status := StatusActive
+	if !r.manage {
+		if wait, err := s.needsApproval(ctx, z.AreaKey); err != nil {
+			return ZoneAssignment{}, err
+		} else if wait {
+			status = StatusPending
+		}
+	}
+	id, err := store.NewID()
+	if err != nil {
+		return ZoneAssignment{}, err
+	}
+	tx, err := s.st.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return ZoneAssignment{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := sqlitedb.New(tx)
+	if err := s.checkAreaList(ctx, q, in.CommandListID, z.AreaKey, in.Role); err != nil {
+		return ZoneAssignment{}, err
+	}
+	if err := q.InsertZoneAssignment(ctx, sqlitedb.InsertZoneAssignmentParams{
+		ID: id, UserID: in.UserID, ZoneID: z.ID, Role: string(in.Role), CommandListID: in.CommandListID,
+		MayManageSupporters: boolInt(in.MayManageSupporters), Status: status, AssignedBy: req.Actor.ID, CreatedAt: store.Now(),
+	}); err != nil {
+		if strings.Contains(err.Error(), "UNIQUE") {
+			return ZoneAssignment{}, ErrConflict
+		}
+		return ZoneAssignment{}, err
+	}
+	if status == StatusActive {
+		if err := q.ClearCountdown(ctx, in.UserID); err != nil {
+			return ZoneAssignment{}, err
+		}
+	}
+	if err := s.auditOn(ctx, tx, req, action, "assignment", id, map[string]any{
+		"user_id": in.UserID, "zone_id": z.ID, "role": in.Role, "command_list_id": in.CommandListID,
+		"may_manage_supporters": in.MayManageSupporters, "status": status,
+	}); err != nil {
+		return ZoneAssignment{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return ZoneAssignment{}, fmt.Errorf("create assignment: %w", err)
+	}
+	s.perm.Invalidate()
+	return s.loadAssignment(ctx, s.st.Queries, id)
+}
+
+func boolInt(b bool) int64 {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// UpdateAssignment changes role, zone, list or supporter right (ROLE-014,
+// ROLE-019): an assignment outside the caller's view is 404, a field he
+// may not set 403, a missing version 428, a stale one 409.
+func (s *Service) UpdateAssignment(ctx context.Context, req Request, id string, c AssignmentChange) (ZoneAssignment, error) {
+	const action = "assignment.update"
+	a, r, err := s.visibleAssignment(ctx, req, id, action)
+	if err != nil {
+		return ZoneAssignment{}, err
+	}
+	forbidden := !r.edits(a) ||
+		(!r.manage && ((c.Role != nil && *c.Role != perm.Supporter) || c.MayManageSupporters != nil))
+	if forbidden {
+		s.deniedOn(ctx, req, action, "assignment", id, "forbidden", nil)
+		return ZoneAssignment{}, ErrForbidden
+	}
+	next := a
+	if c.Role != nil {
+		next.Role = *c.Role
+	}
+	if c.CommandListID != nil {
+		next.CommandListID = *c.CommandListID
+	}
+	if c.MayManageSupporters != nil {
+		next.MayManageSupporters = *c.MayManageSupporters
+	}
+	if next.Role == perm.Supporter && c.MayManageSupporters == nil {
+		next.MayManageSupporters = false
+	}
+	if c.ZoneID != nil && *c.ZoneID != a.ZoneID {
+		z, zr, err := s.targetZone(ctx, req, *c.ZoneID, action)
+		if err != nil {
+			return ZoneAssignment{}, err
+		}
+		// A manager moves only between zones he manages; a moderator moves
+		// a supporter only between zones whose supporters he manages.
+		if r.manage && !zr.manage {
+			s.deniedOn(ctx, req, action, "zone", z.ID, "forbidden", nil)
+			return ZoneAssignment{}, ErrForbidden
+		}
+		if z.IsUnassigned {
+			return ZoneAssignment{}, &InvalidError{Detail: "no assignment to the zone Unassigned"}
+		}
+		next.ZoneID, next.AreaKey = z.ID, z.AreaKey
+	}
+	if c.Version == nil {
+		return ZoneAssignment{}, ErrPreconditionRequired
+	}
+	if !validRole(next.Role) {
+		return ZoneAssignment{}, &InvalidError{Detail: "role must be moderator or supporter"}
+	}
+	if next.Role == perm.Supporter && next.MayManageSupporters {
+		return ZoneAssignment{}, &InvalidError{Detail: "only a moderator may manage supporters"}
+	}
+	tx, err := s.st.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return ZoneAssignment{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := sqlitedb.New(tx)
+	cur, err := s.loadAssignment(ctx, q, id)
+	if err != nil {
+		return ZoneAssignment{}, err
+	}
+	if cur.Version != *c.Version {
+		return ZoneAssignment{}, ErrConflict
+	}
+	if err := s.checkAreaList(ctx, q, next.CommandListID, next.AreaKey, next.Role); err != nil {
+		return ZoneAssignment{}, err
+	}
+	if err := q.UpdateZoneAssignment(ctx, sqlitedb.UpdateZoneAssignmentParams{
+		Role: string(next.Role), ZoneID: next.ZoneID, CommandListID: next.CommandListID,
+		MayManageSupporters: boolInt(next.MayManageSupporters), ID: id,
+	}); err != nil {
+		if strings.Contains(err.Error(), "UNIQUE") {
+			return ZoneAssignment{}, ErrConflict
+		}
+		return ZoneAssignment{}, err
+	}
+	if err := s.auditOn(ctx, tx, req, action, "assignment", id, map[string]any{
+		"role": next.Role, "zone_id": next.ZoneID, "command_list_id": next.CommandListID, "may_manage_supporters": next.MayManageSupporters,
+	}); err != nil {
+		return ZoneAssignment{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return ZoneAssignment{}, fmt.Errorf("update assignment: %w", err)
+	}
+	s.perm.Invalidate()
+	return s.loadAssignment(ctx, s.st.Queries, id)
+}
+
+// removeAssignmentTx deletes an assignment in tx; a user who keeps no role
+// starts his countdown with the zone as his last one (ROLE-017, D-125).
+func removeAssignmentTx(ctx context.Context, q *sqlitedb.Queries, a ZoneAssignment, now time.Time) error {
+	n, err := q.DeleteAssignment(ctx, a.ID)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return q.StartCountdownIfUnassigned(ctx, sqlitedb.StartCountdownIfUnassignedParams{
+		Now:    sql.NullString{String: now.Format(store.TimeLayout), Valid: true},
+		ZoneID: sql.NullString{String: a.ZoneID, Valid: true}, UserID: a.UserID,
+	})
+}
+
+// DeleteAssignment removes an assignment the caller manages (D-141); the
+// user keeps his account.
+func (s *Service) DeleteAssignment(ctx context.Context, req Request, id string) error {
+	const action = "assignment.delete"
+	a, r, err := s.visibleAssignment(ctx, req, id, action)
+	if err != nil {
+		return err
+	}
+	if !r.edits(a) {
+		s.deniedOn(ctx, req, action, "assignment", id, "forbidden", nil)
+		return ErrForbidden
+	}
+	tx, err := s.st.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := removeAssignmentTx(ctx, sqlitedb.New(tx), a, s.Now()); err != nil {
+		return err
+	}
+	if err := s.auditOn(ctx, tx, req, action, "assignment", id, map[string]any{"user_id": a.UserID, "zone_id": a.ZoneID, "role": a.Role}); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("delete assignment: %w", err)
+	}
+	s.perm.Invalidate()
+	return nil
+}
+
+// ApproveAssignment makes an assignment waiting for approval active: the
+// RCON admin or an admin of the area, never the moderator who made it
+// (R2).
+func (s *Service) ApproveAssignment(ctx context.Context, req Request, id string) (ZoneAssignment, error) {
+	const action = "assignment.approve"
+	a, r, err := s.visibleAssignment(ctx, req, id, action)
+	if err != nil {
+		return ZoneAssignment{}, err
+	}
+	if !r.manage || (a.AssignedBy == req.Actor.ID && req.Actor.Role != perm.RCONAdmin) {
+		s.deniedOn(ctx, req, action, "assignment", id, "forbidden", nil)
+		return ZoneAssignment{}, ErrForbidden
+	}
+	tx, err := s.st.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return ZoneAssignment{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := sqlitedb.New(tx)
+	n, err := q.ApproveZoneAssignment(ctx, id)
+	if err != nil {
+		return ZoneAssignment{}, err
+	}
+	if n == 0 {
+		return ZoneAssignment{}, ErrConflict
+	}
+	if err := q.ClearCountdown(ctx, a.UserID); err != nil {
+		return ZoneAssignment{}, err
+	}
+	if err := s.auditOn(ctx, tx, req, action, "assignment", id, map[string]any{"user_id": a.UserID, "zone_id": a.ZoneID}); err != nil {
+		return ZoneAssignment{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return ZoneAssignment{}, fmt.Errorf("approve assignment: %w", err)
+	}
+	s.perm.Invalidate()
+	return s.loadAssignment(ctx, s.st.Queries, id)
+}
+
+// Notices writes the system messages of the model 1.4 (D-140): in the
+// transaction of the change, announced after its commit.
+type Notices interface {
+	SystemTx(ctx context.Context, tx *sql.Tx, to []string, text string) (string, error)
+	Announce(to []string, id string)
+}
+
+// managersOf are the users told about a change in a zone: the admins of
+// its area, for a supporter also the moderators who manage the zone's
+// supporters, and the RCON admins when nobody else is there (D-140).
+func managersOf(ctx context.Context, q *sqlitedb.Queries, a ZoneAssignment, self string) ([]string, error) {
+	to := zones.AdminsOf(a.AreaKey)
+	if a.Role == perm.Supporter {
+		mods, err := q.ListSupporterManagers(ctx, a.ZoneID)
+		if err != nil {
+			return nil, err
+		}
+		to = append(to, mods...)
+	}
+	to = slices.DeleteFunc(to, func(id string) bool { return id == self })
+	if len(to) == 0 {
+		return q.ListRCONAdmins(ctx)
+	}
+	return to, nil
+}
+
+// LeaveAssignment takes the caller out of his own assignment (UI-027,
+// D-126); the managers get a panel message (D-140). An assignment of
+// someone else is 404.
+func (s *Service) LeaveAssignment(ctx context.Context, req Request, id string, notices Notices) error {
+	const action = "assignment.leave"
+	if err := s.model14(ctx, req, action); err != nil {
+		return err
+	}
+	if area, ok := strings.CutPrefix(id, "area:"); ok {
+		return s.leaveArea(ctx, req, area, notices)
+	}
+	a, err := s.loadAssignment(ctx, s.st.Queries, id)
+	if errors.Is(err, ErrNotFound) || (err == nil && a.UserID != req.Actor.ID) {
+		s.deniedOn(ctx, req, action, "assignment", id, "not_found", nil)
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	tx, err := s.st.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := sqlitedb.New(tx)
+	if err := removeAssignmentTx(ctx, q, a, s.Now()); err != nil {
+		return err
+	}
+	to, err := managersOf(ctx, q, a, req.Actor.ID)
+	if err != nil {
+		return err
+	}
+	msg, err := notices.SystemTx(ctx, tx, to, fmt.Sprintf("%s left the zone %s as %s.", req.Pseudonym, a.ZoneName, a.Role))
+	if err != nil {
+		return err
+	}
+	if err := s.auditOn(ctx, tx, req, action, "assignment", id, map[string]any{"zone_id": a.ZoneID, "role": a.Role, "message_id": msg}); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("leave: %w", err)
+	}
+	s.perm.Invalidate()
+	notices.Announce(to, msg)
+	return nil
+}
+
+// leaveArea takes the caller out as server admin of all servers of one of
+// his areas, as a change of the admin assignment by himself (M-2, M-6 a);
+// was he the last admin there, the RCON admins get a panel message.
+func (s *Service) leaveArea(ctx context.Context, req Request, area string, notices Notices) error {
+	const action = "server_admin.leave"
+	areas, err := s.zones.ActorAreas(ctx, actorOf(req))
+	if err != nil {
+		return err
+	}
+	if req.Actor.Role == perm.RCONAdmin || !slices.Contains(areas, area) {
+		s.deniedOn(ctx, req, action, "area", area, "not_found", nil)
+		return ErrNotFound
+	}
+	rows, err := s.st.Queries.ListServersOfAreas(ctx)
+	if err != nil {
+		return err
+	}
+	var servers []string
+	for _, r := range rows {
+		if r.AreaKey == area {
+			servers = append(servers, r.ID)
+		}
+	}
+	tx, err := s.st.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := sqlitedb.New(tx)
+	if err := s.zones.LeaveServerAdmin(ctx, tx, actorOf(req), servers); err != nil {
+		return err
+	}
+	to := slices.DeleteFunc(zones.AdminsOf(area), func(id string) bool { return id == req.Actor.ID })
+	text := fmt.Sprintf("%s is no longer server admin of %d servers.", req.Pseudonym, len(servers))
+	if len(to) == 0 {
+		if to, err = q.ListRCONAdmins(ctx); err != nil {
+			return err
+		}
+		text = fmt.Sprintf("%s left as the last server admin of %d servers; they have no server admin now.", req.Pseudonym, len(servers))
+	}
+	msg, err := notices.SystemTx(ctx, tx, to, text)
+	if err != nil {
+		return err
+	}
+	if err := q.StartCountdownIfUnassigned(ctx, sqlitedb.StartCountdownIfUnassignedParams{
+		Now: sql.NullString{String: s.Now().Format(store.TimeLayout), Valid: true}, UserID: req.Actor.ID,
+	}); err != nil {
+		return err
+	}
+	if err := s.auditOn(ctx, tx, req, action, "area", area, map[string]any{"servers": servers, "message_id": msg}); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("leave: %w", err)
+	}
+	s.perm.Invalidate()
+	notices.Announce(to, msg)
+	return nil
+}
+
+// AdminArea is an area in which the caller is a server admin, with its
+// servers; its ID for leave is area:<area_key> (Design 9.8).
+type AdminArea struct {
+	AreaKey   string
+	ServerIDs []string
+}
+
+// Own is what the caller holds: his assignments, his areas as server
+// admin and his claimed invitations (UI-027, D-126).
+type Own struct {
+	Assignments []ZoneAssignment
+	AdminAreas  []AdminArea
+	Invites     []Invite
+}
+
+// OwnAssignments lists what the caller holds.
+func (s *Service) OwnAssignments(ctx context.Context, req Request) (Own, error) {
+	if err := s.model14(ctx, req, "assignment.own"); err != nil {
+		return Own{}, err
+	}
+	out := Own{Assignments: []ZoneAssignment{}, AdminAreas: []AdminArea{}, Invites: []Invite{}}
+	rows, err := s.st.Queries.ListZoneAssignments(ctx)
+	if err != nil {
+		return out, err
+	}
+	for _, r := range rows {
+		if r.UserID == req.Actor.ID {
+			out.Assignments = append(out.Assignments, toZoneAssignment(sqlitedb.GetZoneAssignmentRow(r)))
+		}
+	}
+	if req.Actor.Role == perm.RCONAdmin {
+		return out, nil
+	}
+	areas, err := s.zones.ActorAreas(ctx, actorOf(req))
+	if err != nil {
+		return out, err
+	}
+	servers, err := s.st.Queries.ListServersOfAreas(ctx)
+	if err != nil {
+		return out, err
+	}
+	for _, area := range areas {
+		a := AdminArea{AreaKey: area, ServerIDs: []string{}}
+		for _, sv := range servers {
+			if sv.AreaKey == area {
+				a.ServerIDs = append(a.ServerIDs, sv.ID)
+			}
+		}
+		out.AdminAreas = append(out.AdminAreas, a)
+	}
+	return out, nil
+}

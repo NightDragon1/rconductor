@@ -77,6 +77,8 @@ type Service struct {
 	// clock is the time of the countdown and of other deadlines of the
 	// rights model 1.4; nil means time.Now (tests set a test clock).
 	clock func() time.Time
+	// zones is the structure of the rights model 1.4 (Design 9.8).
+	zones Structure
 }
 
 // NewService returns the user administration.

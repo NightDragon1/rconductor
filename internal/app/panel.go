@@ -243,6 +243,9 @@ func runPanel(ctx context.Context, cfg config.Panel, logs *logging.Factory, sink
 	if opts.Now != nil {
 		userSvc.SetClock(opts.Now)
 	}
+	// The structure of zones and areas (Design 9.8) for the assignments.
+	zoneSvc := zones.New(st, checker, logs.Module("zones"))
+	userSvc.UseStructure(zoneSvc)
 	// Accounts without assignment (ROLE-017) exist only in the rights
 	// model 1.4.
 	accountsJob := accounts.New(st, userSvc, mailSvc, logs.Module("users"))
@@ -255,7 +258,6 @@ func runPanel(ctx context.Context, cfg config.Panel, logs *logging.Factory, sink
 		}
 	}
 	serverSvc := servers.NewService(st, checker, box, logs.Module("servers"))
-	zoneSvc := zones.New(st, checker, logs.Module("zones"))
 	if err := serverSvc.CheckCredentials(ctx); err != nil {
 		return err
 	}
