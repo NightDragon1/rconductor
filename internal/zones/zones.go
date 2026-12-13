@@ -40,10 +40,17 @@ type Zone struct {
 	ServerIDs    []string
 }
 
-// Actor is who asks.
+// Actor is who asks. Role, session and request only name him in the log
+// and the audit of a change; rights follow from UserID and RCONAdmin.
 type Actor struct {
 	UserID    string
 	RCONAdmin bool
+	Role      string
+	Pseudonym string
+	SessionID string
+	// SessionRef and RequestID tie a refusal in the log to the request.
+	SessionRef string
+	RequestID  string
 }
 
 // ZoneMoved tells that a zone went from one area to another (M-2, M-8):
