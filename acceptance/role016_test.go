@@ -29,7 +29,8 @@ func TestROLE016Visibility(t *testing.T) {
 	ar.admin.do(http.MethodDelete, "/assignments/"+other.modAssign.ID, nil).want(t, "delete a foreign assignment", http.StatusNotFound)
 
 	// The same moderator in both areas: the foreign assignment stays 404.
-	mustAssign(t, other.admin, map[string]any{"user_id": ar.modID, "zone_id": other.zone.ID, "role": "moderator", "command_list_id": other.list})
+	// The RCON admin assigns: a server admin does not see a user of a foreign area.
+	mustAssign(t, a, map[string]any{"user_id": ar.modID, "zone_id": other.zone.ID, "role": "moderator", "command_list_id": other.list})
 	var mine []assignment
 	ar.admin.do(http.MethodGet, "/assignments?user_id="+ar.modID, nil).want(t, "assignments of a visible user", http.StatusOK).decodeItems(t, &mine)
 	for _, as := range mine {
