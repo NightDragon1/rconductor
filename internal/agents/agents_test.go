@@ -66,6 +66,7 @@ type fixture struct {
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	st := storetest.New(t)
+	storetest.NoAdminZone(t, st)
 	ctx := context.Background()
 	if err := users.EnsureAuditDefaults(ctx, st); err != nil {
 		t.Fatal(err)
@@ -283,7 +284,7 @@ func TestRevoke(t *testing.T) {
 	if err := f.svc.Delete(ctx, f.sa, w.AgentID); !errors.Is(err, users.ErrForbidden) {
 		t.Fatalf("server admin revokes: %v", err)
 	}
-	if _, err := f.st.DB.ExecContext(ctx, `INSERT INTO servers (id, name, created_at, updated_at, agent_id, container_name) VALUES ('s1', 'mc', 't', 't', ?, 'mc')`, w.AgentID); err != nil {
+	if _, err := f.st.DB.ExecContext(ctx, `INSERT INTO servers (id, name, created_at, updated_at, agent_id, container_name, zone_id) VALUES ('s1', 'mc', 't', 't', ?, 'mc', (SELECT id FROM zones WHERE area_key = '' AND is_unassigned = 1))`, w.AgentID); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.svc.Delete(ctx, f.admin, w.AgentID); err != nil {

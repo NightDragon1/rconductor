@@ -152,9 +152,9 @@ func TestCodesUniqueAndWellFormed(t *testing.T) {
 	// with 1.1 (NFR-017), the four codes of the second factor with 1.1
 	// (AUTH-008), the two certificate codes with 1.1 (PROT-003),
 	// auth.recovery.dropped with D-077, db.migrate.binding_released with
-	// D-105.
-	if len(AllCodes) != 63 {
-		t.Errorf("AllCodes has %d entries, want 46 of Design 8.3 plus agent.disconnected, logs.tail, audit.entry_lost, rcon.connection_test, mail.sent, mail.failed, the four of AUTH-008, the two of PROT-003, auth.recovery.dropped, setting.read_failed, db.migrate.binding_released, logs.lines_dropped and syslog.lines_lost", len(AllCodes))
+	// D-105, the report of migration 00027 with the model 1.4 (ROLE-018).
+	if len(AllCodes) != 64 {
+		t.Errorf("AllCodes has %d entries, want 46 of Design 8.3 plus agent.disconnected, logs.tail, audit.entry_lost, rcon.connection_test, mail.sent, mail.failed, the four of AUTH-008, the two of PROT-003, auth.recovery.dropped, setting.read_failed, db.migrate.binding_released, logs.lines_dropped, syslog.lines_lost and the model 1.4 migration report", len(AllCodes))
 	}
 }
 

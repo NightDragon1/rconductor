@@ -37,7 +37,9 @@ func newBox(t *testing.T) *secret.Box {
 func newSettings(t *testing.T) (*Settings, *bytes.Buffer) {
 	t.Helper()
 	var logs bytes.Buffer
-	return NewSettings(storetest.New(t), newBox(t), slog.New(slog.NewJSONHandler(&logs, nil))), &logs
+	st := storetest.New(t)
+	storetest.NoAdminZone(t, st)
+	return NewSettings(st, newBox(t), slog.New(slog.NewJSONHandler(&logs, nil))), &logs
 }
 
 func settingsRequest(t *testing.T, s *Settings, role perm.Role) users.Request {

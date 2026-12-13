@@ -57,20 +57,21 @@ func (l *lockedLog) String() string {
 func newCache(t *testing.T) (*Cache, *fakeExec, *lockedLog) {
 	t.Helper()
 	st := storetest.New(t)
+	storetest.NoAdminZone(t, st)
 	ctx := context.Background()
 	logs := &lockedLog{}
 	log := logging.New(logs, "panel", config.Log{Format: "json"}).Module("cache")
 	if err := profiles.NewImporter(st, log, os.DirFS("../../profiles"), t.TempDir()).Sync(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.DB.ExecContext(ctx, `INSERT INTO servers (id, name, created_at, updated_at) VALUES ('s1', 'mc', 't', 't')`); err != nil {
+	if _, err := st.DB.ExecContext(ctx, `INSERT INTO servers (id, name, created_at, updated_at, zone_id) VALUES ('s1', 'mc', 't', 't', (SELECT id FROM zones WHERE area_key = '' AND is_unassigned = 1))`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.DB.ExecContext(ctx, `INSERT INTO server_profiles (server_id, profile_id, position)
 		SELECT 's1', id, 0 FROM game_profiles WHERE slug = 'minecraft-java'`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.DB.ExecContext(ctx, `INSERT INTO servers (id, name, created_at, updated_at) VALUES ('s2', 'bare', 't', 't')`); err != nil {
+	if _, err := st.DB.ExecContext(ctx, `INSERT INTO servers (id, name, created_at, updated_at, zone_id) VALUES ('s2', 'bare', 't', 't', (SELECT id FROM zones WHERE area_key = '' AND is_unassigned = 1))`); err != nil {
 		t.Fatal(err)
 	}
 	ex := &fakeExec{}
@@ -292,7 +293,7 @@ func (g *gameExec) Players(context.Context, string) (rcon.Players, error) {
 func TestPlayersFromTheGameAPI(t *testing.T) {
 	c, rconExec, _ := newCache(t)
 	ctx := context.Background()
-	if _, err := c.st.DB.ExecContext(ctx, `INSERT INTO servers (id, name, protocol, created_at, updated_at) VALUES ('sf', 'factory', 'http-api', 't', 't');
+	if _, err := c.st.DB.ExecContext(ctx, `INSERT INTO servers (id, name, protocol, created_at, updated_at, zone_id) VALUES ('sf', 'factory', 'http-api', 't', 't', (SELECT id FROM zones WHERE area_key = '' AND is_unassigned = 1));
 		INSERT INTO server_profiles (server_id, profile_id, position) SELECT 'sf', id, 0 FROM game_profiles WHERE slug = 'satisfactory'`); err != nil {
 		t.Fatal(err)
 	}
@@ -326,7 +327,7 @@ func TestPlayersFromTheGameAPI(t *testing.T) {
 	}
 	// A connection that cannot count: no player list, as without a block.
 	c2, _, _ := newCache(t)
-	if _, err := c2.st.DB.ExecContext(ctx, `INSERT INTO servers (id, name, protocol, created_at, updated_at) VALUES ('sf', 'factory', 'http-api', 't', 't');
+	if _, err := c2.st.DB.ExecContext(ctx, `INSERT INTO servers (id, name, protocol, created_at, updated_at, zone_id) VALUES ('sf', 'factory', 'http-api', 't', 't', (SELECT id FROM zones WHERE area_key = '' AND is_unassigned = 1));
 		INSERT INTO server_profiles (server_id, profile_id, position) SELECT 'sf', id, 0 FROM game_profiles WHERE slug = 'satisfactory'`); err != nil {
 		t.Fatal(err)
 	}
