@@ -28,6 +28,7 @@ import (
 	"github.com/NightDragon1/rconductor/internal/servers"
 	"github.com/NightDragon1/rconductor/internal/store"
 	"github.com/NightDragon1/rconductor/internal/users"
+	"github.com/NightDragon1/rconductor/internal/zones"
 )
 
 // publicOperations need no session; every other operation is rejected
@@ -63,6 +64,7 @@ type apiServer struct {
 	decode   *semaphore.Weighted
 	pictures *semaphore.Weighted
 	features *features.Set
+	zones    *zones.Service
 }
 
 var _ api.StrictServerInterface = (*apiServer)(nil)
