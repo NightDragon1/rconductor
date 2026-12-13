@@ -16,6 +16,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -275,18 +276,39 @@ func TestMinecraftTellraw(t *testing.T) {
 			if !ok {
 				t.Fatal("the player lost the connection before the message")
 			}
-			var got struct {
-				Extra []struct{ Text string }
-			}
-			if json.Unmarshal([]byte(msg), &got) == nil && len(got.Extra) == 2 &&
-				got.Extra[0].Text == "admin: " && got.Extra[1].Text == text {
+			parts, err := chatParts(msg)
+			if err == nil && slices.Equal(parts, []string{"admin: ", text}) {
 				return
 			}
-			t.Logf("chat: %s", msg)
+			t.Logf("chat: %s (%v)", msg, err)
 		case <-deadline:
 			t.Fatal("the player did not receive the message")
 		}
 	}
+}
+
+// chatParts returns the texts of the extra parts of a chat component. The
+// server writes them again in its own form: 1.7.10 compacts a part with
+// text only to a plain string, so both forms count.
+func chatParts(msg string) ([]string, error) {
+	var c struct{ Extra []json.RawMessage }
+	if err := json.Unmarshal([]byte(msg), &c); err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(c.Extra))
+	for _, raw := range c.Extra {
+		var s string
+		if json.Unmarshal(raw, &s) == nil {
+			out = append(out, s)
+			continue
+		}
+		var p struct{ Text string }
+		if err := json.Unmarshal(raw, &p); err != nil {
+			return nil, err
+		}
+		out = append(out, p.Text)
+	}
+	return out, nil
 }
 
 // joinLegacy joins a server of protocol 5 (Minecraft 1.7.6 to 1.7.10) in
@@ -383,4 +405,21 @@ func readPacket(r *bufio.Reader) (int32, []byte, error) {
 		return 0, nil, errors.New("packet ID")
 	}
 	return int32(id), b[k:], nil //nolint:gosec // packet IDs are small
+}
+
+// TestChatParts: the decoder of the chat check takes both forms of a part,
+// the plain string of 1.7.10 (nightly run of #235) and the object.
+func TestChatParts(t *testing.T) {
+	for _, msg := range []string{
+		`{"extra":["admin: ","hello \"from\" \\ rcd §"],"text":""}`,
+		`{"extra":[{"text":"admin: "},{"text":"hello \"from\" \\ rcd §"}],"text":""}`,
+	} {
+		got, err := chatParts(msg)
+		if err != nil || !slices.Equal(got, []string{"admin: ", `hello "from" \ rcd §`}) {
+			t.Errorf("chatParts(%s) = %q, %v", msg, got, err)
+		}
+	}
+	if _, err := chatParts(`{"extra":[1]}`); err == nil {
+		t.Error("a part that is neither string nor object passed")
+	}
 }
