@@ -24,6 +24,7 @@ import (
 	"github.com/NightDragon1/rconductor/internal/perm"
 	"github.com/NightDragon1/rconductor/internal/store"
 	"github.com/NightDragon1/rconductor/internal/store/sqlitedb"
+	"github.com/NightDragon1/rconductor/internal/zones"
 )
 
 var (
@@ -411,6 +412,18 @@ func (s *Service) removeTx(ctx context.Context, tx *sql.Tx, req Request, id, now
 	// Lists belong to an area, not to the person who made them (M-9).
 	if err := q.DeleteUserAssignments(ctx, id); err != nil {
 		return nil, nil, err
+	}
+	// A deleted server admin leaves his servers as by Leave: co-admins
+	// inherit his zones, a zone without admin is kept (M-2, M-6 a).
+	admin, err := q.ListServerAdminServerIDs(ctx, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(admin) > 0 {
+		if err := s.zones.LeaveServerAdmin(ctx, tx, zones.Actor{UserID: id, Role: string(RoleMember),
+			SessionID: req.SessionID, RequestID: req.RequestID}, admin); err != nil {
+			return nil, nil, err
+		}
 	}
 	return []string{id}, map[string]any{}, nil
 }

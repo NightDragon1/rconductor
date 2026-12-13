@@ -47,29 +47,37 @@ func TestAUTH008AuditAdminReset(t *testing.T) {
 	f := newProfiles(t)
 	ctx := context.Background()
 	f.exec(`UPDATE users SET totp_secret = x'5345435245545345', totp_last_step = 7 WHERE id = ?`, f.ids["m"])
-	if err := f.p.ResetSecondFactor(ctx, f.as("sa"), f.ids["m"]); err != nil {
+	// Only the RCON admin resets a second factor (D-141).
+	if err := f.p.ResetSecondFactor(ctx, f.as("admin"), f.ids["m"]); err != nil {
 		t.Fatal(err)
 	}
 	// Again, with nothing left to reset.
-	if err := f.p.ResetSecondFactor(ctx, f.as("sa"), f.ids["m"]); err != nil {
+	if err := f.p.ResetSecondFactor(ctx, f.as("admin"), f.ids["m"]); err != nil {
 		t.Fatal(err)
 	}
 	// A user the server admin does not manage.
 	if err := f.p.ResetSecondFactor(ctx, f.as("sa"), f.ids["m2"]); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("reset of an unmanaged user: %v", err)
 	}
+	// A server admin at a user he sees: 403 (D-141).
+	if err := f.p.ResetSecondFactor(ctx, f.as("sa"), f.ids["m"]); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("reset by a server admin: %v", err)
+	}
 	got := f.auditOf("totp.reset")
-	if len(got) != 3 {
+	if len(got) != 4 {
 		t.Fatalf("totp.reset entries = %+v", got)
 	}
 	for i, want := range []string{`{"was_on":true}`, `{"was_on":false}`} {
 		e := got[i]
-		if e.Kind != "admin" || e.ActorID != f.ids["sa"] || e.ActorRole != "server_admin" || e.TargetType != "user" ||
+		if e.Kind != "admin" || e.ActorID != f.ids["admin"] || e.ActorRole != "rcon_admin" || e.TargetType != "user" ||
 			e.TargetID != f.ids["m"] || e.Result != "ok" || e.Payload != want {
 			t.Errorf("entry %d = %+v", i, e)
 		}
 	}
 	if d := got[2]; d.ActorID != f.ids["sa"] || d.TargetID != f.ids["m2"] || d.Result != "denied" || d.Reason != "not_found" {
+		t.Errorf("denied entry = %+v", d)
+	}
+	if d := got[3]; d.ActorID != f.ids["sa"] || d.TargetID != f.ids["m"] || d.Result != "denied" || d.Reason != "forbidden" {
 		t.Errorf("denied entry = %+v", d)
 	}
 	if f.count(`SELECT count(*) FROM audit_log WHERE payload LIKE '%SECRETSE%' OR payload LIKE '%5345435245545345%'`) != 0 {

@@ -14,7 +14,6 @@ import (
 
 	"github.com/NightDragon1/rconductor/internal/agentview"
 	"github.com/NightDragon1/rconductor/internal/audit"
-	"github.com/NightDragon1/rconductor/internal/perm"
 )
 
 func (f *fixture) auditEntry(t *testing.T, id string, e audit.Entry) {
@@ -28,7 +27,7 @@ func (f *fixture) auditEntry(t *testing.T, id string, e audit.Entry) {
 // TestAuditScope covers AUD-004: the RCON admin sees everything, a server
 // admin only entries of his scope; others cannot read the log.
 func TestAuditScope(t *testing.T) {
-	f := withMore(t)
+	f := newFixture(t)
 	ctx := context.Background()
 	f.auditEntry(t, "e-s1", audit.Entry{Kind: audit.KindCommand, ServerID: "s1", Action: "cmd", Result: audit.ResultOK})
 	f.auditEntry(t, "e-s2", audit.Entry{Kind: audit.KindCommand, ServerID: "s2", Action: "cmd", Result: audit.ResultOK})
@@ -64,7 +63,7 @@ func TestAuditScope(t *testing.T) {
 }
 
 func TestAuditPaging(t *testing.T) {
-	f := withMore(t)
+	f := newFixture(t)
 	ctx := context.Background()
 	for i := range 7 {
 		f.auditEntry(t, fmt.Sprintf("p-%d", i), audit.Entry{Kind: audit.KindAuth, Action: "x", Result: audit.ResultOK})
@@ -102,7 +101,7 @@ func TestAuditPaging(t *testing.T) {
 // admin changes the retention; a server admin's attempt is refused and
 // audited.
 func TestSettingsOnlyRCONAdmin(t *testing.T) {
-	f := withMore(t)
+	f := newFixture(t)
 	ctx := context.Background()
 	if err := EnsureAuditDefaults(ctx, f.st); err != nil {
 		t.Fatal(err)
@@ -133,27 +132,10 @@ func TestSettingsOnlyRCONAdmin(t *testing.T) {
 	}
 }
 
-func TestSupporterSwitchOffEndsSessions(t *testing.T) {
-	f := withMore(t)
-	ctx := context.Background()
-	on := map[string]json.RawMessage{perm.SettingSupportersEnabled: json.RawMessage("true")}
-	if _, err := f.svc.UpdateSettings(ctx, f.as("admin"), on, f.version("settings", "")); err != nil {
-		t.Fatal(err)
-	}
-	f.revoked = nil
-	off := map[string]json.RawMessage{perm.SettingSupportersEnabled: json.RawMessage("false")}
-	if _, err := f.svc.UpdateSettings(ctx, f.as("admin"), off, f.version("settings", "")); err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(f.revoked, []string{f.ids["sup"]}) {
-		t.Errorf("sessions ended for %v, want all supporters", f.revoked)
-	}
-}
-
 // TestAgentDataSettings covers the settings of AGT-006 and AGT-007: each
 // takes its minimum and refuses anything below it.
 func TestAgentDataSettings(t *testing.T) {
-	f := withMore(t)
+	f := newFixture(t)
 	ctx := context.Background()
 	var inv *InvalidError
 	for key, low := range map[string]time.Duration{

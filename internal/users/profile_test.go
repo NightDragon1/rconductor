@@ -30,7 +30,7 @@ type profileFixture struct {
 
 func newProfiles(t *testing.T) *profileFixture {
 	t.Helper()
-	f := withMore(t)
+	f := newFixture(t)
 	h, err := password.NewHasher(password.Params{Time: 1, MemoryKiB: 64, Threads: 1, SaltLen: 16, KeyLen: 32}, 2, time.Second)
 	if err != nil {
 		t.Fatal(err)
@@ -211,13 +211,13 @@ func TestAvatar(t *testing.T) {
 	}
 }
 
-// TestResetPassword covers the reset part of AUTH-010: only for managed
-// users, all sessions end, and the temporary password is in the answer
-// only, never in log or audit.
+// TestResetPassword covers the reset part of AUTH-010: only the RCON
+// admin resets (D-141), all sessions end, and the temporary password is in
+// the answer only, never in log or audit.
 func TestResetPassword(t *testing.T) {
 	f := newProfiles(t)
 	ctx := context.Background()
-	pw, err := f.p.ResetPassword(ctx, f.as("sa"), f.ids["m"])
+	pw, err := f.p.ResetPassword(ctx, f.as("admin"), f.ids["m"])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -250,5 +250,8 @@ func TestResetPassword(t *testing.T) {
 		if _, err := f.p.ResetPassword(ctx, f.as("sa"), target); !errors.Is(err, ErrNotFound) {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+	if _, err := f.p.ResetPassword(ctx, f.as("sa"), f.ids["m"]); !errors.Is(err, ErrForbidden) {
+		t.Errorf("server admin resets his moderator: %v", err)
 	}
 }
