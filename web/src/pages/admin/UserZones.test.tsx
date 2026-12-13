@@ -12,7 +12,7 @@ const now = new Date().toISOString();
 const user = {
   id: 'u1',
   pseudonym: 'flo',
-  role: 'member',
+  role: 'member' as const,
   contacts: {},
   has_avatar: false,
   disabled: false,
@@ -21,6 +21,7 @@ const user = {
   created_at: now,
   totp_enabled: false,
   email_set: false,
+  version: '1',
 };
 const assignment = {
   id: 'as1',
