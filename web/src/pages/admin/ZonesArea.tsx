@@ -151,7 +151,9 @@ export function AreaZones({
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold">{label}</h2>
+                <h2 className="text-sm font-semibold">
+                  {z.is_unassigned ? label : <bdi>{label}</bdi>}
+                </h2>
                 {!z.is_unassigned && !phone && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -223,7 +225,7 @@ export function AreaZones({
                 <ul className="flex flex-col gap-1 border-t border-border pt-2 text-sm">
                   {people.map((a) => (
                     <li key={a.id} className="flex justify-between gap-2">
-                      <span>{userName(a.user_id)}</span>
+                      <bdi>{userName(a.user_id)}</bdi>
                       <span className="text-muted">
                         {t(`role.${a.role}`)}
                         {a.status === 'pending_approval' && ` · ${t('zones.awaitingApproval')}`}
