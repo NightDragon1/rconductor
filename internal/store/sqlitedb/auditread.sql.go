@@ -177,33 +177,6 @@ func (q *Queries) ListGlobalSettings(ctx context.Context) ([]ListGlobalSettingsR
 	return items, nil
 }
 
-const listSupporterIDs = `-- name: ListSupporterIDs :many
-SELECT id FROM users WHERE role = 'supporter' AND deleted_at IS NULL
-`
-
-func (q *Queries) ListSupporterIDs(ctx context.Context) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listSupporterIDs)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []string{}
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const setGlobalSetting = `-- name: SetGlobalSetting :exec
 UPDATE settings SET value = ?, updated_at = ? WHERE key = ? AND scope_type = 'global' AND scope_id = ''
 `

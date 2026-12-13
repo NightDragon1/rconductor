@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/mail"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -160,10 +161,20 @@ func (s *Service) List(ctx context.Context, req Request, f Filter) ([]User, erro
 		managed[r.ID] = true
 	}
 	rows = visible
+	// The account holds rcon_admin or member; the other roles come from
+	// the servers (D-147), so the filter takes their holders.
+	hasRole := func(r sqlitedb.ListUsersRow) bool { return f.Role == "" || perm.Role(r.Role) == f.Role }
+	if f.Role != "" && f.Role != perm.RCONAdmin && f.Role != RoleMember {
+		holders, err := s.perm.RoleHolders(ctx, s.st.Queries, nil, f.Role)
+		if err != nil {
+			return nil, err
+		}
+		hasRole = func(r sqlitedb.ListUsersRow) bool { return slices.Contains(holders, r.ID) }
+	}
 	q := strings.ToLower(f.Query)
 	out := []User{}
 	for _, r := range rows {
-		if !managed[r.ID] || (f.Role != "" && perm.Role(r.Role) != f.Role) {
+		if !managed[r.ID] || !hasRole(r) {
 			continue
 		}
 		if q != "" && !strings.Contains(strings.ToLower(r.Pseudonym), q) && !strings.Contains(strings.ToLower(r.RealName.String), q) {
@@ -399,6 +410,11 @@ func (s *Service) removeTx(ctx context.Context, tx *sql.Tx, req Request, id, now
 	if err := q.DeleteUserAssignments(ctx, id); err != nil {
 		return nil, nil, err
 	}
+	// His unused invitations go with him, as if withdrawn (D-106).
+	invites, err := q.DeleteUserOpenInvites(ctx, id)
+	if err != nil {
+		return nil, nil, err
+	}
 	// A deleted server admin leaves his servers as by Leave: co-admins
 	// inherit his zones, a zone without admin is kept (M-2, M-6 a).
 	admin, err := q.ListServerAdminServerIDs(ctx, id)
@@ -411,7 +427,11 @@ func (s *Service) removeTx(ctx context.Context, tx *sql.Tx, req Request, id, now
 			return nil, nil, err
 		}
 	}
-	return []string{id}, map[string]any{}, nil
+	owned := map[string]any{}
+	if len(invites) > 0 {
+		owned["invites"] = invites
+	}
+	return []string{id}, owned, nil
 }
 
 // EndSessions ends all sessions of a managed user (AUTH-006, revision 2.4

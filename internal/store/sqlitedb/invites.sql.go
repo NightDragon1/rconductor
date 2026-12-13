@@ -84,6 +84,35 @@ func (q *Queries) DeleteInvite(ctx context.Context, id string) error {
 	return err
 }
 
+const deleteUserOpenInvites = `-- name: DeleteUserOpenInvites :many
+DELETE FROM invites WHERE used_at IS NULL AND (created_by = ?1 OR claimed_by = ?1) RETURNING id
+`
+
+// A deleted user takes his unused invitations with him, those he made and
+// those he claimed (D-106).
+func (q *Queries) DeleteUserOpenInvites(ctx context.Context, createdBy string) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, deleteUserOpenInvites, createdBy)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getInvite = `-- name: GetInvite :one
 SELECT id, created_by, role, template_user_id, created_at, expires_at, used_at, used_by
 FROM invites WHERE id = ?
