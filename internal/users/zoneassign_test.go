@@ -15,62 +15,62 @@ import (
 
 	"github.com/NightDragon1/rconductor/internal/perm"
 	"github.com/NightDragon1/rconductor/internal/store"
+	"github.com/NightDragon1/rconductor/internal/store/sqlitedb"
 	"github.com/NightDragon1/rconductor/internal/store/storetest"
 	"github.com/NightDragon1/rconductor/internal/zones"
 )
 
-// fakeZones reads the structure straight from the tables, as the logic of
-// internal/zones will (Design 9.8); the tests set areas and zones by hand.
+// fakeZones reads the structure straight from the tables through the
+// queries it is given, as the logic of internal/zones will (Design 9.8);
+// the tests set areas and zones by hand.
 type fakeZones struct{ st *store.Store }
 
-func (z fakeZones) ZoneByID(ctx context.Context, id string) (zones.Zone, error) {
-	var out zones.Zone
-	var un int
-	err := z.st.DB.QueryRowContext(ctx, `SELECT id, area_key, name, is_unassigned FROM zones WHERE id = ? AND deleted_at IS NULL`, id).
-		Scan(&out.ID, &out.AreaKey, &out.Name, &un)
+func (z fakeZones) ZoneByIDIn(ctx context.Context, q *sqlitedb.Queries, id string) (zones.Zone, error) {
+	r, err := q.GetZone(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
-		return out, zones.ErrNotFound
+		return zones.Zone{}, zones.ErrNotFound
 	}
-	out.IsUnassigned = un == 1
-	return out, err
+	return zones.Zone{ID: r.ID, AreaKey: r.AreaKey, Name: r.Name, IsUnassigned: r.IsUnassigned == 1}, err
 }
 
-func (z fakeZones) ActorAreas(ctx context.Context, a zones.Actor) ([]string, error) {
-	rows, err := z.st.DB.QueryContext(ctx, `SELECT DISTINCT area_key FROM zones WHERE deleted_at IS NULL`)
+func (z fakeZones) ActorAreasIn(ctx context.Context, q *sqlitedb.Queries, a zones.Actor) ([]string, error) {
+	rows, err := q.ListLiveZones(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
 	var out []string
-	for rows.Next() {
-		var k string
-		if err := rows.Scan(&k); err != nil {
-			return nil, err
-		}
-		if a.RCONAdmin || slices.Contains(zones.AdminsOf(k), a.UserID) {
-			out = append(out, k)
+	for _, r := range rows {
+		if (a.RCONAdmin || slices.Contains(zones.AdminsOf(r.AreaKey), a.UserID)) && !slices.Contains(out, r.AreaKey) {
+			out = append(out, r.AreaKey)
 		}
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
-func (z fakeZones) CanManageZone(ctx context.Context, a zones.Actor, id string) (bool, error) {
-	zn, err := z.ZoneByID(ctx, id)
+func (z fakeZones) CanManageZoneIn(ctx context.Context, q *sqlitedb.Queries, a zones.Actor, id string) (bool, error) {
+	zn, err := z.ZoneByIDIn(ctx, q, id)
 	if errors.Is(err, zones.ErrNotFound) {
 		return false, nil
 	}
 	return a.RCONAdmin || slices.Contains(zones.AdminsOf(zn.AreaKey), a.UserID), err
 }
 
-func (z fakeZones) CanManageSupporters(ctx context.Context, a zones.Actor, id string) (bool, error) {
-	if ok, err := z.CanManageZone(ctx, a, id); ok || err != nil {
+func (z fakeZones) CanManageSupportersIn(ctx context.Context, q *sqlitedb.Queries, a zones.Actor, id string) (bool, error) {
+	if ok, err := z.CanManageZoneIn(ctx, q, a, id); ok || err != nil {
 		return ok, err
 	}
-	var n int
-	err := z.st.DB.QueryRowContext(ctx, `SELECT count(*) FROM assignments WHERE user_id = ? AND zone_id = ? AND role = 'moderator'
-		AND status = 'active' AND may_manage_supporters = 1
-		AND EXISTS (SELECT 1 FROM settings WHERE key = 'supporters.enabled' AND value = 'true')`, a.UserID, id).Scan(&n)
-	return n > 0, err
+	may, err := q.GetManagingAssignment(ctx, sqlitedb.GetManagingAssignmentParams{UserID: a.UserID, ZoneID: id})
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && may != 1) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	on, err := q.GetSetting(ctx, sqlitedb.GetSettingParams{Key: "supporters.enabled", ScopeType: store.ScopeGlobal})
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return on == "true", err
 }
 
 func (z fakeZones) LeaveServerAdmin(ctx context.Context, tx *sql.Tx, a zones.Actor, serverIDs []string) error {

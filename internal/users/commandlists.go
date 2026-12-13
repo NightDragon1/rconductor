@@ -210,21 +210,34 @@ func (s *Service) UpdateCommandList(ctx context.Context, req Request, id string,
 	return s.CommandList(ctx, req, id)
 }
 
+// listUnused refuses a list that an assignment or an invitation not yet
+// answered uses (D-156).
+func listUnused(ctx context.Context, q *sqlitedb.Queries, id string) error {
+	n, err := q.CountListUses(ctx, id)
+	if err != nil {
+		return err
+	}
+	if n > 0 {
+		return &InvalidError{Detail: "assignments or invitations use the list"}
+	}
+	return nil
+}
+
 // DeleteCommandList soft-deletes a list no assignment or invitation uses.
 func (s *Service) DeleteCommandList(ctx context.Context, req Request, id string) error {
 	cl, err := s.areaList(ctx, req, id, true)
 	if err != nil {
 		return err
 	}
-	if n, err := s.st.Queries.CountListUses(ctx, id); err != nil || n > 0 {
-		if err == nil {
-			err = &InvalidError{Detail: "assignments or invitations use the list"}
-		}
+	if err := listUnused(ctx, s.st.Queries, id); err != nil {
 		return err
 	}
 	l, err := s.st.Queries.GetCommandList(ctx, id)
 	if err != nil {
 		return err
+	}
+	if s.beforeTx != nil {
+		s.beforeTx()
 	}
 	tx, err := s.st.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -233,6 +246,11 @@ func (s *Service) DeleteCommandList(ctx context.Context, req Request, id string)
 	defer func() { _ = tx.Rollback() }()
 	q := sqlitedb.New(tx)
 	if err := s.listHolds(ctx, q, req, id, cl.AreaKey); err != nil {
+		return err
+	}
+	// Lists are deleted soft, so no foreign key stops a use made since the
+	// check: it is counted again under the write lock (D-156).
+	if err := listUnused(ctx, q, id); err != nil {
 		return err
 	}
 	now := store.Now()

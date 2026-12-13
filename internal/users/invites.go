@@ -178,7 +178,7 @@ func (iv *Invites) Delete(ctx context.Context, req Request, id string) error {
 		if err != nil {
 			return err
 		}
-		if allowed, err = iv.managesInvite(ctx, req, inv); err != nil {
+		if allowed, err = iv.managesInvite(ctx, s.st.Queries, req, inv); err != nil {
 			return err
 		}
 		byZones = &inv

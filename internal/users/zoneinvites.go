@@ -18,6 +18,7 @@ import (
 	"github.com/NightDragon1/rconductor/internal/perm"
 	"github.com/NightDragon1/rconductor/internal/store"
 	"github.com/NightDragon1/rconductor/internal/store/sqlitedb"
+	"github.com/NightDragon1/rconductor/internal/zones"
 )
 
 // Invitations of the rights model 1.4 (ROLE-015, D-123, R2): an invitation
@@ -140,7 +141,7 @@ func (iv *Invites) CreateInZones(ctx context.Context, req Request, in ZoneInvite
 	defer func() { _ = tx.Rollback() }()
 	q := sqlitedb.New(tx)
 	for i, z := range ids {
-		if err := s.stillHolds(ctx, req, z, area, rights[i]); err != nil {
+		if err := s.stillHolds(ctx, q, req, z, area, rights[i]); err != nil {
 			return Invite{}, "", err
 		}
 	}
@@ -187,13 +188,17 @@ func (iv *Invites) CreateInZones(ctx context.Context, req Request, in ZoneInvite
 }
 
 // managesInvite reports whether the caller manages all zones of an
-// invitation.
-func (iv *Invites) managesInvite(ctx context.Context, req Request, inv Invite) (bool, error) {
+// invitation, read through q. A zone deleted since is one he does not
+// manage, so the invitation is not his to see or answer.
+func (iv *Invites) managesInvite(ctx context.Context, q *sqlitedb.Queries, req Request, inv Invite) (bool, error) {
 	if req.Actor.Role == perm.RCONAdmin {
 		return true, nil
 	}
 	for _, z := range inv.ZoneIDs {
-		ok, err := iv.users.zones.CanManageZone(ctx, actorOf(req), z)
+		ok, err := iv.users.zones.CanManageZoneIn(ctx, q, actorOf(req), z)
+		if errors.Is(err, zones.ErrNotFound) {
+			return false, nil
+		}
 		if err != nil || !ok {
 			return false, err
 		}
@@ -212,7 +217,7 @@ func (iv *Invites) stillManages(ctx context.Context, q *sqlitedb.Queries, req Re
 	if !slices.Equal(zs[inv.ID], inv.ZoneIDs) {
 		return ErrConflict
 	}
-	ok, err := iv.managesInvite(ctx, req, inv)
+	ok, err := iv.managesInvite(ctx, q, req, inv)
 	if err != nil {
 		return err
 	}
@@ -239,7 +244,7 @@ func (iv *Invites) ListZoneInvites(ctx context.Context, req Request) ([]Invite, 
 		inv := toZoneInvite(sqlitedb.GetZoneInviteRow(r), zs[r.ID])
 		ok := inv.CreatedBy == req.Actor.ID
 		if !ok {
-			if ok, err = iv.managesInvite(ctx, req, inv); err != nil {
+			if ok, err = iv.managesInvite(ctx, s.st.Queries, req, inv); err != nil {
 				return nil, err
 			}
 		}
@@ -267,7 +272,7 @@ func (iv *Invites) ApproveInvite(ctx context.Context, req Request, id string) (I
 	if err != nil {
 		return Invite{}, err
 	}
-	manages, err := iv.managesInvite(ctx, req, inv)
+	manages, err := iv.managesInvite(ctx, s.st.Queries, req, inv)
 	if err != nil {
 		return Invite{}, err
 	}

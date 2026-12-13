@@ -22,16 +22,16 @@ import (
 // commands, so a list in use by a supporter keeps none locked.
 
 // listAccess reports whether the caller reads (or writes) the lists of an
-// area.
-func (s *Service) listAccess(ctx context.Context, req Request, area string, write bool) (bool, error) {
+// area, read through q.
+func (s *Service) listAccess(ctx context.Context, q *sqlitedb.Queries, req Request, area string, write bool) (bool, error) {
 	if req.Actor.Role == perm.RCONAdmin {
 		return true, nil
 	}
-	areas, err := s.zones.ActorAreas(ctx, actorOf(req))
+	areas, err := s.zones.ActorAreasIn(ctx, q, actorOf(req))
 	if err != nil || slices.Contains(areas, area) || write {
 		return slices.Contains(areas, area), err
 	}
-	rows, err := s.st.Queries.ListZoneAssignments(ctx)
+	rows, err := q.ListZoneAssignments(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -53,7 +53,7 @@ func (s *Service) listHolds(ctx context.Context, q *sqlitedb.Queries, req Reques
 	if err != nil {
 		return err
 	}
-	ok, err := s.listAccess(ctx, req, area, true)
+	ok, err := s.listAccess(ctx, q, req, area, true)
 	if err != nil {
 		return err
 	}
@@ -70,7 +70,7 @@ func (s *Service) mayUseLists(ctx context.Context, req Request, action, id strin
 	if req.Actor.Role == perm.RCONAdmin {
 		return nil
 	}
-	areas, err := s.zones.ActorAreas(ctx, actorOf(req))
+	areas, err := s.zones.ActorAreasIn(ctx, s.st.Queries, actorOf(req))
 	if err != nil {
 		return err
 	}
@@ -119,7 +119,7 @@ func (s *Service) createAreaList(ctx context.Context, req Request, name, area st
 	if area == "" {
 		return CommandList{}, &InvalidError{Detail: "area_key is required"}
 	}
-	ok, err := s.listAccess(ctx, req, area, true)
+	ok, err := s.listAccess(ctx, s.st.Queries, req, area, true)
 	if err != nil {
 		return CommandList{}, err
 	}
@@ -144,7 +144,7 @@ func (s *Service) createAreaList(ctx context.Context, req Request, name, area st
 	defer func() { _ = tx.Rollback() }()
 	q := sqlitedb.New(tx)
 	// The area again under the write lock (Design 9.1).
-	if ok, err := s.listAccess(ctx, req, area, true); err != nil {
+	if ok, err := s.listAccess(ctx, q, req, area, true); err != nil {
 		return CommandList{}, err
 	} else if !ok {
 		return CommandList{}, ErrConflict
@@ -182,7 +182,7 @@ func (s *Service) areaList(ctx context.Context, req Request, id string, write bo
 	}
 	readable := false
 	if err == nil && r.AreaKey.Valid {
-		if readable, err = s.listAccess(ctx, req, r.AreaKey.String, false); err != nil {
+		if readable, err = s.listAccess(ctx, s.st.Queries, req, r.AreaKey.String, false); err != nil {
 			return CommandList{}, err
 		}
 	}
@@ -191,7 +191,7 @@ func (s *Service) areaList(ctx context.Context, req Request, id string, write bo
 		return CommandList{}, ErrNotFound
 	}
 	if write {
-		ok, err := s.listAccess(ctx, req, r.AreaKey.String, true)
+		ok, err := s.listAccess(ctx, s.st.Queries, req, r.AreaKey.String, true)
 		if err != nil {
 			return CommandList{}, err
 		}
@@ -226,7 +226,7 @@ func (s *Service) areaLists(ctx context.Context, req Request, area string) ([]Co
 		}
 		ok, seen := access[r.AreaKey.String]
 		if !seen {
-			if ok, err = s.listAccess(ctx, req, r.AreaKey.String, false); err != nil {
+			if ok, err = s.listAccess(ctx, s.st.Queries, req, r.AreaKey.String, false); err != nil {
 				return nil, err
 			}
 			access[r.AreaKey.String] = ok

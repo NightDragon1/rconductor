@@ -171,11 +171,23 @@ func (s *Service) ZoneByID(ctx context.Context, id string) (Zone, error) {
 	return zoneByID(ctx, s.st.Queries, id)
 }
 
+// ZoneByIDIn is ZoneByID read through q, such as the queries of a writing
+// transaction: a check repeated under the write lock needs no second
+// connection.
+func (s *Service) ZoneByIDIn(ctx context.Context, q *sqlitedb.Queries, id string) (Zone, error) {
+	return zoneByID(ctx, q, id)
+}
+
 // ActorAreas lists the areas in which the actor is a server admin; for
 // the RCON admin all areas. Every check of visibility and every write in
 // the users package starts here.
 func (s *Service) ActorAreas(ctx context.Context, a Actor) ([]string, error) {
-	areas, err := serverAreas(ctx, s.st.Queries)
+	return s.ActorAreasIn(ctx, s.st.Queries, a)
+}
+
+// ActorAreasIn is ActorAreas read through q.
+func (s *Service) ActorAreasIn(ctx context.Context, q *sqlitedb.Queries, a Actor) ([]string, error) {
+	areas, err := serverAreas(ctx, q)
 	if err != nil {
 		return nil, err
 	}
@@ -192,7 +204,12 @@ func (s *Service) ActorAreas(ctx context.Context, a Actor) ([]string, error) {
 // CanManageZone reports whether the actor manages the zone: RCON admin, or
 // a server admin of its area. A zone that does not exist is ErrNotFound.
 func (s *Service) CanManageZone(ctx context.Context, a Actor, zoneID string) (bool, error) {
-	z, err := s.st.Queries.GetZone(ctx, zoneID)
+	return s.CanManageZoneIn(ctx, s.st.Queries, a, zoneID)
+}
+
+// CanManageZoneIn is CanManageZone read through q.
+func (s *Service) CanManageZoneIn(ctx context.Context, q *sqlitedb.Queries, a Actor, zoneID string) (bool, error) {
+	z, err := q.GetZone(ctx, zoneID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, ErrNotFound
 	}
@@ -212,18 +229,23 @@ func manages(a Actor, areaKey string) bool {
 // the zone: as above, or a moderator with an active assignment there that
 // may manage supporters while supporters are enabled (D-130).
 func (s *Service) CanManageSupporters(ctx context.Context, a Actor, zoneID string) (bool, error) {
-	ok, err := s.CanManageZone(ctx, a, zoneID)
+	return s.CanManageSupportersIn(ctx, s.st.Queries, a, zoneID)
+}
+
+// CanManageSupportersIn is CanManageSupporters read through q.
+func (s *Service) CanManageSupportersIn(ctx context.Context, q *sqlitedb.Queries, a Actor, zoneID string) (bool, error) {
+	ok, err := s.CanManageZoneIn(ctx, q, a, zoneID)
 	if err != nil || ok {
 		return ok, err
 	}
-	may, err := s.st.Queries.GetManagingAssignment(ctx, sqlitedb.GetManagingAssignmentParams{UserID: a.UserID, ZoneID: zoneID})
+	may, err := q.GetManagingAssignment(ctx, sqlitedb.GetManagingAssignmentParams{UserID: a.UserID, ZoneID: zoneID})
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
 	if err != nil {
 		return false, fmt.Errorf("load assignment: %w", err)
 	}
-	return may == 1 && s.perm.SupportersOnTx(ctx, s.st.Queries), nil
+	return may == 1 && s.perm.SupportersOnTx(ctx, q), nil
 }
 
 // OnZoneMoved registers a hook that runs in the transaction of every move
