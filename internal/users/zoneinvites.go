@@ -201,6 +201,27 @@ func (iv *Invites) managesInvite(ctx context.Context, req Request, inv Invite) (
 	return len(inv.ZoneIDs) > 0, nil
 }
 
+// stillManages repeats inside a write transaction what decided about an
+// invitation: its zones are the same and the caller still manages them
+// (Design 9.1); else ErrConflict.
+func (iv *Invites) stillManages(ctx context.Context, q *sqlitedb.Queries, req Request, inv Invite) error {
+	zs, err := inviteZones(ctx, q)
+	if err != nil {
+		return err
+	}
+	if !slices.Equal(zs[inv.ID], inv.ZoneIDs) {
+		return ErrConflict
+	}
+	ok, err := iv.managesInvite(ctx, req, inv)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrConflict
+	}
+	return nil
+}
+
 // ListZoneInvites lists the invitations the caller made or whose zones he
 // manages; the RCON admin sees all.
 func (iv *Invites) ListZoneInvites(ctx context.Context, req Request) ([]Invite, error) {
@@ -263,7 +284,11 @@ func (iv *Invites) ApproveInvite(ctx context.Context, req Request, id string) (I
 		return Invite{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	n, err := sqlitedb.New(tx).ApproveZoneInvite(ctx, id)
+	q := sqlitedb.New(tx)
+	if err := iv.stillManages(ctx, q, req, inv); err != nil {
+		return Invite{}, err
+	}
+	n, err := q.ApproveZoneInvite(ctx, id)
 	if err != nil {
 		return Invite{}, err
 	}

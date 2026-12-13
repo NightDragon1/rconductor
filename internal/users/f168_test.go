@@ -6,7 +6,6 @@ package users
 import (
 	"context"
 	"errors"
-	"sync"
 	"testing"
 
 	"github.com/NightDragon1/rconductor/internal/perm"
@@ -158,18 +157,40 @@ func TestF170InviteListOfTheCurrentArea(t *testing.T) {
 	}
 }
 
-// hookZones runs after once after the first check of the supporter
-// right: a change between the check and the write.
+// hookZones runs after once, after the at-th call of the method on (one
+// of zone, supporters, areas): a change between the check and the write.
 type hookZones struct {
 	fakeZones
-	once  sync.Once
+	on    string
+	at, n int
 	after func()
+}
+
+func (h *hookZones) hit(method string) {
+	if method != h.on {
+		return
+	}
+	if h.n++; h.n == h.at {
+		h.after()
+	}
+}
+
+func (h *hookZones) CanManageZone(ctx context.Context, a zones.Actor, id string) (bool, error) {
+	ok, err := h.fakeZones.CanManageZone(ctx, a, id)
+	h.hit("zone")
+	return ok, err
 }
 
 func (h *hookZones) CanManageSupporters(ctx context.Context, a zones.Actor, id string) (bool, error) {
 	ok, err := h.fakeZones.CanManageSupporters(ctx, a, id)
-	h.once.Do(h.after)
+	h.hit("supporters")
 	return ok, err
+}
+
+func (h *hookZones) ActorAreas(ctx context.Context, a zones.Actor) ([]string, error) {
+	out, err := h.fakeZones.ActorAreas(ctx, a)
+	h.hit("areas")
+	return out, err
 }
 
 // TestF171RightsHoldUntilTheWrite (Design 9.1, D-130): the supporter
@@ -186,7 +207,7 @@ func TestF171RightsHoldUntilTheWrite(t *testing.T) {
 	off := func() { f.exec(`UPDATE settings SET value = 'false' WHERE key = 'supporters.enabled'`) }
 	arm := func() {
 		f.exec(`UPDATE settings SET value = 'true' WHERE key = 'supporters.enabled'`)
-		f.svc.UseStructure(&hookZones{fakeZones: fakeZones{f.st}, after: off})
+		f.svc.UseStructure(&hookZones{fakeZones: fakeZones{f.st}, on: "supporters", at: 1, after: off})
 	}
 
 	arm()
@@ -206,5 +227,63 @@ func TestF171RightsHoldUntilTheWrite(t *testing.T) {
 		f.count(`SELECT count(*) FROM assignments WHERE id = ? AND version = ?`, sup.ID, sup.Version) != 1 ||
 		f.count(`SELECT count(*) FROM invites WHERE role = 'supporter'`) != 0 {
 		t.Fatal("a write after the right ended was stored")
+	}
+}
+
+// TestF171AdminRightsHoldUntilTheWrite (Design 9.1, R2, M-9): the zone of
+// a server admin, moved into another area between the check and the
+// write, stores nothing: delete and approval of an assignment, approval
+// and withdrawal of an invitation, and a new list answer 409.
+func TestF171AdminRightsHoldUntilTheWrite(t *testing.T) {
+	f := newZoneFixture(t)
+	iv := newInvites(t, f.fixture)
+	ctx := context.Background()
+	f.exec(`UPDATE users SET approve_supporter_invites = 1 WHERE id = ?`, f.ids["za"])
+	pending, err := f.svc.CreateAssignment(ctx, f.as("zm"), AssignmentInput{UserID: f.ids["u1"], ZoneID: "zz", Role: perm.Supporter, CommandListID: "lp"})
+	if err != nil || pending.Status != StatusPending {
+		t.Fatalf("pending assignment = %+v, %v", pending, err)
+	}
+	waiting, _, err := iv.CreateInZones(ctx, f.as("zm"), ZoneInviteInput{Role: perm.Supporter, ZoneIDs: []string{"zz"}, CommandListID: "lp"})
+	if err != nil || waiting.Status != InvitePending {
+		t.Fatalf("pending invitation = %+v, %v", waiting, err)
+	}
+	f.exec(`INSERT INTO command_lists (id, name, owner_id, area_key, created_at, updated_at) VALUES ('unused', 'unused', ?1, ?1, 't', 't')`, f.ids["za"])
+	moved := func() { f.exec(`UPDATE zones SET area_key = ? WHERE id IN ('zz', 'zu')`, f.ids["zb"]) }
+	arm := func(on string, at int) {
+		f.exec(`UPDATE zones SET area_key = ? WHERE id IN ('zz', 'zu')`, f.ids["za"])
+		f.svc.UseStructure(&hookZones{fakeZones: fakeZones{f.st}, on: on, at: at, after: moved})
+	}
+	for _, c := range []struct {
+		name string
+		on   string
+		at   int
+		do   func() error
+	}{
+		{"delete an assignment", "zone", 1, func() error { return f.svc.DeleteAssignment(ctx, f.as("za"), f.modAs.ID) }},
+		{"approve an assignment", "zone", 1, func() error { _, err := f.svc.ApproveAssignment(ctx, f.as("za"), pending.ID); return err }},
+		{"approve an invitation", "zone", 1, func() error { _, err := iv.ApproveInvite(ctx, f.as("za"), waiting.ID); return err }},
+		{"withdraw an invitation", "zone", 1, func() error { return iv.Delete(ctx, f.as("za"), waiting.ID) }},
+		{"create a list", "areas", 2, func() error {
+			_, err := f.svc.CreateCommandListIn(ctx, f.as("za"), "late", f.ids["za"], []Entry{{Path: "say", Passable: true}})
+			return err
+		}},
+		{"change a list", "areas", 3, func() error {
+			name := "renamed"
+			_, err := f.svc.UpdateCommandList(ctx, f.as("za"), "lk", &name, nil, f.version("command_lists", "lk"))
+			return err
+		}},
+		{"delete a list", "areas", 3, func() error { return f.svc.DeleteCommandList(ctx, f.as("za"), "unused") }},
+	} {
+		arm(c.on, c.at)
+		if err := c.do(); !errors.Is(err, ErrConflict) {
+			t.Errorf("%s: %v, want conflict", c.name, err)
+		}
+	}
+	if f.count(`SELECT count(*) FROM assignments WHERE id = ?`, f.modAs.ID) != 1 ||
+		f.count(`SELECT count(*) FROM assignments WHERE id = ? AND status = 'pending_approval'`, pending.ID) != 1 ||
+		f.count(`SELECT count(*) FROM invites WHERE id = ? AND status = 'pending_approval'`, waiting.ID) != 1 ||
+		f.count(`SELECT count(*) FROM command_lists WHERE name IN ('late', 'renamed')`) != 0 ||
+		f.count(`SELECT count(*) FROM command_lists WHERE id = 'unused' AND deleted_at IS NULL`) != 1 {
+		t.Fatal("a write after the zone moved was stored")
 	}
 }

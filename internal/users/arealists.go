@@ -42,6 +42,27 @@ func (s *Service) listAccess(ctx context.Context, req Request, area string, writ
 	}), nil
 }
 
+// listHolds repeats inside a write transaction the check of a write to a
+// list: it is still of the area and the caller still writes the lists of
+// that area (Design 9.1); else ErrConflict.
+func (s *Service) listHolds(ctx context.Context, q *sqlitedb.Queries, req Request, id, area string) error {
+	r, err := q.GetAreaList(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && r.AreaKey.String != area) {
+		return ErrConflict
+	}
+	if err != nil {
+		return err
+	}
+	ok, err := s.listAccess(ctx, req, area, true)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrConflict
+	}
+	return nil
+}
+
 // mayUseLists refuses who has no part in lists at all before anything is
 // looked up (403 before 404, D-169): only the RCON admin, server admins and
 // moderators read or write lists; a supporter does not (Design 9.3).
@@ -122,6 +143,12 @@ func (s *Service) createAreaList(ctx context.Context, req Request, name, area st
 	}
 	defer func() { _ = tx.Rollback() }()
 	q := sqlitedb.New(tx)
+	// The area again under the write lock (Design 9.1).
+	if ok, err := s.listAccess(ctx, req, area, true); err != nil {
+		return CommandList{}, err
+	} else if !ok {
+		return CommandList{}, ErrConflict
+	}
 	now := store.Now()
 	if err := q.InsertAreaList(ctx, sqlitedb.InsertAreaListParams{
 		ID: id, Name: name, OwnerID: req.Actor.ID, AreaKey: sql.NullString{String: area, Valid: true}, CreatedAt: now, UpdatedAt: now,
