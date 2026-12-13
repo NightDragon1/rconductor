@@ -11,6 +11,8 @@ import { GroupsPage } from './Groups';
 
 const now = new Date().toISOString();
 const data: [readonly unknown[], unknown][] = [
+  // The old model: the page of the groups exists (UI-028).
+  [['areas', 'model'], false],
   [
     sessionKey,
     {
