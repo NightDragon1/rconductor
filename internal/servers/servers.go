@@ -349,7 +349,7 @@ func (s *Service) List(ctx context.Context, req users.Request) ([]Server, error)
 		if _, ok := rights.Server(r.ID); !ok {
 			continue
 		}
-		srv, err := s.toServer(ctx, r, s.visibleGroups(ctx, req, groups[r.ID]), rights.Role)
+		srv, err := s.toServer(ctx, r, s.visibleGroups(ctx, req, groups[r.ID]), rights.RoleOn(r.ID))
 		if err != nil {
 			return nil, err
 		}
@@ -395,7 +395,7 @@ func (s *Service) Get(ctx context.Context, req users.Request, id string) (Server
 	if err != nil {
 		return Server{}, err
 	}
-	return s.toServer(ctx, sqlitedb.ListServersRow(r), s.visibleGroups(ctx, req, groups[id]), rights.Role)
+	return s.toServer(ctx, sqlitedb.ListServersRow(r), s.visibleGroups(ctx, req, groups[id]), rights.RoleOn(id))
 }
 
 func plainName(v string) (string, error) {
@@ -1014,7 +1014,11 @@ func (s *Service) Update(ctx context.Context, req users.Request, id string, in I
 // changed; with the profile list alone a server outside its scope does not
 // exist for it (404). Other roles get 403.
 func (s *Service) mayUpdate(ctx context.Context, req users.Request, id string, in Input) error {
-	if req.Actor.Role != perm.ServerAdmin {
+	top, err := s.perm.TopRole(ctx, req.Actor)
+	if err != nil {
+		return err
+	}
+	if top != perm.ServerAdmin {
 		return s.mustBeAdmin(ctx, req, "server.update", "server", id)
 	}
 	if !onlyProfiles(in) {
@@ -1028,6 +1032,11 @@ func (s *Service) mayUpdate(ctx context.Context, req users.Request, id string, i
 	if _, ok := rights.Server(id); !ok {
 		s.denied(ctx, req, "server.update", "server", id, "not_found")
 		return users.ErrNotFound
+	}
+	// In the model 1.4 the role is per server (ROLE-011).
+	if rights.RoleOn(id) != perm.ServerAdmin {
+		s.denied(ctx, req, "server.update", "server", id, "forbidden")
+		return users.ErrForbidden
 	}
 	return nil
 }

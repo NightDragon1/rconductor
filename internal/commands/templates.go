@@ -126,12 +126,24 @@ func (s *Service) scope(ctx context.Context, req users.Request, serverID, action
 // moderator learns nothing about servers and templates from the answer
 // (revision 2.4 candidate 14).
 func (s *Service) manage(ctx context.Context, req users.Request, serverID, templateID, action string) error {
-	if req.Actor.Role != perm.RCONAdmin && req.Actor.Role != perm.ServerAdmin {
+	top, err := s.perm.TopRole(ctx, req.Actor)
+	if err != nil {
+		return err
+	}
+	if !perm.IsAdmin(top) {
 		s.templateDenied(ctx, req, "", templateID, action, "forbidden")
 		return users.ErrForbidden
 	}
-	_, _, err := s.scope(ctx, req, serverID, action)
-	return err
+	rights, _, err := s.scope(ctx, req, serverID, action)
+	if err != nil {
+		return err
+	}
+	// In the model 1.4 the role is per server (ROLE-011).
+	if !perm.IsAdmin(rights.RoleOn(serverID)) {
+		s.templateDenied(ctx, req, serverID, templateID, action, "forbidden")
+		return users.ErrForbidden
+	}
+	return nil
 }
 
 func (s *Service) templateDenied(ctx context.Context, req users.Request, serverID, templateID, action, reason string) {

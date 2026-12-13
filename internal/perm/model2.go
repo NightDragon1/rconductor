@@ -203,3 +203,22 @@ func (c *Checker) mayManageUsersV2(ctx context.Context, userID string) (bool, er
 	}
 	return false, nil
 }
+
+// TopRole is the role an action checks before it looks anything up
+// (revision 2.4 candidate 14): the account role in the old model; in the
+// model 1.4 the RCON admin, else the highest role the user has on any
+// server. The role on the server itself comes with the scope (RoleOn).
+func (c *Checker) TopRole(ctx context.Context, a Actor) (Role, error) {
+	if a.Role == RCONAdmin || !c.ModelV2() {
+		return a.Role, nil
+	}
+	r, err := c.For(ctx, a.ID)
+	if err != nil {
+		return "", err
+	}
+	return r.Role, nil
+}
+
+// IsAdmin reports whether a role administers servers: RCON admin or
+// server admin.
+func IsAdmin(r Role) bool { return r == RCONAdmin || r == ServerAdmin }

@@ -297,6 +297,11 @@ func (s *Service) Send(ctx context.Context, req users.Request, serverID, input s
 		return Result{}, err
 	}
 	sr, ok := rights.Server(serverID)
+	if ok {
+		// The command counts with the role on this server (ROLE-011, R3):
+		// in audit, console, history and rate limit.
+		req.Actor.Role = rights.RoleOn(serverID)
+	}
 	if !ok {
 		perm.LogDenied(s.log, perm.Denial{
 			RequestID: req.RequestID, SessionRef: req.SessionRef, User: req.Pseudonym, Role: req.Actor.Role,
@@ -477,7 +482,7 @@ func (s *Service) History(ctx context.Context, req users.Request, serverID strin
 		actor = req.Actor.ID
 	}
 	rows, err := s.st.Queries.ListCommandHistory(ctx, sqlitedb.ListCommandHistoryParams{
-		ServerID: sql.NullString{String: serverID, Valid: true}, ActorID: actor, MinRank: int64(perm.MinVisibleRank(rights.Role)),
+		ServerID: sql.NullString{String: serverID, Valid: true}, ActorID: actor, MinRank: int64(perm.MinVisibleRank(rights.RoleOn(serverID))),
 		CursorTs: cts, CursorID: cid, Lim: int64(limit) + 1,
 	})
 	if err != nil {
