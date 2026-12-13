@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//go:build rcd14
-
 package store_test
 
 // ROLE-018: the migration of the rights model (00027, 00028) on the

@@ -144,7 +144,7 @@ func zoneByID(ctx context.Context, q *sqlitedb.Queries, id string) (Zone, error)
 	if err != nil {
 		return Zone{}, fmt.Errorf("load zone: %w", err)
 	}
-	ids, err := q.ListZoneServers(ctx, sql.NullString{String: id, Valid: true})
+	ids, err := q.ListZoneServers(ctx, id)
 	if err != nil {
 		return Zone{}, fmt.Errorf("load zone servers: %w", err)
 	}
@@ -159,7 +159,7 @@ func (s *Service) ZonesOfArea(ctx context.Context, areaKey string) ([]Zone, erro
 	}
 	out := make([]Zone, 0, len(rows))
 	for _, r := range rows {
-		ids, err := s.st.Queries.ListZoneServers(ctx, sql.NullString{String: r.ID, Valid: true})
+		ids, err := s.st.Queries.ListZoneServers(ctx, r.ID)
 		if err != nil {
 			return nil, fmt.Errorf("load zone servers: %w", err)
 		}

@@ -113,7 +113,7 @@ func ValidPseudonym(p string) (string, error) {
 func (iv *Invites) mayInvite(ctx context.Context, req Request, role perm.Role) (bool, error) {
 	// An account without a role comes only from the RCON admin (D-144).
 	if role == RoleMember {
-		return iv.users.ModelV2() && req.Actor.Role == perm.RCONAdmin, nil
+		return req.Actor.Role == perm.RCONAdmin, nil
 	}
 	if !role.Valid() || !req.Actor.Role.Above(role) {
 		return false, nil
@@ -210,14 +210,9 @@ func (iv *Invites) List(ctx context.Context, req Request) ([]Invite, error) {
 // admin).
 func (iv *Invites) Delete(ctx context.Context, req Request, id string) error {
 	s := iv.users
-	if !s.ModelV2() {
-		if err := s.mayManageUsers(ctx, req, "invite.delete"); err != nil {
-			return err
-		}
-	}
 	r, err := s.st.Queries.GetInvite(ctx, id)
 	allowed := err == nil && (req.Actor.Role == perm.RCONAdmin || r.CreatedBy == req.Actor.ID)
-	if err == nil && !allowed && s.ModelV2() {
+	if err == nil && !allowed {
 		// An admin of the area withdraws an invitation into his zones.
 		zr, err := s.st.Queries.GetZoneInvite(ctx, id)
 		if err != nil {
@@ -276,7 +271,7 @@ func (iv *Invites) Redeem(ctx context.Context, token, pseudonym, pw, requestID s
 	// registration (ROLE-015); one waiting for approval or claimed by an
 	// account answers like an unknown one.
 	var zoneInv *Invite
-	if s.ModelV2() {
+	{
 		r, err := s.st.Queries.GetZoneInvite(ctx, inv.ID)
 		if err != nil {
 			return User{}, err
@@ -314,12 +309,9 @@ func (iv *Invites) Redeem(ctx context.Context, token, pseudonym, pw, requestID s
 	defer func() { _ = tx.Rollback() }()
 	q := sqlitedb.New(tx)
 	now := store.Now()
-	role := inv.Role
-	if s.ModelV2() {
-		// Until 00027 users.role knows no member (D-147); the rights come
-		// from server admins and assignments only.
-		role = string(placeholderRole)
-	}
+	// Every account but the RCON admin is a member; the rights come from
+	// server admins and assignments only (D-147).
+	role := string(RoleMember)
 	if err := q.InsertUser(ctx, sqlitedb.InsertUserParams{
 		ID: id, Pseudonym: pseudonym, Role: role, PasswordHash: hash,
 		CreatedBy: sql.NullString{String: inv.CreatedBy, Valid: true}, CreatedAt: now, UpdatedAt: now,
@@ -350,7 +342,7 @@ func (iv *Invites) Redeem(ctx context.Context, token, pseudonym, pw, requestID s
 		if err := assignInviteTx(ctx, q, *zoneInv, id); err != nil {
 			return User{}, err
 		}
-	} else if s.ModelV2() {
+	} else {
 		// A new account without assignment starts its countdown (ROLE-017).
 		if err := q.SetUnassignedSince(ctx, sqlitedb.SetUnassignedSinceParams{
 			UnassignedSince: sql.NullString{String: s.Now().Format(store.TimeLayout), Valid: true}, ID: id,

@@ -12,15 +12,14 @@ import (
 
 const getRightsUser = `-- name: GetRightsUser :one
 
-SELECT id, role, supporters_allowed, disabled_at, deleted_at FROM users WHERE id = ?
+SELECT id, role, disabled_at, deleted_at FROM users WHERE id = ?
 `
 
 type GetRightsUserRow struct {
-	ID                string
-	Role              string
-	SupportersAllowed int64
-	DisabledAt        sql.NullString
-	DeletedAt         sql.NullString
+	ID         string
+	Role       string
+	DisabledAt sql.NullString
+	DeletedAt  sql.NullString
 }
 
 // Inputs of the permission module (Design 3.2, 4.3). Soft-deleted servers,
@@ -31,7 +30,6 @@ func (q *Queries) GetRightsUser(ctx context.Context, id string) (GetRightsUserRo
 	err := row.Scan(
 		&i.ID,
 		&i.Role,
-		&i.SupportersAllowed,
 		&i.DisabledAt,
 		&i.DeletedAt,
 	)
@@ -176,14 +174,13 @@ func (q *Queries) ListCommandListEntries(ctx context.Context, commandListID stri
 
 const listManageCandidates = `-- name: ListManageCandidates :many
 
-SELECT id, role, created_by, supporters_allowed FROM users WHERE deleted_at IS NULL
+SELECT id, role, created_by FROM users WHERE deleted_at IS NULL
 `
 
 type ListManageCandidatesRow struct {
-	ID                string
-	Role              string
-	CreatedBy         sql.NullString
-	SupportersAllowed int64
+	ID        string
+	Role      string
+	CreatedBy sql.NullString
 }
 
 // Inputs of the management relation (Design 3.6).
@@ -196,12 +193,7 @@ func (q *Queries) ListManageCandidates(ctx context.Context) ([]ListManageCandida
 	items := []ListManageCandidatesRow{}
 	for rows.Next() {
 		var i ListManageCandidatesRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Role,
-			&i.CreatedBy,
-			&i.SupportersAllowed,
-		); err != nil {
+		if err := rows.Scan(&i.ID, &i.Role, &i.CreatedBy); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

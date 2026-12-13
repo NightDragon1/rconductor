@@ -17,18 +17,13 @@ import (
 	"github.com/NightDragon1/rconductor/internal/store/sqlitedb"
 )
 
-// The rights model 1.4 (Design 9) behind the flag model.v2: an account is
+// The rights model 1.4 (Design 9): an account is
 // rcon_admin or member, the role on a server comes from server admins and
 // assignments (ROLE-011).
 
 // RoleMember is how the API shows every account but the RCON admin under
 // the rights model 1.4 (D-147).
 const RoleMember perm.Role = "member"
-
-// placeholderRole is what users.role stores for a member until the
-// migration 00027 rebuilds the table (D-147): its CHECK knows no member
-// yet. It is never shown and never read as a right.
-const placeholderRole = perm.Supporter
 
 // Settings of the rights model 1.4 (ROLE-017, AUTH-012, D-146): the
 // countdown before an account without assignment is deleted, and the
@@ -75,9 +70,6 @@ func (s *Service) Now() time.Time {
 	return time.Now().UTC()
 }
 
-// ModelV2 reports whether the rights model 1.4 is on.
-func (s *Service) ModelV2() bool { return s.perm != nil && s.perm.ModelV2() }
-
 // settingDuration reads a duration setting with its minimum; a broken or
 // too small value gives the default (D-109).
 func settingDuration(ctx context.Context, st *store.Store, log *slog.Logger, key string, def, lo time.Duration) time.Duration {
@@ -103,7 +95,7 @@ func EmailConfirmLifetime(ctx context.Context, st *store.Store, log *slog.Logger
 // present shows a user as the rights model 1.4 has it: every account but
 // the RCON admin is a member (D-147).
 func (s *Service) present(u User) User {
-	if s.ModelV2() && u.Role != perm.RCONAdmin {
+	if u.Role != perm.RCONAdmin {
 		u.Role = RoleMember
 	}
 	return u
@@ -113,7 +105,7 @@ func (s *Service) present(u User) User {
 // has an active assignment (ROLE-017): the start of his countdown, or now
 // for one the job has not seen yet, plus the retention.
 func (s *Service) countdown(ctx context.Context, q *sqlitedb.Queries, u *User) error {
-	if !s.ModelV2() || u.Role == perm.RCONAdmin || u.IsEmergency {
+	if u.Role == perm.RCONAdmin || u.IsEmergency {
 		return nil
 	}
 	n, err := q.UserHasRole(ctx, u.ID)

@@ -862,10 +862,16 @@ func (s *Service) Create(ctx context.Context, req users.Request, in Input) (Serv
 	if err != nil {
 		return Server{}, err
 	}
+	// A new server has no admin and starts in the Unassigned zone of the
+	// servers without admin (G2, M-1).
+	zone, err := zones.NewServerZone(ctx, q, req.Actor.ID)
+	if err != nil {
+		return Server{}, err
+	}
 	if err := q.InsertServer(ctx, sqlitedb.InsertServerParams{
 		ID: id, Number: sql.NullInt64{Int64: number, Valid: true}, Name: f.name, Protocol: f.protocol,
 		Host: f.host, Port: int64(f.port), Secret: sealed, GamePorts: f.gamePorts, AgentID: f.agentID, ContainerName: f.container,
-		TlsFingerprint: f.fingerprint, CreatedAt: now, UpdatedAt: now,
+		TlsFingerprint: f.fingerprint, ZoneID: zone, CreatedAt: now, UpdatedAt: now,
 	}); err != nil {
 		if boundTwice(err) {
 			return Server{}, ErrContainerBound
@@ -878,13 +884,6 @@ func (s *Service) Create(ctx context.Context, req users.Request, in Input) (Serv
 	}
 	if err := setProfiles(ctx, q, id, f.profileIDs); err != nil {
 		return Server{}, err
-	}
-	// The model 1.4: a new server has no admin and starts in the
-	// Unassigned zone of the servers without admin (G2, M-1).
-	if s.perm.ModelV2() {
-		if err := zones.PlaceServer(ctx, q, id, req.Actor.ID); err != nil {
-			return Server{}, err
-		}
 	}
 	created := map[string]any{"name": f.name, "fields": changedFields(in)}
 	if f.fingerprint != "" {

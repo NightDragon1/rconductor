@@ -152,7 +152,7 @@ func (q *Queries) GetPasswordHash(ctx context.Context, id string) (string, error
 
 const getUser = `-- name: GetUser :one
 SELECT id, pseudonym, role, real_name, contacts, CAST(avatar IS NOT NULL AS INTEGER) AS has_avatar,
-       disabled_at, is_emergency, supporters_allowed, created_at, last_login_at,
+       disabled_at, is_emergency, created_at, last_login_at,
        CAST(totp_secret IS NOT NULL AS INTEGER) AS totp_enabled, CAST(email != '' AS INTEGER) AS email_set,
        version, unassigned_since, approve_supporter_invites, last_zone_id
 FROM users WHERE id = ? AND deleted_at IS NULL
@@ -167,7 +167,6 @@ type GetUserRow struct {
 	HasAvatar               int64
 	DisabledAt              sql.NullString
 	IsEmergency             int64
-	SupportersAllowed       int64
 	CreatedAt               string
 	LastLoginAt             sql.NullString
 	TotpEnabled             int64
@@ -190,7 +189,6 @@ func (q *Queries) GetUser(ctx context.Context, id string) (GetUserRow, error) {
 		&i.HasAvatar,
 		&i.DisabledAt,
 		&i.IsEmergency,
-		&i.SupportersAllowed,
 		&i.CreatedAt,
 		&i.LastLoginAt,
 		&i.TotpEnabled,
@@ -278,7 +276,7 @@ func (q *Queries) ListSupportersOfModerator(ctx context.Context, moderatorID str
 
 const listUsers = `-- name: ListUsers :many
 SELECT id, pseudonym, role, real_name, contacts, CAST(avatar IS NOT NULL AS INTEGER) AS has_avatar,
-       disabled_at, is_emergency, supporters_allowed, created_at, last_login_at,
+       disabled_at, is_emergency, created_at, last_login_at,
        CAST(totp_secret IS NOT NULL AS INTEGER) AS totp_enabled, CAST(email != '' AS INTEGER) AS email_set,
        version, unassigned_since, approve_supporter_invites, last_zone_id
 FROM users WHERE deleted_at IS NULL
@@ -294,7 +292,6 @@ type ListUsersRow struct {
 	HasAvatar               int64
 	DisabledAt              sql.NullString
 	IsEmergency             int64
-	SupportersAllowed       int64
 	CreatedAt               string
 	LastLoginAt             sql.NullString
 	TotpEnabled             int64
@@ -323,7 +320,6 @@ func (q *Queries) ListUsers(ctx context.Context) ([]ListUsersRow, error) {
 			&i.HasAvatar,
 			&i.DisabledAt,
 			&i.IsEmergency,
-			&i.SupportersAllowed,
 			&i.CreatedAt,
 			&i.LastLoginAt,
 			&i.TotpEnabled,
@@ -443,21 +439,6 @@ type SetPasswordHashParams struct {
 // The user's own change clears a forced change (AUTH-010).
 func (q *Queries) SetPasswordHash(ctx context.Context, arg SetPasswordHashParams) error {
 	_, err := q.db.ExecContext(ctx, setPasswordHash, arg.PasswordHash, arg.UpdatedAt, arg.ID)
-	return err
-}
-
-const setSupportersAllowed = `-- name: SetSupportersAllowed :exec
-UPDATE users SET supporters_allowed = ?, updated_at = ? WHERE id = ?
-`
-
-type SetSupportersAllowedParams struct {
-	SupportersAllowed int64
-	UpdatedAt         string
-	ID                string
-}
-
-func (q *Queries) SetSupportersAllowed(ctx context.Context, arg SetSupportersAllowedParams) error {
-	_, err := q.db.ExecContext(ctx, setSupportersAllowed, arg.SupportersAllowed, arg.UpdatedAt, arg.ID)
 	return err
 }
 

@@ -89,9 +89,6 @@ func (iv *Invites) loadZoneInvite(ctx context.Context, q *sqlitedb.Queries, r sq
 func (iv *Invites) CreateInZones(ctx context.Context, req Request, in ZoneInviteInput) (Invite, string, error) {
 	s := iv.users
 	const action = "invite.create"
-	if err := s.model14(ctx, req, action); err != nil {
-		return Invite{}, "", err
-	}
 	if in.Role == RoleMember {
 		return iv.Create(ctx, req, RoleMember, "")
 	}
@@ -230,9 +227,6 @@ func (iv *Invites) ListZoneInvites(ctx context.Context, req Request) ([]Invite, 
 func (iv *Invites) ApproveInvite(ctx context.Context, req Request, id string) (Invite, error) {
 	s := iv.users
 	const action = "invite.approve"
-	if err := s.model14(ctx, req, action); err != nil {
-		return Invite{}, err
-	}
 	r, err := s.st.Queries.GetZoneInvite(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		s.deniedOn(ctx, req, action, "invite", id, "not_found", nil)
@@ -291,9 +285,6 @@ func (iv *Invites) usable(r sqlitedb.GetZoneInviteRow) bool {
 func (iv *Invites) Claim(ctx context.Context, req Request, token string) (Invite, error) {
 	s := iv.users
 	const action = "invite.claim"
-	if err := s.model14(ctx, req, action); err != nil {
-		return Invite{}, err
-	}
 	r, err := s.st.Queries.GetZoneInviteByToken(ctx, auth.HashToken(token))
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return Invite{}, err
@@ -334,9 +325,6 @@ func (iv *Invites) Claim(ctx context.Context, req Request, token string) (Invite
 // ErrNotFound.
 func (iv *Invites) claimed(ctx context.Context, req Request, id, action string) (Invite, error) {
 	s := iv.users
-	if err := s.model14(ctx, req, action); err != nil {
-		return Invite{}, err
-	}
 	r, err := s.st.Queries.GetZoneInvite(ctx, id)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return Invite{}, err

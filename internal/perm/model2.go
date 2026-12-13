@@ -209,7 +209,7 @@ func (c *Checker) mayManageUsersV2(ctx context.Context, userID string) (bool, er
 // model 1.4 the RCON admin, else the highest role the user has on any
 // server. The role on the server itself comes with the scope (RoleOn).
 func (c *Checker) TopRole(ctx context.Context, a Actor) (Role, error) {
-	if a.Role == RCONAdmin || !c.ModelV2() {
+	if a.Role == RCONAdmin {
 		return a.Role, nil
 	}
 	r, err := c.For(ctx, a.ID)

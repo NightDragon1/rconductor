@@ -258,26 +258,11 @@ func ensureUnassigned(ctx context.Context, q *sqlitedb.Queries, area, by string)
 		CreatedBy: sql.NullString{String: by, Valid: by != ""}, CreatedAt: store.Now()})
 }
 
-// PlaceServer puts a server without zone into the Unassigned zone of its
-// area (G2), in the transaction of q; the server module calls it when it
-// adds a server under the model 1.4.
-func PlaceServer(ctx context.Context, q *sqlitedb.Queries, serverID, by string) error {
-	r, err := q.GetLiveServerZone(ctx, serverID)
-	if err != nil {
-		return err
-	}
-	if r.ZoneID.Valid {
-		return nil
-	}
-	area, err := areaOf(ctx, q, serverID)
-	if err != nil {
-		return err
-	}
-	zone, err := ensureUnassigned(ctx, q, area, by)
-	if err != nil {
-		return err
-	}
-	return q.SetServerZone(ctx, sqlitedb.SetServerZoneParams{ZoneID: sql.NullString{String: zone, Valid: true}, ID: serverID})
+// NewServerZone is the zone of a new server: it has no admin yet, so the
+// Unassigned zone of the servers without admin (G2, M-1), added in the
+// transaction of q when it is missing.
+func NewServerZone(ctx context.Context, q *sqlitedb.Queries, by string) (string, error) {
+	return ensureUnassigned(ctx, q, "", by)
 }
 
 // Create adds an empty zone to an area the actor administers (ROLE-013);
@@ -389,7 +374,7 @@ func (s *Service) Delete(ctx context.Context, a Actor, id string) error {
 		return ErrConflict
 	}
 	return s.write(ctx, func(q *sqlitedb.Queries, tx *sql.Tx) error {
-		n, err := q.ZoneInUse(ctx, sql.NullString{String: id, Valid: true})
+		n, err := q.ZoneInUse(ctx, id)
 		if err != nil {
 			return err
 		}
@@ -434,7 +419,7 @@ func (s *Service) Move(ctx context.Context, a Actor, zoneID string, serverIDs []
 	}
 	err = s.write(ctx, func(q *sqlitedb.Queries, tx *sql.Tx) error {
 		for _, id := range ids {
-			if err := q.SetServerZone(ctx, sqlitedb.SetServerZoneParams{ZoneID: sql.NullString{String: zoneID, Valid: true}, ID: id}); err != nil {
+			if err := q.SetServerZone(ctx, sqlitedb.SetServerZoneParams{ZoneID: zoneID, ID: id}); err != nil {
 				return err
 			}
 		}
@@ -453,8 +438,8 @@ func (s *Service) moveEffects(ctx context.Context, z Zone, ids []string) ([]Effe
 		if err != nil {
 			return nil, err
 		}
-		if r.ZoneID.String != z.ID {
-			from[r.ZoneID.String] = append(from[r.ZoneID.String], id)
+		if r.ZoneID != z.ID {
+			from[r.ZoneID] = append(from[r.ZoneID], id)
 		}
 	}
 	var out []Effect

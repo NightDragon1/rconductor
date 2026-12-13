@@ -78,9 +78,6 @@ func (s *apiServer) sessionOf(ctx context.Context, p auth.Principal) api.Session
 		if s.store.LoggedSetting(ctx, s.log, perm.SettingSupportersEnabled, &supporters) == nil {
 			out.Ui.SupportersEnabled = supporters
 		}
-		if u, err := s.store.Queries.GetRightsUser(ctx, p.UserID); err == nil {
-			out.Ui.SupportersAllowed = u.SupportersAllowed == 1
-		}
 	}
 	s.modelUI(ctx, p, &out)
 	return out
@@ -90,7 +87,7 @@ func (s *apiServer) sessionOf(ctx context.Context, p auth.Principal) api.Session
 // assignments (UI-026): whether the user is server admin somewhere and
 // whether he manages supporters. They only hide entries.
 func (s *apiServer) modelUI(ctx context.Context, p auth.Principal, out *api.Session) {
-	if s.perm == nil || !s.perm.ModelV2() || perm.Role(p.Role) == perm.RCONAdmin {
+	if s.perm == nil || perm.Role(p.Role) == perm.RCONAdmin {
 		return
 	}
 	a := perm.Actor{ID: p.UserID, Role: perm.Role(p.Role)}

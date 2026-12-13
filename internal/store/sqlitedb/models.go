@@ -232,7 +232,7 @@ type Server struct {
 	TlsFingerprint string
 	TlsNotAfter    sql.NullString
 	Number         sql.NullInt64
-	ZoneID         sql.NullString
+	ZoneID         string
 }
 
 type ServerAdmin struct {
@@ -339,7 +339,6 @@ type User struct {
 	AuthSource              string
 	PasswordHash            string
 	IsEmergency             int64
-	SupportersAllowed       int64
 	CreatedBy               sql.NullString
 	CreatedAt               string
 	UpdatedAt               string

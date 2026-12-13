@@ -68,10 +68,6 @@ type PanelOptions struct {
 	Console io.Writer
 	// HashParams override the Argon2id cost, for tests only.
 	HashParams *password.Params
-	// ModelV2 switches the rights model 1.4 on (flag model.v2, Design 9,
-	// D-143), for tests only; it is no setting and no environment
-	// variable, and it goes with the migration 00027.
-	ModelV2 bool
 	// Now is the clock of deadlines and jobs; nil means time.Now. For
 	// tests only.
 	Now func() time.Time
@@ -220,14 +216,12 @@ func runPanel(ctx context.Context, cfg config.Panel, logs *logging.Factory, sink
 	if clock == nil {
 		clock = time.Now
 	}
-	if opts.ModelV2 {
-		// A new address waits for its link (AUTH-012).
-		secondFactor.EmailConfirm = &auth.EmailConfirm{
-			Send: mailSvc.SendEmailConfirm, Configured: mailSvc.Configured, Now: clock,
-			Lifetime: func(ctx context.Context) time.Duration {
-				return users.EmailConfirmLifetime(ctx, st, logs.Module("users"))
-			},
-		}
+	// A new address waits for its link (AUTH-012).
+	secondFactor.EmailConfirm = &auth.EmailConfirm{
+		Send: mailSvc.SendEmailConfirm, Configured: mailSvc.Configured, Now: clock,
+		Lifetime: func(ctx context.Context) time.Duration {
+			return users.EmailConfirmLifetime(ctx, st, logs.Module("users"))
+		},
 	}
 	authSvc.SetSecondFactor(secondFactor)
 	defer authSvc.WaitMail()
@@ -235,9 +229,6 @@ func runPanel(ctx context.Context, cfg config.Panel, logs *logging.Factory, sink
 		return err
 	}
 	checker := perm.NewChecker(st, logs.Module("perm"))
-	if opts.ModelV2 {
-		checker.UseModelV2()
-	}
 	userSvc := users.NewService(st, checker, logs.Module("users"), authSvc.RevokeUser)
 	userSvc.UseFeatures(features.Default())
 	if opts.Now != nil {
@@ -252,10 +243,8 @@ func runPanel(ctx context.Context, cfg config.Panel, logs *logging.Factory, sink
 	if opts.Hooks != nil {
 		opts.Hooks.RunAccounts = accountsJob.Run
 	}
-	if opts.ModelV2 {
-		if err := users.EnsureModelV2Defaults(ctx, st); err != nil {
-			return err
-		}
+	if err := users.EnsureModelV2Defaults(ctx, st); err != nil {
+		return err
 	}
 	serverSvc := servers.NewService(st, checker, box, logs.Module("servers"))
 	if err := serverSvc.CheckCredentials(ctx); err != nil {
@@ -300,9 +289,7 @@ func runPanel(ctx context.Context, cfg config.Panel, logs *logging.Factory, sink
 	defer wg.Wait()
 	wg.Go(func() { backup.Schedule(ctx, st, backups) })
 	wg.Go(func() { cleanup.Schedule(ctx, st, logs.Module("audit")) })
-	if opts.ModelV2 {
-		wg.Go(func() { accountsJob.Schedule(ctx) })
-	}
+	wg.Go(func() { accountsJob.Schedule(ctx) })
 	// A changed profile can change a connection (end marker, dialect): the
 	// servers concerned reconnect at once, not at the next break (PROT-001).
 	importer.OnImported(func() {

@@ -26,12 +26,6 @@ func (s *apiServer) SetEmail(ctx context.Context, req api.SetEmailRequestObject)
 	if req.Body.Code != nil {
 		code = *req.Body.Code
 	}
-	if !s.perm.ModelV2() {
-		if err := s.auth.SetEmail(ctx, p, s.authClient(ctx), req.Body.Email, deref(req.Body.Password), code); err != nil {
-			return nil, secondFactorError(err)
-		}
-		return api.SetEmail204Response{}, nil
-	}
 	pending, err := s.auth.RequestEmail(ctx, p, s.authClient(ctx), req.Body.Email, deref(req.Body.Password), code, s.linkBase(ctx))
 	switch {
 	case errors.Is(err, auth.ErrMailFailed):

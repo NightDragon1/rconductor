@@ -36,6 +36,8 @@ func SQLiteGo() []*goose.Migration {
 		// Released bindings do not come back; down drops the index only.
 		goose.NewGoMigration(24, &goose.GoFunc{RunTx: oneBindingPerContainer},
 			&goose.GoFunc{RunTx: execTx(`DROP INDEX servers_container;`)}),
+		// The old rights model does not come back: down does nothing.
+		goose.NewGoMigration(27, &goose.GoFunc{RunDB: model14Up, Mode: goose.TransactionDisabled}, nil),
 	}
 }
 

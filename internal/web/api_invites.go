@@ -52,10 +52,7 @@ func (s *apiServer) inviteURL(ctx context.Context, token string) string {
 }
 
 func (s *apiServer) ListInvites(ctx context.Context, _ api.ListInvitesRequestObject) (api.ListInvitesResponseObject, error) {
-	list, err := s.invites.List(ctx, adminRequest(ctx))
-	if s.perm.ModelV2() {
-		list, err = s.invites.ListZoneInvites(ctx, adminRequest(ctx))
-	}
+	list, err := s.invites.ListZoneInvites(ctx, adminRequest(ctx))
 	if err != nil {
 		return nil, adminError(err)
 	}
@@ -70,21 +67,14 @@ func (s *apiServer) CreateInvite(ctx context.Context, req api.CreateInviteReques
 	if req.Body == nil {
 		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "body required"}
 	}
-	var inv users.Invite
-	var token string
-	var err error
-	if s.perm.ModelV2() {
-		in := users.ZoneInviteInput{Role: perm.Role(req.Body.Role), CommandListID: idOf(req.Body.CommandListId),
-			MayManageSupporters: req.Body.MayManageSupporters != nil && *req.Body.MayManageSupporters}
-		if req.Body.ZoneIds != nil {
-			for _, z := range *req.Body.ZoneIds {
-				in.ZoneIDs = append(in.ZoneIDs, z.String())
-			}
+	in := users.ZoneInviteInput{Role: perm.Role(req.Body.Role), CommandListID: idOf(req.Body.CommandListId),
+		MayManageSupporters: req.Body.MayManageSupporters != nil && *req.Body.MayManageSupporters}
+	if req.Body.ZoneIds != nil {
+		for _, z := range *req.Body.ZoneIds {
+			in.ZoneIDs = append(in.ZoneIDs, z.String())
 		}
-		inv, token, err = s.invites.CreateInZones(ctx, adminRequest(ctx), in)
-	} else {
-		inv, token, err = s.invites.Create(ctx, adminRequest(ctx), perm.Role(req.Body.Role), idOf(req.Body.TemplateUserId))
 	}
+	inv, token, err := s.invites.CreateInZones(ctx, adminRequest(ctx), in)
 	if err != nil {
 		return nil, adminError(err)
 	}

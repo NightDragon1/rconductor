@@ -6,13 +6,11 @@ package users
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/NightDragon1/rconductor/internal/perm"
 	"github.com/NightDragon1/rconductor/internal/store"
 	"github.com/NightDragon1/rconductor/internal/store/sqlitedb"
 )
@@ -79,51 +77,27 @@ func checkEntries(in []Entry) ([]Entry, error) {
 	return out, nil
 }
 
-// CommandLists returns the lists the caller administers: all for the RCON
-// admin, his own for a server admin.
+// CommandLists returns the lists of the areas the caller reads (M-9).
 func (s *Service) CommandLists(ctx context.Context, req Request) ([]CommandList, error) {
 	return s.CommandListsOf(ctx, req, "", false)
 }
 
-// CommandListsOf is CommandLists; under the rights model 1.4 the lists of
-// the areas the caller reads, of one area if given, and with unused only
-// those no assignment or invitation uses (M-9).
+// CommandListsOf is CommandLists of one area if given, and with unused
+// only those no assignment or invitation uses (M-9).
 func (s *Service) CommandListsOf(ctx context.Context, req Request, area string, unused bool) ([]CommandList, error) {
-	if s.ModelV2() && s.zones != nil {
-		ls, err := s.areaLists(ctx, req, area)
-		if err != nil || !unused {
-			return ls, err
-		}
-		out := []CommandList{}
-		for _, l := range ls {
-			n, err := s.st.Queries.CountListUses(ctx, l.ID)
-			if err != nil {
-				return nil, err
-			}
-			if n == 0 {
-				out = append(out, l)
-			}
-		}
-		return out, nil
-	}
-	if !mayAdministerGroups(req.Actor.Role) {
-		s.deniedOn(ctx, req, "command_list.list", "command_list", "", "forbidden", nil)
-		return nil, ErrForbidden
-	}
-	rows, err := s.st.Queries.ListCommandLists(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list command lists: %w", err)
+	ls, err := s.areaLists(ctx, req, area)
+	if err != nil || !unused {
+		return ls, err
 	}
 	out := []CommandList{}
-	for _, r := range rows {
-		if req.Actor.Role != perm.RCONAdmin && r.OwnerID != req.Actor.ID {
-			continue
-		}
-		l, err := s.listDetails(ctx, sqlitedb.GetCommandListRow(r))
+	for _, l := range ls {
+		n, err := s.st.Queries.CountListUses(ctx, l.ID)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, l)
+		if n == 0 {
+			out = append(out, l)
+		}
 	}
 	return out, nil
 }
@@ -140,29 +114,9 @@ func (s *Service) listDetails(ctx context.Context, r sqlitedb.GetCommandListRow)
 	return l, nil
 }
 
-func (s *Service) commandList(ctx context.Context, req Request, id, action string) (sqlitedb.GetCommandListRow, error) {
-	if !mayAdministerGroups(req.Actor.Role) {
-		s.deniedOn(ctx, req, action, "command_list", id, "forbidden", nil)
-		return sqlitedb.GetCommandListRow{}, ErrForbidden
-	}
-	l, err := s.st.Queries.GetCommandList(ctx, id)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && req.Actor.Role != perm.RCONAdmin && l.OwnerID != req.Actor.ID) {
-		s.deniedOn(ctx, req, action, "command_list", id, "not_found", nil)
-		return l, ErrNotFound
-	}
-	return l, err
-}
-
-// CommandList returns a list the caller administers.
+// CommandList returns a list of an area the caller reads.
 func (s *Service) CommandList(ctx context.Context, req Request, id string) (CommandList, error) {
-	if s.ModelV2() && s.zones != nil {
-		return s.areaList(ctx, req, id, false)
-	}
-	l, err := s.commandList(ctx, req, id, "command_list.read")
-	if err != nil {
-		return CommandList{}, err
-	}
-	return s.listDetails(ctx, l)
+	return s.areaList(ctx, req, id, false)
 }
 
 func writeEntries(ctx context.Context, q *sqlitedb.Queries, listID string, entries []Entry) error {
@@ -185,71 +139,25 @@ func writeEntries(ctx context.Context, q *sqlitedb.Queries, listID string, entri
 	return nil
 }
 
-// CreateCommandList creates a list owned by the caller. Any command may be
+// CreateCommandList creates a list in the area (M-9). Any command may be
 // listed, also one that is not in a catalog (CAT-002).
 func (s *Service) CreateCommandList(ctx context.Context, req Request, name string, entries []Entry) (CommandList, error) {
 	return s.CreateCommandListIn(ctx, req, name, "", entries)
 }
 
-// CreateCommandListIn is CreateCommandList; under the rights model 1.4 the
-// list belongs to the area (M-9).
+// CreateCommandListIn is CreateCommandList in the area.
 func (s *Service) CreateCommandListIn(ctx context.Context, req Request, name, area string, entries []Entry) (CommandList, error) {
-	if s.ModelV2() && s.zones != nil {
-		return s.createAreaList(ctx, req, name, area, entries)
-	}
-	if !mayAdministerGroups(req.Actor.Role) {
-		s.deniedOn(ctx, req, "command_list.create", "command_list", "", "forbidden", nil)
-		return CommandList{}, ErrForbidden
-	}
-	name, err := validName(name)
-	if err != nil {
-		return CommandList{}, err
-	}
-	if entries, err = checkEntries(entries); err != nil {
-		return CommandList{}, err
-	}
-	id, err := store.NewID()
-	if err != nil {
-		return CommandList{}, err
-	}
-	tx, err := s.st.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return CommandList{}, err
-	}
-	defer func() { _ = tx.Rollback() }()
-	q := sqlitedb.New(tx)
-	now := store.Now()
-	if err := q.InsertCommandList(ctx, sqlitedb.InsertCommandListParams{ID: id, Name: name, OwnerID: req.Actor.ID, CreatedAt: now, UpdatedAt: now}); err != nil {
-		if strings.Contains(err.Error(), "UNIQUE") {
-			return CommandList{}, &InvalidError{Detail: "you already have a list with this name"}
-		}
-		return CommandList{}, err
-	}
-	if err := writeEntries(ctx, q, id, entries); err != nil {
-		return CommandList{}, err
-	}
-	if err := s.auditOn(ctx, tx, req, "command_list.create", "command_list", id, map[string]any{"name": name, "entries": entries}); err != nil {
-		return CommandList{}, err
-	}
-	if err := tx.Commit(); err != nil {
-		return CommandList{}, err
-	}
-	return s.CommandList(ctx, req, id)
+	return s.createAreaList(ctx, req, name, area, entries)
 }
 
 // UpdateCommandList renames a list or replaces its entries. The rights of
 // moderators and supporters follow on their next request; their sessions
 // stay, because their own assignments did not change.
 func (s *Service) UpdateCommandList(ctx context.Context, req Request, id string, name *string, entries *[]Entry, version *int64) (CommandList, error) {
-	v2 := s.ModelV2() && s.zones != nil
 	var l sqlitedb.GetCommandListRow
-	var err error
-	if v2 {
-		if _, err = s.areaList(ctx, req, id, true); err == nil {
-			l, err = s.st.Queries.GetCommandList(ctx, id)
-		}
-	} else {
-		l, err = s.commandList(ctx, req, id, "command_list.update")
+	_, err := s.areaList(ctx, req, id, true)
+	if err == nil {
+		l, err = s.st.Queries.GetCommandList(ctx, id)
 	}
 	if err != nil {
 		return CommandList{}, err
@@ -262,11 +170,7 @@ func (s *Service) UpdateCommandList(ctx context.Context, req Request, id string,
 	}
 	var checked []Entry
 	if entries != nil {
-		check := checkEntries
-		if v2 {
-			check = normalizeEntries
-		}
-		if checked, err = check(*entries); err != nil {
+		if checked, err = normalizeEntries(*entries); err != nil {
 			return CommandList{}, err
 		}
 	}
@@ -307,10 +211,8 @@ func (s *Service) UpdateCommandList(ctx context.Context, req Request, id string,
 		changes["name"] = newName
 	}
 	if entries != nil {
-		if v2 {
-			if err := checkAreaListEntries(ctx, q, id, checked); err != nil {
-				return CommandList{}, err
-			}
+		if err := checkAreaListEntries(ctx, q, id, checked); err != nil {
+			return CommandList{}, err
 		}
 		if err := writeEntries(ctx, q, id, checked); err != nil {
 			return CommandList{}, err
@@ -329,24 +231,18 @@ func (s *Service) UpdateCommandList(ctx context.Context, req Request, id string,
 	return s.CommandList(ctx, req, id)
 }
 
-// DeleteCommandList soft-deletes a list; groups that use it grant no
-// commands any more.
+// DeleteCommandList soft-deletes a list no assignment or invitation uses.
 func (s *Service) DeleteCommandList(ctx context.Context, req Request, id string) error {
-	if s.ModelV2() && s.zones != nil {
-		if _, err := s.areaList(ctx, req, id, true); err != nil {
-			return err
-		}
-		if n, err := s.st.Queries.CountListUses(ctx, id); err != nil || n > 0 {
-			if err == nil {
-				err = &InvalidError{Detail: "assignments or invitations use the list"}
-			}
-			return err
-		}
+	if _, err := s.areaList(ctx, req, id, true); err != nil {
+		return err
 	}
-	l, err := s.commandList(ctx, req, id, "command_list.delete")
-	if s.ModelV2() && s.zones != nil {
-		l, err = s.st.Queries.GetCommandList(ctx, id)
+	if n, err := s.st.Queries.CountListUses(ctx, id); err != nil || n > 0 {
+		if err == nil {
+			err = &InvalidError{Detail: "assignments or invitations use the list"}
+		}
+		return err
 	}
+	l, err := s.st.Queries.GetCommandList(ctx, id)
 	if err != nil {
 		return err
 	}

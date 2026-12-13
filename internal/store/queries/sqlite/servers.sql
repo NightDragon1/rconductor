@@ -21,8 +21,8 @@ SELECT id FROM servers WHERE agent_id = ? AND container_name = ? AND deleted_at 
 UPDATE counters SET value = value + 1 WHERE name = 'server_number' RETURNING value;
 
 -- name: InsertServer :exec
-INSERT INTO servers (id, number, name, protocol, host, port, secret, game_ports, agent_id, container_name, tls_fingerprint, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO servers (id, number, name, protocol, host, port, secret, game_ports, agent_id, container_name, tls_fingerprint, zone_id, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: UpdateServer :exec
 UPDATE servers SET name = ?, protocol = ?, host = ?, port = ?, game_ports = ?, agent_id = ?, container_name = ?, tls_fingerprint = ?, tls_not_after = ?, updated_at = ?

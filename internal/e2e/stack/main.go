@@ -174,7 +174,6 @@ func run(addr, host, dist, base, trusted, statePath, logPath string, model14 boo
 		done <- app.RunPanel(ctx, cfg, panelLog, app.PanelOptions{
 			UI: webui.NewAt(os.DirFS(dist), base), Ready: func(a net.Addr) { ready <- a },
 			AgentReady: func(a net.Addr) { agentReady <- a }, Console: &console, HashParams: &fast,
-			ModelV2: model14,
 		})
 	}()
 	var panelAddr net.Addr

@@ -209,9 +209,6 @@ func (s *Service) listV2(ctx context.Context, req Request, unassignedOnly bool) 
 // Unassigned lists the accounts without assignment the caller manages
 // (D-125).
 func (s *Service) Unassigned(ctx context.Context, req Request) ([]User, error) {
-	if err := s.model14(ctx, req, "user.unassigned"); err != nil {
-		return nil, err
-	}
 	rows, err := s.listV2(ctx, req, true)
 	if err != nil {
 		return nil, err

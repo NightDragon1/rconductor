@@ -341,7 +341,7 @@ func (s *Service) UpdateSettings(ctx context.Context, req Request, in map[string
 	values := map[string]string{}
 	for k, raw := range in {
 		r, ok := settingRules[k]
-		if !ok && s.ModelV2() {
+		if !ok {
 			r, ok = modelV2Rules[k]
 		}
 		if !ok && s.features.Known(k) {
@@ -410,19 +410,7 @@ func (s *Service) UpdateSettings(ctx context.Context, req Request, in map[string
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
-	// Under the rights model 1.4 the switch changes rights live, sessions
-	// stay (D-129); users.role holds only a placeholder there (D-147).
-	if _, ok := changes[perm.SettingSupportersEnabled]; ok && !s.ModelV2() {
-		sups, err := s.st.Queries.ListSupporterIDs(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if values[perm.SettingSupportersEnabled] == "false" {
-			if err := s.rightsChanged(ctx, req, "settings.update", sups...); err != nil {
-				return nil, err
-			}
-		}
-	}
+	// The supporter switch changes rights live, sessions stay (D-129).
 	s.perm.Invalidate()
 	return s.Settings(ctx, req)
 }

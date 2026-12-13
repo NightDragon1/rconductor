@@ -180,7 +180,7 @@ func (p *Profiles) Update(ctx context.Context, req Request, up ProfileUpdate) (U
 		}
 		return User{}, err
 	}
-	if up.ApproveSupporterInvites != nil && s.ModelV2() {
+	if up.ApproveSupporterInvites != nil {
 		if err := sqlitedb.New(tx).SetApproveSupporterInvites(ctx, sqlitedb.SetApproveSupporterInvitesParams{
 			ApproveSupporterInvites: boolInt(*up.ApproveSupporterInvites), UpdatedAt: store.Now(), ID: me.ID,
 		}); err != nil {
@@ -190,7 +190,7 @@ func (p *Profiles) Update(ctx context.Context, req Request, up ProfileUpdate) (U
 	// The audit names the changed fields, not their content.
 	fields := []string{}
 	for name, changed := range map[string]bool{"pseudonym": up.Pseudonym != nil, "real_name": up.RealName != nil, "contacts": up.Contacts != nil,
-		"approve_supporter_invites": up.ApproveSupporterInvites != nil && s.ModelV2()} {
+		"approve_supporter_invites": up.ApproveSupporterInvites != nil} {
 		if changed {
 			fields = append(fields, name)
 		}

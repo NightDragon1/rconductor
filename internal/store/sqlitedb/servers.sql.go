@@ -341,8 +341,8 @@ func (q *Queries) GetServerProfiles(ctx context.Context, serverID string) ([]str
 }
 
 const insertServer = `-- name: InsertServer :exec
-INSERT INTO servers (id, number, name, protocol, host, port, secret, game_ports, agent_id, container_name, tls_fingerprint, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO servers (id, number, name, protocol, host, port, secret, game_ports, agent_id, container_name, tls_fingerprint, zone_id, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertServerParams struct {
@@ -357,6 +357,7 @@ type InsertServerParams struct {
 	AgentID        sql.NullString
 	ContainerName  sql.NullString
 	TlsFingerprint string
+	ZoneID         string
 	CreatedAt      string
 	UpdatedAt      string
 }
@@ -374,6 +375,7 @@ func (q *Queries) InsertServer(ctx context.Context, arg InsertServerParams) erro
 		arg.AgentID,
 		arg.ContainerName,
 		arg.TlsFingerprint,
+		arg.ZoneID,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)
