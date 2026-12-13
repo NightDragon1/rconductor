@@ -8,7 +8,19 @@
 # move the major tag); index and each platform digest are signed and attested,
 # and the SBOM of a platform lists only packages of that platform. Reports
 # every fault and fails at the end. Needs GHCR, HUB, cosign, docker and jq.
+#
+# With --digest TARGET INDEX it checks only signatures, SBOMs and platforms
+# of the untagged index in both registries: the release run does that after
+# the push by digest and sets the tags only if it passes (SEC-013 Rev 4).
 set -eu
+digest_mode=
+if [ "${1:-}" = --digest ]; then
+  [ $# -eq 3 ] || { echo "usage: release-verify.sh --digest TARGET INDEX" >&2; exit 2; }
+  case "$2" in panel | agent) ;; *) echo "unknown target $2" >&2; exit 2 ;; esac
+  case "$3" in sha256:*) ;; *) echo "not a digest: $3" >&2; exit 2 ;; esac
+  digest_mode=$2 digest_index=$3
+  set -- v0.0
+fi
 [ $# -eq 1 ] || { echo "usage: release-verify.sh TAG" >&2; exit 2; }
 out=$(scripts/release-version.sh "$1")
 tags=$(printf '%s\n' "$out" | sed -n 's/^tags=//p')
@@ -54,6 +66,30 @@ check_platform() { # image arch
   [ -z "$other" ] || fault "$1: SBOM of $2 lists $(echo $other)"
 }
 
+# check_index checks signature, SBOMs and platforms of an index.
+check_index() { # image index
+  signed "$1@$2"
+  attested "$1@$2" >/dev/null || fault "$1@$2: no valid SBOM attestation"
+  platforms=$(scripts/release-digests.sh "$1@$2")
+  [ "$(printf '%s\n' "$platforms" | cut -d' ' -f1 | sort | tr '\n' ' ')" = "amd64 arm64 " ] ||
+    fault "$1: want amd64 and arm64, got: $(echo $platforms)"
+  while read -r arch digest; do
+    signed "$1@$digest"
+    check_platform "$1@$digest" "$arch"
+  done <<EOF
+$platforms
+EOF
+}
+
+if [ -n "$digest_mode" ]; then
+  for registry in "$GHCR" "$HUB"; do
+    check_index "$registry/rconductor-$digest_mode" "$digest_index"
+  done
+  [ "$fails" -eq 0 ] || { echo "$fails fault(s)" >&2; exit 1; }
+  echo "$digest_mode@$digest_index verified"
+  exit 0
+fi
+
 for registry in "$GHCR" "$HUB"; do
   for target in panel agent; do
     image=$registry/rconductor-$target
@@ -80,17 +116,7 @@ for registry in "$GHCR" "$HUB"; do
       absent "$image:1"
     fi
     [ -n "$index" ] || continue
-    signed "$image@$index"
-    attested "$image@$index" >/dev/null || fault "$image@$index: no valid SBOM attestation"
-    platforms=$(scripts/release-digests.sh "$image@$index")
-    [ "$(printf '%s\n' "$platforms" | cut -d' ' -f1 | sort | tr '\n' ' ')" = "amd64 arm64 " ] ||
-      fault "$image: want amd64 and arm64, got: $(echo $platforms)"
-    while read -r arch digest; do
-      signed "$image@$digest"
-      check_platform "$image@$digest" "$arch"
-    done <<EOF
-$platforms
-EOF
+    check_index "$image" "$index"
   done
 done
 [ "$fails" -eq 0 ] || { echo "$fails fault(s)" >&2; exit 1; }
