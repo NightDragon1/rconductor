@@ -247,6 +247,7 @@ func TestF171AdminRightsHoldUntilTheWrite(t *testing.T) {
 	if err != nil || waiting.Status != InvitePending {
 		t.Fatalf("pending invitation = %+v, %v", waiting, err)
 	}
+	f.exec(`INSERT INTO command_lists (id, name, owner_id, area_key, created_at, updated_at) VALUES ('unused', 'unused', ?1, ?1, 't', 't')`, f.ids["za"])
 	moved := func() { f.exec(`UPDATE zones SET area_key = ? WHERE id IN ('zz', 'zu')`, f.ids["zb"]) }
 	arm := func(on string, at int) {
 		f.exec(`UPDATE zones SET area_key = ? WHERE id IN ('zz', 'zu')`, f.ids["za"])
@@ -266,6 +267,12 @@ func TestF171AdminRightsHoldUntilTheWrite(t *testing.T) {
 			_, err := f.svc.CreateCommandListIn(ctx, f.as("za"), "late", f.ids["za"], []Entry{{Path: "say", Passable: true}})
 			return err
 		}},
+		{"change a list", "areas", 3, func() error {
+			name := "renamed"
+			_, err := f.svc.UpdateCommandList(ctx, f.as("za"), "lk", &name, nil, f.version("command_lists", "lk"))
+			return err
+		}},
+		{"delete a list", "areas", 3, func() error { return f.svc.DeleteCommandList(ctx, f.as("za"), "unused") }},
 	} {
 		arm(c.on, c.at)
 		if err := c.do(); !errors.Is(err, ErrConflict) {
@@ -275,7 +282,8 @@ func TestF171AdminRightsHoldUntilTheWrite(t *testing.T) {
 	if f.count(`SELECT count(*) FROM assignments WHERE id = ?`, f.modAs.ID) != 1 ||
 		f.count(`SELECT count(*) FROM assignments WHERE id = ? AND status = 'pending_approval'`, pending.ID) != 1 ||
 		f.count(`SELECT count(*) FROM invites WHERE id = ? AND status = 'pending_approval'`, waiting.ID) != 1 ||
-		f.count(`SELECT count(*) FROM command_lists WHERE name = 'late'`) != 0 {
+		f.count(`SELECT count(*) FROM command_lists WHERE name IN ('late', 'renamed')`) != 0 ||
+		f.count(`SELECT count(*) FROM command_lists WHERE id = 'unused' AND deleted_at IS NULL`) != 1 {
 		t.Fatal("a write after the zone moved was stored")
 	}
 }

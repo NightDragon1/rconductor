@@ -131,7 +131,7 @@ func (s *Service) CreateCommandListIn(ctx context.Context, req Request, name, ar
 // stay, because their own assignments did not change.
 func (s *Service) UpdateCommandList(ctx context.Context, req Request, id string, name *string, entries *[]Entry, version *int64) (CommandList, error) {
 	var l sqlitedb.GetCommandListRow
-	_, err := s.areaList(ctx, req, id, true)
+	cl, err := s.areaList(ctx, req, id, true)
 	if err == nil {
 		l, err = s.st.Queries.GetCommandList(ctx, id)
 	}
@@ -160,6 +160,9 @@ func (s *Service) UpdateCommandList(ctx context.Context, req Request, id string,
 	// the version is required, checked after role and scope.
 	if version == nil {
 		return CommandList{}, ErrPreconditionRequired
+	}
+	if err := s.listHolds(ctx, q, req, id, cl.AreaKey); err != nil {
+		return CommandList{}, err
 	}
 	n, err := q.BumpCommandListVersion(ctx, sqlitedb.BumpCommandListVersionParams{ID: id, Version: *version})
 	if err != nil {
@@ -209,7 +212,8 @@ func (s *Service) UpdateCommandList(ctx context.Context, req Request, id string,
 
 // DeleteCommandList soft-deletes a list no assignment or invitation uses.
 func (s *Service) DeleteCommandList(ctx context.Context, req Request, id string) error {
-	if _, err := s.areaList(ctx, req, id, true); err != nil {
+	cl, err := s.areaList(ctx, req, id, true)
+	if err != nil {
 		return err
 	}
 	if n, err := s.st.Queries.CountListUses(ctx, id); err != nil || n > 0 {
@@ -227,8 +231,12 @@ func (s *Service) DeleteCommandList(ctx context.Context, req Request, id string)
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	q := sqlitedb.New(tx)
+	if err := s.listHolds(ctx, q, req, id, cl.AreaKey); err != nil {
+		return err
+	}
 	now := store.Now()
-	if err := sqlitedb.New(tx).SoftDeleteCommandList(ctx, sqlitedb.SoftDeleteCommandListParams{DeletedAt: sql.NullString{String: now, Valid: true}, UpdatedAt: now, ID: id}); err != nil {
+	if err := q.SoftDeleteCommandList(ctx, sqlitedb.SoftDeleteCommandListParams{DeletedAt: sql.NullString{String: now, Valid: true}, UpdatedAt: now, ID: id}); err != nil {
 		return err
 	}
 	if err := s.auditOn(ctx, tx, req, "command_list.delete", "command_list", id, map[string]string{"name": l.Name}); err != nil {
