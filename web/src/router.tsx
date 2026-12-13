@@ -33,6 +33,7 @@ import { MessagesPage } from '@/pages/Messages';
 import { RecoverPage } from '@/pages/Recover';
 import { SetupSecondFactorPage } from '@/pages/SetupSecondFactor';
 import { ProfilePage } from '@/pages/Profile';
+import { ProfileAssignmentsPage } from '@/pages/ProfileAssignments';
 import { CommandListsPage } from '@/pages/admin/CommandLists';
 import { GroupsPage } from '@/pages/admin/Groups';
 import { UsersPage } from '@/pages/admin/Users';
@@ -219,6 +220,13 @@ const profileRoute = createRoute({
   component: ProfilePage,
 });
 
+// The own assignments (UI-027, D-126).
+const profileAssignmentsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'profile/assignments',
+  component: ProfileAssignmentsPage,
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
   inviteRoute,
@@ -230,6 +238,7 @@ const routeTree = rootRoute.addChildren([
     serversRoute,
     serverRoute.addChildren([serverIndexRoute, ...serverTabs]),
     profileRoute,
+    profileAssignmentsRoute,
     oldServersAdminRoute,
     ...pages,
   ]),
