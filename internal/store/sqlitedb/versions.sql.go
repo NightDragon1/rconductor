@@ -26,23 +26,6 @@ func (q *Queries) BumpCommandListVersion(ctx context.Context, arg BumpCommandLis
 	return result.RowsAffected()
 }
 
-const bumpServerGroupVersion = `-- name: BumpServerGroupVersion :execrows
-UPDATE server_groups SET version = version + 1 WHERE id = ? AND version = ? AND deleted_at IS NULL
-`
-
-type BumpServerGroupVersionParams struct {
-	ID      string
-	Version int64
-}
-
-func (q *Queries) BumpServerGroupVersion(ctx context.Context, arg BumpServerGroupVersionParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, bumpServerGroupVersion, arg.ID, arg.Version)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
 const bumpServerVersion = `-- name: BumpServerVersion :execrows
 UPDATE servers SET version = version + 1 WHERE id = ? AND version = ? AND deleted_at IS NULL
 `
@@ -66,26 +49,6 @@ UPDATE settings_version SET version = version + 1 WHERE id = 1 AND version = ?
 
 func (q *Queries) BumpSettingsVersion(ctx context.Context, version int64) (int64, error) {
 	result, err := q.db.ExecContext(ctx, bumpSettingsVersion, version)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
-const bumpUserGroupVersion = `-- name: BumpUserGroupVersion :execrows
-
-UPDATE user_groups SET version = version + 1 WHERE id = ? AND version = ? AND deleted_at IS NULL
-`
-
-type BumpUserGroupVersionParams struct {
-	ID      string
-	Version int64
-}
-
-// Optimistic locking (revision 2.4 candidate 24): a write raises the
-// version it read in one statement; no row means it was stale.
-func (q *Queries) BumpUserGroupVersion(ctx context.Context, arg BumpUserGroupVersionParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, bumpUserGroupVersion, arg.ID, arg.Version)
 	if err != nil {
 		return 0, err
 	}
@@ -135,38 +98,6 @@ func (q *Queries) ListCommandListVersions(ctx context.Context) ([]ListCommandLis
 	return items, nil
 }
 
-const listServerGroupVersions = `-- name: ListServerGroupVersions :many
-SELECT id, version FROM server_groups WHERE deleted_at IS NULL
-`
-
-type ListServerGroupVersionsRow struct {
-	ID      string
-	Version int64
-}
-
-func (q *Queries) ListServerGroupVersions(ctx context.Context) ([]ListServerGroupVersionsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listServerGroupVersions)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListServerGroupVersionsRow{}
-	for rows.Next() {
-		var i ListServerGroupVersionsRow
-		if err := rows.Scan(&i.ID, &i.Version); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listServerVersions = `-- name: ListServerVersions :many
 SELECT id, version FROM servers WHERE deleted_at IS NULL
 `
@@ -185,38 +116,6 @@ func (q *Queries) ListServerVersions(ctx context.Context) ([]ListServerVersionsR
 	items := []ListServerVersionsRow{}
 	for rows.Next() {
 		var i ListServerVersionsRow
-		if err := rows.Scan(&i.ID, &i.Version); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listUserGroupVersions = `-- name: ListUserGroupVersions :many
-SELECT id, version FROM user_groups WHERE deleted_at IS NULL
-`
-
-type ListUserGroupVersionsRow struct {
-	ID      string
-	Version int64
-}
-
-func (q *Queries) ListUserGroupVersions(ctx context.Context) ([]ListUserGroupVersionsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listUserGroupVersions)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListUserGroupVersionsRow{}
-	for rows.Next() {
-		var i ListUserGroupVersionsRow
 		if err := rows.Scan(&i.ID, &i.Version); err != nil {
 			return nil, err
 		}

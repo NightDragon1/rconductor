@@ -34,172 +34,28 @@ func (q *Queries) ClearServerProfiles(ctx context.Context, serverID string) erro
 	return err
 }
 
-const deleteServerGrants = `-- name: DeleteServerGrants :many
-DELETE FROM grants WHERE server_id = ? RETURNING id, user_group_id, user_id
+const deleteServerAdminsOfServer = `-- name: DeleteServerAdminsOfServer :many
+
+DELETE FROM server_admins WHERE server_id = ? RETURNING user_id
 `
-
-type DeleteServerGrantsRow struct {
-	ID          string
-	UserGroupID string
-	UserID      sql.NullString
-}
-
-func (q *Queries) DeleteServerGrants(ctx context.Context, serverID sql.NullString) ([]DeleteServerGrantsRow, error) {
-	rows, err := q.db.QueryContext(ctx, deleteServerGrants, serverID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []DeleteServerGrantsRow{}
-	for rows.Next() {
-		var i DeleteServerGrantsRow
-		if err := rows.Scan(&i.ID, &i.UserGroupID, &i.UserID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const deleteServerGroupGrants = `-- name: DeleteServerGroupGrants :many
-DELETE FROM grants WHERE server_group_id = ? RETURNING id, user_group_id, user_id
-`
-
-type DeleteServerGroupGrantsRow struct {
-	ID          string
-	UserGroupID string
-	UserID      sql.NullString
-}
-
-func (q *Queries) DeleteServerGroupGrants(ctx context.Context, serverGroupID sql.NullString) ([]DeleteServerGroupGrantsRow, error) {
-	rows, err := q.db.QueryContext(ctx, deleteServerGroupGrants, serverGroupID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []DeleteServerGroupGrantsRow{}
-	for rows.Next() {
-		var i DeleteServerGroupGrantsRow
-		if err := rows.Scan(&i.ID, &i.UserGroupID, &i.UserID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const deleteServerGroupMembers = `-- name: DeleteServerGroupMembers :exec
-DELETE FROM server_group_members WHERE server_group_id = ?
-`
-
-func (q *Queries) DeleteServerGroupMembers(ctx context.Context, serverGroupID string) error {
-	_, err := q.db.ExecContext(ctx, deleteServerGroupMembers, serverGroupID)
-	return err
-}
-
-const deleteServerGroupScopes = `-- name: DeleteServerGroupScopes :many
-DELETE FROM admin_scopes WHERE server_group_id = ? RETURNING id, user_id
-`
-
-type DeleteServerGroupScopesRow struct {
-	ID     string
-	UserID string
-}
-
-func (q *Queries) DeleteServerGroupScopes(ctx context.Context, serverGroupID sql.NullString) ([]DeleteServerGroupScopesRow, error) {
-	rows, err := q.db.QueryContext(ctx, deleteServerGroupScopes, serverGroupID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []DeleteServerGroupScopesRow{}
-	for rows.Next() {
-		var i DeleteServerGroupScopesRow
-		if err := rows.Scan(&i.ID, &i.UserID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const deleteServerScopes = `-- name: DeleteServerScopes :many
-
-DELETE FROM admin_scopes WHERE server_id = ? RETURNING id, user_id
-`
-
-type DeleteServerScopesRow struct {
-	ID     string
-	UserID string
-}
 
 // Assignments end with the server or server group they name (ROLE-003,
 // ROLE-004, ROLE-007): the soft delete keeps the row, so ON DELETE CASCADE
 // never fires. The rows come back for the audit.
-func (q *Queries) DeleteServerScopes(ctx context.Context, serverID sql.NullString) ([]DeleteServerScopesRow, error) {
-	rows, err := q.db.QueryContext(ctx, deleteServerScopes, serverID)
+// The admins of a deleted server (ROLE-012); the server leaves their area.
+func (q *Queries) DeleteServerAdminsOfServer(ctx context.Context, serverID string) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, deleteServerAdminsOfServer, serverID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []DeleteServerScopesRow{}
+	items := []string{}
 	for rows.Next() {
-		var i DeleteServerScopesRow
-		if err := rows.Scan(&i.ID, &i.UserID); err != nil {
+		var user_id string
+		if err := rows.Scan(&user_id); err != nil {
 			return nil, err
 		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const deleteServerSupporterGrants = `-- name: DeleteServerSupporterGrants :many
-DELETE FROM supporter_grants WHERE server_id = ? RETURNING id, supporter_id, moderator_id
-`
-
-type DeleteServerSupporterGrantsRow struct {
-	ID          string
-	SupporterID string
-	ModeratorID string
-}
-
-func (q *Queries) DeleteServerSupporterGrants(ctx context.Context, serverID string) ([]DeleteServerSupporterGrantsRow, error) {
-	rows, err := q.db.QueryContext(ctx, deleteServerSupporterGrants, serverID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []DeleteServerSupporterGrantsRow{}
-	for rows.Next() {
-		var i DeleteServerSupporterGrantsRow
-		if err := rows.Scan(&i.ID, &i.SupporterID, &i.ModeratorID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
+		items = append(items, user_id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -297,22 +153,6 @@ func (q *Queries) GetServer(ctx context.Context, id string) (GetServerRow, error
 	return i, err
 }
 
-const getServerGroup = `-- name: GetServerGroup :one
-SELECT id, name FROM server_groups WHERE id = ? AND deleted_at IS NULL
-`
-
-type GetServerGroupRow struct {
-	ID   string
-	Name string
-}
-
-func (q *Queries) GetServerGroup(ctx context.Context, id string) (GetServerGroupRow, error) {
-	row := q.db.QueryRowContext(ctx, getServerGroup, id)
-	var i GetServerGroupRow
-	err := row.Scan(&i.ID, &i.Name)
-	return i, err
-}
-
 const getServerProfiles = `-- name: GetServerProfiles :many
 SELECT profile_id FROM server_profiles WHERE server_id = ? ORDER BY position
 `
@@ -380,135 +220,6 @@ func (q *Queries) InsertServer(ctx context.Context, arg InsertServerParams) erro
 		arg.UpdatedAt,
 	)
 	return err
-}
-
-const insertServerGroup = `-- name: InsertServerGroup :exec
-INSERT INTO server_groups (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)
-`
-
-type InsertServerGroupParams struct {
-	ID        string
-	Name      string
-	CreatedAt string
-	UpdatedAt string
-}
-
-func (q *Queries) InsertServerGroup(ctx context.Context, arg InsertServerGroupParams) error {
-	_, err := q.db.ExecContext(ctx, insertServerGroup,
-		arg.ID,
-		arg.Name,
-		arg.CreatedAt,
-		arg.UpdatedAt,
-	)
-	return err
-}
-
-const insertServerGroupMember = `-- name: InsertServerGroupMember :exec
-INSERT INTO server_group_members (server_group_id, server_id) VALUES (?, ?)
-`
-
-type InsertServerGroupMemberParams struct {
-	ServerGroupID string
-	ServerID      string
-}
-
-func (q *Queries) InsertServerGroupMember(ctx context.Context, arg InsertServerGroupMemberParams) error {
-	_, err := q.db.ExecContext(ctx, insertServerGroupMember, arg.ServerGroupID, arg.ServerID)
-	return err
-}
-
-const listGroupsOfServer = `-- name: ListGroupsOfServer :many
-SELECT g.id FROM server_group_members m
-JOIN server_groups g ON g.id = m.server_group_id AND g.deleted_at IS NULL
-WHERE m.server_id = ?
-ORDER BY g.name, g.id
-`
-
-// The server groups of one server, by name then ID, for the say prefix
-// (CMD-020): only its own, not all.
-func (q *Queries) ListGroupsOfServer(ctx context.Context, serverID string) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listGroupsOfServer, serverID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []string{}
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listServerGroupMemberships = `-- name: ListServerGroupMemberships :many
-SELECT m.server_group_id, m.server_id FROM server_group_members m
-JOIN server_groups g ON g.id = m.server_group_id AND g.deleted_at IS NULL
-JOIN servers s ON s.id = m.server_id AND s.deleted_at IS NULL
-ORDER BY m.server_group_id, m.server_id
-`
-
-func (q *Queries) ListServerGroupMemberships(ctx context.Context) ([]ServerGroupMember, error) {
-	rows, err := q.db.QueryContext(ctx, listServerGroupMemberships)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ServerGroupMember{}
-	for rows.Next() {
-		var i ServerGroupMember
-		if err := rows.Scan(&i.ServerGroupID, &i.ServerID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listServerGroups = `-- name: ListServerGroups :many
-SELECT id, name FROM server_groups WHERE deleted_at IS NULL ORDER BY name COLLATE NOCASE
-`
-
-type ListServerGroupsRow struct {
-	ID   string
-	Name string
-}
-
-func (q *Queries) ListServerGroups(ctx context.Context) ([]ListServerGroupsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listServerGroups)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListServerGroupsRow{}
-	for rows.Next() {
-		var i ListServerGroupsRow
-		if err := rows.Scan(&i.ID, &i.Name); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const listServerProfiles = `-- name: ListServerProfiles :many
@@ -646,21 +357,6 @@ func (q *Queries) NextServerNumber(ctx context.Context) (int64, error) {
 	return value, err
 }
 
-const renameServerGroup = `-- name: RenameServerGroup :exec
-UPDATE server_groups SET name = ?, updated_at = ? WHERE id = ?
-`
-
-type RenameServerGroupParams struct {
-	Name      string
-	UpdatedAt string
-	ID        string
-}
-
-func (q *Queries) RenameServerGroup(ctx context.Context, arg RenameServerGroupParams) error {
-	_, err := q.db.ExecContext(ctx, renameServerGroup, arg.Name, arg.UpdatedAt, arg.ID)
-	return err
-}
-
 const setServerNotAfter = `-- name: SetServerNotAfter :execrows
 UPDATE servers SET tls_not_after = ? WHERE id = ? AND tls_fingerprint = ? AND tls_fingerprint <> '' AND deleted_at IS NULL
 `
@@ -708,21 +404,6 @@ type SoftDeleteServerParams struct {
 
 func (q *Queries) SoftDeleteServer(ctx context.Context, arg SoftDeleteServerParams) error {
 	_, err := q.db.ExecContext(ctx, softDeleteServer, arg.DeletedAt, arg.UpdatedAt, arg.ID)
-	return err
-}
-
-const softDeleteServerGroup = `-- name: SoftDeleteServerGroup :exec
-UPDATE server_groups SET deleted_at = ?, updated_at = ? WHERE id = ?
-`
-
-type SoftDeleteServerGroupParams struct {
-	DeletedAt sql.NullString
-	UpdatedAt string
-	ID        string
-}
-
-func (q *Queries) SoftDeleteServerGroup(ctx context.Context, arg SoftDeleteServerGroupParams) error {
-	_, err := q.db.ExecContext(ctx, softDeleteServerGroup, arg.DeletedAt, arg.UpdatedAt, arg.ID)
 	return err
 }
 

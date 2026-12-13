@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/NightDragon1/rconductor/internal/audit"
 	"github.com/NightDragon1/rconductor/internal/features"
@@ -438,20 +439,6 @@ func (s *Service) EndSessions(ctx context.Context, req Request, id string) error
 	return s.revoke(ctx, id, "user.sessions.end", req.RequestID)
 }
 
-func clearAssignments(ctx context.Context, q *sqlitedb.Queries, id string) error {
-	grants := func(ctx context.Context, id string) error {
-		return q.DeleteUserGrants(ctx, sql.NullString{String: id, Valid: true})
-	}
-	for _, f := range []func(context.Context, string) error{
-		q.DeleteUserScopes, q.DeleteUserMemberships, grants, q.DeleteUserSupporterGrants,
-	} {
-		if err := f(ctx, id); err != nil {
-			return fmt.Errorf("remove assignments: %w", err)
-		}
-	}
-	return nil
-}
-
 func (s *Service) audit(ctx context.Context, tx *sql.Tx, req Request, action, target string, payload any) error {
 	return s.auditOn(ctx, tx, req, action, "user", target, payload)
 }
@@ -553,4 +540,23 @@ func (s *Service) updateAccountFields(ctx context.Context, q *sqlitedb.Queries, 
 		changes["email"] = map[string]bool{"set": *u.Email != ""}
 	}
 	return nil
+}
+
+// maxNameLen bounds names of lists.
+const maxNameLen = 64
+
+func validName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || utf8.RuneCountInString(name) > maxNameLen {
+		return "", &InvalidError{Detail: fmt.Sprintf("a name has 1 to %d characters", maxNameLen)}
+	}
+	return name, nil
+}
+
+func keys(m map[string]bool) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
 }

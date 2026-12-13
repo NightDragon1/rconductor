@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -108,39 +107,14 @@ func ValidPseudonym(p string) (string, error) {
 	return p, nil
 }
 
-// mayInvite: a role strictly below the caller's; a moderator invites
-// supporters only while supporters are enabled for him (ROLE-006).
-func (iv *Invites) mayInvite(ctx context.Context, req Request, role perm.Role) (bool, error) {
-	// An account without a role comes only from the RCON admin (D-144).
-	if role == RoleMember {
-		return req.Actor.Role == perm.RCONAdmin, nil
-	}
-	if !role.Valid() || !req.Actor.Role.Above(role) {
-		return false, nil
-	}
-	return iv.users.perm.MayManageUsers(ctx, req.Actor)
-}
-
-// Create makes an invitation and returns it with its token, which is
-// shown only now.
-func (iv *Invites) Create(ctx context.Context, req Request, role perm.Role, templateID string) (Invite, string, error) {
+// createMember makes an invitation for an account without a role, which
+// only the RCON admin makes (D-144), and returns it with its token, which
+// is shown only now.
+func (iv *Invites) createMember(ctx context.Context, req Request) (Invite, string, error) {
 	s := iv.users
-	ok, err := iv.mayInvite(ctx, req, role)
-	if err != nil {
-		return Invite{}, "", err
-	}
-	if !ok {
-		s.deniedOn(ctx, req, "invite.create", "invite", "", "forbidden", map[string]string{"role": string(role)})
+	if req.Actor.Role != perm.RCONAdmin {
+		s.deniedOn(ctx, req, "invite.create", "invite", "", "forbidden", map[string]string{"role": string(RoleMember)})
 		return Invite{}, "", ErrForbidden
-	}
-	if templateID != "" {
-		t, err := s.Get(ctx, req, templateID)
-		if err != nil {
-			return Invite{}, "", err
-		}
-		if t.Role != role {
-			return Invite{}, "", &InvalidError{Detail: "the template user must have the invited role"}
-		}
 	}
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
@@ -159,21 +133,20 @@ func (iv *Invites) Create(ctx context.Context, req Request, role perm.Role, temp
 	}
 	defer func() { _ = tx.Rollback() }()
 	if err := sqlitedb.New(tx).InsertInvite(ctx, sqlitedb.InsertInviteParams{
-		ID: id, TokenHash: auth.HashToken(token), CreatedBy: req.Actor.ID, Role: string(role),
-		TemplateUserID: sql.NullString{String: templateID, Valid: templateID != ""},
-		CreatedAt:      now.Format(store.TimeLayout), ExpiresAt: expires.Format(store.TimeLayout),
+		ID: id, TokenHash: auth.HashToken(token), CreatedBy: req.Actor.ID, Role: string(RoleMember),
+		CreatedAt: now.Format(store.TimeLayout), ExpiresAt: expires.Format(store.TimeLayout),
 	}); err != nil {
 		return Invite{}, "", err
 	}
 	if err := s.auditOn(ctx, tx, req, "invite.create", "invite", id, map[string]string{
-		"role": string(role), "template_user_id": templateID, "expires_at": expires.Format(time.RFC3339),
+		"role": string(RoleMember), "expires_at": expires.Format(time.RFC3339),
 	}); err != nil {
 		return Invite{}, "", err
 	}
 	if err := tx.Commit(); err != nil {
 		return Invite{}, "", err
 	}
-	return Invite{ID: id, CreatedBy: req.Actor.ID, Role: role, TemplateUserID: templateID, CreatedAt: now, ExpiresAt: expires}, token, nil
+	return Invite{ID: id, CreatedBy: req.Actor.ID, Role: RoleMember, CreatedAt: now, ExpiresAt: expires}, token, nil
 }
 
 func toInvite(r sqlitedb.ListInvitesRow) Invite {
@@ -186,24 +159,6 @@ func toInvite(r sqlitedb.ListInvitesRow) Invite {
 		}
 	}
 	return inv
-}
-
-// List returns the invitations of the caller; the RCON admin sees all.
-func (iv *Invites) List(ctx context.Context, req Request) ([]Invite, error) {
-	if err := iv.users.mayManageUsers(ctx, req, "invite.list"); err != nil {
-		return nil, err
-	}
-	rows, err := iv.users.st.Queries.ListInvites(ctx)
-	if err != nil {
-		return nil, err
-	}
-	out := []Invite{}
-	for _, r := range rows {
-		if req.Actor.Role == perm.RCONAdmin || r.CreatedBy == req.Actor.ID {
-			out = append(out, toInvite(r))
-		}
-	}
-	return out, nil
 }
 
 // Delete withdraws an unused invitation of the caller (any for the RCON
@@ -362,56 +317,5 @@ func (iv *Invites) Redeem(ctx context.Context, token, pseudonym, pw, requestID s
 	s.log.Info("invitation used", logging.Event(logging.AuthInviteUsed), slog.String(logging.KeyRequestID, requestID),
 		slog.String(logging.KeyUser, pseudonym), slog.String(logging.KeyRole, inv.Role))
 
-	if inv.TemplateUserID.Valid {
-		iv.copyTemplate(ctx, inv.CreatedBy, inv.TemplateUserID.String, id, requestID)
-	}
 	return s.load(ctx, id)
-}
-
-// copyTemplate gives the new user the template's assignments in the name
-// of the inviter, with the same checks as a manual assignment. A failure
-// leaves the user without them and is logged.
-func (iv *Invites) copyTemplate(ctx context.Context, inviter, template, user, requestID string) {
-	s := iv.users
-	r, err := s.perm.For(ctx, inviter)
-	if err != nil {
-		s.log.Error("template not applied", slog.Any("err", err))
-		return
-	}
-	req := Request{Actor: perm.Actor{ID: inviter, Role: r.Role}, RequestID: requestID}
-	a, err := s.assignments(ctx, template)
-	if err == nil {
-		groups := []string{}
-		for _, g := range a.Groups {
-			if gr, err := s.st.Queries.GetActiveGroup(ctx, g); err == nil && (req.Actor.Role == perm.RCONAdmin || gr.OwnerID == inviter) {
-				groups = append(groups, g)
-			}
-		}
-		up := AssignmentsUpdate{Groups: &groups}
-		if r.Role == perm.RCONAdmin && a.Role == perm.ServerAdmin {
-			up.AdminScopes = &a.AdminScopes
-		}
-		if a.Role == perm.Moderator {
-			grants := []Grant{}
-			for _, g := range a.Grants {
-				if slices.Contains(groups, g.GroupID) {
-					grants = append(grants, g)
-				}
-			}
-			up.Grants = &grants
-		}
-		if a.Role == perm.Supporter {
-			sg := []SupporterGrant{}
-			for _, g := range a.SupporterGrants {
-				if g.ModeratorID == inviter {
-					sg = append(sg, g)
-				}
-			}
-			up.SupporterGrants = &sg
-		}
-		_, err = s.UpdateAssignments(ctx, req, user, up)
-	}
-	if err != nil {
-		s.log.Error("template not applied", slog.String("user_id", user), slog.Any("err", err))
-	}
 }

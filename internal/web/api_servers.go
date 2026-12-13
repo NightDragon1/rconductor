@@ -194,76 +194,6 @@ func (s *apiServer) DeleteServer(ctx context.Context, req api.DeleteServerReques
 	return api.DeleteServer204Response{}, nil
 }
 
-func toAPIServerGroup(g servers.Group) api.ServerGroup {
-	id, _ := uuid.Parse(g.ID)
-	out := api.ServerGroup{Id: id, Name: g.Name, ServerIds: uuids(g.ServerIDs)}
-	return out
-}
-
-func idStrings(in *[]uuid.UUID) *[]string {
-	if in == nil {
-		return nil
-	}
-	out := make([]string, 0, len(*in))
-	for _, id := range *in {
-		out = append(out, id.String())
-	}
-	return &out
-}
-
-func (s *apiServer) ListServerGroups(ctx context.Context, _ api.ListServerGroupsRequestObject) (api.ListServerGroupsResponseObject, error) {
-	gs, err := s.servers.Groups(ctx, adminRequest(ctx))
-	if err != nil {
-		return nil, adminError(err)
-	}
-	out := api.ServerGroupList{Items: make([]api.ServerGroup, 0, len(gs))}
-	for _, g := range gs {
-		out.Items = append(out.Items, s.apiServerGroup(ctx, g))
-	}
-	return api.ListServerGroups200JSONResponse(out), nil
-}
-
-func (s *apiServer) CreateServerGroup(ctx context.Context, req api.CreateServerGroupRequestObject) (api.CreateServerGroupResponseObject, error) {
-	if req.Body == nil || req.Body.Name == nil {
-		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "name required"}
-	}
-	var members []string
-	if m := idStrings(req.Body.ServerIds); m != nil {
-		members = *m
-	}
-	g, err := s.servers.CreateGroup(ctx, adminRequest(ctx), *req.Body.Name, members)
-	if err != nil {
-		return nil, adminError(err)
-	}
-	return api.CreateServerGroup201JSONResponse(s.apiServerGroup(ctx, g)), nil
-}
-
-func (s *apiServer) GetServerGroup(ctx context.Context, req api.GetServerGroupRequestObject) (api.GetServerGroupResponseObject, error) {
-	g, err := s.servers.Group(ctx, adminRequest(ctx), req.Id.String())
-	if err != nil {
-		return nil, adminError(err)
-	}
-	return api.GetServerGroup200JSONResponse(s.apiServerGroup(ctx, g)), nil
-}
-
-func (s *apiServer) UpdateServerGroup(ctx context.Context, req api.UpdateServerGroupRequestObject) (api.UpdateServerGroupResponseObject, error) {
-	if req.Body == nil {
-		return nil, bodyRequired()
-	}
-	g, err := s.servers.UpdateGroup(ctx, adminRequest(ctx), req.Id.String(), req.Body.Name, idStrings(req.Body.ServerIds), ifMatch(req.Params.IfMatch))
-	if err != nil {
-		return nil, adminError(err)
-	}
-	return api.UpdateServerGroup200JSONResponse(s.apiServerGroup(ctx, g)), nil
-}
-
-func (s *apiServer) DeleteServerGroup(ctx context.Context, req api.DeleteServerGroupRequestObject) (api.DeleteServerGroupResponseObject, error) {
-	if err := s.servers.DeleteGroup(ctx, adminRequest(ctx), req.Id.String()); err != nil {
-		return nil, adminError(err)
-	}
-	return api.DeleteServerGroup204Response{}, nil
-}
-
 func (s *apiServer) ServerAction(ctx context.Context, req api.ServerActionRequestObject) (api.ServerActionResponseObject, error) {
 	if req.Body == nil {
 		return nil, bodyRequired()
@@ -403,13 +333,6 @@ func (s *apiServer) withRuntime(ctx context.Context, sv servers.Server) api.Serv
 		ar.Container = ac
 	}
 	out.Runtime = ar
-	return out
-}
-
-// apiServerGroup adds the stored version (revision 2.4 candidate 24).
-func (s *apiServer) apiServerGroup(ctx context.Context, g servers.Group) api.ServerGroup {
-	out := toAPIServerGroup(g)
-	out.Version = s.serverGroupVersions(ctx)[g.ID]
 	return out
 }
 

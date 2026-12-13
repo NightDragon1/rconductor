@@ -8,15 +8,6 @@ import (
 	"database/sql"
 )
 
-type AdminScope struct {
-	ID            string
-	UserID        string
-	ServerGroupID sql.NullString
-	ServerID      sql.NullString
-	AssignedBy    string
-	CreatedAt     string
-}
-
 type Agent struct {
 	ID           string
 	Name         string
@@ -145,16 +136,6 @@ type GameProfile struct {
 	LastErrorAt sql.NullString
 }
 
-type Grant struct {
-	ID            string
-	UserGroupID   string
-	UserID        sql.NullString
-	ServerGroupID sql.NullString
-	ServerID      sql.NullString
-	GrantedBy     string
-	CreatedAt     string
-}
-
 type Invite struct {
 	ID                  string
 	TokenHash           string
@@ -247,20 +228,6 @@ type ServerAdminsVersion struct {
 	Version int64
 }
 
-type ServerGroup struct {
-	ID        string
-	Name      string
-	CreatedAt string
-	UpdatedAt string
-	DeletedAt sql.NullString
-	Version   int64
-}
-
-type ServerGroupMember struct {
-	ServerGroupID string
-	ServerID      string
-}
-
 type ServerProfile struct {
 	ServerID  string
 	ProfileID string
@@ -301,15 +268,6 @@ type SmtpSetting struct {
 	Sender     string
 	Version    int64
 	UpdatedAt  string
-}
-
-type SupporterGrant struct {
-	ID          string
-	SupporterID string
-	ModeratorID string
-	ServerID    string
-	GrantedBy   string
-	CreatedAt   string
 }
 
 type SystemLog struct {
@@ -361,25 +319,6 @@ type UserFavorite struct {
 	UserID   string
 	ServerID string
 	Position int64
-}
-
-type UserGroup struct {
-	ID            string
-	Name          string
-	Kind          string
-	OwnerID       string
-	CommandListID sql.NullString
-	CreatedAt     string
-	UpdatedAt     string
-	DeletedAt     sql.NullString
-	Version       int64
-}
-
-type UserGroupMember struct {
-	UserGroupID string
-	UserID      string
-	AddedBy     string
-	CreatedAt   string
 }
 
 type Zone struct {

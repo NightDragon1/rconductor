@@ -90,7 +90,7 @@ func (iv *Invites) CreateInZones(ctx context.Context, req Request, in ZoneInvite
 	s := iv.users
 	const action = "invite.create"
 	if in.Role == RoleMember {
-		return iv.Create(ctx, req, RoleMember, "")
+		return iv.createMember(ctx, req)
 	}
 	if len(in.ZoneIDs) == 0 || len(in.ZoneIDs) > maxInviteZones {
 		return Invite{}, "", &InvalidError{Detail: fmt.Sprintf("an invitation names 1 to %d zones", maxInviteZones)}

@@ -19,43 +19,6 @@ func (q *Queries) DeleteEmailChange(ctx context.Context, userID string) error {
 	return err
 }
 
-const deleteUserGrants = `-- name: DeleteUserGrants :exec
-DELETE FROM grants WHERE user_id = ?
-`
-
-func (q *Queries) DeleteUserGrants(ctx context.Context, userID sql.NullString) error {
-	_, err := q.db.ExecContext(ctx, deleteUserGrants, userID)
-	return err
-}
-
-const deleteUserMemberships = `-- name: DeleteUserMemberships :exec
-DELETE FROM user_group_members WHERE user_id = ?
-`
-
-func (q *Queries) DeleteUserMemberships(ctx context.Context, userID string) error {
-	_, err := q.db.ExecContext(ctx, deleteUserMemberships, userID)
-	return err
-}
-
-const deleteUserScopes = `-- name: DeleteUserScopes :exec
-DELETE FROM admin_scopes WHERE user_id = ?
-`
-
-// Assignments belong to a role; a role change or deletion removes them.
-func (q *Queries) DeleteUserScopes(ctx context.Context, userID string) error {
-	_, err := q.db.ExecContext(ctx, deleteUserScopes, userID)
-	return err
-}
-
-const deleteUserSupporterGrants = `-- name: DeleteUserSupporterGrants :exec
-DELETE FROM supporter_grants WHERE supporter_id = ?1 OR moderator_id = ?1
-`
-
-func (q *Queries) DeleteUserSupporterGrants(ctx context.Context, userID string) error {
-	_, err := q.db.ExecContext(ctx, deleteUserSupporterGrants, userID)
-	return err
-}
-
 const getAvatar = `-- name: GetAvatar :one
 SELECT avatar, avatar_type FROM users WHERE id = ? AND deleted_at IS NULL AND avatar IS NOT NULL
 `
@@ -245,33 +208,6 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) error {
 		arg.UpdatedAt,
 	)
 	return err
-}
-
-const listSupportersOfModerator = `-- name: ListSupportersOfModerator :many
-SELECT DISTINCT supporter_id FROM supporter_grants WHERE moderator_id = ?
-`
-
-func (q *Queries) ListSupportersOfModerator(ctx context.Context, moderatorID string) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listSupportersOfModerator, moderatorID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []string{}
-	for rows.Next() {
-		var supporter_id string
-		if err := rows.Scan(&supporter_id); err != nil {
-			return nil, err
-		}
-		items = append(items, supporter_id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const listUsers = `-- name: ListUsers :many
