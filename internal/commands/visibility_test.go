@@ -69,9 +69,7 @@ func TestHistoryVisibilityByRole(t *testing.T) {
 	ctx := context.Background()
 	mod2 := storetest.CreateUser(t, w.st, storetest.User{Pseudonym: "mod2", Role: "moderator"})
 	w.sent(t, mod2, "moderator", "mod2 as moderator")
-	if _, err := w.st.DB.ExecContext(ctx, `UPDATE users SET role = 'server_admin' WHERE id = ?`, mod2); err != nil {
-		t.Fatal(err)
-	}
+	storetest.ServerAdmin(t, w.st, mod2, storetest.CreateServer(t, w.st, "", "mod2's"))
 	w.sent(t, mod2, "server_admin", "mod2 as server admin")
 	if got := w.visible(t, "m", false); !slices.Contains(got, "mod2 as moderator") || slices.Contains(got, "mod2 as server admin") {
 		t.Errorf("after the role change m sees %v", got)

@@ -142,46 +142,40 @@ func TestC234UnknownRenderSaysSo(t *testing.T) {
 
 // TestSayPrefixOfTheZone: with the model 1.4 a say carries the prefix of
 // the server's zone (D-131), cleaned like the sender: no §, no control or
-// format characters, at most 16 characters; a deleted zone or a server
-// without one gives none.
+// format characters, at most 16 characters; a deleted zone gives none.
+// Every server has a zone (servers.zone_id NOT NULL).
 func TestSayPrefixOfTheZone(t *testing.T) {
 	st := storetest.New(t)
 	log := logging.New(io.Discard, "panel", config.Log{}).Module("commands")
 	c := perm.NewChecker(st, log)
-	c.UseModelV2()
 	svc := NewService(st, c, nil, log)
 	ctx := context.Background()
 	for i, tc := range []struct {
 		name, prefix string
 		deleted      bool
-		zone         bool
 		want         string
 	}{
-		{"plain", "[PvP]", false, true, "[PvP]"},
-		{"none", "", false, true, ""},
-		{"section", "§c[R]", false, true, "c[R]"},
-		{"control", "[A\x01B]", false, true, "[AB]"},
-		{"bidi", "[\u202eX]", false, true, "[X]"},
-		{"long", strings.Repeat("x", 20), false, true, strings.Repeat("x", 16)},
-		{"space", "  [S]  ", false, true, "[S]"},
-		{"deleted zone", "[D]", true, true, ""},
-		{"no zone", "", false, false, ""},
+		{"plain", "[PvP]", false, "[PvP]"},
+		{"none", "", false, ""},
+		{"section", "§c[R]", false, "c[R]"},
+		{"control", "[A\x01B]", false, "[AB]"},
+		{"bidi", "[\u202eX]", false, "[X]"},
+		{"long", strings.Repeat("x", 20), false, strings.Repeat("x", 16)},
+		{"space", "  [S]  ", false, "[S]"},
+		{"deleted zone", "[D]", true, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			zone, server := fmt.Sprintf("z%d", i), fmt.Sprintf("s%d", i)
-			var deleted, zoneID any
+			var deleted any
 			if tc.deleted {
 				deleted = "t"
-			}
-			if tc.zone {
-				zoneID = zone
 			}
 			if _, err := st.DB.ExecContext(ctx, `INSERT INTO zones (id, area_key, name, say_prefix, created_at, deleted_at) VALUES (?, '', ?, ?, 't', ?)`,
 				zone, zone, tc.prefix, deleted); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := st.DB.ExecContext(ctx, `INSERT INTO servers (id, name, zone_id, created_at, updated_at) VALUES (?, ?, ?, 't', 't')`,
-				server, server, zoneID); err != nil {
+				server, server, zone); err != nil {
 				t.Fatal(err)
 			}
 			got, err := svc.sayPrefix(ctx, server)
