@@ -94,7 +94,8 @@ func newFixture(t *testing.T) *fixture {
 	})
 	f.addr = (<-ready).String()
 	adminID := storetest.CreateUser(t, st, storetest.User{Pseudonym: "admin", Role: "rcon_admin"})
-	saID := storetest.CreateUser(t, st, storetest.User{Pseudonym: "sa", Role: "server_admin", CreatedBy: adminID})
+	saID := storetest.CreateUser(t, st, storetest.User{Pseudonym: "sa", CreatedBy: adminID})
+	storetest.ServerAdmin(t, st, saID, storetest.CreateServer(t, st, "", "sa-server")) // a server admin of the model 1.4
 	f.admin = users.Request{Actor: perm.Actor{ID: adminID, Role: perm.RCONAdmin}, Pseudonym: "admin", RequestID: "req-admin"}
 	f.sa = users.Request{Actor: perm.Actor{ID: saID, Role: perm.ServerAdmin}, Pseudonym: "sa", RequestID: "req-sa"}
 	return f

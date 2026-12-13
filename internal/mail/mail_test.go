@@ -71,7 +71,9 @@ func newFixture(t *testing.T) *fixture {
 	f := &fixture{st: st, logs: logs, cert: cert, roots: roots,
 		svc: NewTestService(st, box, log, roots, 2*time.Second)}
 	f.admin = users.Request{Actor: perm.Actor{ID: storetest.CreateUser(t, st, storetest.User{Pseudonym: "boss", Role: "rcon_admin"}), Role: perm.RCONAdmin}, Pseudonym: "boss", RequestID: "req-1"}
-	f.sa = users.Request{Actor: perm.Actor{ID: storetest.CreateUser(t, st, storetest.User{Pseudonym: "sa", Role: "server_admin"}), Role: perm.ServerAdmin}, Pseudonym: "sa"}
+	saID := storetest.CreateUser(t, st, storetest.User{Pseudonym: "sa"})
+	storetest.ServerAdmin(t, st, saID, storetest.CreateServer(t, st, "", "sa-server")) // a server admin of the model 1.4
+	f.sa = users.Request{Actor: perm.Actor{ID: saID, Role: perm.ServerAdmin}, Pseudonym: "sa"}
 	return f
 }
 
