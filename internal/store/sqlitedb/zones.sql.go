@@ -10,6 +10,20 @@ import (
 	"database/sql"
 )
 
+const deleteZone = `-- name: DeleteZone :exec
+UPDATE zones SET deleted_at = ? WHERE id = ?
+`
+
+type DeleteZoneParams struct {
+	DeletedAt sql.NullString
+	ID        string
+}
+
+func (q *Queries) DeleteZone(ctx context.Context, arg DeleteZoneParams) error {
+	_, err := q.db.ExecContext(ctx, deleteZone, arg.DeletedAt, arg.ID)
+	return err
+}
+
 const getLiveServerZone = `-- name: GetLiveServerZone :one
 SELECT id, zone_id FROM servers WHERE id = ? AND deleted_at IS NULL
 `
@@ -44,6 +58,41 @@ func (q *Queries) GetManagingAssignment(ctx context.Context, arg GetManagingAssi
 	return may_manage_supporters, err
 }
 
+const getServerSayPrefix = `-- name: GetServerSayPrefix :one
+SELECT z.say_prefix FROM servers s JOIN zones z ON z.id = s.zone_id AND z.deleted_at IS NULL
+WHERE s.id = ?
+`
+
+// The say prefix of the zone of a server (D-131).
+func (q *Queries) GetServerSayPrefix(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRowContext(ctx, getServerSayPrefix, id)
+	var say_prefix string
+	err := row.Scan(&say_prefix)
+	return say_prefix, err
+}
+
+const getUnassignedZone = `-- name: GetUnassignedZone :one
+SELECT id FROM zones WHERE area_key = ? AND is_unassigned = 1 AND deleted_at IS NULL
+`
+
+func (q *Queries) GetUnassignedZone(ctx context.Context, areaKey string) (string, error) {
+	row := q.db.QueryRowContext(ctx, getUnassignedZone, areaKey)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
+const getUserPseudonym = `-- name: GetUserPseudonym :one
+SELECT pseudonym FROM users WHERE id = ?
+`
+
+func (q *Queries) GetUserPseudonym(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRowContext(ctx, getUserPseudonym, id)
+	var pseudonym string
+	err := row.Scan(&pseudonym)
+	return pseudonym, err
+}
+
 const getZone = `-- name: GetZone :one
 SELECT id, area_key, name, is_unassigned, say_prefix, version, created_by, created_at, deleted_at FROM zones WHERE id = ? AND deleted_at IS NULL
 `
@@ -64,6 +113,31 @@ func (q *Queries) GetZone(ctx context.Context, id string) (Zone, error) {
 		&i.DeletedAt,
 	)
 	return i, err
+}
+
+const insertZone = `-- name: InsertZone :exec
+INSERT INTO zones (id, area_key, name, is_unassigned, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)
+`
+
+type InsertZoneParams struct {
+	ID           string
+	AreaKey      string
+	Name         string
+	IsUnassigned int64
+	CreatedBy    sql.NullString
+	CreatedAt    string
+}
+
+func (q *Queries) InsertZone(ctx context.Context, arg InsertZoneParams) error {
+	_, err := q.db.ExecContext(ctx, insertZone,
+		arg.ID,
+		arg.AreaKey,
+		arg.Name,
+		arg.IsUnassigned,
+		arg.CreatedBy,
+		arg.CreatedAt,
+	)
+	return err
 }
 
 const listLiveZones = `-- name: ListLiveZones :many
@@ -94,6 +168,61 @@ func (q *Queries) ListLiveZones(ctx context.Context) ([]Zone, error) {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOwnAssignmentZones = `-- name: ListOwnAssignmentZones :many
+SELECT zone_id FROM assignments WHERE user_id = ? AND status = 'active'
+`
+
+// The zones in which a user has an active assignment (ROLE-016).
+func (q *Queries) ListOwnAssignmentZones(ctx context.Context, userID string) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listOwnAssignmentZones, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var zone_id string
+		if err := rows.Scan(&zone_id); err != nil {
+			return nil, err
+		}
+		items = append(items, zone_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listZoneAssignmentUsers = `-- name: ListZoneAssignmentUsers :many
+SELECT user_id FROM assignments WHERE zone_id = ? AND status = 'active' ORDER BY user_id
+`
+
+func (q *Queries) ListZoneAssignmentUsers(ctx context.Context, zoneID string) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listZoneAssignmentUsers, zoneID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var user_id string
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -199,4 +328,92 @@ func (q *Queries) ListZonesOfArea(ctx context.Context, areaKey string) ([]Zone, 
 		return nil, err
 	}
 	return items, nil
+}
+
+const setServerZone = `-- name: SetServerZone :exec
+UPDATE servers SET zone_id = ? WHERE id = ?
+`
+
+type SetServerZoneParams struct {
+	ZoneID sql.NullString
+	ID     string
+}
+
+func (q *Queries) SetServerZone(ctx context.Context, arg SetServerZoneParams) error {
+	_, err := q.db.ExecContext(ctx, setServerZone, arg.ZoneID, arg.ID)
+	return err
+}
+
+const setZoneArea = `-- name: SetZoneArea :exec
+UPDATE zones SET area_key = ?, name = ? WHERE id = ?
+`
+
+type SetZoneAreaParams struct {
+	AreaKey string
+	Name    string
+	ID      string
+}
+
+// The zone moves into another area (M-2); the trigger raises the version.
+func (q *Queries) SetZoneArea(ctx context.Context, arg SetZoneAreaParams) error {
+	_, err := q.db.ExecContext(ctx, setZoneArea, arg.AreaKey, arg.Name, arg.ID)
+	return err
+}
+
+const updateZoneFields = `-- name: UpdateZoneFields :execrows
+UPDATE zones SET name = ?, say_prefix = ?, version = version + 1
+WHERE id = ? AND version = ? AND deleted_at IS NULL
+`
+
+type UpdateZoneFieldsParams struct {
+	Name      string
+	SayPrefix string
+	ID        string
+	Version   int64
+}
+
+// Name and prefix with the version read before (If-Match, ROLE-019).
+func (q *Queries) UpdateZoneFields(ctx context.Context, arg UpdateZoneFieldsParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateZoneFields,
+		arg.Name,
+		arg.SayPrefix,
+		arg.ID,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const zoneInUse = `-- name: ZoneInUse :one
+SELECT (SELECT count(*) FROM servers s WHERE s.zone_id = ?1 AND s.deleted_at IS NULL)
+     + (SELECT count(*) FROM assignments a WHERE a.zone_id = ?1)
+     + (SELECT count(*) FROM invite_zones i WHERE i.zone_id = ?1) AS n
+`
+
+// Servers, assignments and invitations of a zone: only an empty zone goes.
+func (q *Queries) ZoneInUse(ctx context.Context, id sql.NullString) (int64, error) {
+	row := q.db.QueryRowContext(ctx, zoneInUse, id)
+	var n int64
+	err := row.Scan(&n)
+	return n, err
+}
+
+const zoneNameTaken = `-- name: ZoneNameTaken :one
+SELECT count(*) FROM zones
+WHERE area_key = ? AND name = ? COLLATE NOCASE AND deleted_at IS NULL AND id <> ?
+`
+
+type ZoneNameTakenParams struct {
+	AreaKey string
+	Name    string
+	ID      string
+}
+
+func (q *Queries) ZoneNameTaken(ctx context.Context, arg ZoneNameTakenParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, zoneNameTaken, arg.AreaKey, arg.Name, arg.ID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }

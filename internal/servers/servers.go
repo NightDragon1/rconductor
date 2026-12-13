@@ -34,6 +34,7 @@ import (
 	"github.com/NightDragon1/rconductor/internal/store/secret"
 	"github.com/NightDragon1/rconductor/internal/store/sqlitedb"
 	"github.com/NightDragon1/rconductor/internal/users"
+	"github.com/NightDragon1/rconductor/internal/zones"
 )
 
 // Limits of server fields.
@@ -877,6 +878,13 @@ func (s *Service) Create(ctx context.Context, req users.Request, in Input) (Serv
 	}
 	if err := setProfiles(ctx, q, id, f.profileIDs); err != nil {
 		return Server{}, err
+	}
+	// The model 1.4: a new server has no admin and starts in the
+	// Unassigned zone of the servers without admin (G2, M-1).
+	if s.perm.ModelV2() {
+		if err := zones.PlaceServer(ctx, q, id, req.Actor.ID); err != nil {
+			return Server{}, err
+		}
 	}
 	created := map[string]any{"name": f.name, "fields": changedFields(in)}
 	if f.fingerprint != "" {
