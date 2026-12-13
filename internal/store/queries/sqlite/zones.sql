@@ -90,6 +90,20 @@ JOIN zones z ON z.id = a.zone_id
 JOIN command_lists l ON l.id = a.command_list_id
 ORDER BY a.id;
 
+-- name: ListInviteListAreas :many
+-- Every invitation that is not settled, with the areas of its live zones
+-- and its list (M-8, M-9).
+SELECT DISTINCT i.id, l.id AS command_list_id, z.area_key, l.area_key AS list_area, l.owner_id, l.name AS list_name
+FROM invites i
+JOIN invite_zones iz ON iz.invite_id = i.id
+JOIN zones z ON z.id = iz.zone_id AND z.deleted_at IS NULL
+JOIN command_lists l ON l.id = i.command_list_id
+WHERE i.status IN ('pending_approval', 'open', 'claimed')
+ORDER BY i.id, z.area_key;
+
+-- name: SetInviteList :exec
+UPDATE invites SET command_list_id = ? WHERE id = ?;
+
 -- name: SetListArea :exec
 UPDATE command_lists SET area_key = ? WHERE id = ?;
 

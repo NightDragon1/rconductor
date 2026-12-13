@@ -97,11 +97,13 @@ func (iv *Invites) CreateInZones(ctx context.Context, req Request, in ZoneInvite
 	}
 	ids := slices.Compact(slices.Sorted(slices.Values(in.ZoneIDs)))
 	area, manage := "", true
+	rights := make([]zoneRights, len(ids))
 	for i, id := range ids {
 		z, r, err := s.targetZone(ctx, req, id, action)
 		if err != nil {
 			return Invite{}, "", err
 		}
+		rights[i] = r
 		if i > 0 && z.AreaKey != area {
 			return Invite{}, "", &InvalidError{Detail: "the zones of an invitation are of one area"}
 		}
@@ -120,14 +122,6 @@ func (iv *Invites) CreateInZones(ctx context.Context, req Request, in ZoneInvite
 	if in.Role == perm.Supporter && in.MayManageSupporters {
 		return Invite{}, "", &InvalidError{Detail: "only a moderator may manage supporters"}
 	}
-	status := InviteOpen
-	if !manage {
-		if wait, err := s.needsApproval(ctx, area); err != nil {
-			return Invite{}, "", err
-		} else if wait {
-			status = InvitePending
-		}
-	}
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
 		return Invite{}, "", err
@@ -145,6 +139,19 @@ func (iv *Invites) CreateInZones(ctx context.Context, req Request, in ZoneInvite
 	}
 	defer func() { _ = tx.Rollback() }()
 	q := sqlitedb.New(tx)
+	for i, z := range ids {
+		if err := s.stillHolds(ctx, req, z, area, rights[i]); err != nil {
+			return Invite{}, "", err
+		}
+	}
+	status := InviteOpen
+	if !manage {
+		if wait, err := needsApproval(ctx, q, area); err != nil {
+			return Invite{}, "", err
+		} else if wait {
+			status = InvitePending
+		}
+	}
 	if err := s.checkAreaList(ctx, q, in.CommandListID, area, in.Role); err != nil {
 		return Invite{}, "", err
 	}
@@ -338,8 +345,19 @@ func (iv *Invites) claimed(ctx context.Context, req Request, id, action string) 
 
 // assignInviteTx creates the assignments of an invitation for user in tx,
 // in the name of its creator; the user leaves the countdown (ROLE-017).
-func assignInviteTx(ctx context.Context, q *sqlitedb.Queries, inv Invite, user string) error {
+// The list must still be one of the current area of each zone (M-9).
+func (s *Service) assignInviteTx(ctx context.Context, q *sqlitedb.Queries, inv Invite, user string) error {
 	for _, z := range inv.ZoneIDs {
+		zone, err := q.GetZone(ctx, z)
+		if errors.Is(err, sql.ErrNoRows) {
+			return &InvalidError{Detail: "a zone or the list of the invitation is gone"}
+		}
+		if err != nil {
+			return err
+		}
+		if err := s.checkAreaList(ctx, q, inv.CommandListID, zone.AreaKey, inv.Role); err != nil {
+			return err
+		}
 		id, err := store.NewID()
 		if err != nil {
 			return err
@@ -391,7 +409,7 @@ func (iv *Invites) Accept(ctx context.Context, req Request, id string) error {
 	if n == 0 {
 		return ErrConflict
 	}
-	if err := assignInviteTx(ctx, q, inv, req.Actor.ID); err != nil {
+	if err := s.assignInviteTx(ctx, q, inv, req.Actor.ID); err != nil {
 		return err
 	}
 	if err := s.auditOn(ctx, tx, req, action, "invite", id, map[string]any{"zone_ids": inv.ZoneIDs, "role": inv.Role}); err != nil {

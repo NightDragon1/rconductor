@@ -22,7 +22,7 @@ JOIN users u ON u.id = a.user_id AND u.deleted_at IS NULL
 ORDER BY a.created_at, a.id;
 
 -- name: UpdateZoneAssignment :exec
-UPDATE assignments SET role = ?, zone_id = ?, command_list_id = ?, may_manage_supporters = ?, version = version + 1
+UPDATE assignments SET role = ?, zone_id = ?, command_list_id = ?, may_manage_supporters = ?, status = ?, version = version + 1
 WHERE id = ?;
 
 -- name: ApproveZoneAssignment :execrows

@@ -5,7 +5,6 @@ package web
 
 import (
 	"context"
-	"errors"
 
 	"github.com/google/uuid"
 
@@ -30,19 +29,10 @@ func toAPIAssignment(a users.ZoneAssignment) api.Assignment {
 	}
 }
 
-// assignmentError maps the errors of the assignments; without the model
-// 1.4 the operation is a stub.
-func (s *apiServer) assignmentError(ctx context.Context, op string, write bool, err error) error {
-	if errors.Is(err, users.ErrNotBuilt) {
-		return s.stub(ctx, op, write)
-	}
-	return adminError(err)
-}
-
 func (s *apiServer) ListAssignments(ctx context.Context, req api.ListAssignmentsRequestObject) (api.ListAssignmentsResponseObject, error) {
 	list, err := s.users.ListAssignments(ctx, adminRequest(ctx), users.AssignmentFilter{UserID: idOf(req.Params.UserId), ZoneID: idOf(req.Params.ZoneId)})
 	if err != nil {
-		return nil, s.assignmentError(ctx, "listAssignments", false, err)
+		return nil, adminError(err)
 	}
 	out := api.AssignmentList{Items: make([]api.Assignment, 0, len(list))}
 	for _, a := range list {
@@ -62,7 +52,7 @@ func (s *apiServer) CreateAssignment(ctx context.Context, req api.CreateAssignme
 	}
 	a, err := s.users.CreateAssignment(ctx, adminRequest(ctx), in)
 	if err != nil {
-		return nil, s.assignmentError(ctx, "createAssignment", true, err)
+		return nil, adminError(err)
 	}
 	return api.CreateAssignment201JSONResponse(toAPIAssignment(a)), nil
 }
@@ -70,7 +60,7 @@ func (s *apiServer) CreateAssignment(ctx context.Context, req api.CreateAssignme
 func (s *apiServer) GetAssignment(ctx context.Context, req api.GetAssignmentRequestObject) (api.GetAssignmentResponseObject, error) {
 	a, err := s.users.Assignment(ctx, adminRequest(ctx), req.Id.String())
 	if err != nil {
-		return nil, s.assignmentError(ctx, "getAssignment", false, err)
+		return nil, adminError(err)
 	}
 	// The version as ETag, for If-Match of the change (D-146).
 	httpOf(ctx).w.Header().Set("ETag", `"`+versionString(a.Version)+`"`)
@@ -97,14 +87,14 @@ func (s *apiServer) UpdateAssignment(ctx context.Context, req api.UpdateAssignme
 	}
 	a, err := s.users.UpdateAssignment(ctx, adminRequest(ctx), req.Id.String(), c)
 	if err != nil {
-		return nil, s.assignmentError(ctx, "updateAssignment", true, err)
+		return nil, adminError(err)
 	}
 	return api.UpdateAssignment200JSONResponse(toAPIAssignment(a)), nil
 }
 
 func (s *apiServer) DeleteAssignment(ctx context.Context, req api.DeleteAssignmentRequestObject) (api.DeleteAssignmentResponseObject, error) {
 	if err := s.users.DeleteAssignment(ctx, adminRequest(ctx), req.Id.String()); err != nil {
-		return nil, s.assignmentError(ctx, "deleteAssignment", true, err)
+		return nil, adminError(err)
 	}
 	return api.DeleteAssignment204Response{}, nil
 }
@@ -112,7 +102,7 @@ func (s *apiServer) DeleteAssignment(ctx context.Context, req api.DeleteAssignme
 func (s *apiServer) ApproveAssignment(ctx context.Context, req api.ApproveAssignmentRequestObject) (api.ApproveAssignmentResponseObject, error) {
 	a, err := s.users.ApproveAssignment(ctx, adminRequest(ctx), req.Id.String())
 	if err != nil {
-		return nil, s.assignmentError(ctx, "approveAssignment", true, err)
+		return nil, adminError(err)
 	}
 	return api.ApproveAssignment200JSONResponse(toAPIAssignment(a)), nil
 }

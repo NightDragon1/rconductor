@@ -15,7 +15,7 @@ import (
 func (s *apiServer) ApproveInvite(ctx context.Context, req api.ApproveInviteRequestObject) (api.ApproveInviteResponseObject, error) {
 	inv, err := s.invites.ApproveInvite(ctx, adminRequest(ctx), req.Id.String())
 	if err != nil {
-		return nil, s.assignmentError(ctx, "approveInvite", true, err)
+		return nil, adminError(err)
 	}
 	return api.ApproveInvite200JSONResponse(toAPIInvite(inv)), nil
 }
@@ -26,7 +26,7 @@ func (s *apiServer) ClaimInvite(ctx context.Context, req api.ClaimInviteRequestO
 	}
 	inv, err := s.invites.Claim(ctx, adminRequest(ctx), req.Body.Token)
 	if err != nil {
-		return nil, s.assignmentError(ctx, "claimInvite", true, err)
+		return nil, adminError(err)
 	}
 	return api.ClaimInvite200JSONResponse(toAPIInvite(inv)), nil
 }

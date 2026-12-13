@@ -15,7 +15,7 @@ import (
 func (s *apiServer) ListUnassignedUsers(ctx context.Context, _ api.ListUnassignedUsersRequestObject) (api.ListUnassignedUsersResponseObject, error) {
 	list, err := s.users.Unassigned(ctx, adminRequest(ctx))
 	if err != nil {
-		return nil, s.assignmentError(ctx, "listUnassignedUsers", false, err)
+		return nil, adminError(err)
 	}
 	out := api.UserList{Items: make([]api.User, 0, len(list))}
 	for _, u := range list {

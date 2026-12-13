@@ -22,10 +22,6 @@ import (
 	"github.com/NightDragon1/rconductor/internal/store/sqlitedb"
 )
 
-// ErrNotBuilt answers every function until its logic is built (contract
-// first, plan 1.4 PR3).
-var ErrNotBuilt = errors.New("zones: not built yet")
-
 // ErrNotFound is a zone or server outside the caller's areas, or none.
 var ErrNotFound = errors.New("zones: not found")
 
@@ -69,6 +65,8 @@ type Service struct {
 	perm    *perm.Checker
 	log     *slog.Logger
 	onMoved []func(ctx context.Context, tx *sql.Tx, ev ZoneMoved) error
+	// beforeWrite, set only by tests, runs before each writing transaction.
+	beforeWrite func()
 }
 
 // New returns the service.
