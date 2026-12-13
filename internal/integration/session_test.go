@@ -84,9 +84,10 @@ func signIn(t *testing.T, base, pseudonym, password string) *apiUser {
 	return u
 }
 
-// TestRoleChangeEndsSession covers the role change of AUTH-006 against the
-// real panel: the old session gets 401 and its open WebSocket closes.
-func TestRoleChangeEndsSession(t *testing.T) {
+// TestPasswordResetEndsSession covers AUTH-006 against the real panel:
+// under the model 1.4 a change of rights ends no session (D-129), a new
+// password does; the old session gets 401 and its open WebSocket closes.
+func TestPasswordResetEndsSession(t *testing.T) {
 	ctx := context.Background()
 	ctr := startPanel(ctx, t, newVolumes(t))
 	base, err := ctr.PortEndpoint(ctx, "8080/tcp", "http")
@@ -103,9 +104,10 @@ func TestRoleChangeEndsSession(t *testing.T) {
 	}, nil, http.StatusNoContent)
 
 	var inv struct{ Token string }
-	admin.call(http.MethodPost, "/invites", nil, map[string]string{"role": "moderator"}, &inv, http.StatusCreated)
+	// An account without role (D-144): only the RCON admin invites it.
+	admin.call(http.MethodPost, "/invites", nil, map[string]string{"role": "member"}, &inv, http.StatusCreated)
 	var created struct{ ID string }
-	const password = "the password of the moderator"
+	const password = "the password of the member"
 	(&apiUser{t: t, base: base}).call(http.MethodPost, "/invites/redeem", nil, map[string]string{
 		"token": inv.Token, "pseudonym": "mod", "password": password,
 	}, &created, http.StatusCreated)
@@ -134,10 +136,8 @@ func TestRoleChangeEndsSession(t *testing.T) {
 		}
 	}()
 
-	var user struct{ Version string }
-	admin.call(http.MethodGet, "/users/"+created.ID, nil, nil, &user, http.StatusOK)
-	admin.call(http.MethodPatch, "/users/"+created.ID, http.Header{"If-Match": {`"` + user.Version + `"`}},
-		map[string]string{"role": "supporter"}, nil, http.StatusOK)
+	var reset struct{ Password string }
+	admin.call(http.MethodPost, "/users/"+created.ID+"/password-reset", nil, nil, &reset, http.StatusOK)
 
 	mod.call(http.MethodGet, "/auth/session", nil, nil, nil, http.StatusUnauthorized)
 	select {
@@ -146,15 +146,17 @@ func TestRoleChangeEndsSession(t *testing.T) {
 			t.Errorf("socket read stopped by the test: %v", err)
 		}
 	case <-time.After(5 * time.Second):
-		t.Error("the WebSocket stayed open after the role change")
+		t.Error("the WebSocket stayed open after the password reset")
 	}
 
-	// A new sign-in carries the new role.
+	// A new sign-in with the new password carries the account role
+	// (Design 9.1) and the forced change (AUTH-010).
 	var session struct {
-		User struct{ Role string }
+		User               struct{ Role string }
+		MustChangePassword bool `json:"must_change_password"`
 	}
-	signIn(t, base, "mod", password).call(http.MethodGet, "/auth/session", nil, nil, &session, http.StatusOK)
-	if session.User.Role != "supporter" {
-		t.Errorf("role after the change = %q", session.User.Role)
+	signIn(t, base, "mod", reset.Password).call(http.MethodGet, "/auth/session", nil, nil, &session, http.StatusOK)
+	if session.User.Role != "member" || !session.MustChangePassword {
+		t.Errorf("session after the reset = %+v", session)
 	}
 }
