@@ -6,7 +6,7 @@ import { Check, LogOut, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError, must } from '@/api/client';
-import { meKey } from '@/api/me';
+import { meKey, useMe } from '@/api/me';
 import { useServers } from '@/api/servers';
 import { sessionKey } from '@/api/session';
 import { ownAssignmentsKey, useOwnAssignments } from '@/api/zones';
@@ -24,6 +24,7 @@ export function ProfileAssignmentsPage() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const own = useOwnAssignments();
+  const me = useMe();
   const servers = useServers();
   const [leave, setLeave] = useState<Leave | null>(null);
   const [error, setError] = useState('');
@@ -178,6 +179,25 @@ export function ProfileAssignmentsPage() {
             </tbody>
           </table>
         </div>
+      )}
+      {data && data.admin_areas.length > 0 && me.data && (
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={me.data.approve_supporter_invites === true}
+            onChange={(e) => {
+              const on = e.target.checked;
+              void run(() => api.PATCH('/me', { body: { approve_supporter_invites: on } }));
+            }}
+          />
+          <span>
+            {t('assignments.approveSupporters')}
+            <span className="block text-xs text-muted">
+              {t('assignments.approveSupportersHint')}
+            </span>
+          </span>
+        </label>
       )}
       {leave && (
         <ConfirmDialog

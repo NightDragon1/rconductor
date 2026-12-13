@@ -1356,6 +1356,8 @@
   },
   "assignments": {
     "description": "Your assignments, server admin roles and open invitations.",
+    "approveSupporters": "Supporters added by moderators wait for my approval",
+    "approveSupportersHint": "Applies to assignments and invitations of supporters in your areas; you approve them under Users.",
     "tab": {
       "profile": "Profile",
       "assignments": "Assignments"
