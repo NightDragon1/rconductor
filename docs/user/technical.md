@@ -180,6 +180,7 @@ entry of kind Administration; the entries of invitations never hold the token.
 | `assignment.create`, `assignment.update`, `assignment.approve`, `assignment.delete` | an assignment was made, changed, approved or removed by someone who manages the zone |
 | `assignment.leave` | someone left an assignment or a server admin role |
 | `invite.create`, `invite.approve`, `invite.claim`, `invite.accept`, `invite.decline`, `invite.delete` | the steps of an invitation |
+| `invite.delete` with cause `zone_dissolved` or `zones_in_several_areas` | an open invitation was withdrawn because its zone was dissolved or its zones now belong to different server admins; the actor is the RCON admin who changed the server admins |
 | `user.delete` with cause `unassigned` | an account was deleted at the end of its countdown; no actor |
 
 A refused change is audited too, with the reason. Entries from before 1.4 keep their
