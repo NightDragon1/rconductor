@@ -28,6 +28,7 @@ import { cn } from '@/lib/utils';
 import { applyTheme, storedTheme, themes, type Theme } from '@/lib/theme';
 import { adminNav, mainNav, navContext, shown, type NavEntry } from '@/nav';
 import { useModel14 } from '@/api/zones';
+import { DeletionBanner } from '@/components/DeletionBanner';
 
 const collapsedKey = 'rcd.nav.collapsed';
 
@@ -110,6 +111,7 @@ export function Shell() {
         <main className="min-w-0 flex-1 p-4 md:p-8">
           <LiveProvider key={account?.user.id}>
             <UndoProvider>
+              <DeletionBanner />
               <Outlet />
             </UndoProvider>
           </LiveProvider>

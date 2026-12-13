@@ -1432,5 +1432,33 @@
     "assign": "Assign",
     "assigned": "Assigned.",
     "duplicate": "The user already has an assignment in one of these zones."
+  },
+  "assignments": {
+    "description": "Your assignments, server admin roles and open invitations.",
+    "tab": {
+      "profile": "Profile",
+      "assignments": "Assignments"
+    },
+    "none": "You have no assignments.",
+    "role": "Role",
+    "where": "Where",
+    "servers": "Servers",
+    "actions": "Actions",
+    "area": "Area",
+    "zone": "Zone {{zone}}",
+    "zones_one": "{{count}} zone",
+    "zones_other": "{{count}} zones",
+    "leave": "Leave",
+    "leaveZone": "Leave zone {{zone}}",
+    "leaveZoneTitle": "Leave zone {{zone}}?",
+    "leaveZoneText": "You lose access to the servers of this zone. The managers of the zone get a message.",
+    "leaveAdmin": "Leave server admin role on {{servers}}",
+    "leaveAdminTitle": "Leave the server admin role?",
+    "leaveAdminText": "You are no longer server admin of {{servers}}. Other admins of these servers take over; without one, the RCON admin gets a message.",
+    "lastOne": "This is your last assignment. Without a new one your account will be deleted after the waiting period.",
+    "invitationOpen": "Invitation open",
+    "accept": "Accept invitation",
+    "decline": "Decline invitation",
+    "banner": "You have no rights at the moment. Your account will be deleted on {{date}} unless you accept an assignment."
   }
 }
