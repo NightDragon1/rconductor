@@ -72,6 +72,9 @@ type Service struct {
 	// beforeTx runs between the checks before a write and its transaction;
 	// tests only, to change the state in that window (nil in the panel).
 	beforeTx func()
+	// clock is the time of the countdown and of other deadlines of the
+	// rights model 1.4; nil means time.Now (tests set a test clock).
+	clock func() time.Time
 }
 
 // NewService returns the user administration.
@@ -99,6 +102,15 @@ type User struct {
 	// and of the address, never the address itself (AUTH-008).
 	TOTPEnabled bool
 	EmailSet    bool
+	// Version is raised by every change of a manager (ROLE-019).
+	Version int64
+	// UnassignedSince starts the countdown of an account without
+	// assignment (ROLE-017); DeletionAt is its end, set by load under the
+	// rights model 1.4 only.
+	UnassignedSince *time.Time
+	DeletionAt      *time.Time
+	// ApproveSupporterInvites is the R2 switch of a server admin.
+	ApproveSupporterInvites bool
 }
 
 func toUser(r sqlitedb.ListUsersRow) User {
@@ -107,6 +119,12 @@ func toUser(r sqlitedb.ListUsersRow) User {
 		Contacts: map[string]string{}, HasAvatar: r.HasAvatar == 1, Disabled: r.DisabledAt.Valid,
 		IsEmergency: r.IsEmergency == 1, SupportersAllowed: r.SupportersAllowed == 1,
 		TOTPEnabled: r.TotpEnabled == 1, EmailSet: r.EmailSet == 1,
+		Version: r.Version, ApproveSupporterInvites: r.ApproveSupporterInvites == 1,
+	}
+	if r.UnassignedSince.Valid {
+		if t, err := time.Parse(store.TimeLayout, r.UnassignedSince.String); err == nil {
+			u.UnassignedSince = &t
+		}
 	}
 	_ = json.Unmarshal([]byte(r.Contacts), &u.Contacts)
 	u.CreatedAt, _ = time.Parse(store.TimeLayout, r.CreatedAt)
@@ -146,7 +164,7 @@ func (s *Service) List(ctx context.Context, req Request, f Filter) ([]User, erro
 		if q != "" && !strings.Contains(strings.ToLower(r.Pseudonym), q) && !strings.Contains(strings.ToLower(r.RealName.String), q) {
 			continue
 		}
-		out = append(out, toUser(r))
+		out = append(out, s.present(toUser(r)))
 	}
 	return out, nil
 }
@@ -172,7 +190,11 @@ func (s *Service) loadQ(ctx context.Context, q *sqlitedb.Queries, id string) (Us
 	if err != nil {
 		return User{}, fmt.Errorf("load user: %w", err)
 	}
-	return toUser(sqlitedb.ListUsersRow(r)), nil
+	u := s.present(toUser(sqlitedb.ListUsersRow(r)))
+	if err := s.countdown(ctx, q, &u); err != nil {
+		return User{}, err
+	}
+	return u, nil
 }
 
 // managedTx tells whether the caller still manages target, read through
@@ -369,31 +391,7 @@ func (s *Service) Delete(ctx context.Context, req Request, id string) error {
 		s.denied(ctx, req, "user.delete", id, "not_found", nil)
 		return ErrNotFound
 	}
-	// Deleted meanwhile by another call: as for an unknown user (D-106).
-	n, err := q.SoftDeleteUser(ctx, sqlitedb.SoftDeleteUserParams{DeletedAt: sql.NullString{String: now, Valid: true}, UpdatedAt: now, ID: id})
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return ErrNotFound
-	}
-	// The supporters of a moderator lose what he passed on: their sessions
-	// end too (ROLE-006, AUTH-006).
-	supporters, err := q.ListSupportersOfModerator(ctx, id)
-	if err != nil {
-		return err
-	}
-	if err := clearAssignments(ctx, q, id); err != nil {
-		return err
-	}
-	// The counts of the last hour have no use for a removed user (MSG-001, MSG-003).
-	if err := q.DeleteUserMessageSends(ctx, id); err != nil {
-		return err
-	}
-	if err := q.DeleteUserCommentSends(ctx, id); err != nil {
-		return err
-	}
-	owned, members, err := deleteOwned(ctx, tx, req, id, now)
+	affected, owned, err := s.removeTx(ctx, tx, req, id, now)
 	if err != nil {
 		return err
 	}
@@ -403,7 +401,49 @@ func (s *Service) Delete(ctx context.Context, req Request, id string) error {
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("delete user: %w", err)
 	}
-	return s.rightsChanged(ctx, req, "user.delete", append(append([]string{id}, members...), supporters...)...)
+	return s.rightsChanged(ctx, req, "user.delete", affected...)
+}
+
+// removeTx soft-deletes a user in tx with what hangs on him and returns
+// the users whose sessions end and what was deleted with him (D-106).
+func (s *Service) removeTx(ctx context.Context, tx *sql.Tx, req Request, id, now string) ([]string, map[string]any, error) {
+	q := sqlitedb.New(tx)
+	// Deleted meanwhile by another call: as for an unknown user (D-106).
+	n, err := q.SoftDeleteUser(ctx, sqlitedb.SoftDeleteUserParams{DeletedAt: sql.NullString{String: now, Valid: true}, UpdatedAt: now, ID: id})
+	if err != nil {
+		return nil, nil, err
+	}
+	if n == 0 {
+		return nil, nil, ErrNotFound
+	}
+	// The supporters of a moderator lose what he passed on: their sessions
+	// end too (ROLE-006, AUTH-006).
+	supporters, err := q.ListSupportersOfModerator(ctx, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := clearAssignments(ctx, q, id); err != nil {
+		return nil, nil, err
+	}
+	// The counts of the last hour have no use for a removed user (MSG-001, MSG-003).
+	if err := q.DeleteUserMessageSends(ctx, id); err != nil {
+		return nil, nil, err
+	}
+	if err := q.DeleteUserCommentSends(ctx, id); err != nil {
+		return nil, nil, err
+	}
+	if s.ModelV2() {
+		// Lists belong to an area, not to the person who made them (M-9).
+		if err := q.DeleteUserAssignments(ctx, id); err != nil {
+			return nil, nil, err
+		}
+		return append([]string{id}, supporters...), map[string]any{}, nil
+	}
+	owned, members, err := deleteOwned(ctx, tx, req, id, now)
+	if err != nil {
+		return nil, nil, err
+	}
+	return append(append([]string{id}, members...), supporters...), owned, nil
 }
 
 // EndSessions ends all sessions of a managed user (AUTH-006, revision 2.4
