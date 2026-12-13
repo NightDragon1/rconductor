@@ -103,6 +103,9 @@ type ProfileUpdate struct {
 	Pseudonym *string
 	RealName  *string
 	Contacts  *map[string]string
+	// ApproveSupporterInvites is the R2 switch; it acts only for a server
+	// admin, under the rights model 1.4.
+	ApproveSupporterInvites *bool
 }
 
 func plainText(s string, maxLen int, field string) (string, error) {
@@ -177,9 +180,17 @@ func (p *Profiles) Update(ctx context.Context, req Request, up ProfileUpdate) (U
 		}
 		return User{}, err
 	}
+	if up.ApproveSupporterInvites != nil && s.ModelV2() {
+		if err := sqlitedb.New(tx).SetApproveSupporterInvites(ctx, sqlitedb.SetApproveSupporterInvitesParams{
+			ApproveSupporterInvites: boolInt(*up.ApproveSupporterInvites), UpdatedAt: store.Now(), ID: me.ID,
+		}); err != nil {
+			return User{}, err
+		}
+	}
 	// The audit names the changed fields, not their content.
 	fields := []string{}
-	for name, changed := range map[string]bool{"pseudonym": up.Pseudonym != nil, "real_name": up.RealName != nil, "contacts": up.Contacts != nil} {
+	for name, changed := range map[string]bool{"pseudonym": up.Pseudonym != nil, "real_name": up.RealName != nil, "contacts": up.Contacts != nil,
+		"approve_supporter_invites": up.ApproveSupporterInvites != nil && s.ModelV2()} {
 		if changed {
 			fields = append(fields, name)
 		}

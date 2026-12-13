@@ -29,6 +29,7 @@ func (s *apiServer) UpdateMe(ctx context.Context, req api.UpdateMeRequestObject)
 	}
 	u, err := s.profiles.Update(ctx, adminRequest(ctx), users.ProfileUpdate{
 		Pseudonym: req.Body.Pseudonym, RealName: req.Body.RealName, Contacts: req.Body.Contacts,
+		ApproveSupporterInvites: req.Body.ApproveSupporterInvites,
 	})
 	if err != nil {
 		return nil, adminError(err)

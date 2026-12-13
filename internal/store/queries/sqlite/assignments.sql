@@ -126,5 +126,15 @@ SELECT user_id FROM assignments WHERE zone_id = ? AND role = 'moderator' AND sta
 -- name: ListRCONAdmins :many
 SELECT id FROM users WHERE role = 'rcon_admin' AND deleted_at IS NULL AND disabled_at IS NULL;
 
+-- Assignments and invitations that use a list (M-9): by supporters, and
+-- in all.
+-- name: CountListUses :one
+SELECT (SELECT count(*) FROM assignments a WHERE a.command_list_id = ?1)
+     + (SELECT count(*) FROM invites i WHERE i.command_list_id = ?1 AND i.status IN ('pending_approval', 'open', 'claimed')) AS n;
+
+-- name: CountSupporterListUses :one
+SELECT (SELECT count(*) FROM assignments a WHERE a.command_list_id = ?1 AND a.role = 'supporter')
+     + (SELECT count(*) FROM invites i WHERE i.command_list_id = ?1 AND i.role = 'supporter' AND i.status IN ('pending_approval', 'open', 'claimed')) AS n;
+
 -- SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 -- SPDX-License-Identifier: AGPL-3.0-or-later
