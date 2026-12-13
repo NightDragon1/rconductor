@@ -180,10 +180,9 @@ func TestRightsFlowDownwards(t *testing.T) {
 	if got := f.count(`SELECT count(*) FROM audit_log WHERE kind = 'admin' AND result = 'denied'`); got != n {
 		t.Errorf("denied audit entries = %d, want %d", got, n)
 	}
-	// There is no promotion to RCON admin: the role is member only.
-	var inv *InvalidError
-	if _, err := f.svc.Update(ctx, f.as("admin"), f.ids["sa"], Update{Version: f.version("users", f.ids["sa"]), Role: &admin}); !errors.As(err, &inv) {
-		t.Errorf("RCON admin promotes to RCON admin: %v, want invalid", err)
+	// Nobody makes an equal role (ROLE-008): no promotion to RCON admin.
+	if _, err := f.svc.Update(ctx, f.as("admin"), f.ids["sa"], Update{Version: f.version("users", f.ids["sa"]), Role: &admin}); !errors.Is(err, ErrForbidden) {
+		t.Errorf("RCON admin promotes to RCON admin: %v, want forbidden", err)
 	}
 	if f.count(`SELECT count(*) FROM users WHERE role = 'rcon_admin'`) != 1 || len(f.revoked) != 0 {
 		t.Error("a refused attempt changed something")

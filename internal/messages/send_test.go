@@ -53,7 +53,7 @@ func newWorld(t *testing.T) *world {
 func requestAs(t *testing.T, s *Service, role perm.Role, name string) users.Request {
 	t.Helper()
 	id := storetest.CreateUser(t, s.st, storetest.User{Pseudonym: name, Role: string(role)})
-	return users.Request{Actor: perm.Actor{ID: id, Role: role}, Pseudonym: name}
+	return users.Request{Actor: perm.Actor{ID: id, Role: accountRole(role)}, Pseudonym: name}
 }
 
 func (w *world) set(t *testing.T, key string, v int) {

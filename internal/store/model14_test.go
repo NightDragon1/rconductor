@@ -119,10 +119,19 @@ func TestROLE018Equivalence(t *testing.T) {
 	if v := schemaVersion(t, st.DB); v != 26 {
 		t.Fatalf("fixture at schema %d, want 26", v)
 	}
+	// A command of 1.0, stored without the author's role (D-067).
+	if _, err := st.DB.ExecContext(ctx, `INSERT INTO audit_log (id, ts, kind, actor_id, server_id, action, result)
+		SELECT 'cmd-10', 't', 'command', id, 's1', 'cmd.sent', 'ok' FROM users WHERE pseudonym = 'm'`); err != nil {
+		t.Fatal(err)
+	}
 	var logs bytes.Buffer
 	log := logging.New(&logs, "panel", config.Log{Format: "json"})
 	if _, err := st.Migrate(ctx, log.Root(), store.MigrateOptions{}); err != nil {
 		t.Fatalf("migrate: %v\n%s", err, logs.String())
+	}
+	var role string
+	if err := st.DB.QueryRowContext(ctx, `SELECT coalesce(actor_role, '') FROM audit_log WHERE id = 'cmd-10'`).Scan(&role); err != nil || role != "moderator" {
+		t.Errorf("command of 1.0 after the migration: role %q, %v; want moderator (D-067)", role, err)
 	}
 	c := perm.NewChecker(st, log.Module("perm"))
 
@@ -168,7 +177,7 @@ func TestROLE018Equivalence(t *testing.T) {
 		t.Fatalf("effective rights after the migration differ from the golden file:\n%s\nlog:\n%s", b, logs.String())
 	}
 	// The report (D-105): the dropped groups and the prefix conflict.
-	for _, ev := range []string{"db.migrate.model14_report"} {
+	for _, ev := range []string{"db.migrate.rights_model_report"} {
 		if !bytes.Contains(logs.Bytes(), []byte(ev)) {
 			t.Errorf("no log event %s", ev)
 		}

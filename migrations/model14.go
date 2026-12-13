@@ -172,6 +172,7 @@ func (m *model14) run() error {
 		{"assignments", m.assignments},
 		{"lists", m.unusedLists},
 		{"users", m.accounts},
+		{"history", m.history},
 		{"rebuild", m.rebuild},
 		{"report", m.writeReport},
 	}
@@ -819,6 +820,14 @@ func (m *model14) accounts() error {
 		m.report.Countdown = append(m.report.Countdown, id)
 		return nil
 	})
+}
+
+// history keeps the role of commands of 1.0, stored without one: their
+// visibility follows the role the author had then, users.role, which the
+// rebuild turns into member (D-067).
+func (m *model14) history() error {
+	return m.exec(`UPDATE audit_log SET actor_role = (SELECT u.role FROM users u WHERE u.id = audit_log.actor_id)
+		WHERE kind = 'command' AND coalesce(actor_role, '') = '' AND actor_id IN (SELECT id FROM users)`)
 }
 
 // rebuild builds users, servers and settings again in their final form

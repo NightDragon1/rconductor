@@ -493,6 +493,11 @@ func (s *Service) checkUpdate(ctx context.Context, req Request, id string, u *Up
 		return &InvalidError{Detail: "the supporter release is set at the assignment"}
 	}
 	if u.Role != nil {
+		// Nobody makes an equal role (ROLE-008): no promotion to RCON admin.
+		if *u.Role == perm.RCONAdmin {
+			s.denied(ctx, req, "user.update", id, "forbidden", map[string]string{"role": string(*u.Role)})
+			return ErrForbidden
+		}
 		if *u.Role != RoleMember {
 			return &InvalidError{Detail: "role must be member"}
 		}

@@ -19,7 +19,7 @@ const (
 	DBBindingReleased Code = "db.migrate.binding_released"
 	// DBModel14Report: the upgrade to the rights model 1.4 replaced server
 	// groups and user groups by zones; counts of what changed (ROLE-018).
-	DBModel14Report Code = "db.migrate.model14_report"
+	DBModel14Report Code = "db.migrate.rights_model_report"
 	KeyCreated      Code = "key.created"
 	KeyLoaded       Code = "key.loaded"
 	BackupDone      Code = "backup.done"

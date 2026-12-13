@@ -75,15 +75,15 @@ func TestHistoryVisibilityByRole(t *testing.T) {
 		t.Errorf("after the role change m sees %v", got)
 	}
 
-	// Entries of 1.0 without the role take the stored one, also of a
-	// deleted user (D-028).
+	// Entries of 1.0 carry the role their author had, from 00027 (D-067),
+	// also of a deleted user (D-028).
 	for _, u := range []struct{ name, role, command string }{
 		{"oldmod", "moderator", "deleted moderator"},
 		{"oldsa", "server_admin", "deleted server admin"},
 		{"oldadmin", "rcon_admin", "deleted rcon admin"},
 	} {
 		id := storetest.CreateUser(t, w.st, storetest.User{Pseudonym: u.name, Role: u.role})
-		w.sent(t, id, "", u.command)
+		w.sent(t, id, u.role, u.command)
 		if _, err := w.st.DB.ExecContext(ctx, `UPDATE users SET deleted_at = 't' WHERE id = ?`, id); err != nil {
 			t.Fatal(err)
 		}
