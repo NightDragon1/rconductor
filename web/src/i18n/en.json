@@ -1460,5 +1460,17 @@
     "accept": "Accept invitation",
     "decline": "Decline invitation",
     "banner": "You have no rights at the moment. Your account will be deleted on {{date}} unless you accept an assignment."
+  },
+  "userZones": {
+    "title": "Assignments",
+    "none": "No assignment in your areas.",
+    "row": "{{role}} · zone {{zone}}",
+    "remove": "Remove",
+    "approve": "Approve",
+    "assign": "+ Assign to zone",
+    "accountRcon": "Lock, delete, password, two-factor and session reset: RCON admin only.",
+    "currentList": "Current list",
+    "unassigned": "Unassigned",
+    "deletedOn": "deleted on {{date}}"
   }
 }
