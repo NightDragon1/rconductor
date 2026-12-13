@@ -1,16 +1,11 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//go:build rcd14
-
 package acceptance
 
 // Helpers of the acceptance tests of 1.4 (rights model without server
 // groups, Design 9). Each test builds its own servers, users, zones and
 // lists with unique names, so the tests do not depend on each other.
-//
-// The build tag rcd14 keeps them out of the run until the model is built
-// (D-143); the tag goes when the feature flag model.v2 goes.
 
 import (
 	"crypto/rand"
