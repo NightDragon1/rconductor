@@ -3,8 +3,6 @@
 import type { Page } from '@playwright/test';
 import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
-const saved = { timeout: 9000 };
-
 async function as(page: Page, state: StackState, user: string, path: string, title: string) {
   await login(page, user, secret(state, user));
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
@@ -16,7 +14,7 @@ test('a server with profile, host, port, password and an agent container (SRV-00
   page,
   state,
 }) => {
-  await as(page, state, 'admin', 'servers/manage', 'Servers and server groups');
+  await as(page, state, 'admin', 'servers/manage', 'Manage servers');
   await page.getByRole('button', { name: 'New server' }).click();
   const panel = page.getByRole('complementary', { name: 'Details of New server' });
   await panel.getByLabel('Name').fill('e2e-new');
@@ -51,17 +49,19 @@ test('a server with profile, host, port, password and an agent container (SRV-00
   await expect(row).toHaveCount(0);
 });
 
-test('servers, server groups and agents can be searched (UI-007)', async ({ page, state }) => {
-  await as(page, state, 'admin', 'servers/manage', 'Servers and server groups');
+test('servers and agents can be searched; a server shows its zone (UI-007, Design 9.6)', async ({
+  page,
+  state,
+}) => {
+  await as(page, state, 'admin', 'servers/manage', 'Manage servers');
   const server = (name: string) => page.getByRole('button', { name, exact: true });
-  const search = page.getByRole('searchbox', { name: 'Search servers and server groups' });
+  const search = page.getByRole('searchbox', { name: 'Search servers' });
   await search.fill('SURV');
   await expect(server('survival')).toBeVisible();
   await expect(server('arena')).toHaveCount(0);
-  await expect(server('minecraft')).toHaveCount(0);
-  await search.fill('minecraft');
-  await expect(server('minecraft')).toBeVisible();
-  await expect(server('survival')).toHaveCount(0);
+  await expect(page.getByRole('row').filter({ has: server('survival') })).toContainText(
+    'moderation',
+  );
   await search.fill('');
   await expect(server('arena')).toBeVisible();
 
@@ -75,7 +75,7 @@ test('servers, server groups and agents can be searched (UI-007)', async ({ page
 });
 
 test('a server needs no agent (SRV-001)', async ({ page, state }) => {
-  await as(page, state, 'admin', 'servers/manage', 'Servers and server groups');
+  await as(page, state, 'admin', 'servers/manage', 'Manage servers');
   await page.getByRole('button', { name: 'New server' }).click();
   const panel = page.getByRole('complementary', { name: 'Details of New server' });
   await panel.getByLabel('Name').fill('e2e-plain');
@@ -112,31 +112,11 @@ test('a server needs no agent (SRV-001)', async ({ page, state }) => {
   await expect(row).toHaveCount(0);
 });
 
-test('a server can be in several server groups (SRV-003)', async ({ page, state }) => {
-  await as(page, state, 'admin', 'servers/manage', 'Servers and server groups');
-  await page.getByPlaceholder('Name of a new server group').fill('e2e-group');
-  await page.getByRole('button', { name: 'Create server group' }).click();
-  const panel = page.getByRole('complementary', { name: 'Details of e2e-group' });
-  await panel.getByLabel('+ Server').selectOption({ label: 'survival' });
-  await panel.getByLabel('+ Server').selectOption({ label: 'arena' });
-  await panel.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(panel.getByRole('status')).toHaveText('Saved.', saved);
-  const survival = page
-    .getByRole('row')
-    .filter({ has: page.getByRole('button', { name: 'survival', exact: true }) });
-  await expect(survival).toContainText('minecraft');
-  await expect(survival).toContainText('e2e-group');
-
-  await panel.getByRole('button', { name: 'Delete server group …' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete server group …' }).click();
-  await expect(survival).not.toContainText('e2e-group');
-});
-
 test('the server admin changes only the profile list (Design 6.2, SRV-008)', async ({
   page,
   state,
 }) => {
-  await as(page, state, 'sadmin', 'servers/manage', 'Servers and server groups');
+  await as(page, state, 'sadmin', 'servers/manage', 'Manage servers');
   await expect(page.getByRole('button', { name: 'New server' })).toHaveCount(0);
   await page.getByRole('button', { name: 'survival', exact: true }).click();
   const panel = page.getByRole('complementary', { name: 'Details of survival' });
@@ -183,9 +163,9 @@ test('the RCON admin reaches every administration page (ROLE-002)', async ({ pag
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
   for (const [path, title] of [
     ['admin/users', 'Users'],
-    ['admin/groups', 'Groups'],
+    ['admin/zones', 'Zones'],
     ['admin/command-lists', 'Command lists'],
-    ['servers/manage', 'Servers and server groups'],
+    ['servers/manage', 'Manage servers'],
     ['admin/agents', 'Agents'],
     ['admin/settings', 'Settings'],
     ['audit', 'Audit'],
@@ -200,7 +180,7 @@ test('the RCON admin reaches every administration page (ROLE-002)', async ({ pag
 });
 
 test('test connection reports the state without saving (SRV-007)', async ({ page, state }) => {
-  await as(page, state, 'admin', 'servers/manage', 'Servers and server groups');
+  await as(page, state, 'admin', 'servers/manage', 'Manage servers');
   await page.getByRole('button', { name: 'New server' }).click();
   const panel = page.getByRole('complementary', { name: 'Details of New server' });
   await panel.getByLabel('Add a game profile').selectOption({ label: 'Minecraft (Java Edition)' });
@@ -221,7 +201,7 @@ test('test connection reports the state without saving (SRV-007)', async ({ page
 });
 
 test('a refused input shows the reason of the backend (UI-016)', async ({ page, state }) => {
-  await as(page, state, 'admin', 'servers/manage', 'Servers and server groups');
+  await as(page, state, 'admin', 'servers/manage', 'Manage servers');
   const panel = page.getByRole('complementary', { name: 'Details of New server' });
   const row = page.getByRole('row').filter({ hasText: 'e2e-twice' });
   for (const first of [true, false]) {
@@ -280,7 +260,7 @@ test('leaving waits for a running save and goes on once saved (UI-008)', async (
   page,
   state,
 }) => {
-  await as(page, state, 'admin', 'servers/manage', 'Servers and server groups');
+  await as(page, state, 'admin', 'servers/manage', 'Manage servers');
   const { release, answered } = await hold(page);
   const panel = await fillNewServer(page, 'e2e-saving');
   await panel.getByRole('button', { name: 'Create server' }).click();
@@ -309,7 +289,7 @@ test('a navigation during a save that fails asks with the reason (UI-008)', asyn
   page,
   state,
 }) => {
-  await as(page, state, 'admin', 'servers/manage', 'Servers and server groups');
+  await as(page, state, 'admin', 'servers/manage', 'Manage servers');
   const { release, answered } = await hold(page);
   const panel = await fillNewServer(page, 'survival');
   await panel.getByRole('button', { name: 'Create server' }).click();
@@ -323,9 +303,7 @@ test('a navigation during a save that fails asks with the reason (UI-008)', asyn
   await expect(question).toBeVisible();
   await expect(question.getByRole('alert')).toHaveText('a server with this name exists');
   await question.getByRole('button', { name: 'Cancel' }).click();
-  await expect(
-    page.getByRole('heading', { name: 'Servers and server groups', level: 1 }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Manage servers', level: 1 })).toBeVisible();
   await panel.getByRole('button', { name: 'Close the details' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Discard changes' }).click();
   await expect(panel).toHaveCount(0);

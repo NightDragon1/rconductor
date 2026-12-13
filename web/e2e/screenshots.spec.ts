@@ -140,7 +140,7 @@ for (const [user, width, name] of [
 
 // The administration (step 8): every page, some with the side panel open.
 for (const [user, path, open, name] of [
-  ['admin', 'admin/groups', 'moderators', 'groups-admin'],
+  ['admin', 'admin/zones', '', 'zones-admin'],
   ['admin', 'admin/command-lists', 'moderation', 'command-lists-admin'],
   ['admin', 'admin/servers', 'survival', 'servers-admin'],
   ['sadmin', 'admin/servers', 'survival', 'servers-server-admin'],
@@ -192,7 +192,7 @@ test('screenshot phone commands', async ({ page, state }) => {
 });
 
 for (const [path, name] of [
-  ['admin/groups', 'phone-groups'],
+  ['admin/zones', 'phone-zones'],
   ['admin/command-lists', 'phone-command-lists'],
   ['admin/servers', 'phone-servers-admin'],
   ['admin/agents', 'phone-agents'],

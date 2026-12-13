@@ -275,14 +275,11 @@ async function readsOnly(page: Page, extra: RegExp = /^$/) {
 test('the administration reads on a phone (UI-012)', async ({ page, state }) => {
   await enter(page, state, 'admin');
 
-  await page.goto('admin/groups');
-  await readsOnly(page);
-  await page.getByRole('button', { name: 'moderators', exact: true }).tap();
-  const group = page.getByRole('complementary');
-  await expect(group).toBeInViewport();
-  await readsOnly(page);
-  await expect(group.getByRole('button', { name: /Remove/ })).toHaveCount(0);
-  await expect(group.getByRole('button', { name: /Delete/ })).toHaveCount(0);
+  // Zones read on a phone; only a server card moves with "Move to …"
+  // (D-128). No zone settings, no deleting.
+  await page.goto('admin/zones');
+  await readsOnly(page, /^Actions for /);
+  await expect(page.getByRole('button', { name: /settings$/ })).toHaveCount(0);
 
   await page.goto('admin/command-lists');
   await readsOnly(page);
