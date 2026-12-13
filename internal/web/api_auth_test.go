@@ -42,6 +42,7 @@ import (
 	"github.com/NightDragon1/rconductor/internal/store/secret"
 	"github.com/NightDragon1/rconductor/internal/store/storetest"
 	"github.com/NightDragon1/rconductor/internal/users"
+	"github.com/NightDragon1/rconductor/internal/zones"
 	builtinprofiles "github.com/NightDragon1/rconductor/profiles"
 )
 
@@ -93,7 +94,12 @@ func newAPIFixtureFeatures(t *testing.T, proxies Proxies, flags *features.Set) *
 // if set.
 func newAPIFixtureDiag(t *testing.T, proxies Proxies, flags *features.Set, diagFor func(*store.Store) *diag.Service) *apiFixture {
 	t.Helper()
-	st := storetest.New(t)
+	return newAPIFixtureOn(t, storetest.New(t), proxies, flags, diagFor)
+}
+
+// newAPIFixtureOn builds the fixture on a migrated store.
+func newAPIFixtureOn(t *testing.T, st *store.Store, proxies Proxies, flags *features.Set, diagFor func(*store.Store) *diag.Service) *apiFixture {
+	t.Helper()
 	ctx := context.Background()
 	if err := auth.EnsureDefaults(ctx, st); err != nil {
 		t.Fatal(err)
@@ -135,6 +141,11 @@ func newAPIFixtureDiag(t *testing.T, proxies Proxies, flags *features.Set, diagF
 		t.Fatal(err)
 	}
 	us.UseFeatures(flags)
+	zoneSvc := zones.New(st, checker, log)
+	us.UseStructure(zoneSvc)
+	if err := users.EnsureModelV2Defaults(ctx, st); err != nil {
+		t.Fatal(err)
+	}
 	hub := events.NewHub(checker, nil, svc, log, events.SettingsLimits(st, log))
 	svc.OnSessionsEnded(hub.CloseSessions)
 	panelKey, err := keys.LoadOrCreateIdentity(log, filepath.Join(t.TempDir(), keys.PanelKeyFile))
@@ -149,6 +160,7 @@ func newAPIFixtureDiag(t *testing.T, proxies Proxies, flags *features.Set, diagF
 		Masking:  logmask.NewSettings(st, box, log),
 		Profiles: users.NewProfiles(us, hasher, svc.RevokeOtherSessions),
 		Diag:     diagOf(st, diagFor),
+		Zones:    zoneSvc,
 	})
 	return &apiFixture{h: h, userID: id, adminID: adminID, proxies: proxies, logs: logs, st: st, checker: checker, hub: hub}
 }
@@ -233,7 +245,7 @@ func TestLoginSessionLogout(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &s); err != nil {
 		t.Fatal(err)
 	}
-	if s.User.Id.String() != f.userID || s.User.Role != api.RoleModerator || s.User.Pseudonym != "Mod" {
+	if s.User.Id.String() != f.userID || s.User.Role != api.RoleMember || s.User.Pseudonym != "Mod" { // account role of the model 1.4 (Design 9.1)
 		t.Errorf("session = %+v", s)
 	}
 	c := sessionCookie(t, rec, "rcd_session")
@@ -487,9 +499,10 @@ func TestReasonCodes(t *testing.T) {
 	if rec.Code != http.StatusForbidden || p.Reason == nil || *p.Reason != api.ReasonCodeForbidden {
 		t.Errorf("origin refusal = %d %s", rec.Code, rec.Body.String())
 	}
-	admin := f.login(t, "Boss")
-	rec = f.do(t, call{method: http.MethodPatch, path: "/api/v1/users/" + f.userID, body: `{"role":"rcon_admin"}`,
-		cookies: []*http.Cookie{admin}, origin: "http://panel.lan"})
+	// A member changes a setting of the RCON admin (Design 9.3).
+	mod := f.login(t, "Mod")
+	rec = f.do(t, call{method: http.MethodPatch, path: "/api/v1/settings", body: `{"ui.shortcuts_enabled":true}`,
+		cookies: []*http.Cookie{mod}, origin: "http://panel.lan"})
 	p = api.Problem{}
 	_ = json.Unmarshal(rec.Body.Bytes(), &p)
 	if rec.Code != http.StatusForbidden || p.Reason == nil || *p.Reason != api.ReasonCodeForbidden {
