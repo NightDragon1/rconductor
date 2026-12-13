@@ -173,6 +173,67 @@ for bad in "v1.1-rc1|1.1-rc1 1.1|" "v1.1-rc1|1.1-rc1 1|" "v1.1-rc2|1.1-rc2 1=sha
   fi
 done
 
+# SEC-013 Rev 4: release-verify.sh --digest checks an untagged index.
+digest_verify() { # faults
+  printf '\n' > "$world/tags"
+  printf '%s\n' "$1" > "$world/faults"
+  WORLD=$world PATH="$world:$PATH" scripts/release-verify.sh --digest panel sha256:i >/dev/null 2>&1
+}
+digest_verify "" || { echo "verify --digest: a good index failed" >&2; fails=$((fails + 1)); }
+for bad in bad-arm64 wrong-sbom; do
+  if digest_verify "$bad"; then
+    echo "verify --digest: must fail: $bad" >&2
+    fails=$((fails + 1))
+  fi
+done
+for args in "--digest web sha256:i" "--digest panel latest" "--digest panel"; do
+  # shellcheck disable=SC2086 # split on purpose
+  if scripts/release-verify.sh $args >/dev/null 2>&1; then
+    echo "verify $args: must be refused" >&2
+    fails=$((fails + 1))
+  fi
+done
+
+# release-tag.sh copies the verified index to each tag in both registries
+# and fails when a tag ends up elsewhere. The stand-in for docker logs the
+# copies and answers an inspect with $TAGGED.
+tagger=$(mktemp -d)
+cat > "$tagger/docker" <<'STUB'
+#!/bin/sh
+case "$3" in
+create) echo "$5 <- $6" >> "$CALLS" ;;
+inspect) echo "$TAGGED" ;;
+esac
+STUB
+chmod +x "$tagger/docker"
+tag() { # tagged digest, tags
+  rm -f "$tagger/calls"
+  CALLS=$tagger/calls TAGGED=$1 PATH="$tagger:$PATH" scripts/release-tag.sh panel sha256:i "$2" >/dev/null 2>&1
+}
+tag sha256:i "1.4 1" || { echo "tag: a good index failed" >&2; fails=$((fails + 1)); }
+expect "tag: copies" "ghcr.io/x/rconductor-panel:1.4 <- ghcr.io/x/rconductor-panel@sha256:i ghcr.io/x/rconductor-panel:1 <- ghcr.io/x/rconductor-panel@sha256:i docker.io/x/rconductor-panel:1.4 <- docker.io/x/rconductor-panel@sha256:i docker.io/x/rconductor-panel:1 <- docker.io/x/rconductor-panel@sha256:i" "$(echo $(cat "$tagger/calls"))"
+if tag sha256:other "1.4"; then
+  echo "tag: a tag on another digest must fail" >&2
+  fails=$((fails + 1))
+fi
+for args in "web sha256:i 1.4" "panel latest 1.4" "panel sha256:i"; do
+  # shellcheck disable=SC2086 # split on purpose
+  if CALLS=$tagger/calls PATH="$tagger:$PATH" scripts/release-tag.sh $args >/dev/null 2>&1; then
+    echo "tag $args: must be refused" >&2
+    fails=$((fails + 1))
+  fi
+done
+rm -rf "$tagger"
+
+# The release run pushes by digest only, then signs, verifies and tags, in
+# this order and in one job, so a failed signature leaves no tag.
+pub=$(sed -n '/^  publish:$/,/^  verify:$/p' .github/workflows/release.yml)
+expect "publish pushes by digest" 2 "$(printf '%s\n' "$pub" | grep -c 'push-by-digest=true')"
+expect "publish names no tag at the push" 0 "$(printf '%s\n' "$pub" | grep -cE '^ +tags:')"
+expect "publish has no matrix" 0 "$(printf '%s\n' "$pub" | grep -c 'matrix')"
+expect "publish order" "release-attest.sh release-verify.sh release-tag.sh" \
+  "$(echo $(printf '%s\n' "$pub" | grep -oE 'scripts/release-(attest|verify|tag)\.sh' | sed 's|scripts/||' | uniq))"
+
 # The Docker Hub step is skipped for a release candidate.
 expect "describe skips a release candidate" 1 "$(grep -c "if: github.event_name == 'push' && needs.version.outputs.rc != 'true'" .github/workflows/release.yml)"
 
