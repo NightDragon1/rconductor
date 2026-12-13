@@ -228,12 +228,6 @@ func (s *Service) CanManageSupporters(ctx context.Context, a Actor, zoneID strin
 	return may == 1 && s.perm.SupportersOnTx(ctx, s.st.Queries), nil
 }
 
-// LeaveServerAdmin takes the actor out as admin of the servers, as a
-// change of the admin assignment by himself (M-2, M-6 a), in tx.
-func (s *Service) LeaveServerAdmin(ctx context.Context, tx *sql.Tx, a Actor, serverIDs []string) error {
-	return ErrNotBuilt
-}
-
 // OnZoneMoved registers a hook that runs in the transaction of every move
 // of a zone into another area (M-8, D-140).
 func (s *Service) OnZoneMoved(f func(ctx context.Context, tx *sql.Tx, ev ZoneMoved) error) {

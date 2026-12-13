@@ -653,16 +653,18 @@ func matrix() []matrixOp {
 		// the handler is built; the gate review needs every row
 		// (TestMatrixComplete).
 		{"GET", "/areas", "NNNNNNUP", at("/areas"), false},
-		{"GET", "/server-admins", notBuilt, nil, false},
-		{"POST", "/server-admins/preview", notBuilt, nil, false},
-		{"POST", "/server-admins/apply", notBuilt, nil, false},
+		{"GET", "/server-admins", "NNNNNNUP", at("/server-admins"), false},
+		{"POST", "/server-admins/preview", "NNNNNNUP", func(f *rightsFixture, _ string) request {
+			return request{path: "/server-admins/preview", body: map[string]any{"servers": []map[string]any{{"server_id": f.server, "admin_ids": []string{}}}}}
+		}, false},
+		{"POST", "/server-admins/apply", notBuilt, nil, false}, // versioned, see PATCH /zones/{id}
 		{"GET", "/zones", "NNNNNNUP", at("/zones"), false},
 		{"POST", "/zones", "NNNNNNUP", func(*rightsFixture, string) request {
 			return request{path: "/zones", body: map[string]string{"area_key": "", "name": "z"}}
 		}, false},
 		{"GET", "/zones/{id}", "NNNNNNUP", at("/zones/" + noZone), false},
 		// Versioned: its If-Match check needs a role that may write, which
-		// comes with the matrix of the model 1.4.
+		// comes with the matrix of the model 1.4; so does apply above.
 		{"PATCH", "/zones/{id}", notBuilt, nil, false},
 		{"DELETE", "/zones/{id}", "NNNNNNUP", at("/zones/" + noZone), false},
 		{"POST", "/zones/{id}/servers", "NNNNNNUP", func(f *rightsFixture, _ string) request {
