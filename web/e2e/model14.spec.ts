@@ -4,9 +4,7 @@ import type { Page } from '@playwright/test';
 import { expect, login, secret, test } from './fixtures';
 
 // The rights model 1.4 in the interface (UI-026, UI-027, UI-028,
-// acceptance.md section 12). Until the model is built these tests wait
-// for RCD_MODEL14=1 (D-143); the switch goes with the flag model.v2.
-test.skip(process.env.RCD_MODEL14 !== '1', 'rights model 1.4 not built yet (D-143)');
+// acceptance.md section 12).
 
 const password = 'E2e-Member-Password-14!';
 
@@ -214,7 +212,9 @@ test('leave with confirmation removes the own assignment and tells the managers 
 
   const sp = await (await browser.newContext({ baseURL: state.base_url })).newPage();
   await login(sp, sa.name, password);
+  await expect(sp.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
   const msgs = await api<{ items: unknown[] }>(sp, 'GET', '/messages');
+  expect(msgs.status).toBe(200);
   expect(msgs.body.items.length).toBeGreaterThan(0);
 });
 
