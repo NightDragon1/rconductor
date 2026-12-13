@@ -28,7 +28,7 @@ func TestAgentAddressOnlyRCONAdmin(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.as(rA).must(http.MethodPatch, "/servers/"+f.server, map[string]string{"agent_id": agentID, "container_name": "mc"}, nil, http.StatusOK)
-	paths := []string{"/agents", "/agents/" + agentID, "/servers", "/servers/" + f.server, "/server-groups", "/overview", "/about"}
+	paths := []string{"/agents", "/agents/" + agentID, "/servers", "/servers/" + f.server, "/zones", "/overview", "/about"}
 	for _, p := range paths[:2] {
 		if status, body := f.rawBody(rA, http.MethodGet, p, nil); status != http.StatusOK || !strings.Contains(string(body), addr) {
 			t.Errorf("RCON admin GET %s = %d, address missing", p, status)
