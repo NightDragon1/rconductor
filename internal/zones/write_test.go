@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/NightDragon1/rconductor/internal/store/storetest"
 )
 
 func (f *fixture) actor(name string) Actor {
@@ -32,7 +34,8 @@ func TestListAndGetFollowTheAreas(t *testing.T) {
 		return out
 	}
 	for who, want := range map[string][]string{
-		"root": {"u1", "z1", "z2"}, "a": {"u1", "z1", "z2"}, "b": {"u1", "z1"},
+		// root also sees u0, the zone of s4, which has no admin.
+		"root": {"u0", "u1", "z1", "z2"}, "a": {"u1", "z1", "z2"}, "b": {"u1", "z1"},
 		"m": {"z1"}, // a moderator sees the zones of his assignments
 		"c": nil,
 	} {
@@ -210,33 +213,25 @@ func TestMove(t *testing.T) {
 	}
 }
 
-func TestPlaceServer(t *testing.T) {
+// TestNewServerZone: a new server goes to the Unassigned zone of the
+// servers without admin (G2, M-1), the existing one or a new one.
+func TestNewServerZone(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	q := f.st.Queries
-	if err := PlaceServer(ctx, q, "s4", f.id["root"]); err != nil {
-		t.Fatal(err)
+	if z, err := NewServerZone(ctx, q, f.id["root"]); err != nil || z != "u0" {
+		t.Errorf("zone of a new server = %q, %v, want u0", z, err)
 	}
-	z, err := q.GetUnassignedZone(ctx, "")
+	st := storetest.New(t)
+	q = st.Queries
+	z, err := NewServerZone(ctx, q, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, _ := q.GetLiveServerZone(ctx, "s4")
-	if r.ZoneID.String != z {
-		t.Errorf("s4 in %q, want the Unassigned zone %q", r.ZoneID.String, z)
+	if u, err := q.GetUnassignedZone(ctx, ""); err != nil || u != z {
+		t.Errorf("new zone %q is not the Unassigned zone %q of the servers without admin: %v", z, u, err)
 	}
-	f.exec(`INSERT INTO servers (id, name, created_at, updated_at) VALUES ('s6', 's6', 't', 't')`)
-	if err := PlaceServer(ctx, q, "s6", ""); err != nil {
-		t.Fatal(err)
-	}
-	if r, _ := q.GetLiveServerZone(ctx, "s6"); r.ZoneID.String != z {
-		t.Error("second server got another Unassigned zone")
-	}
-	// A server with a zone stays.
-	if err := PlaceServer(ctx, q, "s1", ""); err != nil {
-		t.Fatal(err)
-	}
-	if r, _ := q.GetLiveServerZone(ctx, "s1"); r.ZoneID.String != "z1" {
-		t.Error("PlaceServer moved a placed server")
+	if again, err := NewServerZone(ctx, q, ""); err != nil || again != z {
+		t.Errorf("second server got zone %q, %v, want %q", again, err, z)
 	}
 }

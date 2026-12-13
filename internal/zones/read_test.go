@@ -40,13 +40,16 @@ func newFixture(t *testing.T) *fixture {
 	f := &fixture{t: t, st: st, svc: New(st, perm.NewChecker(st, log), log), id: map[string]string{}}
 	f.id["root"] = storetest.CreateUser(t, st, storetest.User{Pseudonym: "root", Role: "rcon_admin"})
 	for _, p := range []string{"a", "b", "c", "m", "n"} {
-		f.id[p] = storetest.CreateUser(t, st, storetest.User{Pseudonym: p, Role: "supporter"})
+		f.id[p] = storetest.CreateUser(t, st, storetest.User{Pseudonym: p})
 	}
 	ab := AreaKey([]string{f.id["a"], f.id["b"]})
 	f.id["ab"] = ab
 	f.exec(`INSERT INTO zones (id, area_key, name, is_unassigned, created_at) VALUES ('z1', ?, 'Survival', 0, 't'), ('u1', ?, 'Unassigned', 1, 't'), ('z2', ?, 'PvP', 0, 't')`,
 		ab, ab, f.id["a"])
-	for _, s := range [][2]any{{"s1", "z1"}, {"s2", "u1"}, {"s3", "z2"}, {"s4", nil}, {"s5", nil}} {
+	// s4 has no admin: the Unassigned zone of the servers without admin;
+	// s5 (deleted) went there with its delete.
+	f.exec(`INSERT INTO zones (id, area_key, name, is_unassigned, created_at) VALUES ('u0', '', 'Unassigned', 1, 't')`)
+	for _, s := range [][2]any{{"s1", "z1"}, {"s2", "u1"}, {"s3", "z2"}, {"s4", "u0"}, {"s5", "u0"}} {
 		f.exec(`INSERT INTO servers (id, name, zone_id, created_at, updated_at) VALUES (?, ?, ?, 't', 't')`, s[0], s[0], s[1])
 	}
 	f.exec(`UPDATE servers SET deleted_at = 't' WHERE id = 's5'`)
