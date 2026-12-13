@@ -31,6 +31,32 @@ func (q *Queries) ClearCountdown(ctx context.Context, id string) error {
 	return err
 }
 
+const countListUses = `-- name: CountListUses :one
+SELECT (SELECT count(*) FROM assignments a WHERE a.command_list_id = ?1)
+     + (SELECT count(*) FROM invites i WHERE i.command_list_id = ?1 AND i.status IN ('pending_approval', 'open', 'claimed')) AS n
+`
+
+// Assignments and invitations that use a list (M-9): by supporters, and
+// in all.
+func (q *Queries) CountListUses(ctx context.Context, commandListID string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countListUses, commandListID)
+	var n int64
+	err := row.Scan(&n)
+	return n, err
+}
+
+const countSupporterListUses = `-- name: CountSupporterListUses :one
+SELECT (SELECT count(*) FROM assignments a WHERE a.command_list_id = ?1 AND a.role = 'supporter')
+     + (SELECT count(*) FROM invites i WHERE i.command_list_id = ?1 AND i.role = 'supporter' AND i.status IN ('pending_approval', 'open', 'claimed')) AS n
+`
+
+func (q *Queries) CountSupporterListUses(ctx context.Context, commandListID string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countSupporterListUses, commandListID)
+	var n int64
+	err := row.Scan(&n)
+	return n, err
+}
+
 const deleteAdminScope = `-- name: DeleteAdminScope :exec
 DELETE FROM admin_scopes WHERE id = ?
 `

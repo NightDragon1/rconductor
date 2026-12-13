@@ -19,7 +19,7 @@ UPDATE users SET last_login_at = ? WHERE id = ?;
 SELECT id, pseudonym, role, real_name, contacts, CAST(avatar IS NOT NULL AS INTEGER) AS has_avatar,
        disabled_at, is_emergency, supporters_allowed, created_at, last_login_at,
        CAST(totp_secret IS NOT NULL AS INTEGER) AS totp_enabled, CAST(email != '' AS INTEGER) AS email_set,
-       version, unassigned_since, approve_supporter_invites
+       version, unassigned_since, approve_supporter_invites, last_zone_id
 FROM users WHERE deleted_at IS NULL
 ORDER BY pseudonym COLLATE NOCASE;
 
@@ -27,7 +27,7 @@ ORDER BY pseudonym COLLATE NOCASE;
 SELECT id, pseudonym, role, real_name, contacts, CAST(avatar IS NOT NULL AS INTEGER) AS has_avatar,
        disabled_at, is_emergency, supporters_allowed, created_at, last_login_at,
        CAST(totp_secret IS NOT NULL AS INTEGER) AS totp_enabled, CAST(email != '' AS INTEGER) AS email_set,
-       version, unassigned_since, approve_supporter_invites
+       version, unassigned_since, approve_supporter_invites, last_zone_id
 FROM users WHERE id = ? AND deleted_at IS NULL;
 
 -- name: SetUserRole :exec

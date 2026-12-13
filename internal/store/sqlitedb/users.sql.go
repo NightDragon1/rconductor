@@ -154,7 +154,7 @@ const getUser = `-- name: GetUser :one
 SELECT id, pseudonym, role, real_name, contacts, CAST(avatar IS NOT NULL AS INTEGER) AS has_avatar,
        disabled_at, is_emergency, supporters_allowed, created_at, last_login_at,
        CAST(totp_secret IS NOT NULL AS INTEGER) AS totp_enabled, CAST(email != '' AS INTEGER) AS email_set,
-       version, unassigned_since, approve_supporter_invites
+       version, unassigned_since, approve_supporter_invites, last_zone_id
 FROM users WHERE id = ? AND deleted_at IS NULL
 `
 
@@ -175,6 +175,7 @@ type GetUserRow struct {
 	Version                 int64
 	UnassignedSince         sql.NullString
 	ApproveSupporterInvites int64
+	LastZoneID              sql.NullString
 }
 
 func (q *Queries) GetUser(ctx context.Context, id string) (GetUserRow, error) {
@@ -197,6 +198,7 @@ func (q *Queries) GetUser(ctx context.Context, id string) (GetUserRow, error) {
 		&i.Version,
 		&i.UnassignedSince,
 		&i.ApproveSupporterInvites,
+		&i.LastZoneID,
 	)
 	return i, err
 }
@@ -278,7 +280,7 @@ const listUsers = `-- name: ListUsers :many
 SELECT id, pseudonym, role, real_name, contacts, CAST(avatar IS NOT NULL AS INTEGER) AS has_avatar,
        disabled_at, is_emergency, supporters_allowed, created_at, last_login_at,
        CAST(totp_secret IS NOT NULL AS INTEGER) AS totp_enabled, CAST(email != '' AS INTEGER) AS email_set,
-       version, unassigned_since, approve_supporter_invites
+       version, unassigned_since, approve_supporter_invites, last_zone_id
 FROM users WHERE deleted_at IS NULL
 ORDER BY pseudonym COLLATE NOCASE
 `
@@ -300,6 +302,7 @@ type ListUsersRow struct {
 	Version                 int64
 	UnassignedSince         sql.NullString
 	ApproveSupporterInvites int64
+	LastZoneID              sql.NullString
 }
 
 func (q *Queries) ListUsers(ctx context.Context) ([]ListUsersRow, error) {
@@ -328,6 +331,7 @@ func (q *Queries) ListUsers(ctx context.Context) ([]ListUsersRow, error) {
 			&i.Version,
 			&i.UnassignedSince,
 			&i.ApproveSupporterInvites,
+			&i.LastZoneID,
 		); err != nil {
 			return nil, err
 		}

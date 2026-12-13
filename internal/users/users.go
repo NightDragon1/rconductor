@@ -148,16 +148,28 @@ type Filter struct {
 
 // List returns the users the caller manages.
 func (s *Service) List(ctx context.Context, req Request, f Filter) ([]User, error) {
-	if err := s.mayManageUsers(ctx, req, "user.list"); err != nil {
-		return nil, err
-	}
-	managed, err := s.perm.Managed(ctx, req.Actor)
-	if err != nil {
-		return nil, err
-	}
-	rows, err := s.st.Queries.ListUsers(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list users: %w", err)
+	var rows []sqlitedb.ListUsersRow
+	managed := map[string]bool{}
+	if s.ModelV2() && s.zones != nil {
+		visible, err := s.listV2(ctx, req, false)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range visible {
+			managed[r.ID] = true
+		}
+		rows = visible
+	} else {
+		if err := s.mayManageUsers(ctx, req, "user.list"); err != nil {
+			return nil, err
+		}
+		var err error
+		if managed, err = s.perm.Managed(ctx, req.Actor); err != nil {
+			return nil, err
+		}
+		if rows, err = s.st.Queries.ListUsers(ctx); err != nil {
+			return nil, fmt.Errorf("list users: %w", err)
+		}
 	}
 	q := strings.ToLower(f.Query)
 	out := []User{}
@@ -175,6 +187,9 @@ func (s *Service) List(ctx context.Context, req Request, f Filter) ([]User, erro
 
 // Get returns a managed user.
 func (s *Service) Get(ctx context.Context, req Request, id string) (User, error) {
+	if s.ModelV2() && s.zones != nil {
+		return s.getV2(ctx, req, id)
+	}
 	if err := s.mustManage(ctx, req, id, "user.read"); err != nil {
 		return User{}, err
 	}
@@ -226,6 +241,9 @@ func (s *Service) mayManageUsers(ctx context.Context, req Request, action string
 // ErrForbidden and targets outside the caller's scope with ErrNotFound,
 // logged as perm.denied and audited (ROLE-004, ROLE-008).
 func (s *Service) mustManage(ctx context.Context, req Request, target, action string) error {
+	if s.ModelV2() && s.zones != nil {
+		return s.mustManageV2(ctx, req, target, action)
+	}
 	if err := s.mayManageUsers(ctx, req, action); err != nil {
 		return err
 	}
