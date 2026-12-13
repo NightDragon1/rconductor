@@ -53,7 +53,7 @@ func (f *apiFixture) passwordHash(t *testing.T) string {
 // raw sends a write the way a client does, without the helpers of do, and
 // returns the status. It is safe for parallel use.
 func (f *apiFixture) raw(method, path, body string, session *http.Cookie) int {
-	r := httptest.NewRequest(method, "http://panel.lan"+path, strings.NewReader(body))
+	r := apiRequest(method, "http://panel.lan"+path, strings.NewReader(body))
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("Origin", "http://panel.lan")
 	r.Header.Set("If-Match", "x")
@@ -153,11 +153,11 @@ func TestSlowSenderHoldsNoBudget(t *testing.T) {
 	pr, pw := io.Pipe()
 	defer func() { _ = pw.Close() }()
 	for range 2 * decodeBudget / MaxBody {
-		r := httptest.NewRequest(http.MethodPatch, "/api/v1/settings", pr)
+		r := apiRequest(http.MethodPatch, "/api/v1/settings", pr)
 		r.ContentLength = MaxBody
 		go h.ServeHTTP(httptest.NewRecorder(), r)
 	}
-	r := httptest.NewRequest(http.MethodPatch, "/api/v1/settings", strings.NewReader(`{}`))
+	r := apiRequest(http.MethodPatch, "/api/v1/settings", strings.NewReader(`{}`))
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, r)
 	if rec.Code != http.StatusOK {
@@ -174,7 +174,7 @@ func TestBudgetIsGivenBack(t *testing.T) {
 			path string
 			size int
 		}{{"/api/v1/settings", MaxBody}, {"/api/v1/settings", MaxBody + 1}, {"/api/v1/me/avatar", MaxPictureBody}} {
-			r := httptest.NewRequest(http.MethodPut, c.path, strings.NewReader(strings.Repeat("x", c.size)))
+			r := apiRequest(http.MethodPut, c.path, strings.NewReader(strings.Repeat("x", c.size)))
 			r.ContentLength = -1 // read to find out
 			h.ServeHTTP(httptest.NewRecorder(), r)
 		}
@@ -194,7 +194,7 @@ func TestBudgetAnswersBusy(t *testing.T) {
 	h := s.limitBodies(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("ran without a part") }))
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	r := httptest.NewRequestWithContext(ctx, http.MethodPatch, "/api/v1/settings", strings.NewReader(`{}`))
+	r := apiRequestWithContext(ctx, http.MethodPatch, "/api/v1/settings", strings.NewReader(`{}`))
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, r)
 	if rec.Code != http.StatusServiceUnavailable || rec.Header().Get("Retry-After") == "" {
@@ -206,7 +206,7 @@ func TestBudgetAnswersBusy(t *testing.T) {
 // anyone a chunked body over the limit is too large, not invalid.
 func TestV6ChunkedPublicBodyOverTheLimit(t *testing.T) {
 	h := withBodyLimit(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("ran with a body over the limit") }))
-	r := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", strings.NewReader(strings.Repeat("x", MaxPublicBody+1)))
+	r := apiRequest(http.MethodPost, "/api/v1/auth/login", strings.NewReader(strings.Repeat("x", MaxPublicBody+1)))
 	r.ContentLength = -1
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, r)
@@ -219,7 +219,7 @@ func TestV6ChunkedPublicBodyOverTheLimit(t *testing.T) {
 // is sent (Design 2.1).
 func TestChunkedBodyOverTheLimit(t *testing.T) {
 	h := budgetFixture(func(http.ResponseWriter, *http.Request) { t.Error("ran with a body over the limit") })
-	r := httptest.NewRequest(http.MethodPatch, "/api/v1/settings", strings.NewReader(strings.Repeat("x", MaxBody+1)))
+	r := apiRequest(http.MethodPatch, "/api/v1/settings", strings.NewReader(strings.Repeat("x", MaxBody+1)))
 	r.ContentLength = -1
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, r)
@@ -237,7 +237,7 @@ func TestPublicBodiesKeepTheirWay(t *testing.T) {
 	}
 	h := s.limitBodies(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", strings.NewReader(`{}`)))
+	h.ServeHTTP(rec, apiRequest(http.MethodPost, "/api/v1/auth/login", strings.NewReader(`{}`)))
 	if rec.Code != http.StatusOK {
 		t.Errorf("login with the budget used up = %d", rec.Code)
 	}
@@ -269,7 +269,7 @@ func TestR4B1PictureBombStaysWithinMemory(t *testing.T) {
 		var wg sync.WaitGroup
 		for range 16 {
 			wg.Go(func() {
-				r := httptest.NewRequest(http.MethodPut, "http://panel.lan/api/v1/me/avatar", bytes.NewReader(body))
+				r := apiRequest(http.MethodPut, "http://panel.lan/api/v1/me/avatar", bytes.NewReader(body))
 				r.Header.Set("Content-Type", "image/png")
 				r.Header.Set("Origin", "http://panel.lan")
 				r.AddCookie(session)
@@ -301,13 +301,13 @@ func TestR4B8PictureSlowSender(t *testing.T) {
 	for range pictureBudget / MaxPictureBody {
 		pr, pw := io.Pipe()
 		defer func() { _ = pw.Close() }()
-		r := httptest.NewRequest(http.MethodPut, "/api/v1/me/avatar", pr)
+		r := apiRequest(http.MethodPut, "/api/v1/me/avatar", pr)
 		r.ContentLength = 1000
 		go h.ServeHTTP(httptest.NewRecorder(), r)
 	}
 	time.Sleep(100 * time.Millisecond)
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/api/v1/me/avatar", strings.NewReader("x")))
+	h.ServeHTTP(rec, apiRequest(http.MethodPut, "/api/v1/me/avatar", strings.NewReader("x")))
 	if rec.Code != http.StatusOK {
 		t.Errorf("picture behind slow senders = %d", rec.Code)
 	}
@@ -349,7 +349,7 @@ func TestR5B12PictureReadsStayWithinThePool(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 512 {
 		wg.Go(func() {
-			r := httptest.NewRequest(http.MethodGet, "http://panel.lan/api/v1/users/"+f.userID+"/avatar", nil)
+			r := apiRequest(http.MethodGet, "http://panel.lan/api/v1/users/"+f.userID+"/avatar", nil)
 			r.AddCookie(session)
 			f.h.ServeHTTP(httptest.NewRecorder(), r)
 		})
@@ -379,7 +379,7 @@ func TestV5ActionOutlivesTheWriteDeadline(t *testing.T) {
 	h := withBodyLimit(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	for path, set := range map[string]bool{"/api/v1/servers/x/actions": true, "/api/v1/servers": false} {
 		w := &deadlineWriter{ResponseWriter: httptest.NewRecorder()}
-		h.ServeHTTP(w, httptest.NewRequest(http.MethodPost, path, strings.NewReader("{}")))
+		h.ServeHTTP(w, apiRequest(http.MethodPost, path, strings.NewReader("{}")))
 		if set != !w.deadline.IsZero() {
 			t.Errorf("%s: deadline %v", path, w.deadline)
 		}

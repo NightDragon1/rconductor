@@ -98,6 +98,7 @@ func (f *rightsFixture) rawBody(role, method, path string, body any) (int, []byt
 	if err != nil {
 		f.t.Fatal(err)
 	}
+	req.Header.Set("X-RCD-Request", "1")
 	req.Header.Set("Content-Type", ctype)
 	req.Header.Set("Origin", f.base)
 	if c := f.c[role]; c != nil && c.cookie != nil {
@@ -648,6 +649,50 @@ func matrix() []matrixOp {
 		// /ws is checked with a real upgrade below; the row keeps the
 		// matrix complete.
 		{"GET", "/ws", "OOOOOOUP", nil, false},
+		// Rights model 1.4 (Design 9.3), contract first: no request until
+		// the handler is built; the gate review needs every row
+		// (TestMatrixComplete).
+		{"GET", "/areas", notBuilt, nil, false},
+		{"GET", "/server-admins", notBuilt, nil, false},
+		{"POST", "/server-admins/preview", notBuilt, nil, false},
+		{"POST", "/server-admins/apply", notBuilt, nil, false},
+		{"GET", "/zones", notBuilt, nil, false},
+		{"POST", "/zones", notBuilt, nil, false},
+		{"GET", "/zones/{id}", notBuilt, nil, false},
+		{"PATCH", "/zones/{id}", notBuilt, nil, false},
+		{"DELETE", "/zones/{id}", notBuilt, nil, false},
+		{"POST", "/zones/{id}/servers", notBuilt, nil, false},
+		{"GET", "/assignments", notBuilt, nil, false},
+		{"POST", "/assignments", notBuilt, nil, false},
+		{"GET", "/assignments/{id}", notBuilt, nil, false},
+		{"PATCH", "/assignments/{id}", notBuilt, nil, false},
+		{"DELETE", "/assignments/{id}", notBuilt, nil, false},
+		{"POST", "/assignments/{id}/approve", notBuilt, nil, false},
+		{"GET", "/me/assignments", notBuilt, nil, false},
+		{"POST", "/me/assignments/{id}/leave", notBuilt, nil, false},
+		{"POST", "/me/invites/{id}/accept", notBuilt, nil, false},
+		{"POST", "/me/invites/{id}/decline", notBuilt, nil, false},
+		{"POST", "/invites/{id}/approve", notBuilt, nil, false},
+		{"POST", "/invites/claim", notBuilt, nil, false},
+		{"GET", "/users/unassigned", notBuilt, nil, false},
+		{"POST", "/me/email/confirm", notBuilt, nil, false},
+	}
+}
+
+// notBuilt is the expectation of a row whose operation is a stub.
+const notBuilt = "--------"
+
+// TestMatrixComplete is part of the gate review (make stubs): with
+// RCD_REQUIRE_NO_STUBS=1 every row but /ws must send a request.
+func TestMatrixComplete(t *testing.T) {
+	for _, op := range matrix() {
+		if op.req == nil && op.path != "/ws" {
+			if os.Getenv("RCD_REQUIRE_NO_STUBS") == "1" {
+				t.Errorf("%s %s: no request in the rights matrix", op.method, op.path)
+			} else {
+				t.Logf("%s %s: not built yet (contract first)", op.method, op.path)
+			}
+		}
 	}
 }
 
@@ -1109,6 +1154,7 @@ func (f *rightsFixture) guarded(c *client, method, path, ifMatch string, body an
 	f.t.Helper()
 	b, _ := json.Marshal(body)
 	req, _ := http.NewRequestWithContext(context.Background(), method, f.base+"/api/v1"+path, bytes.NewReader(b))
+	req.Header.Set("X-RCD-Request", "1")
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", f.base)
 	if ifMatch != "" {
@@ -1153,6 +1199,7 @@ func TestOptimisticLocking(t *testing.T) {
 	}
 	settingsETag := func() string {
 		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, f.base+"/api/v1/settings", nil)
+		req.Header.Set("X-RCD-Request", "1")
 		req.AddCookie(one.cookie)
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
@@ -1298,6 +1345,10 @@ func TestIfMatchRequiredFromSpec(t *testing.T) {
 	f := newRightsFixture(t)
 	for _, name := range versioned {
 		row, ok := rows[name]
+		if ok && row.req == nil && row.expect == notBuilt {
+			// A stub of contract first; TestMatrixComplete holds the gate.
+			continue
+		}
 		if !ok || row.req == nil {
 			t.Errorf("%s: no request in the rights matrix", name)
 			continue

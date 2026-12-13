@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Page } from '@playwright/test';
-import { expect, login, secret, test, type StackState } from './fixtures';
+import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
 // Server number (UI-018, D-087): first
 // column ID in Manage servers and server groups, badge before the name on cards and the
@@ -19,7 +19,7 @@ test.describe('server number on', () => {
   }) => {
     await as(page, state, 'admin');
     const survival = await (
-      await page.request.get(`api/v1/servers/${state.servers.survival}`)
+      await page.request.get(`api/v1/servers/${state.servers.survival}`, { headers: rcd })
     ).json();
     expect(survival.number).toBeGreaterThan(0);
     const badge = `Server number ${survival.number}`;
@@ -38,7 +38,7 @@ test.describe('server number on', () => {
     ).toHaveText(String(survival.number));
 
     // Delete and create again: a new, higher number (D-087).
-    const headers = { Origin: new URL(state.base_url).origin };
+    const headers = { ...rcd, Origin: new URL(state.base_url).origin };
     const body = (name: string) => ({
       data: {
         name,
@@ -65,7 +65,9 @@ test.describe('server number on', () => {
 
   test('a moderator sees the badge of his server too', async ({ page, state }) => {
     await as(page, state, 'mod');
-    const s = await (await page.request.get(`api/v1/servers/${state.servers.survival}`)).json();
+    const s = await (
+      await page.request.get(`api/v1/servers/${state.servers.survival}`, { headers: rcd })
+    ).json();
     await expect(
       page.getByRole('article', { name: 'survival' }).getByText(`Server number ${s.number}`),
     ).toBeAttached();

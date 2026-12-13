@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Page } from '@playwright/test';
-import { expect, login, secret, test, type StackState } from './fixtures';
+import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
 // Overview by host (UI-021, D-089): the RCON
 // admin names the host of agent host-1 on the agents page; every role sees
@@ -19,7 +19,7 @@ async function as(page: Page, state: StackState, user: string) {
 const headers = (state: StackState) => ({ Origin: new URL(state.base_url).origin });
 
 async function hostOne(page: Page) {
-  const { items } = (await (await page.request.get('api/v1/agents')).json()) as {
+  const { items } = (await (await page.request.get('api/v1/agents', { headers: rcd })).json()) as {
     items: { id: string; name: string }[];
   };
   return items.find((a) => a.name === 'host-1')?.id ?? '';
@@ -55,13 +55,13 @@ test.describe('host groups on', () => {
       // Control characters are refused (SEC-006).
       const bad = await page.request.patch(`api/v1/agents/${id}`, {
         data: { display_name: 'Rack\u0007' },
-        headers: headers(state),
+        headers: { ...rcd, ...headers(state) },
       });
       expect(bad.status()).toBe(400);
     } finally {
       await page.request.patch(`api/v1/agents/${id}`, {
         data: { display_name: null },
-        headers: headers(state),
+        headers: { ...rcd, ...headers(state) },
       });
     }
   });
@@ -75,7 +75,7 @@ test.describe('host groups on', () => {
     const set = (name: string | null) =>
       page.request.patch(`api/v1/agents/${id}`, {
         data: { display_name: name },
-        headers: headers(state),
+        headers: { ...rcd, ...headers(state) },
       });
     expect((await set(display)).status()).toBe(200);
     try {
@@ -83,7 +83,7 @@ test.describe('host groups on', () => {
       await as(page, state, 'mod');
       const host = page.getByRole('region', { name: display });
       await expect(host.getByRole('article', { name: 'survival' })).toBeVisible();
-      const body = await (await page.request.get('api/v1/servers')).text();
+      const body = await (await page.request.get('api/v1/servers', { headers: rcd })).text();
       expect(body).toContain('"host_group"');
       expect(body).not.toContain('host-1');
       expect(body).not.toContain(id);

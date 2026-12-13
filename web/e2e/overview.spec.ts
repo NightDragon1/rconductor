@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Page } from '@playwright/test';
-import { expect, login, secret, test } from './fixtures';
+import { expect, login, secret, test, rcd } from './fixtures';
 
 // The stack has survival (running, sha256 image), creative (restart
 // loop), lobby (stopped) and arena (container running, RCON password
@@ -139,14 +139,14 @@ test('a scope change reaches an open page, the session stays (D-044, AUTH-006)',
   const adminPage = await admin.newPage();
   await login(adminPage, 'admin', secret(state, 'admin'));
   await expect(adminPage.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
-  const users = await (await adminPage.request.get('api/v1/users')).json();
+  const users = await (await adminPage.request.get('api/v1/users', { headers: rcd })).json();
   const id = users.items.find((u: { pseudonym: string }) => u.pseudonym === 'sadmin').id;
   const path = `api/v1/users/${id}/assignments`;
-  const before = (await (await adminPage.request.get(path)).json()).admin_scopes;
+  const before = (await (await adminPage.request.get(path, { headers: rcd })).json()).admin_scopes;
   const put = async (admin_scopes: unknown[]) => {
     const r = await adminPage.request.put(path, {
       data: { admin_scopes },
-      headers: { Origin: new URL(state.base_url).origin },
+      headers: { ...rcd, Origin: new URL(state.base_url).origin },
     });
     expect(r.status()).toBe(200);
   };

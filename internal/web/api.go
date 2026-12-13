@@ -249,6 +249,25 @@ func (s *apiServer) checkOrigin(next http.Handler) http.Handler {
 	})
 }
 
+// RequestHeader is the header every API request of the panel's own
+// client carries (SEC-014, D-138). A page of another site cannot set it
+// without a CORS preflight, which the panel never allows, so a link or a
+// form elsewhere never reaches an operation, a read neither.
+const RequestHeader = "X-RCD-Request"
+
+// requireRequestHeader refuses a request without X-RCD-Request: 1 before
+// anything else (403). The WebSocket upgrade is exempt: a browser cannot
+// set headers on it; OpenWebSocket checks its Origin instead (D-142).
+func requireRequestHeader(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get(RequestHeader) != "1" && r.URL.Path != APIBase+"/ws" {
+			WriteProblem(w, http.StatusForbidden, api.ReasonCodeForbidden, "request header missing")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 // expectedOrigin is the origin of RCD_PUBLIC_URL, or else the scheme and
 // host the request reached the panel with.
 func (s *apiServer) expectedOrigin(r *http.Request) string {

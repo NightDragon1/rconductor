@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
-import { expect, login, secret, test, type StackState } from './fixtures';
+import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
 // The ordered profile list of a server (SRV-008, CAT-007, D-074): add with
 // "+", remove with "−", reorder by drag and drop; only profiles of the
@@ -23,7 +23,7 @@ async function admin(
 ) {
   const api = await playwright.request.newContext({
     baseURL: state.base_url,
-    extraHTTPHeaders: { Origin: new URL(state.base_url).origin },
+    extraHTTPHeaders: { ...rcd, Origin: new URL(state.base_url).origin },
   });
   const r = await api.post('api/v1/auth/login', {
     data: { pseudonym: 'admin', password: secret(state, 'admin') },

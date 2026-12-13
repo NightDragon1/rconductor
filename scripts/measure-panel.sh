@@ -36,7 +36,7 @@ cgroup=/sys/fs/cgroup$(cut -d: -f3 "/proc/$pid/cgroup")
 # A session of the role with the fewest rights: the admin changes the initial
 # password and invites a supporter. The rights are checked after decoding.
 base=http://127.0.0.1:18080/api/v1
-post() { curl -si -X POST -H 'Content-Type: application/json' -H 'Origin: http://127.0.0.1:18080' ${3:+-H "Cookie: $3"} -d "$2" "$base$1"; }
+post() { curl -si -H 'X-RCD-Request: 1' -X POST -H 'Content-Type: application/json' -H 'Origin: http://127.0.0.1:18080' ${3:+-H "Cookie: $3"} -d "$2" "$base$1"; }
 session() { grep -i '^set-cookie' | sed 's/^[^:]*: //; s/;.*//' | tr -d '\r' | head -n 1; }
 initial=$(grep -m 1 'password:' "$work/out.txt" | awk '{print $2}')
 pass=measure-panel-$$-password
@@ -58,8 +58,8 @@ def chunk(t, d):
     return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
 sys.stdout.buffer.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows, 1)) + chunk(b"IEND", b""))
 ' >"$work/picture.png"
-curl -s -o /dev/null -X PUT -H 'Content-Type: image/png' -H 'Origin: http://127.0.0.1:18080' -H "Cookie: $cookie" --data-binary "@$work/picture.png" "$base/me/avatar"
-id=$(curl -s -H "Cookie: $cookie" "$base/auth/session" | grep -o '"id":"[^"]*"' | head -n 1 | cut -d'"' -f4)
+curl -s -o /dev/null -H 'X-RCD-Request: 1' -X PUT -H 'Content-Type: image/png' -H 'Origin: http://127.0.0.1:18080' -H "Cookie: $cookie" --data-binary "@$work/picture.png" "$base/me/avatar"
+id=$(curl -s -H 'X-RCD-Request: 1' -H "Cookie: $cookie" "$base/auth/session" | grep -o '"id":"[^"]*"' | head -n 1 | cut -d'"' -f4)
 
 "$work/load" -m "$mode" -d "${seconds}s" -c "$cookie" -p "/api/v1/users/$id/avatar"
 

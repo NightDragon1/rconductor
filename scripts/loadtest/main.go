@@ -56,7 +56,7 @@ func costly() []byte {
 }
 
 func request(method, path, kind string, body []byte) []byte {
-	head := fmt.Sprintf("%s %s HTTP/1.1\r\nHost: %s\r\nOrigin: http://%s\r\nCookie: %s\r\nContent-Type: %s\r\nIf-Match: x\r\nContent-Length: %d\r\n\r\n", method, path, *target, *target, *cookie, kind, len(body))
+	head := fmt.Sprintf("%s %s HTTP/1.1\r\nHost: %s\r\nOrigin: http://%s\r\nX-RCD-Request: 1\r\nCookie: %s\r\nContent-Type: %s\r\nIf-Match: x\r\nContent-Length: %d\r\n\r\n", method, path, *target, *target, *cookie, kind, len(body))
 	return append([]byte(head), body...)
 }
 
@@ -133,7 +133,7 @@ func progressiveJPEG(n, components, acScans int) []byte {
 
 // getPicture reads the picture at -p.
 func getPicture() []byte {
-	return []byte(fmt.Sprintf("GET %s HTTP/1.1\r\nHost: %s\r\nCookie: %s\r\n\r\n", *picture, *target, *cookie))
+	return []byte(fmt.Sprintf("GET %s HTTP/1.1\r\nHost: %s\r\nX-RCD-Request: 1\r\nCookie: %s\r\n\r\n", *picture, *target, *cookie))
 }
 
 // signIn costs a password check.

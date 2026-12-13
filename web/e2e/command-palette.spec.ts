@@ -3,7 +3,7 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 
 type Playwright = { request: { newContext: (o: object) => Promise<APIRequestContext> } };
-import { expect, login, secret, test, type StackState } from './fixtures';
+import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
 // Command palette (CMD-016): a button in the
 // console of the admins opens it, Ctrl+K only while keyboard shortcuts are
@@ -25,7 +25,7 @@ async function openConsole(page: Page, state: StackState, user: string) {
 async function shortcuts(playwright: Playwright, state: StackState, on: boolean) {
   const admin = await playwright.request.newContext({
     baseURL: state.base_url,
-    extraHTTPHeaders: { Origin: new URL(state.base_url).origin },
+    extraHTTPHeaders: { ...rcd, Origin: new URL(state.base_url).origin },
   });
   try {
     const r = await admin.post('api/v1/auth/login', {

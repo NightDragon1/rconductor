@@ -352,6 +352,7 @@ func (c *client) version(path string) string {
 	if err != nil {
 		c.t.Fatal(err)
 	}
+	req.Header.Set("X-RCD-Request", "1")
 	if c.cookie != nil {
 		req.AddCookie(c.cookie)
 	}

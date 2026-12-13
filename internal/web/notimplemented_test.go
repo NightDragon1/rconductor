@@ -39,7 +39,12 @@ func stubs(t *testing.T) []string {
 			if !ok {
 				return true
 			}
-			if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "notImplemented" {
+			stubCall := false
+			if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "stub" && len(call.Args) == 3 {
+				stubCall = true
+				call = &ast.CallExpr{Fun: call.Fun, Args: call.Args[1:2], Lparen: call.Lparen}
+			}
+			if id, ok := call.Fun.(*ast.Ident); stubCall || ok && id.Name == "notImplemented" {
 				op := "?"
 				if len(call.Args) == 1 {
 					if lit, ok := call.Args[0].(*ast.BasicLit); ok {

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Page } from '@playwright/test';
-import { expect, login, secret, test, type StackState } from './fixtures';
+import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
 const saved = { timeout: 9000 };
 
@@ -48,7 +48,7 @@ test('misuse: a server admin has no settings and the API refuses them', async ({
   await login(page, 'sadmin', secret(state, 'sadmin'));
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Settings' })).toHaveCount(0);
-  expect((await page.request.get('api/v1/settings')).status()).toBe(403);
+  expect((await page.request.get('api/v1/settings', { headers: rcd })).status()).toBe(403);
 });
 
 test('settings: a change saves at once with the ETag (Design 5.6)', async ({ page, state }) => {

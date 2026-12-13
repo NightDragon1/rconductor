@@ -10,9 +10,15 @@ import (
 	"testing"
 )
 
-// The instance runs and asks for a session.
+// The instance runs and asks for a session; the request carries the
+// header of the panel's own client (SEC-014).
 func TestProbeSessionNeedsSignIn(t *testing.T) {
-	resp, err := http.Get(os.Getenv("RCD_ACCEPTANCE_URL") + "/api/v1/auth/session")
+	req, err := http.NewRequest(http.MethodGet, os.Getenv("RCD_ACCEPTANCE_URL")+"/api/v1/auth/session", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("X-RCD-Request", "1")
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}

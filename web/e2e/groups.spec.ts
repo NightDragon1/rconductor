@@ -53,14 +53,16 @@ test('a list keeps one command locked for supporters (ROLE-007)', async ({ page,
   await expect(row.getByRole('cell').nth(2)).toHaveText('1');
   // The backend refuses it too.
   const id = await page.evaluate(async () => {
-    const r = await fetch('api/v1/command-lists').then((x) => x.json());
+    const r = await fetch('api/v1/command-lists', { headers: { 'X-RCD-Request': '1' } }).then((x) =>
+      x.json(),
+    );
     return (r.items as { id: string; name: string }[]).find((l) => l.name === 'event-cmds')?.id;
   });
   const status = await page.evaluate(
     (listId) =>
       fetch(`api/v1/command-lists/${listId}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'X-RCD-Request': '1', 'Content-Type': 'application/json' },
         body: JSON.stringify({
           entries: [
             { path: 'say', passable: true },
@@ -148,7 +150,9 @@ test('a stale draft is not sent; reload shows the other change (revision 2.4 can
   await mine.getByRole('button', { name: 'Save' }).click();
   await expect(mine.getByRole('alert')).toHaveText('Changed by someone else – reload', saved);
   const entries = await page.evaluate(async () => {
-    const r = await fetch('api/v1/command-lists').then((x) => x.json());
+    const r = await fetch('api/v1/command-lists', { headers: { 'X-RCD-Request': '1' } }).then((x) =>
+      x.json(),
+    );
     return (r.items as { name: string; entries: { path: string }[] }[])
       .find((l) => l.name === 'lock-test')
       ?.entries.map((e) => e.path);
@@ -170,7 +174,9 @@ test('save goes out at once, undo takes it back, leaving asks first (UI-008, D-0
   const panel = page.getByRole('complementary', { name: 'Details of undo-test' });
   const entries = () =>
     page.evaluate(async () => {
-      const r = await fetch('api/v1/command-lists').then((x) => x.json());
+      const r = await fetch('api/v1/command-lists', { headers: { 'X-RCD-Request': '1' } }).then(
+        (x) => x.json(),
+      );
       return (r.items as { name: string; entries: { path: string }[] }[])
         .find((l) => l.name === 'undo-test')
         ?.entries.map((e) => e.path);

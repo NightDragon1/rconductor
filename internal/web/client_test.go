@@ -37,7 +37,7 @@ func TestResolveClient(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			r := httptest.NewRequest(http.MethodGet, "/", nil)
+			r := apiRequest(http.MethodGet, "/", nil)
 			r.RemoteAddr = tc.remote
 			for _, v := range tc.xff {
 				r.Header.Add("X-Forwarded-For", v)
@@ -56,7 +56,7 @@ func TestResolveClient(t *testing.T) {
 func TestHTTPSFromPublicURL(t *testing.T) {
 	u, _ := url.Parse("https://rcon.example.net")
 	p := Proxies{PublicURL: u}
-	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r := apiRequest(http.MethodGet, "/", nil)
 	if !p.HTTPSKnown() || !p.Resolve(r).HTTPS {
 		t.Error("https public URL must mean HTTPS")
 	}
@@ -69,7 +69,7 @@ func TestHTTPSFromPublicURL(t *testing.T) {
 func TestClientInContext(t *testing.T) {
 	var got Client
 	h := NewHandler(Options{UI: http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { got = ClientOf(r.Context()) })})
-	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r := apiRequest(http.MethodGet, "/", nil)
 	r.RemoteAddr = "192.0.2.7:1"
 	h.ServeHTTP(httptest.NewRecorder(), r)
 	if got.IP.String() != "192.0.2.7" {

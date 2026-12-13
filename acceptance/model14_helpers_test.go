@@ -17,7 +17,6 @@ import (
 	"encoding/hex"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 )
@@ -92,7 +91,7 @@ func member(t *testing.T, a *client, prefix string) (*client, string) {
 }
 
 type serverAdmins struct {
-	Version int `json:"version"`
+	Version string `json:"version"`
 	Servers []struct {
 		ServerID string   `json:"server_id"`
 		AdminIDs []string `json:"admin_ids"`
@@ -107,7 +106,7 @@ type previewDecision struct {
 }
 
 type preview struct {
-	BaseVersion int `json:"base_version"`
+	BaseVersion string `json:"base_version"`
 	Effects     []struct {
 		ZoneID string `json:"zone_id"`
 		Kind   string `json:"kind"`
@@ -149,7 +148,7 @@ func setAdmins(t *testing.T, a *client, change []adminChange) preview {
 	return p
 }
 
-func etagOf(v int) string { return `"` + strconv.Itoa(v) + `"` }
+func etagOf(v string) string { return `"` + v + `"` }
 
 func each(ids []string, admins ...string) []adminChange {
 	var out []adminChange
@@ -165,7 +164,7 @@ type zone struct {
 	Name         string   `json:"name"`
 	IsUnassigned bool     `json:"is_unassigned"`
 	SayPrefix    string   `json:"say_prefix"`
-	Version      int      `json:"version"`
+	Version      string   `json:"version"`
 	ServerIDs    []string `json:"server_ids"`
 }
 
@@ -192,10 +191,9 @@ func zoneOf(t *testing.T, c *client, serverID string) zone {
 
 func getZone(t *testing.T, c *client, id string) (zone, string) {
 	t.Helper()
-	r := c.do(http.MethodGet, "/zones/"+id, nil).want(t, "GET zone", http.StatusOK)
 	var z zone
-	r.decode(t, &z)
-	return z, r.header.Get("ETag")
+	c.do(http.MethodGet, "/zones/"+id, nil).want(t, "GET zone", http.StatusOK).decode(t, &z)
+	return z, z.Version
 }
 
 // newZone adds a zone in the area of the given server and moves the
@@ -240,7 +238,7 @@ type assignment struct {
 	CommandListID       string `json:"command_list_id"`
 	MayManageSupporters bool   `json:"may_manage_supporters"`
 	Status              string `json:"status"`
-	Version             int    `json:"version"`
+	Version             string `json:"version"`
 }
 
 func assign(c *client, body map[string]any) response {

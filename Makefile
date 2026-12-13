@@ -81,6 +81,7 @@ check-push:
 # review needs none.
 stubs:
 	RCD_REQUIRE_NO_STUBS=1 go test -count=1 -run TestNotImplementedHandlers -v ./internal/web/
+	RCD_REQUIRE_NO_STUBS=1 go test -count=1 -run TestMatrixComplete -v ./internal/app/
 
 lint:
 	go tool -modfile=tools/go.mod golangci-lint run ./...

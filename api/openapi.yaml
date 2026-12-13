@@ -12,6 +12,9 @@ info:
     REST API between the browser and the panel (Design 2). In 1.0 it serves
     only the panel's own web UI. Errors use Problem Details (RFC 9457).
     Bodies over 256 KiB, a profile picture over 2 MiB, get 413 (Design 2.1).
+    Every request needs the header X-RCD-Request with the value 1, else
+    403 (SEC-014, D-138); the WebSocket upgrade is exempt and needs the
+    Origin of the panel instead (D-142).
   license:
     name: AGPL-3.0-or-later
     identifier: AGPL-3.0-or-later
@@ -304,6 +307,10 @@ paths:
             schema:
               $ref: "#/components/schemas/EmailInput"
       responses:
+        "200":
+          description: Changed at once, without SMTP (D-134).
+        "202":
+          description: With SMTP, a mail with a confirmation link went to the new address; the old one stays until then (AUTH-012).
         "204":
           description: Changed; an empty address removes it.
         "400":
@@ -2016,6 +2023,18 @@ paths:
       operationId: listCommandLists
       summary: Command lists the caller administers (ROLE-005).
       tags: [command-lists]
+      parameters:
+        - name: area
+          in: query
+          description: Only the lists of this area (M-9).
+          schema:
+            type: string
+            maxLength: 4096
+        - name: unused
+          in: query
+          description: Only lists no assignment and no invitation uses.
+          schema:
+            type: boolean
       responses:
         "200":
           description: The lists.
@@ -2495,6 +2514,9 @@ paths:
         audit.retention_days, supporters.enabled, session.idle_timeout,
         or features.<name> (true or false) for a feature flag of this
         build (NFR-019).
+        accounts.unassigned_retention (duration, default 2160h, at least
+        192h, ROLE-017) and email.confirm_lifetime (duration, default
+        24h, at least 10m, AUTH-012).
         Switching supporters off ends the sessions of all supporters.
         Switching auth.totp_required on (from off) while the caller has no
         second factor of their own is 409 with the reason
@@ -2694,6 +2716,552 @@ paths:
         "429":
           $ref: "#/components/responses/RateLimited"
 
+  /areas:
+    get:
+      operationId: listAreas
+      summary: Areas the caller has a role in; the RCON admin sees all (ROLE-012, Design 9.1).
+      description: >-
+        An area is never stored: it is the set of servers with the same
+        admin set, keyed by the sorted admin IDs (area_key; empty for the
+        servers without an admin).
+      tags: [zones]
+      responses:
+        "200":
+          description: The areas.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AreaList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+  /server-admins:
+    get:
+      operationId: getServerAdmins
+      summary: The admin set of every server; RCON admin only (ROLE-012).
+      tags: [zones]
+      responses:
+        "200":
+          description: The admin assignment with its version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServerAdmins"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /server-admins/preview:
+    post:
+      operationId: previewServerAdmins
+      summary: Effects of a change of the admin assignment and the decisions it needs, without writing (M-4); RCON admin only.
+      tags: [zones]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServerAdminsChange"
+      responses:
+        "200":
+          description: The preview.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServerAdminsPreview"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /server-admins/apply:
+    post:
+      operationId: applyServerAdmins
+      summary: Apply a change of the admin assignment with all decisions (M-1 to M-7, M-12); RCON admin only.
+      description: >-
+        If-Match names base_version of the preview; a changed assignment
+        meanwhile gives 409 and nothing is written. A missing or unknown
+        decision gives 422 with the reason decision_required.
+      tags: [zones]
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServerAdminsChange"
+      responses:
+        "200":
+          description: The admin assignment after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServerAdmins"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+  /zones:
+    get:
+      operationId: listZones
+      summary: Zones of the areas the caller has a role in; RCON admin all (ROLE-013).
+      tags: [zones]
+      parameters:
+        - name: area_key
+          in: query
+          schema:
+            type: string
+            maxLength: 4096
+      responses:
+        "200":
+          description: The zones.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ZoneList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+    post:
+      operationId: createZone
+      summary: Add an empty zone to an area; RCON admin or an admin of the area (ROLE-013).
+      tags: [zones]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ZoneCreate"
+      responses:
+        "201":
+          description: The new zone.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Zone"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /zones/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ZoneID"
+    get:
+      operationId: getZone
+      summary: A zone the caller sees.
+      tags: [zones]
+      responses:
+        "200":
+          description: The zone.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Zone"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      operationId: updateZone
+      summary: Rename a zone or set its say prefix (D-131); RCON admin or an admin of the area.
+      tags: [zones]
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ZoneUpdate"
+      responses:
+        "200":
+          description: The changed zone.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Zone"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+    delete:
+      operationId: deleteZone
+      summary: Delete an empty zone; with servers, assignments or invitations 409. The Unassigned zone stays.
+      tags: [zones]
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /zones/{id}/servers:
+    parameters:
+      - $ref: "#/components/parameters/ZoneID"
+    post:
+      operationId: moveServersToZone
+      summary: Move servers of the same area into this zone (G2); with dry_run only the effects (M-5).
+      description: A server or zone outside the caller's areas is 404; a server of another area is 422.
+      tags: [zones]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ZoneMove"
+      responses:
+        "200":
+          description: The effects; written unless dry_run.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ZoneMoveResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /assignments:
+    get:
+      operationId: listAssignments
+      summary: Assignments the caller sees (ROLE-014, ROLE-016).
+      tags: [assignments]
+      parameters:
+        - name: user_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: zone_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The assignments.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssignmentList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+    post:
+      operationId: createAssignment
+      summary: Assign a user to a zone as moderator or supporter (ROLE-014, field rights Design 9.3).
+      description: >-
+        One assignment per user and zone (409). Never to the Unassigned
+        zone (422). The list must be of the zone's area (422); a supporter
+        list holds only passable commands (422). A supporter assignment by
+        a moderator waits for approval when an admin of the area asks for
+        it (R2).
+      tags: [assignments]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignmentCreate"
+      responses:
+        "201":
+          description: The new assignment.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assignment"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /assignments/{id}:
+    parameters:
+      - $ref: "#/components/parameters/AssignmentID"
+    get:
+      operationId: getAssignment
+      summary: An assignment the caller sees.
+      tags: [assignments]
+      responses:
+        "200":
+          description: The assignment.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assignment"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      operationId: updateAssignment
+      summary: Change role, zone, list or supporter right of an assignment (ROLE-014, ROLE-019).
+      tags: [assignments]
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignmentUpdate"
+      responses:
+        "200":
+          description: The changed assignment.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assignment"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+    delete:
+      operationId: deleteAssignment
+      summary: Remove an assignment (D-141); the user keeps his account.
+      tags: [assignments]
+      responses:
+        "204":
+          description: Removed.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /assignments/{id}/approve:
+    parameters:
+      - $ref: "#/components/parameters/AssignmentID"
+    post:
+      operationId: approveAssignment
+      summary: Approve an assignment waiting for approval; RCON admin or an admin of the area, never its creator (R2).
+      tags: [assignments]
+      responses:
+        "200":
+          description: The active assignment.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assignment"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /me/assignments:
+    get:
+      operationId: listOwnAssignments
+      summary: The caller's assignments, server admin roles and open invitations (UI-027, D-126).
+      tags: [me]
+      responses:
+        "200":
+          description: Own assignments.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnAssignments"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+  /me/assignments/{id}/leave:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: An assignment ID, or area:<area_key> for a server admin role.
+        schema:
+          type: string
+          maxLength: 4096
+    post:
+      operationId: leaveAssignment
+      summary: Leave an own assignment or server admin role; the managers get a panel message (D-140).
+      tags: [me]
+      responses:
+        "204":
+          description: Left.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /me/invites/{id}/accept:
+    parameters:
+      - $ref: "#/components/parameters/InviteID"
+    post:
+      operationId: acceptInvite
+      summary: Accept an invitation claimed by the caller (D-123); its assignments are created.
+      tags: [me]
+      responses:
+        "200":
+          description: The assignments.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnAssignments"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /me/invites/{id}/decline:
+    parameters:
+      - $ref: "#/components/parameters/InviteID"
+    post:
+      operationId: declineInvite
+      summary: Decline an invitation claimed by the caller.
+      tags: [me]
+      responses:
+        "204":
+          description: Declined.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /invites/{id}/approve:
+    parameters:
+      - $ref: "#/components/parameters/InviteID"
+    post:
+      operationId: approveInvite
+      summary: Approve an invitation waiting for approval; an admin of the area, never its creator (R2).
+      tags: [invites]
+      responses:
+        "200":
+          description: The open invitation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invite"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /invites/claim:
+    post:
+      operationId: claimInvite
+      summary: Bind an open invitation to the signed-in account (D-123).
+      description: Unknown, expired, used, waiting and foreign invitations get the same 404.
+      tags: [invites]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteClaim"
+      responses:
+        "200":
+          description: The claimed invitation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invite"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /users/unassigned:
+    get:
+      operationId: listUnassignedUsers
+      summary: Accounts without assignment whose last zone the caller manages (D-125); RCON admin all.
+      tags: [users]
+      responses:
+        "200":
+          description: The accounts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /me/email/confirm:
+    post:
+      operationId: confirmEmail
+      summary: Confirm a new mail address with the token of the link; only the session of the same user (AUTH-012).
+      tags: [me]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailConfirm"
+      responses:
+        "200":
+          description: The new address is active.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
 components:
   parameters:
     IfMatch:
@@ -2780,6 +3348,20 @@ components:
         type: string
         format: uuid
     UserID:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ZoneID:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    AssignmentID:
       name: id
       in: path
       required: true
@@ -2954,6 +3536,16 @@ components:
         last_login_at:
           type: string
           format: date-time
+        version:
+          type: string
+          description: Version for If-Match of PATCH /users/{id} (ROLE-019).
+        deletion_at:
+          type: string
+          format: date-time
+          description: When an account without assignment is deleted (ROLE-017); absent otherwise.
+        approve_supporter_invites:
+          type: boolean
+          description: Supporter assignments and invitations of moderators in the own areas wait for approval (R2); only for server admins.
 
     UserList:
       type: object
@@ -4385,6 +4977,9 @@ components:
           additionalProperties:
             type: string
             maxLength: 128
+        approve_supporter_invites:
+          type: boolean
+          description: R2 switch of a server admin.
 
     PasswordReset:
       type: object
@@ -4434,6 +5029,21 @@ components:
         used_by:
           type: string
           format: uuid
+        status:
+          $ref: "#/components/schemas/InviteStatus"
+        zone_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        command_list_id:
+          type: string
+          format: uuid
+        may_manage_supporters:
+          type: boolean
+        claimed_by:
+          type: string
+          format: uuid
 
     InviteList:
       type: object
@@ -4453,6 +5063,18 @@ components:
         template_user_id:
           type: string
           format: uuid
+        zone_ids:
+          type: array
+          maxItems: 100
+          description: Zones of one area (ROLE-015); the invitation moves with them (M-8).
+          items:
+            type: string
+            format: uuid
+        command_list_id:
+          type: string
+          format: uuid
+        may_manage_supporters:
+          type: boolean
 
     InviteCreated:
       type: object
@@ -4515,6 +5137,9 @@ components:
         owner_id:
           type: string
           format: uuid
+        area_key:
+          type: string
+          description: The area of the list (M-9).
         entries:
           type: array
           items:
@@ -4597,6 +5222,10 @@ components:
           type: string
           minLength: 1
           maxLength: 64
+        area_key:
+          type: string
+          maxLength: 4096
+          description: The area of the list; required with the model 1.4.
         entries:
           type: array
           items:
@@ -4782,6 +5411,14 @@ components:
     UserUpdate:
       type: object
       properties:
+        real_name:
+          type: string
+          maxLength: 64
+          description: RCON admin only (D-141).
+        email:
+          type: string
+          maxLength: 254
+          description: RCON admin only (D-141); empty removes the address.
         role:
           $ref: "#/components/schemas/Role"
         disabled:
@@ -4795,8 +5432,12 @@ components:
 
     Role:
       type: string
-      description: One of the four fixed roles (ROLE-001).
-      enum: [rcon_admin, server_admin, moderator, supporter]
+      description: >-
+        The kind of account (ROLE-001). From 1.4 an account is rcon_admin
+        or member; the role on a server comes from server admins and
+        assignments (ROLE-011). An invitation with role member comes only
+        from the RCON admin and has no zones (D-144).
+      enum: [rcon_admin, server_admin, moderator, supporter, member]
 
     LoginRequest:
       type: object
@@ -4929,6 +5570,377 @@ components:
         request_id:
           type: string
           description: Request ID of the call, also found in the logs.
+
+    UserRef:
+      type: object
+      required: [id, pseudonym]
+      properties:
+        id:
+          type: string
+          format: uuid
+        pseudonym:
+          type: string
+
+    Area:
+      type: object
+      required: [key, admins, server_ids]
+      properties:
+        key:
+          type: string
+          description: Sorted admin IDs joined by commas; empty for the servers without an admin.
+        admins:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserRef"
+        server_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    AreaList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Area"
+
+    ServerAdminSet:
+      type: object
+      required: [server_id, admin_ids]
+      properties:
+        server_id:
+          type: string
+          format: uuid
+        admin_ids:
+          type: array
+          maxItems: 64
+          items:
+            type: string
+            format: uuid
+
+    ServerAdmins:
+      type: object
+      required: [version, servers]
+      properties:
+        version:
+          type: string
+          description: Raised by every change of the admin assignment; If-Match of apply.
+        servers:
+          type: array
+          items:
+            $ref: "#/components/schemas/ServerAdminSet"
+
+    ZoneDecision:
+      type: object
+      required: [zone_id, choice]
+      properties:
+        zone_id:
+          type: string
+          format: uuid
+        choice:
+          type: string
+          description: >-
+            M-3 for a zone changed in part: copy (the changed servers as a
+            new zone in the new area), unassigned (into the Unassigned
+            zone), assign_all (the change for all servers of the zone).
+            M-6 for a zone that loses its last admin: keep, dissolve.
+          enum: [copy, unassigned, assign_all, keep, dissolve]
+
+    ServerAdminsChange:
+      type: object
+      required: [servers]
+      properties:
+        servers:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          description: The new admin set of each changed server; servers not listed keep theirs.
+          items:
+            $ref: "#/components/schemas/ServerAdminSet"
+        decisions:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: "#/components/schemas/ZoneDecision"
+
+    PreviewEffect:
+      type: object
+      required: [kind, text]
+      properties:
+        zone_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          description: >-
+            zone_moves (M-2), new_unassigned (M-1), zone_split (M-3),
+            last_admin (M-6), promotion (M-12), access_gained,
+            access_lost.
+        text:
+          type: string
+          description: The effect in words, for the dialog (D-133).
+        user_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        server_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    PreviewDecision:
+      type: object
+      required: [zone_id, kind, options, default]
+      properties:
+        zone_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [partial, last_admin]
+        options:
+          type: array
+          items:
+            type: string
+        default:
+          type: string
+
+    ServerAdminsPreview:
+      type: object
+      required: [base_version, effects, decisions]
+      properties:
+        base_version:
+          type: string
+        effects:
+          type: array
+          items:
+            $ref: "#/components/schemas/PreviewEffect"
+        decisions:
+          type: array
+          items:
+            $ref: "#/components/schemas/PreviewDecision"
+
+    Zone:
+      type: object
+      required: [id, area_key, name, is_unassigned, say_prefix, version, server_ids]
+      properties:
+        id:
+          type: string
+          format: uuid
+        area_key:
+          type: string
+        name:
+          type: string
+        is_unassigned:
+          type: boolean
+        say_prefix:
+          type: string
+          description: Prefix of say commands on the zone's servers (D-131); empty for none.
+        version:
+          type: string
+        server_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    ZoneList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Zone"
+
+    ZoneCreate:
+      type: object
+      required: [area_key, name]
+      properties:
+        area_key:
+          type: string
+          maxLength: 4096
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+
+    ZoneUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        say_prefix:
+          type: string
+          maxLength: 16
+
+    ZoneMove:
+      type: object
+      required: [server_ids]
+      properties:
+        server_ids:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items:
+            type: string
+            format: uuid
+        dry_run:
+          type: boolean
+
+    ZoneMoveResult:
+      type: object
+      required: [effects]
+      properties:
+        effects:
+          type: array
+          items:
+            $ref: "#/components/schemas/PreviewEffect"
+
+    AssignmentRole:
+      type: string
+      enum: [moderator, supporter]
+
+    AssignmentStatus:
+      type: string
+      enum: [active, pending_approval]
+
+    Assignment:
+      type: object
+      required: [id, user_id, zone_id, role, command_list_id, may_manage_supporters, status, assigned_by, created_at, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        zone_id:
+          type: string
+          format: uuid
+        zone_name:
+          type: string
+        area_key:
+          type: string
+        role:
+          $ref: "#/components/schemas/AssignmentRole"
+        command_list_id:
+          type: string
+          format: uuid
+        may_manage_supporters:
+          type: boolean
+        status:
+          $ref: "#/components/schemas/AssignmentStatus"
+        assigned_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        version:
+          type: string
+
+    AssignmentList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Assignment"
+
+    AssignmentCreate:
+      type: object
+      required: [user_id, zone_id, role, command_list_id]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        zone_id:
+          type: string
+          format: uuid
+        role:
+          $ref: "#/components/schemas/AssignmentRole"
+        command_list_id:
+          type: string
+          format: uuid
+        may_manage_supporters:
+          type: boolean
+
+    AssignmentUpdate:
+      type: object
+      properties:
+        role:
+          $ref: "#/components/schemas/AssignmentRole"
+        zone_id:
+          type: string
+          format: uuid
+        command_list_id:
+          type: string
+          format: uuid
+        may_manage_supporters:
+          type: boolean
+
+    AdminArea:
+      type: object
+      required: [id, area_key, server_ids]
+      properties:
+        id:
+          type: string
+          description: area:<area_key>, the ID for leave.
+        area_key:
+          type: string
+        server_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    OwnAssignments:
+      type: object
+      required: [assignments, admin_areas, invites]
+      properties:
+        assignments:
+          type: array
+          items:
+            $ref: "#/components/schemas/Assignment"
+        admin_areas:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminArea"
+        invites:
+          type: array
+          items:
+            $ref: "#/components/schemas/Invite"
+
+    InviteStatus:
+      type: string
+      enum: [pending_approval, open, claimed, accepted, declined, revoked]
+
+    InviteClaim:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 128
+
+    EmailConfirm:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 128
 
   responses:
     BadRequest:

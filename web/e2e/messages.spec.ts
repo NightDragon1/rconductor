@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { APIRequest, Page } from '@playwright/test';
-import { expect, login, secret, test, type StackState } from './fixtures';
+import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
 // Messages as conversations (MSG-001 to MSG-003): the list on the left, the
 // message with its comments as a thread on the right, a reply adds a
@@ -20,7 +20,7 @@ async function enter(page: Page, state: StackState, user: string) {
 async function cleanup(playwright: { request: APIRequest }, state: StackState, prefix: string) {
   const admin = await playwright.request.newContext({
     baseURL: state.base_url,
-    extraHTTPHeaders: { Origin: new URL(state.base_url).origin },
+    extraHTTPHeaders: { ...rcd, Origin: new URL(state.base_url).origin },
   });
   try {
     await admin.post('api/v1/auth/login', {

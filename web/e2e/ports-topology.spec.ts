@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Page } from '@playwright/test';
-import { expect, login, secret, test } from './fixtures';
+import { expect, login, secret, test, rcd } from './fixtures';
 
 // survival runs on host-1 with the game port 25565 and the map port 8100
 // published and the volume mc-survival-data (internal/e2e/stack).
@@ -74,15 +74,17 @@ test('topology per role, live without reload (UI-010)', async ({ page, state, br
     (
       await req.post('api/v1/auth/login', {
         data: { pseudonym: 'admin', password: secret(state, 'admin') },
-        headers,
+        headers: { ...rcd, ...headers },
       })
     ).status(),
   ).toBe(200);
-  const before = await (await req.get(`api/v1/servers/${state.servers.outpost}`)).json();
+  const before = await (
+    await req.get(`api/v1/servers/${state.servers.outpost}`, { headers: rcd })
+  ).json();
   const patch = async (port: number, version: string) => {
     const r = await req.patch(`api/v1/servers/${state.servers.outpost}`, {
       data: { port },
-      headers: { ...headers, 'If-Match': version },
+      headers: { ...rcd, ...headers, 'If-Match': version },
     });
     expect(r.status()).toBe(200);
     return (await r.json()).version as string;

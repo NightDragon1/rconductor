@@ -107,3 +107,12 @@ func TestUI027LeaveOwnOnly(t *testing.T) {
 		t.Fatal("no panel message to the admin of the zone after leave (D-140)")
 	}
 }
+
+// UI-028 (API part): the paths of server and user groups are gone.
+func TestUI028OldPathsGone(t *testing.T) {
+	a := admin(t)
+	_, id := member(t, a, "x")
+	for _, p := range []string{"/server-groups", "/user-groups", "/users/" + id + "/assignments"} {
+		a.do(http.MethodGet, p, nil).want(t, "GET "+p, http.StatusNotFound)
+	}
+}
