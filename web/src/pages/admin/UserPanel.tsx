@@ -28,6 +28,7 @@ import { dateTime } from '@/lib/format';
 import { useReveal } from '@/lib/phone';
 import { useUndo, useUnsaved } from '@/lib/undo';
 import { reasonText } from '@/lib/admin';
+import { UserZones } from './UserZones';
 
 function Chips({
   label,
@@ -106,6 +107,7 @@ export function UserPanel({
   serverGroups,
   namesReady = true,
   readOnly = false,
+  model14 = false,
   onTemplate,
   onClose,
 }: {
@@ -121,13 +123,16 @@ export function UserPanel({
   // loaded, so that a name missing there means the object is unknown.
   namesReady?: boolean;
   readOnly?: boolean;
+  // Under the rights model 1.4 the assignments are per zone (UserZones);
+  // role, groups and scope of the old model are hidden.
+  model14?: boolean;
   onTemplate: (u: User) => void;
   onClose: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const { saved, saving } = useUndo();
-  const a = useAssignments(user.id);
+  const a = useAssignments(user.id, !model14);
   const [edits, setEdits] = useState<AssignmentsUpdate>({});
   const saw = useRef<Assignments | null>(null);
   const [release, setRelease] = useState<boolean | null>(null);
@@ -282,27 +287,29 @@ export function UserPanel({
         </Button>
       </div>
 
-      <div className="flex flex-col gap-1">
-        <label htmlFor={roleId} className="text-sm text-muted">
-          {t('admin.role')}
-        </label>
-        <select
-          id={roleId}
-          className="h-11 rounded-md border border-control bg-surface px-3"
-          value={user.role}
-          disabled={readOnly || rolesBelow(callerRole).length < 2 || user.is_emergency}
-          onChange={(e) => {
-            setNewRole(e.target.value as Role);
-            setConfirm('role');
-          }}
-        >
-          {[user.role, ...rolesBelow(callerRole).filter((r) => r !== user.role)].map((r) => (
-            <option key={r} value={r}>
-              {t(`role.${r}`)}
-            </option>
-          ))}
-        </select>
-      </div>
+      {!model14 && (
+        <div className="flex flex-col gap-1">
+          <label htmlFor={roleId} className="text-sm text-muted">
+            {t('admin.role')}
+          </label>
+          <select
+            id={roleId}
+            className="h-11 rounded-md border border-control bg-surface px-3"
+            value={user.role}
+            disabled={readOnly || rolesBelow(callerRole).length < 2 || user.is_emergency}
+            onChange={(e) => {
+              setNewRole(e.target.value as Role);
+              setConfirm('role');
+            }}
+          >
+            {[user.role, ...rolesBelow(callerRole).filter((r) => r !== user.role)].map((r) => (
+              <option key={r} value={r}>
+                {t(`role.${r}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       {(user.real_name || Object.keys(user.contacts).length > 0) && (
         <dl className="text-sm">
@@ -327,7 +334,10 @@ export function UserPanel({
         </dl>
       )}
 
-      {!cur && <p className="text-sm text-muted">{t('app.loading')}</p>}
+      {!model14 && !cur && <p className="text-sm text-muted">{t('app.loading')}</p>}
+      {model14 && (
+        <UserZones user={user} rconAdmin={callerRole === 'rcon_admin'} readOnly={readOnly} />
+      )}
 
       {cur && admin && (user.role === 'moderator' || cur.groups.length > 0) && (
         <Chips
@@ -478,7 +488,7 @@ export function UserPanel({
         </p>
       )}
 
-      {!readOnly && (
+      {!readOnly && !model14 && (
         <Button className="self-start" disabled={!dirty} onClick={() => void save()}>
           {t('admin.save')}
         </Button>

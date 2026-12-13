@@ -29,7 +29,10 @@ export const ownAssignmentsKey = ['me', 'assignments'] as const;
 export function useModel14() {
   const q = useQuery({
     queryKey: [...areasKey, 'model'],
-    queryFn: async () => (await api.GET('/areas')).response.ok,
+    queryFn: async () => {
+      const r = await api.GET('/areas');
+      return r.response.ok && Array.isArray(r.data?.items);
+    },
     staleTime: 300_000,
     retry: false,
   });

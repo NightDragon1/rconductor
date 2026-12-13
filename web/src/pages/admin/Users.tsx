@@ -38,6 +38,7 @@ import { BulkResults } from './BulkResults';
 import { Card, Cards } from './Cards';
 import { InviteDialog } from './InviteDialog';
 import { InviteAssignDialog } from './InviteAssign';
+import { UnassignedUsers } from './UnassignedUsers';
 import { useModel14 } from '@/api/zones';
 import { PhoneNote } from './PhoneNote';
 import { UserPanel } from './UserPanel';
@@ -285,6 +286,7 @@ export function UsersPage() {
           </p>
         </PageHeader>
         <PhoneNote users />
+        {model14.on && <UnassignedUsers rconAdmin={role === 'rcon_admin'} readOnly={phone} />}
 
         <div className="flex flex-wrap gap-2">
           <Input
@@ -587,6 +589,7 @@ export function UsersPage() {
       {panelUser && (
         <UserPanel
           key={panelUser.id}
+          model14={model14.on}
           user={panelUser}
           callerRole={role}
           callerId={session?.user.id}

@@ -50,11 +50,11 @@ export function sameSections(a: Assignments, b: Assignments, keys: (keyof Assign
   return keys.every((k) => norm(a, k) === norm(b, k));
 }
 
-export function useAssignments(id: string | undefined) {
+export function useAssignments(id: string | undefined, enabled = true) {
   return useQuery({
     queryKey: assignmentsKey(id ?? ''),
     queryFn: () => fetchAssignments(id ?? ''),
-    enabled: !!id,
+    enabled: !!id && enabled,
   });
 }
 
