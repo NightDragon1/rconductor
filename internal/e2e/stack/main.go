@@ -62,7 +62,7 @@ type State struct {
 	ServerID      string `json:"server_id"`
 	ServerName    string `json:"server_name"`
 	// Servers holds the IDs of all game servers by name; LockedUserID is
-	// a disabled supporter (UI-003).
+	// a disabled member (UI-003).
 	Servers      map[string]string `json:"servers"`
 	LockedUserID string            `json:"locked_user_id"`
 	// ExpiredInvite is the token of an invitation past its time (UI-008).
@@ -76,8 +76,6 @@ type State struct {
 	// It exists only in a build with the tag e2e and is empty otherwise.
 	ControlURL string `json:"control_url"`
 	profile    string
-	moderators string // the moderator group
-	model14    bool   // the rights model 1.4 (flag model.v2)
 }
 
 type buffer struct {
@@ -105,16 +103,13 @@ func main() {
 	logPath := flag.String("log", "", "file that gets the panel's log lines too")
 	trusted := flag.String("trusted", "", "RCD_TRUSTED_PROXIES of the panel, as behind a configured proxy")
 	host := flag.String("host", "", "host name the browser uses instead of the address, e.g. rcon.lan for a page outside a secure context")
-	// The rights model 1.4 only through this test binary (flag model.v2,
-	// D-143): web/e2e/model14.spec.ts runs with RCD_MODEL14=1.
-	model14 := flag.Bool("model14", false, "switch the rights model 1.4 on (flag model.v2)")
 	flag.Parse()
-	if err := run(*addr, *host, *dist, *base, *trusted, *statePath, *logPath, *model14); err != nil {
+	if err := run(*addr, *host, *dist, *base, *trusted, *statePath, *logPath); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func run(addr, host, dist, base, trusted, statePath, logPath string, model14 bool) error {
+func run(addr, host, dist, base, trusted, statePath, logPath string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	root, err := os.MkdirTemp("", "rcd-e2e-")
@@ -193,7 +188,7 @@ func run(addr, host, dist, base, trusted, statePath, logPath string, model14 boo
 	defer func() { _ = srv.Close() }()
 
 	panelURL := "http://" + panelAddr.String()
-	st, err := seed(panelURL, public, console.String(), game.Addr, model14)
+	st, err := seed(panelURL, public, console.String(), game.Addr)
 	if err != nil {
 		return fmt.Errorf("seed: %w\n%s", err, logs.String())
 	}
@@ -205,7 +200,7 @@ func run(addr, host, dist, base, trusted, statePath, logPath string, model14 boo
 	if err := seedHosts(ctx, admin, panelURL, origin(public), agentAddr, root, game.Addr, hostile.Addr, st.profile, &st); err != nil {
 		return fmt.Errorf("seed hosts: %w\n%s", err, logs.String())
 	}
-	if st.ExpiredInvite, err = expiredInvite(ctx, admin, filepath.Join(root, "data", "rconductor.db"), model14); err != nil {
+	if st.ExpiredInvite, err = expiredInvite(ctx, admin, filepath.Join(root, "data", "rconductor.db")); err != nil {
 		return fmt.Errorf("expired invite: %w", err)
 	}
 	ctlURL, stopCtl, err := startControl(ctx, panelURL, origin(public), agentAddr, root)
@@ -313,7 +308,7 @@ func (c *client) callIfMatch(method, path, ifMatch string, body, out any) error 
 	return nil
 }
 
-var versionedPath = regexp.MustCompile(`^/(users|user-groups|command-lists|servers|server-groups)/[^/?]+$|^/settings$`)
+var versionedPath = regexp.MustCompile(`^/(users|command-lists|servers|zones|assignments)/[^/?]+$|^/settings$`)
 
 // version reads the current version of a versioned object.
 func (c *client) version(path string) (string, error) {
@@ -345,7 +340,7 @@ func origin(public string) string {
 
 // seed sets the admin password and creates the test users and the game
 // server.
-func seed(panel, public, console, gameAddr string, model14 bool) (State, error) {
+func seed(panel, public, console, gameAddr string) (State, error) {
 	m := regexp.MustCompile(`password: (\S+)`).FindStringSubmatch(console)
 	if m == nil {
 		return State{}, errors.New("no initial password")
@@ -358,7 +353,7 @@ func seed(panel, public, console, gameAddr string, model14 bool) (State, error) 
 	if err := admin.call(http.MethodPost, "/me/password", map[string]string{"current_password": m[1], "new_password": adminPassword}, nil); err != nil {
 		return State{}, err
 	}
-	st := State{Users: map[string]string{"admin": adminPassword}, ServerName: "survival", model14: model14}
+	st := State{Users: map[string]string{"admin": adminPassword}, ServerName: "survival"}
 
 	var profiles struct {
 		Items []struct{ ID, Slug string }
@@ -382,12 +377,10 @@ func seed(panel, public, console, gameAddr string, model14 bool) (State, error) 
 	}
 	st.ServerID, st.profile = srv.ID, profile
 
-	role := "server_admin"
-	if model14 {
-		role = "member" // D-144: server admins come from /server-admins
-	}
+	// Accounts are members; the server admins come from /server-admins
+	// (D-144).
 	var adminIDs []string
-	for _, u := range []struct{ name, role string }{{"sadmin", role}, {"reset", role}} {
+	for _, u := range []struct{ name, role string }{{"sadmin", "member"}, {"reset", "member"}} {
 		var inv struct{ Token string }
 		if err := admin.call(http.MethodPost, "/invites", map[string]string{"role": u.role}, &inv); err != nil {
 			return st, err
@@ -398,13 +391,6 @@ func seed(panel, public, console, gameAddr string, model14 bool) (State, error) 
 			return st, err
 		}
 		adminIDs = append(adminIDs, created.ID)
-		if !model14 {
-			if err := admin.call(http.MethodPut, "/users/"+created.ID+"/assignments", map[string]any{
-				"admin_scopes": []map[string]string{{"server_id": st.ServerID}},
-			}, nil); err != nil {
-				return st, err
-			}
-		}
 		if u.name == "reset" {
 			var reset struct{ Password string }
 			if err := admin.call(http.MethodPost, "/users/"+created.ID+"/password-reset", nil, &reset); err != nil {
@@ -415,10 +401,8 @@ func seed(panel, public, console, gameAddr string, model14 bool) (State, error) 
 		}
 		st.Users[u.name] = userPassword
 	}
-	if model14 {
-		// The moderation of the old model has no place in the model 1.4;
-		// model14.spec builds its own zones and assignments.
-		return st, setServerAdmins(admin, st.ServerID, adminIDs)
+	if err := setServerAdmins(admin, st.ServerID, adminIDs); err != nil {
+		return st, err
 	}
 	if err := seedModeration(admin, panel, o, &st); err != nil {
 		return st, err
@@ -459,75 +443,116 @@ func invite(inviter *client, panel, o, role, name string) (string, error) {
 	return created.ID, err
 }
 
-// seedModeration adds a moderator with a command list on the game server
-// and a supporter of his.
+// seedModeration adds the zone "moderation" with survival in it: mod
+// moderates it with the command list moderation and manages supporters,
+// mod2 moderates it without, and sup supports there with the passable
+// commands (ROLE-014).
 func seedModeration(admin *client, panel, o string, st *State) error {
-	var list struct{ ID string }
-	if err := admin.call(http.MethodPost, "/command-lists", map[string]any{"name": "moderation", "entries": []map[string]any{
+	area, err := areaOf(admin, st.ServerID)
+	if err != nil {
+		return err
+	}
+	list, err := commandList(admin, "moderation", area, []map[string]any{
 		{"path": "list", "passable": true}, {"path": "kick", "passable": false}, {"path": "whitelist add", "passable": true},
 		{"path": "say", "passable": true}, {"path": "time set", "passable": true},
 		// setidletimeout has no catalog entry: its card has a free field (Design 7.3).
 		{"path": "setidletimeout", "passable": false},
-	}}, &list); err != nil {
-		return err
-	}
-	var group struct{ ID string }
-	if err := admin.call(http.MethodPost, "/user-groups", map[string]any{"name": "moderators", "kind": "moderator", "command_list_id": list.ID}, &group); err != nil {
-		return err
-	}
-	modID, err := invite(admin, panel, o, "moderator", "mod")
+	})
 	if err != nil {
 		return err
 	}
-	if err := admin.call(http.MethodPut, "/users/"+modID+"/assignments", map[string]any{
-		"groups": []string{group.ID}, "grants": []map[string]string{{"group_id": group.ID, "server_id": st.ServerID}},
-	}, nil); err != nil {
+	// A supporter list holds only passable commands.
+	support, err := commandList(admin, "support", area, []map[string]any{
+		{"path": "list", "passable": true}, {"path": "whitelist add", "passable": true},
+		{"path": "say", "passable": true}, {"path": "time set", "passable": true},
+	})
+	if err != nil {
+		return err
+	}
+	zone, err := zoneWith(admin, area, "moderation", st.ServerID)
+	if err != nil {
 		return err
 	}
 	if err := admin.call(http.MethodPatch, "/settings", map[string]bool{"supporters.enabled": true}, nil); err != nil {
 		return err
 	}
-	if err := admin.call(http.MethodPatch, "/users/"+modID, map[string]bool{"supporters_allowed": true}, nil); err != nil {
-		return err
+	ids := map[string]string{}
+	for _, name := range []string{"mod", "mod2", "sup"} {
+		if ids[name], err = invite(admin, panel, o, "member", name); err != nil {
+			return err
+		}
+	}
+	// mod2 has no supporter right of his own (Design 6.2).
+	for _, m := range []struct {
+		name   string
+		manage bool
+	}{{"mod", true}, {"mod2", false}} {
+		if err := assign(admin, ids[m.name], zone, "moderator", list, m.manage); err != nil {
+			return err
+		}
 	}
 	mod := &client{base: panel, origin: o}
 	if err := mod.call(http.MethodPost, "/auth/login", map[string]string{"pseudonym": "mod", "password": userPassword}, nil); err != nil {
 		return err
 	}
-	supID, err := invite(mod, panel, o, "supporter", "sup")
-	if err != nil {
-		return err
-	}
-	if err := mod.call(http.MethodPut, "/users/"+supID+"/assignments", map[string]any{
-		"supporter_grants": []map[string]string{{"moderator_id": modID, "server_id": st.ServerID}},
-	}, nil); err != nil {
-		return err
-	}
-	// A second moderator without his own supporter release (Design 6.2).
-	mod2ID, err := invite(admin, panel, o, "moderator", "mod2")
-	if err != nil {
-		return err
-	}
-	if err := admin.call(http.MethodPut, "/users/"+mod2ID+"/assignments", map[string]any{
-		"groups": []string{group.ID}, "grants": []map[string]string{{"group_id": group.ID, "server_id": st.ServerID}},
-	}, nil); err != nil {
+	if err := assign(mod, ids["sup"], zone, "supporter", support, false); err != nil {
 		return err
 	}
 	st.Users["mod"], st.Users["mod2"], st.Users["sup"] = userPassword, userPassword, userPassword
-	st.moderators = group.ID
 	return nil
+}
+
+// areaOf is the area key of a server, from the zone it is in.
+func areaOf(admin *client, serverID string) (string, error) {
+	var zones struct {
+		Items []struct {
+			AreaKey   string   `json:"area_key"`
+			ServerIDs []string `json:"server_ids"`
+		}
+	}
+	if err := admin.call(http.MethodGet, "/zones", nil, &zones); err != nil {
+		return "", err
+	}
+	for _, z := range zones.Items {
+		for _, id := range z.ServerIDs {
+			if id == serverID {
+				return z.AreaKey, nil
+			}
+		}
+	}
+	return "", fmt.Errorf("no zone holds server %s", serverID)
+}
+
+// commandList creates a command list of an area.
+func commandList(admin *client, name, area string, entries []map[string]any) (string, error) {
+	var l struct{ ID string }
+	err := admin.call(http.MethodPost, "/command-lists", map[string]any{"name": name, "area_key": area, "entries": entries}, &l)
+	return l.ID, err
+}
+
+// zoneWith creates a zone in an area and moves the servers into it.
+func zoneWith(admin *client, area, name string, serverIDs ...string) (string, error) {
+	var z struct{ ID string }
+	if err := admin.call(http.MethodPost, "/zones", map[string]string{"area_key": area, "name": name}, &z); err != nil {
+		return "", err
+	}
+	return z.ID, admin.call(http.MethodPost, "/zones/"+z.ID+"/servers", map[string]any{"server_ids": serverIDs}, nil)
+}
+
+// assign gives a user a role in a zone with a command list.
+func assign(by *client, userID, zoneID, role, listID string, manage bool) error {
+	return by.call(http.MethodPost, "/assignments", map[string]any{
+		"user_id": userID, "zone_id": zoneID, "role": role, "command_list_id": listID, "may_manage_supporters": manage,
+	}, nil)
 }
 
 // expiredInvite creates an invitation over the API and moves its expiry
 // into the past, as the shortest lifetime (one minute) is too long for a
 // test.
-func expiredInvite(ctx context.Context, admin *client, dbPath string, model14 bool) (string, error) {
-	role := "supporter"
-	if model14 {
-		role = "member" // D-144: an invitation without zones
-	}
+func expiredInvite(ctx context.Context, admin *client, dbPath string) (string, error) {
 	var inv struct{ Token string }
-	if err := admin.call(http.MethodPost, "/invites", map[string]string{"role": role}, &inv); err != nil {
+	// An invitation without zones (D-144).
+	if err := admin.call(http.MethodPost, "/invites", map[string]string{"role": "member"}, &inv); err != nil {
 		return "", err
 	}
 	db, err := sql.Open("sqlite", dbPath+"?_pragma=busy_timeout(5000)")

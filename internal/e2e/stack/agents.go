@@ -381,41 +381,38 @@ func seedHosts(ctx context.Context, admin *client, panel, o, agentAddr, root, ga
 		return err
 	}
 	ids["hostile"] = hostile.ID
-	// hmod moderates only hostile, for the commands page (SEC-006).
-	if st.model14 {
-		// Without the moderation of the old model hmod is a member only.
-		if _, err := invite(admin, panel, o, "member", "hmod"); err != nil {
-			return err
-		}
-	} else {
-		hmodID, err := invite(admin, panel, o, "moderator", "hmod")
-		if err != nil {
-			return err
-		}
-		if err := admin.call(http.MethodPut, "/users/"+hmodID+"/assignments", map[string]any{
-			"groups": []string{st.moderators}, "grants": []map[string]string{{"group_id": st.moderators, "server_id": hostile.ID}},
-		}, nil); err != nil {
-			return err
-		}
+	// hmod moderates only hostile, for the commands page (SEC-006). A list
+	// needs an area with a server admin, so hostile gets one of its own,
+	// hadmin, who never logs in.
+	hmodID, err := invite(admin, panel, o, "member", "hmod")
+	if err != nil {
+		return err
+	}
+	hadminID, err := invite(admin, panel, o, "member", "hadmin")
+	if err != nil {
+		return err
+	}
+	if err := setServerAdmins(admin, hostile.ID, []string{hadminID}); err != nil {
+		return err
+	}
+	hostileArea, err := areaOf(admin, hostile.ID)
+	if err != nil {
+		return err
+	}
+	hostileList, err := commandList(admin, "hostile", hostileArea, []map[string]any{{"path": "list", "passable": true}, {"path": "say", "passable": true}})
+	if err != nil {
+		return err
+	}
+	hostileZone, err := zoneWith(admin, hostileArea, "hostile", hostile.ID)
+	if err != nil {
+		return err
+	}
+	if err := assign(admin, hmodID, hostileZone, "moderator", hostileList, false); err != nil {
+		return err
 	}
 	st.Users["hmod"] = userPassword
 	st.Servers = ids
-	for _, g := range []struct {
-		name    string
-		servers []string
-	}{
-		{"minecraft", []string{ids["survival"], ids["creative"], ids["lobby"]}},
-		{"events", []string{ids["arena"]}},
-	} {
-		if err := admin.call(http.MethodPost, "/server-groups", map[string]any{"name": g.name, "server_ids": g.servers}, nil); err != nil {
-			return err
-		}
-	}
-	lockedRole := "supporter"
-	if st.model14 {
-		lockedRole = "member"
-	}
-	lockedID, err := invite(admin, panel, o, lockedRole, "locked")
+	lockedID, err := invite(admin, panel, o, "member", "locked")
 	if err != nil {
 		return err
 	}
@@ -423,12 +420,12 @@ func seedHosts(ctx context.Context, admin *client, panel, o, agentAddr, root, ga
 	if err := admin.call(http.MethodPatch, "/users/"+lockedID, map[string]bool{"disabled": true}, nil); err != nil {
 		return err
 	}
-	return seedHistory(admin, panel, o, ids["survival"], st.model14)
+	return seedHistory(admin, panel, o, ids["survival"])
 }
 
 // seedHistory sends commands of the admin and of the moderator to
 // survival, for the history tab; one answer carries color codes.
-func seedHistory(admin *client, panel, o, server string, model14 bool) error {
+func seedHistory(admin *client, panel, o, server string) error {
 	if err := waitConnected(admin, server); err != nil {
 		return err
 	}
@@ -436,9 +433,6 @@ func seedHistory(admin *client, panel, o, server string, model14 bool) error {
 		if err := admin.call(http.MethodPost, "/servers/"+server+"/commands", map[string]string{"command": c}, nil); err != nil {
 			return err
 		}
-	}
-	if model14 {
-		return nil // no moderator of the old model
 	}
 	mod := &client{base: panel, origin: o}
 	if err := mod.call(http.MethodPost, "/auth/login", map[string]string{"pseudonym": "mod", "password": userPassword}, nil); err != nil {
