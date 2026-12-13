@@ -13,8 +13,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/mail"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/NightDragon1/rconductor/internal/audit"
 	"github.com/NightDragon1/rconductor/internal/features"
@@ -262,6 +264,13 @@ type Update struct {
 	// SupportersAllowed releases supporters for a moderator; only a server
 	// admin or the RCON admin sets it (ROLE-006).
 	SupportersAllowed *bool
+	// RealName and Email are account fields only the RCON admin sets
+	// (D-141); an empty value removes them.
+	RealName *string
+	Email    *string
+	// Version is the version read before, from If-Match (ROLE-019); a
+	// stale one refuses the write. Required once the contract names it.
+	Version *int64
 }
 
 // Update changes role or lock state of a managed user. A new role must
@@ -273,6 +282,9 @@ func (s *Service) Update(ctx context.Context, req Request, id string, u Update) 
 	}
 	cur, err := s.load(ctx, id)
 	if err != nil {
+		return User{}, err
+	}
+	if err := s.checkUpdate(ctx, req, id, &u); err != nil {
 		return User{}, err
 	}
 	if u.Role != nil && (!u.Role.Valid() || !req.Actor.Role.Above(*u.Role)) {
@@ -288,6 +300,9 @@ func (s *Service) Update(ctx context.Context, req Request, id string, u Update) 
 		}
 	}
 
+	if err := checkValues(&u); err != nil {
+		return User{}, err
+	}
 	changes := map[string]any{}
 	if s.beforeTx != nil {
 		s.beforeTx()
@@ -309,6 +324,18 @@ func (s *Service) Update(ctx context.Context, req Request, id string, u Update) 
 		return User{}, ErrNotFound
 	}
 	if cur, err = s.loadQ(ctx, q, id); err != nil {
+		return User{}, err
+	}
+	// The version decides inside the lock: a change since the read gives
+	// 409 and writes nothing (ROLE-019).
+	if u.Version != nil {
+		if v, err := q.GetUserVersion(ctx, id); err != nil {
+			return User{}, err
+		} else if v != *u.Version {
+			return User{}, ErrConflict
+		}
+	}
+	if err := s.updateAccountFields(ctx, q, id, cur, u, now, changes); err != nil {
 		return User{}, err
 	}
 	if u.SupportersAllowed != nil && *u.SupportersAllowed != cur.SupportersAllowed && cur.Role != perm.Moderator {
@@ -362,7 +389,20 @@ func (s *Service) Update(ctx context.Context, req Request, id string, u Update) 
 	if err := tx.Commit(); err != nil {
 		return User{}, fmt.Errorf("update user: %w", err)
 	}
-	if err := s.rightsChanged(ctx, req, "user.update", affected...); err != nil {
+	// Account fields change no rights; under the model 1.4 only a lock
+	// ends sessions (D-129).
+	_, role := changes["role"]
+	_, sups := changes["supporters_allowed"]
+	locked, lock := changes["disabled"]
+	switch {
+	case s.ModelV2() && lock && locked == true:
+		err = s.rightsChanged(ctx, req, "user.update", id)
+	case !s.ModelV2() && (role || sups || lock):
+		err = s.rightsChanged(ctx, req, "user.update", affected...)
+	default:
+		s.perm.Invalidate()
+	}
+	if err != nil {
 		return User{}, err
 	}
 	return s.load(ctx, id)
@@ -508,6 +548,81 @@ func (s *Service) rightsChanged(ctx context.Context, req Request, cause string, 
 		if err := s.revoke(ctx, id, cause, req.RequestID); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// checkUpdate checks what the rights model 1.4 adds to a change of a
+// user, after the check of scope: account fields only for the RCON admin
+// (D-141); under the model 1.4 the role is rcon_admin or member, and the
+// supporter release lives at the assignment (D-130).
+func (s *Service) checkUpdate(ctx context.Context, req Request, id string, u *Update) error {
+	if (u.RealName != nil || u.Email != nil) && req.Actor.Role != perm.RCONAdmin {
+		s.denied(ctx, req, "user.update", id, "forbidden", map[string]bool{"account_fields": true})
+		return ErrForbidden
+	}
+	if !s.ModelV2() {
+		return nil
+	}
+	if u.SupportersAllowed != nil {
+		return &InvalidError{Detail: "the supporter release is set at the assignment"}
+	}
+	if u.Role != nil {
+		if *u.Role != RoleMember {
+			return &InvalidError{Detail: "role must be member"}
+		}
+		r, err := s.st.Queries.GetUser(ctx, id)
+		if err != nil {
+			return ErrNotFound
+		}
+		if perm.Role(r.Role) == perm.RCONAdmin {
+			ph := placeholderRole
+			u.Role = &ph
+		} else {
+			u.Role = nil
+		}
+	}
+	return nil
+}
+
+// checkValues checks the account fields of a change (422), after role and
+// scope.
+func checkValues(u *Update) error {
+	if u.RealName != nil {
+		v, err := plainText(*u.RealName, maxRealName, "the real name")
+		if err != nil {
+			return err
+		}
+		u.RealName = &v
+	}
+	if u.Email != nil {
+		v := strings.TrimSpace(*u.Email)
+		if v != "" || *u.Email != "" {
+			a, err := mail.ParseAddress(v)
+			if len(v) > 254 || err != nil || a.Name != "" || a.Address != v || strings.ContainsFunc(*u.Email, unicode.IsControl) {
+				return &InvalidError{Detail: "email must be one plain address"}
+			}
+		}
+		u.Email = &v
+	}
+	return nil
+}
+
+// updateAccountFields writes real name and mail address of a user in the
+// transaction of Update and notes them in changes; the address itself
+// stays out of the audit (AUTH-008).
+func (s *Service) updateAccountFields(ctx context.Context, q *sqlitedb.Queries, id string, cur User, u Update, now string, changes map[string]any) error {
+	if u.RealName != nil && *u.RealName != cur.RealName {
+		if err := q.SetUserRealName(ctx, sqlitedb.SetUserRealNameParams{RealName: sql.NullString{String: *u.RealName, Valid: *u.RealName != ""}, UpdatedAt: now, ID: id}); err != nil {
+			return err
+		}
+		changes["real_name"] = true
+	}
+	if u.Email != nil {
+		if err := q.SetUserEmailByAdmin(ctx, sqlitedb.SetUserEmailByAdminParams{Email: *u.Email, UpdatedAt: now, ID: id}); err != nil {
+			return err
+		}
+		changes["email"] = map[string]bool{"set": *u.Email != ""}
 	}
 	return nil
 }

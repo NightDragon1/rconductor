@@ -214,7 +214,21 @@ func runPanel(ctx context.Context, cfg config.Panel, logs *logging.Factory, sink
 	if cfg.PublicURL != nil {
 		linkBase = cfg.PublicURL.String()
 	}
-	authSvc.SetSecondFactor(auth.SecondFactor{Box: box, Mail: mailSvc, LinkBase: linkBase})
+	secondFactor := auth.SecondFactor{Box: box, Mail: mailSvc, LinkBase: linkBase}
+	clock := opts.Now
+	if clock == nil {
+		clock = time.Now
+	}
+	if opts.ModelV2 {
+		// A new address waits for its link (AUTH-012).
+		secondFactor.EmailConfirm = &auth.EmailConfirm{
+			Send: mailSvc.SendEmailConfirm, Configured: mailSvc.Configured, Now: clock,
+			Lifetime: func(ctx context.Context) time.Duration {
+				return users.EmailConfirmLifetime(ctx, st, logs.Module("users"))
+			},
+		}
+	}
+	authSvc.SetSecondFactor(secondFactor)
 	defer authSvc.WaitMail()
 	if err := auth.EnsureSecondFactorDefaults(ctx, st); err != nil {
 		return err

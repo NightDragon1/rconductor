@@ -108,3 +108,61 @@ func TestModelV2Settings(t *testing.T) {
 		t.Fatalf("sessions ended: %v", f.revoked)
 	}
 }
+
+// TestUpdateVersionAndAccountFields (ROLE-019, D-141): a stale version
+// changes nothing (409), two writes with the same version let one pass;
+// real name and address are for the RCON admin only, checked and kept
+// out of the audit; they end no session.
+func TestUpdateVersionAndAccountFields(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	id := f.ids["m"]
+	name, addr := "Real Name", "m@example.org"
+	v := f.version("users", id)
+	if _, err := f.svc.Update(ctx, f.as("sa"), id, Update{RealName: &name, Version: v}); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("server admin sets the real name: %v", err)
+	}
+	u, err := f.svc.Update(ctx, f.as("admin"), id, Update{RealName: &name, Email: &addr, Version: v})
+	if err != nil || u.RealName != name || !u.EmailSet || u.Version == *v {
+		t.Fatalf("update = %+v, %v", u, err)
+	}
+	if len(f.revoked) != 0 {
+		t.Fatalf("sessions ended for account fields: %v", f.revoked)
+	}
+	other := "x"
+	if _, err := f.svc.Update(ctx, f.as("admin"), id, Update{RealName: &other, Version: v}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("stale version: %v, want conflict", err)
+	}
+	var inv *InvalidError
+	for _, bad := range []string{"Name <x@example.org>", "a@b\n", "not an address"} {
+		if _, err := f.svc.Update(ctx, f.as("admin"), id, Update{Email: &bad, Version: f.version("users", id)}); !errors.As(err, &inv) {
+			t.Errorf("email %q: %v, want invalid", bad, err)
+		}
+	}
+	if f.count(`SELECT count(*) FROM audit_log WHERE payload LIKE '%example.org%'`) != 0 {
+		t.Fatal("the address is in the audit")
+	}
+
+	cur := f.version("users", id)
+	results := make(chan error, 2)
+	for _, n := range []string{"one", "two"} {
+		go func() {
+			_, err := f.svc.Update(ctx, f.as("admin"), id, Update{RealName: &n, Version: cur})
+			results <- err
+		}()
+	}
+	ok, conflict := 0, 0
+	for range 2 {
+		switch err := <-results; {
+		case err == nil:
+			ok++
+		case errors.Is(err, ErrConflict):
+			conflict++
+		default:
+			t.Fatal(err)
+		}
+	}
+	if ok != 1 || conflict != 1 {
+		t.Fatalf("parallel writes: %d ok, %d conflicts", ok, conflict)
+	}
+}

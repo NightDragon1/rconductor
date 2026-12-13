@@ -51,7 +51,7 @@ func TestC288SupporterSessionsOnModeratorChange(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
 			f.exec(`INSERT INTO supporter_grants (id, supporter_id, moderator_id, server_id, granted_by, created_at) VALUES ('sg', ?, ?, 's1', ?, 't')`, f.ids["sup"], f.ids["m"], f.ids["m"])
-			if _, err := f.svc.Update(context.Background(), f.as("admin"), f.ids["m"], up); err != nil {
+			if _, err := f.svc.Update(context.Background(), f.as("admin"), f.ids["m"], func() Update { up.Version = f.version("users", f.ids["m"]); return up }()); err != nil {
 				t.Fatal(err)
 			}
 			if !slices.Contains(f.revoked, f.ids["sup"]) {

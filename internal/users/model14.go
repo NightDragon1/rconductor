@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/NightDragon1/rconductor/internal/audit"
@@ -77,11 +78,11 @@ func (s *Service) Now() time.Time {
 // ModelV2 reports whether the rights model 1.4 is on.
 func (s *Service) ModelV2() bool { return s.perm != nil && s.perm.ModelV2() }
 
-// duration reads a duration setting with its minimum; a broken or too
-// small value gives the default (D-109).
-func (s *Service) duration(ctx context.Context, key string, def, lo time.Duration) time.Duration {
+// settingDuration reads a duration setting with its minimum; a broken or
+// too small value gives the default (D-109).
+func settingDuration(ctx context.Context, st *store.Store, log *slog.Logger, key string, def, lo time.Duration) time.Duration {
 	var v string
-	if err := s.st.GuardedSetting(ctx, s.log, key, &v); err == nil {
+	if err := st.GuardedSetting(ctx, log, key, &v); err == nil {
 		if d, err := time.ParseDuration(v); err == nil && d >= lo {
 			return d
 		}
@@ -91,12 +92,12 @@ func (s *Service) duration(ctx context.Context, key string, def, lo time.Duratio
 
 // UnassignedRetention is the countdown of an account without assignment.
 func (s *Service) UnassignedRetention(ctx context.Context) time.Duration {
-	return s.duration(ctx, SettingUnassignedRetention, DefaultUnassignedRetention, MinUnassignedRetention)
+	return settingDuration(ctx, s.st, s.log, SettingUnassignedRetention, DefaultUnassignedRetention, MinUnassignedRetention)
 }
 
 // EmailConfirmLifetime is the validity of a confirmation link (AUTH-012).
-func (s *Service) EmailConfirmLifetime(ctx context.Context) time.Duration {
-	return s.duration(ctx, SettingEmailConfirmLifetime, DefaultEmailConfirmLifetime, MinEmailConfirmLifetime)
+func EmailConfirmLifetime(ctx context.Context, st *store.Store, log *slog.Logger) time.Duration {
+	return settingDuration(ctx, st, log, SettingEmailConfirmLifetime, DefaultEmailConfirmLifetime, MinEmailConfirmLifetime)
 }
 
 // present shows a user as the rights model 1.4 has it: every account but

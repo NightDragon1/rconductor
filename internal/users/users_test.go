@@ -151,6 +151,7 @@ func TestRightsFlowDownwards(t *testing.T) {
 		{"supporter locks his moderator", "sup", "m", Update{Disabled: new(true)}, ErrForbidden},
 	}
 	for _, a := range attempts {
+		a.update.Version = f.version("users", f.ids[a.target])
 		if _, err := f.svc.Update(ctx, f.as(a.actor), f.ids[a.target], a.update); !errors.Is(err, a.want) {
 			t.Errorf("%s: %v, want %v", a.name, err, a.want)
 		}
@@ -174,7 +175,7 @@ func TestRoleChangeDropsAssignments(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	sup := perm.Supporter
-	u, err := f.svc.Update(ctx, f.as("sa"), f.ids["m"], Update{Role: &sup})
+	u, err := f.svc.Update(ctx, f.as("sa"), f.ids["m"], Update{Version: f.version("users", f.ids["m"]), Role: &sup})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,7 +196,7 @@ func TestRoleChangeDropsAssignments(t *testing.T) {
 func TestDisableAndDelete(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
-	u, err := f.svc.Update(ctx, f.as("admin"), f.ids["sa"], Update{Disabled: new(true)})
+	u, err := f.svc.Update(ctx, f.as("admin"), f.ids["sa"], Update{Version: f.version("users", f.ids["sa"]), Disabled: new(true)})
 	if err != nil || !u.Disabled {
 		t.Fatalf("disable: %+v %v", u, err)
 	}
@@ -205,7 +206,7 @@ func TestDisableAndDelete(t *testing.T) {
 	if r, _ := f.checker.For(ctx, f.ids["sa"]); len(r.ServerIDs()) != 0 {
 		t.Error("locked user keeps rights")
 	}
-	if u, err = f.svc.Update(ctx, f.as("admin"), f.ids["sa"], Update{Disabled: new(false)}); err != nil || u.Disabled {
+	if u, err = f.svc.Update(ctx, f.as("admin"), f.ids["sa"], Update{Version: f.version("users", f.ids["sa"]), Disabled: new(false)}); err != nil || u.Disabled {
 		t.Errorf("unlock: %+v %v", u, err)
 	}
 

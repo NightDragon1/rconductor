@@ -166,21 +166,6 @@ func (s *apiServer) DisableSecondFactor(ctx context.Context, req api.DisableSeco
 	return api.DisableSecondFactor204Response{}, nil
 }
 
-func (s *apiServer) SetEmail(ctx context.Context, req api.SetEmailRequestObject) (api.SetEmailResponseObject, error) {
-	if req.Body == nil {
-		return nil, bodyRequired()
-	}
-	p, _ := principal(ctx)
-	code := ""
-	if req.Body.Code != nil {
-		code = *req.Body.Code
-	}
-	if err := s.auth.SetEmail(ctx, p, s.authClient(ctx), req.Body.Email, deref(req.Body.Password), code); err != nil {
-		return nil, secondFactorError(err)
-	}
-	return api.SetEmail204Response{}, nil
-}
-
 // RequestRecovery answers alike for everyone (AUTH-008).
 func (s *apiServer) RequestRecovery(ctx context.Context, req api.RequestRecoveryRequestObject) (api.RequestRecoveryResponseObject, error) {
 	if req.Body != nil && s.auth != nil {
