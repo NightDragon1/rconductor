@@ -171,6 +171,28 @@ func TestModel14Live(t *testing.T) {
 // any record of the old model (supporter grants, groups, admin scopes)
 // grants anything, also with supporters enabled.
 func TestD147PlaceholderRoleGrantsNothing(t *testing.T) {
+	t.Run("model.v2", d147OldRecords)
+	t.Run("without the flag", d147NewRecords)
+}
+
+// d147NewRecords: accounts created under the model 1.4 (placeholder role,
+// server admins and assignments only) get nothing through the old path
+// either, should the old model read them while the flag is off.
+func d147NewRecords(t *testing.T) {
+	w := newWorld14(t)
+	w.supporters(true)
+	w.c = NewChecker(w.st, logging.New(w.log, "panel", config.Log{Format: "json"}).Module("perm"))
+	if w.c.ModelV2() {
+		t.Skip("the model 1.4 is the only model; covered by the subtest model.v2")
+	}
+	for _, u := range []string{"a", "b", "m", "sp", "pend", "none"} {
+		if ids := w.rights(u).ServerIDs(); len(ids) != 0 {
+			t.Errorf("%s: servers %v through the old path, want none", u, ids)
+		}
+	}
+}
+
+func d147OldRecords(t *testing.T) {
 	w := newWorld(t) // old model: sup, m, sa have rights through old records
 	w.change(`UPDATE settings SET value = 'true' WHERE key = ?`, SettingSupportersEnabled)
 	w.exec(`UPDATE users SET supporters_allowed = 1 WHERE id = ?`, w.ids["m"])

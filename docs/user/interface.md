@@ -1,15 +1,16 @@
 # Interface
 
-> **Version:** applies to RCONductor 1.3. Parts marked (changed in 1.3) differ from 1.2,
+> **Version:** applies to RCONductor 1.4. Parts marked (new in 1.4) or (changed in 1.4)
+> differ from 1.3, parts marked (changed in 1.3) differ from 1.2,
 > parts marked (new in 1.2) are not in 1.1, parts marked (new in 1.1) are not in 1.0.
 
 The interface is in English and comes in a dark design (default) and a light one.
 Entries you may not use are hidden, not greyed out. (new in 1.2) Below the heading
 of every page one grey line says what the page is for.
 
-The words keep one meaning: a host is a machine, a server is a game server, a server
-group is a group of game servers, and a moderator group is a group of users with a
-command list.
+The words keep one meaning: a host is a machine, a server is a game server, (changed
+in 1.4) an area is all servers with the same server admins, and a zone is a named part
+of an area.
 
 ## Navigation
 
@@ -23,14 +24,19 @@ command list.
 | Game profiles (new in 1.2) | yes | yes | yes | yes |
 | Messages (new in 1.2) | yes | yes | yes | yes |
 | Users | yes | moderators, supporters | supporters, if released | – |
-| Groups (moderator and user groups) | yes | own | – | – |
-| Command lists | yes | own | – | – |
+| Zones (new in 1.4) | yes, with the tab Server admins | zones of his areas | – | – |
+| Command lists | yes | of his areas | – | – |
 | Agents | yes | – | – | – |
 | Settings | yes | – | – | – |
 | System log (new in 1.2) | yes | – | – | – |
 
+(changed in 1.4) The page Groups is gone; the role columns mean the role on a
+server, see [roles](roles.md).
+
 Your own profile is at the bottom of the side bar: real name, contacts, picture,
 password, and (new in 1.1) two-factor sign-in and the address for its recovery.
+(new in 1.4) Its tab Assignments lists your assignments, server admin roles and
+open invitations, with Leave, Accept and Decline.
 (new in 1.2) About, also in the side bar, has two tabs: About with version, commit,
 build date and the paired agents, and Third-party with the full list of the Go and
 UI components and their licenses.
@@ -164,6 +170,24 @@ group Features.
 (changed in 1.3) A container belongs to one server only: the form refuses a
 container that another server uses, and says so.
 
+### Zones (new in 1.4)
+
+The tab **Server admins**, for the RCON admin only, has one column per server admin
+and one for **No admin**. A server shows in the column of each of its admins. Drag
+a server card to an admin to replace its admins, or hold Ctrl to add one. Without a
+mouse, the card menu (**⋯**) offers **Move to …** and **Also assign to …**. Changes
+are counted at the bottom; **Save changes** opens **Preview changes** with the
+effects per zone and, where needed, a choice with its default already picked.
+**Back** keeps your changes unsaved; **Discard** drops them.
+
+The tab **Zones by area** shows the zones of one area as columns, Unassigned first.
+Drag servers between zones, or use **Move to …** in the card menu; the effects show
+before anything moves. **New zone** creates one; the zone menu renames it, sets its
+say prefix, invites to it or deletes it, if it is empty. The people of a zone are
+shown read only.
+
+**Invite** opens **Invite or assign**, the same dialog as under Users.
+
 ### Game profiles of a server
 
 In the server form, Game profiles is a list, top first. **+** adds a profile, **−**
@@ -180,6 +204,7 @@ notes](technical.md#several-profiles-per-server).
 Cards, the command page and the console work fully. The side bar becomes a menu and
 server actions move to a menu in the head. The administration only reads, with three
 exceptions for emergencies: lock, unlock and ending sessions, each with a dialog.
+(new in 1.4) Under Zones, **Move to …** in the card menu also works on a phone.
 
 ## Text from game servers
 

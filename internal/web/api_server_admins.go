@@ -46,7 +46,7 @@ func fromAPIChange(b *api.ServerAdminsChange) ([]zones.AdminSet, []zones.Decisio
 
 func adminsError(err error) error {
 	if errors.Is(err, zones.ErrDecisionRequired) {
-		return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodeInvalid, detail: err.Error()}
+		return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodeDecisionRequired, detail: err.Error()}
 	}
 	return zonesError(err)
 }
