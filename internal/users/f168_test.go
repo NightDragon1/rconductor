@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/NightDragon1/rconductor/internal/perm"
+	"github.com/NightDragon1/rconductor/internal/store/sqlitedb"
 	"github.com/NightDragon1/rconductor/internal/store/storetest"
 	"github.com/NightDragon1/rconductor/internal/zones"
 )
@@ -175,20 +176,20 @@ func (h *hookZones) hit(method string) {
 	}
 }
 
-func (h *hookZones) CanManageZone(ctx context.Context, a zones.Actor, id string) (bool, error) {
-	ok, err := h.fakeZones.CanManageZone(ctx, a, id)
+func (h *hookZones) CanManageZoneIn(ctx context.Context, q *sqlitedb.Queries, a zones.Actor, id string) (bool, error) {
+	ok, err := h.fakeZones.CanManageZoneIn(ctx, q, a, id)
 	h.hit("zone")
 	return ok, err
 }
 
-func (h *hookZones) CanManageSupporters(ctx context.Context, a zones.Actor, id string) (bool, error) {
-	ok, err := h.fakeZones.CanManageSupporters(ctx, a, id)
+func (h *hookZones) CanManageSupportersIn(ctx context.Context, q *sqlitedb.Queries, a zones.Actor, id string) (bool, error) {
+	ok, err := h.fakeZones.CanManageSupportersIn(ctx, q, a, id)
 	h.hit("supporters")
 	return ok, err
 }
 
-func (h *hookZones) ActorAreas(ctx context.Context, a zones.Actor) ([]string, error) {
-	out, err := h.fakeZones.ActorAreas(ctx, a)
+func (h *hookZones) ActorAreasIn(ctx context.Context, q *sqlitedb.Queries, a zones.Actor) ([]string, error) {
+	out, err := h.fakeZones.ActorAreasIn(ctx, q, a)
 	h.hit("areas")
 	return out, err
 }

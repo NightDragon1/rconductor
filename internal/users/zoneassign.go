@@ -23,12 +23,15 @@ import (
 // the zone's area. Who manages a zone and its supporters comes only from
 // the structure (internal/zones, Design 9.8).
 
-// Structure is what the users package reads of internal/zones.
+// Structure is what the users package reads of internal/zones. Each read
+// goes through the queries it is given: those of the store, or inside a
+// writing transaction those of the transaction, which holds the only
+// connection the write may use (Design 9.1).
 type Structure interface {
-	ZoneByID(ctx context.Context, id string) (zones.Zone, error)
-	ActorAreas(ctx context.Context, a zones.Actor) ([]string, error)
-	CanManageZone(ctx context.Context, a zones.Actor, zoneID string) (bool, error)
-	CanManageSupporters(ctx context.Context, a zones.Actor, zoneID string) (bool, error)
+	ZoneByIDIn(ctx context.Context, q *sqlitedb.Queries, id string) (zones.Zone, error)
+	ActorAreasIn(ctx context.Context, q *sqlitedb.Queries, a zones.Actor) ([]string, error)
+	CanManageZoneIn(ctx context.Context, q *sqlitedb.Queries, a zones.Actor, zoneID string) (bool, error)
+	CanManageSupportersIn(ctx context.Context, q *sqlitedb.Queries, a zones.Actor, zoneID string) (bool, error)
 	LeaveServerAdmin(ctx context.Context, tx *sql.Tx, a zones.Actor, serverIDs []string) error
 }
 
@@ -90,16 +93,16 @@ func actorOf(req Request) zones.Actor {
 // manage supporters there (D-130).
 type zoneRights struct{ manage, supporters bool }
 
-func (s *Service) rightsIn(ctx context.Context, req Request, zoneID string) (zoneRights, error) {
+func (s *Service) rightsIn(ctx context.Context, q *sqlitedb.Queries, req Request, zoneID string) (zoneRights, error) {
 	a := actorOf(req)
-	m, err := s.zones.CanManageZone(ctx, a, zoneID)
+	m, err := s.zones.CanManageZoneIn(ctx, q, a, zoneID)
 	if err != nil {
 		return zoneRights{}, err
 	}
 	if m {
 		return zoneRights{manage: true, supporters: true}, nil
 	}
-	sup, err := s.zones.CanManageSupporters(ctx, a, zoneID)
+	sup, err := s.zones.CanManageSupportersIn(ctx, q, a, zoneID)
 	return zoneRights{supporters: sup}, err
 }
 
@@ -135,7 +138,7 @@ func (s *Service) visibleAssignment(ctx context.Context, req Request, id, action
 	}
 	var r zoneRights
 	if err == nil {
-		if r, err = s.rightsIn(ctx, req, a.ZoneID); err != nil {
+		if r, err = s.rightsIn(ctx, s.st.Queries, req, a.ZoneID); err != nil {
 			return a, r, err
 		}
 	}
@@ -170,7 +173,7 @@ func (s *Service) ListAssignments(ctx context.Context, req Request, f Assignment
 		}
 		r, ok := rights[a.ZoneID]
 		if !ok {
-			if r, err = s.rightsIn(ctx, req, a.ZoneID); err != nil {
+			if r, err = s.rightsIn(ctx, s.st.Queries, req, a.ZoneID); err != nil {
 				return nil, err
 			}
 			rights[a.ZoneID] = r
@@ -186,7 +189,7 @@ func (s *Service) ListAssignments(ctx context.Context, req Request, f Assignment
 // manages; a zone outside is ErrNotFound, one he only works in is
 // ErrForbidden (D-125, D-130).
 func (s *Service) targetZone(ctx context.Context, req Request, zoneID, action string) (zones.Zone, zoneRights, error) {
-	z, err := s.zones.ZoneByID(ctx, zoneID)
+	z, err := s.zones.ZoneByIDIn(ctx, s.st.Queries, zoneID)
 	if errors.Is(err, zones.ErrNotFound) {
 		s.deniedOn(ctx, req, action, "zone", zoneID, "not_found", nil)
 		return z, zoneRights{}, ErrNotFound
@@ -194,7 +197,7 @@ func (s *Service) targetZone(ctx context.Context, req Request, zoneID, action st
 	if err != nil {
 		return z, zoneRights{}, err
 	}
-	r, err := s.rightsIn(ctx, req, z.ID)
+	r, err := s.rightsIn(ctx, s.st.Queries, req, z.ID)
 	if err != nil {
 		return z, r, err
 	}
@@ -264,17 +267,18 @@ func statusIn(ctx context.Context, q *sqlitedb.Queries, r zoneRights, area, cur 
 // stillHolds repeats, inside a write transaction, the reads that decided
 // the zone and the caller's rights in it (Design 9.1): the transaction
 // holds the write lock from its start (_txlock=immediate), so what these
-// reads see stays until the commit. A change since the check is
-// ErrConflict; the caller retries and gets the answer of the new state.
-func (s *Service) stillHolds(ctx context.Context, req Request, zoneID, area string, r zoneRights) error {
-	z, err := s.zones.ZoneByID(ctx, zoneID)
+// reads see stays until the commit. They go through q of the transaction.
+// A change since the check is ErrConflict; the caller retries and gets the
+// answer of the new state.
+func (s *Service) stillHolds(ctx context.Context, q *sqlitedb.Queries, req Request, zoneID, area string, r zoneRights) error {
+	z, err := s.zones.ZoneByIDIn(ctx, q, zoneID)
 	if errors.Is(err, zones.ErrNotFound) {
 		return ErrConflict
 	}
 	if err != nil {
 		return err
 	}
-	now, err := s.rightsIn(ctx, req, zoneID)
+	now, err := s.rightsIn(ctx, q, req, zoneID)
 	if err != nil {
 		return err
 	}
@@ -295,22 +299,23 @@ func (s *Service) assignmentHolds(ctx context.Context, q *sqlitedb.Queries, req 
 	if err != nil {
 		return err
 	}
-	return s.stillHolds(ctx, req, a.ZoneID, a.AreaKey, r)
+	return s.stillHolds(ctx, q, req, a.ZoneID, a.AreaKey, r)
 }
 
 // assignable reports whether the caller may name a user in an assignment:
 // a user he sees (ROLE-016), or an account without any role and without a
 // last zone (D-125, D-144). The RCON admin and the emergency account are
-// seen only by the RCON admin, so nobody else learns of them here.
-func (s *Service) assignable(ctx context.Context, req Request, id string) (sqlitedb.GetUserRow, bool, error) {
-	u, err := s.st.Queries.GetUser(ctx, id)
+// seen only by the RCON admin, so nobody else learns of them here. It
+// reads through q.
+func (s *Service) assignable(ctx context.Context, q *sqlitedb.Queries, req Request, id string) (sqlitedb.GetUserRow, bool, error) {
+	u, err := q.GetUser(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return u, false, nil
 	}
 	if err != nil {
 		return u, false, err
 	}
-	v, err := s.viewerOf(ctx, req)
+	v, err := s.viewerOf(ctx, q, req)
 	if err != nil || v.all {
 		return u, err == nil, err
 	}
@@ -323,7 +328,7 @@ func (s *Service) assignable(ctx context.Context, req Request, id string) (sqlit
 	if u.LastZoneID.String != "" || slices.ContainsFunc(v.rows, func(r sqlitedb.ListZoneAssignmentsRow) bool { return r.UserID == id }) {
 		return u, false, nil
 	}
-	areas, err := s.zones.ActorAreas(ctx, zones.Actor{UserID: id})
+	areas, err := s.zones.ActorAreasIn(ctx, q, zones.Actor{UserID: id})
 	return u, len(areas) == 0, err
 }
 
@@ -352,7 +357,7 @@ func (s *Service) CreateAssignment(ctx context.Context, req Request, in Assignme
 	if z.IsUnassigned {
 		return ZoneAssignment{}, &InvalidError{Detail: "no assignment to the zone Unassigned"}
 	}
-	target, ok, err := s.assignable(ctx, req, in.UserID)
+	target, ok, err := s.assignable(ctx, s.st.Queries, req, in.UserID)
 	if err != nil {
 		return ZoneAssignment{}, err
 	}
@@ -373,10 +378,10 @@ func (s *Service) CreateAssignment(ctx context.Context, req Request, in Assignme
 	}
 	defer func() { _ = tx.Rollback() }()
 	q := sqlitedb.New(tx)
-	if err := s.stillHolds(ctx, req, z.ID, z.AreaKey, r); err != nil {
+	if err := s.stillHolds(ctx, q, req, z.ID, z.AreaKey, r); err != nil {
 		return ZoneAssignment{}, err
 	}
-	if _, ok, err := s.assignable(ctx, req, in.UserID); err != nil {
+	if _, ok, err := s.assignable(ctx, q, req, in.UserID); err != nil {
 		return ZoneAssignment{}, err
 	} else if !ok {
 		return ZoneAssignment{}, ErrConflict
@@ -490,11 +495,11 @@ func (s *Service) UpdateAssignment(ctx context.Context, req Request, id string, 
 	if cur.Version != *c.Version || cur.ZoneID != a.ZoneID {
 		return ZoneAssignment{}, ErrConflict
 	}
-	if err := s.stillHolds(ctx, req, a.ZoneID, a.AreaKey, r); err != nil {
+	if err := s.stillHolds(ctx, q, req, a.ZoneID, a.AreaKey, r); err != nil {
 		return ZoneAssignment{}, err
 	}
 	if next.ZoneID != a.ZoneID {
-		if err := s.stillHolds(ctx, req, next.ZoneID, next.AreaKey, tr); err != nil {
+		if err := s.stillHolds(ctx, q, req, next.ZoneID, next.AreaKey, tr); err != nil {
 			return ZoneAssignment{}, err
 		}
 	}
@@ -702,7 +707,7 @@ func (s *Service) LeaveAssignment(ctx context.Context, req Request, id string, n
 // was he the last admin there, the RCON admins get a panel message.
 func (s *Service) leaveArea(ctx context.Context, req Request, area string, notices Notices) error {
 	const action = "server_admin.leave"
-	areas, err := s.zones.ActorAreas(ctx, actorOf(req))
+	areas, err := s.zones.ActorAreasIn(ctx, s.st.Queries, actorOf(req))
 	if err != nil {
 		return err
 	}
@@ -727,6 +732,13 @@ func (s *Service) leaveArea(ctx context.Context, req Request, area string, notic
 	defer func() { _ = tx.Rollback() }()
 	q := sqlitedb.New(tx)
 	if err := s.zones.LeaveServerAdmin(ctx, tx, actorOf(req), servers); err != nil {
+		if errors.Is(err, zones.ErrNotFound) {
+			// A server of the area deleted since it was read; the audit of
+			// the refusal needs the write lock, so the transaction ends first.
+			_ = tx.Rollback()
+			s.deniedOn(ctx, req, action, "area", area, "not_found", nil)
+			return ErrNotFound
+		}
 		return err
 	}
 	to := slices.DeleteFunc(zones.AdminsOf(area), func(id string) bool { return id == req.Actor.ID })
@@ -790,7 +802,7 @@ func (s *Service) OwnAssignments(ctx context.Context, req Request) (Own, error) 
 	if req.Actor.Role == perm.RCONAdmin {
 		return out, nil
 	}
-	areas, err := s.zones.ActorAreas(ctx, actorOf(req))
+	areas, err := s.zones.ActorAreasIn(ctx, s.st.Queries, actorOf(req))
 	if err != nil {
 		return out, err
 	}

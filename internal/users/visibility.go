@@ -30,22 +30,25 @@ type viewer struct {
 	supZones map[string]bool
 	rows     []sqlitedb.ListZoneAssignmentsRow
 	zoneArea map[string]string
+	// q is what the viewer reads through, inside a writing transaction
+	// its queries.
+	q *sqlitedb.Queries
 }
 
-func (s *Service) viewerOf(ctx context.Context, req Request) (viewer, error) {
-	v := viewer{self: req.Actor.ID, areas: map[string]bool{}, supZones: map[string]bool{}, zoneArea: map[string]string{}}
+func (s *Service) viewerOf(ctx context.Context, q *sqlitedb.Queries, req Request) (viewer, error) {
+	v := viewer{self: req.Actor.ID, areas: map[string]bool{}, supZones: map[string]bool{}, zoneArea: map[string]string{}, q: q}
 	if req.Actor.Role == perm.RCONAdmin {
 		v.all = true
 		return v, nil
 	}
-	areas, err := s.zones.ActorAreas(ctx, actorOf(req))
+	areas, err := s.zones.ActorAreasIn(ctx, q, actorOf(req))
 	if err != nil {
 		return v, err
 	}
 	for _, a := range areas {
 		v.areas[a] = true
 	}
-	if v.rows, err = s.st.Queries.ListZoneAssignments(ctx); err != nil {
+	if v.rows, err = q.ListZoneAssignments(ctx); err != nil {
 		return v, err
 	}
 	for _, r := range v.rows {
@@ -53,7 +56,7 @@ func (s *Service) viewerOf(ctx context.Context, req Request) (viewer, error) {
 		if r.UserID != req.Actor.ID || r.Role != string(perm.Moderator) || r.Status != StatusActive || r.MayManageSupporters != 1 {
 			continue
 		}
-		ok, err := s.zones.CanManageSupporters(ctx, actorOf(req), r.ZoneID)
+		ok, err := s.zones.CanManageSupportersIn(ctx, q, actorOf(req), r.ZoneID)
 		if err != nil {
 			return v, err
 		}
@@ -80,7 +83,7 @@ func (s *Service) lastZoneSeen(ctx context.Context, v viewer, zoneID string) (bo
 	}
 	area, ok := v.zoneArea[zoneID]
 	if !ok {
-		z, err := s.zones.ZoneByID(ctx, zoneID)
+		z, err := s.zones.ZoneByIDIn(ctx, v.q, zoneID)
 		if errors.Is(err, zones.ErrNotFound) {
 			return false, nil
 		}
@@ -116,7 +119,7 @@ func (s *Service) sees(ctx context.Context, v viewer, id string, unassigned bool
 
 // seesUser reads a user and reports whether the caller sees him.
 func (s *Service) seesUser(ctx context.Context, req Request, id string) (bool, error) {
-	v, err := s.viewerOf(ctx, req)
+	v, err := s.viewerOf(ctx, s.st.Queries, req)
 	if err != nil {
 		return false, err
 	}
@@ -173,7 +176,7 @@ func (s *Service) getV2(ctx context.Context, req Request, id string) (User, erro
 // listV2 lists the users the caller sees; unassignedOnly gives the list
 // Unassigned (D-125), ErrNotFound for whom it does not exist.
 func (s *Service) listV2(ctx context.Context, req Request, unassignedOnly bool) ([]sqlitedb.ListUsersRow, error) {
-	v, err := s.viewerOf(ctx, req)
+	v, err := s.viewerOf(ctx, s.st.Queries, req)
 	if err != nil {
 		return nil, err
 	}
