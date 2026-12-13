@@ -38,6 +38,8 @@ import { cn } from '@/lib/utils';
 import { BulkResults } from './BulkResults';
 import { Card, Cards } from './Cards';
 import { InviteDialog } from './InviteDialog';
+import { InviteAssignDialog } from './InviteAssign';
+import { useModel14 } from '@/api/zones';
 import { PhoneNote } from './PhoneNote';
 import { UserPanel } from './UserPanel';
 import { PageHeader } from '@/components/PageHeader';
@@ -67,6 +69,7 @@ export function UsersPage() {
   const admin = role === 'rcon_admin' || role === 'server_admin';
   const users = useManagedUsers();
   const invites = useInvites();
+  const model14 = useModel14();
   const groups = useUserGroups(admin);
   const servers = useServers();
   const serverGroups = useServerGroups(admin);
@@ -258,14 +261,17 @@ export function UsersPage() {
           actions={
             !phone && (
               <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  onClick={() => setInvite({ key: Date.now(), template: chosen[0] ?? list[0] })}
-                >
-                  {t('admin.invite.fromTemplate')}
-                </Button>
+                {/* Templates go with the groups in the rights model 1.4 (UI-028). */}
+                {!model14.on && (
+                  <Button
+                    variant="outline"
+                    onClick={() => setInvite({ key: Date.now(), template: chosen[0] ?? list[0] })}
+                  >
+                    {t('admin.invite.fromTemplate')}
+                  </Button>
+                )}
                 <Button onClick={() => setInvite({ key: Date.now() })}>
-                  {t('admin.invite.title')}
+                  {t(model14.on ? 'invite14.title' : 'admin.invite.title')}
                 </Button>
               </div>
             )
@@ -596,16 +602,24 @@ export function UsersPage() {
         />
       )}
 
-      {invite && (
-        <InviteDialog
-          key={invite.key}
-          open
-          callerRole={role}
-          users={list}
-          template={invite.template}
-          onClose={() => setInvite(null)}
-        />
-      )}
+      {invite &&
+        (model14.on ? (
+          <InviteAssignDialog
+            key={invite.key}
+            open
+            rconAdmin={role === 'rcon_admin'}
+            onClose={() => setInvite(null)}
+          />
+        ) : (
+          <InviteDialog
+            key={invite.key}
+            open
+            callerRole={role}
+            users={list}
+            template={invite.template}
+            onClose={() => setInvite(null)}
+          />
+        ))}
       <BulkResults
         title={results?.title ?? ''}
         results={results?.items ?? null}
