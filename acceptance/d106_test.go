@@ -31,7 +31,8 @@ func TestD106DeleteUserRemovesAssignments(t *testing.T) {
 
 	// U is moderator in a zone of another area B.
 	b := newArea(t, a, 1)
-	mustAssign(t, b.admin, map[string]any{"user_id": u, "zone_id": b.zone.ID, "role": "moderator", "command_list_id": b.list})
+	// The RCON admin assigns: the admin of B does not see U of area A.
+	mustAssign(t, a, map[string]any{"user_id": u, "zone_id": b.zone.ID, "role": "moderator", "command_list_id": b.list})
 
 	// Control: the assignments of the other users.
 	before := map[string]assignment{}

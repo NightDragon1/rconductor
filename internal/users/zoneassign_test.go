@@ -167,7 +167,7 @@ func TestCreateAssignmentFieldRights(t *testing.T) {
 		{"Unassigned zone", "za", AssignmentInput{UserID: f.ids["u2"], ZoneID: "zu", Role: perm.Moderator, CommandListID: "lp"}, errInvalid},
 		{"unknown zone", "za", AssignmentInput{UserID: f.ids["u2"], ZoneID: "nope", Role: perm.Moderator, CommandListID: "lp"}, ErrNotFound},
 		{"unknown user", "za", AssignmentInput{UserID: "nope", ZoneID: "zz", Role: perm.Moderator, CommandListID: "lp"}, ErrNotFound},
-		{"RCON admin as target", "za", AssignmentInput{UserID: f.ids["admin"], ZoneID: "zz", Role: perm.Moderator, CommandListID: "lp"}, errInvalid},
+		{"RCON admin as target", "za", AssignmentInput{UserID: f.ids["admin"], ZoneID: "zz", Role: perm.Moderator, CommandListID: "lp"}, ErrNotFound},
 		{"no role", "za", AssignmentInput{UserID: f.ids["u2"], ZoneID: "zz", Role: "", CommandListID: "lp"}, errInvalid},
 		{"member without role in the zone", "u2", AssignmentInput{UserID: f.ids["u2"], ZoneID: "zz", Role: perm.Supporter, CommandListID: "lp"}, ErrNotFound},
 	} {
@@ -288,7 +288,7 @@ func TestUpdateAssignment(t *testing.T) {
 func TestAssignmentVisibility(t *testing.T) {
 	f := newZoneFixture(t)
 	ctx := context.Background()
-	other, err := f.svc.CreateAssignment(ctx, f.as("zb"), AssignmentInput{UserID: f.ids["zm"], ZoneID: "zy", Role: perm.Moderator, CommandListID: "ly"})
+	other, err := f.svc.CreateAssignment(ctx, f.as("admin"), AssignmentInput{UserID: f.ids["zm"], ZoneID: "zy", Role: perm.Moderator, CommandListID: "ly"})
 	if err != nil {
 		t.Fatal(err)
 	}

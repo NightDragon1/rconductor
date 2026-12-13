@@ -413,7 +413,7 @@ func (q *Queries) StartCountdownIfUnassigned(ctx context.Context, arg StartCount
 }
 
 const updateZoneAssignment = `-- name: UpdateZoneAssignment :exec
-UPDATE assignments SET role = ?, zone_id = ?, command_list_id = ?, may_manage_supporters = ?, version = version + 1
+UPDATE assignments SET role = ?, zone_id = ?, command_list_id = ?, may_manage_supporters = ?, status = ?, version = version + 1
 WHERE id = ?
 `
 
@@ -422,6 +422,7 @@ type UpdateZoneAssignmentParams struct {
 	ZoneID              string
 	CommandListID       string
 	MayManageSupporters int64
+	Status              string
 	ID                  string
 }
 
@@ -431,6 +432,7 @@ func (q *Queries) UpdateZoneAssignment(ctx context.Context, arg UpdateZoneAssign
 		arg.ZoneID,
 		arg.CommandListID,
 		arg.MayManageSupporters,
+		arg.Status,
 		arg.ID,
 	)
 	return err

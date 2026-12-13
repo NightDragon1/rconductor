@@ -231,9 +231,9 @@ func (s *Service) checkAreaList(ctx context.Context, q *sqlitedb.Queries, listID
 
 // needsApproval reports whether an admin of the area wants to approve
 // the supporters of moderators (R2).
-func (s *Service) needsApproval(ctx context.Context, area string) (bool, error) {
+func needsApproval(ctx context.Context, q *sqlitedb.Queries, area string) (bool, error) {
 	for _, id := range zones.AdminsOf(area) {
-		u, err := s.st.Queries.GetUser(ctx, id)
+		u, err := q.GetUser(ctx, id)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue
 		}
@@ -245,6 +245,72 @@ func (s *Service) needsApproval(ctx context.Context, area string) (bool, error) 
 		}
 	}
 	return false, nil
+}
+
+// statusIn is the status of an assignment the caller writes in area: one
+// of a caller who does not manage the zone waits when an admin of the
+// area asks for it (R2); any other keeps cur.
+func statusIn(ctx context.Context, q *sqlitedb.Queries, r zoneRights, area, cur string) (string, error) {
+	if r.manage {
+		return cur, nil
+	}
+	wait, err := needsApproval(ctx, q, area)
+	if err != nil || !wait {
+		return cur, err
+	}
+	return StatusPending, nil
+}
+
+// stillHolds repeats, inside a write transaction, the reads that decided
+// the zone and the caller's rights in it (Design 9.1): the transaction
+// holds the write lock from its start (_txlock=immediate), so what these
+// reads see stays until the commit. A change since the check is
+// ErrConflict; the caller retries and gets the answer of the new state.
+func (s *Service) stillHolds(ctx context.Context, req Request, zoneID, area string, r zoneRights) error {
+	z, err := s.zones.ZoneByID(ctx, zoneID)
+	if errors.Is(err, zones.ErrNotFound) {
+		return ErrConflict
+	}
+	if err != nil {
+		return err
+	}
+	now, err := s.rightsIn(ctx, req, zoneID)
+	if err != nil {
+		return err
+	}
+	if z.AreaKey != area || now != r {
+		return ErrConflict
+	}
+	return nil
+}
+
+// assignable reports whether the caller may name a user in an assignment:
+// a user he sees (ROLE-016), or an account without any role and without a
+// last zone (D-125, D-144). The RCON admin and the emergency account are
+// seen only by the RCON admin, so nobody else learns of them here.
+func (s *Service) assignable(ctx context.Context, req Request, id string) (sqlitedb.GetUserRow, bool, error) {
+	u, err := s.st.Queries.GetUser(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return u, false, nil
+	}
+	if err != nil {
+		return u, false, err
+	}
+	v, err := s.viewerOf(ctx, req)
+	if err != nil || v.all {
+		return u, err == nil, err
+	}
+	if perm.Role(u.Role) == perm.RCONAdmin || u.IsEmergency == 1 {
+		return u, false, nil
+	}
+	if ok, err := s.sees(ctx, v, id, u.UnassignedSince.Valid, u.LastZoneID.String); ok || err != nil {
+		return u, ok, err
+	}
+	if u.LastZoneID.String != "" || slices.ContainsFunc(v.rows, func(r sqlitedb.ListZoneAssignmentsRow) bool { return r.UserID == id }) {
+		return u, false, nil
+	}
+	areas, err := s.zones.ActorAreas(ctx, zones.Actor{UserID: id})
+	return u, len(areas) == 0, err
 }
 
 func validRole(r perm.Role) bool { return r == perm.Moderator || r == perm.Supporter }
@@ -272,24 +338,16 @@ func (s *Service) CreateAssignment(ctx context.Context, req Request, in Assignme
 	if z.IsUnassigned {
 		return ZoneAssignment{}, &InvalidError{Detail: "no assignment to the zone Unassigned"}
 	}
-	target, err := s.st.Queries.GetUser(ctx, in.UserID)
-	if errors.Is(err, sql.ErrNoRows) {
-		s.deniedOn(ctx, req, action, "user", in.UserID, "not_found", nil)
-		return ZoneAssignment{}, ErrNotFound
-	}
+	target, ok, err := s.assignable(ctx, req, in.UserID)
 	if err != nil {
 		return ZoneAssignment{}, err
 	}
+	if !ok {
+		s.deniedOn(ctx, req, action, "user", in.UserID, "not_found", nil)
+		return ZoneAssignment{}, ErrNotFound
+	}
 	if perm.Role(target.Role) == perm.RCONAdmin || target.IsEmergency == 1 {
 		return ZoneAssignment{}, &InvalidError{Detail: "the RCON admin needs no assignment"}
-	}
-	status := StatusActive
-	if !r.manage {
-		if wait, err := s.needsApproval(ctx, z.AreaKey); err != nil {
-			return ZoneAssignment{}, err
-		} else if wait {
-			status = StatusPending
-		}
 	}
 	id, err := store.NewID()
 	if err != nil {
@@ -301,6 +359,18 @@ func (s *Service) CreateAssignment(ctx context.Context, req Request, in Assignme
 	}
 	defer func() { _ = tx.Rollback() }()
 	q := sqlitedb.New(tx)
+	if err := s.stillHolds(ctx, req, z.ID, z.AreaKey, r); err != nil {
+		return ZoneAssignment{}, err
+	}
+	if _, ok, err := s.assignable(ctx, req, in.UserID); err != nil {
+		return ZoneAssignment{}, err
+	} else if !ok {
+		return ZoneAssignment{}, ErrConflict
+	}
+	status, err := statusIn(ctx, q, r, z.AreaKey, StatusActive)
+	if err != nil {
+		return ZoneAssignment{}, err
+	}
 	if err := s.checkAreaList(ctx, q, in.CommandListID, z.AreaKey, in.Role); err != nil {
 		return ZoneAssignment{}, err
 	}
@@ -366,6 +436,8 @@ func (s *Service) UpdateAssignment(ctx context.Context, req Request, id string, 
 	if next.Role == perm.Supporter && c.MayManageSupporters == nil {
 		next.MayManageSupporters = false
 	}
+	// tr are the caller's rights in the zone the assignment ends up in.
+	tr := r
 	if c.ZoneID != nil && *c.ZoneID != a.ZoneID {
 		z, zr, err := s.targetZone(ctx, req, *c.ZoneID, action)
 		if err != nil {
@@ -380,7 +452,7 @@ func (s *Service) UpdateAssignment(ctx context.Context, req Request, id string, 
 		if z.IsUnassigned {
 			return ZoneAssignment{}, &InvalidError{Detail: "no assignment to the zone Unassigned"}
 		}
-		next.ZoneID, next.AreaKey = z.ID, z.AreaKey
+		next.ZoneID, next.AreaKey, tr = z.ID, z.AreaKey, zr
 	}
 	if c.Version == nil {
 		return ZoneAssignment{}, ErrPreconditionRequired
@@ -401,23 +473,44 @@ func (s *Service) UpdateAssignment(ctx context.Context, req Request, id string, 
 	if err != nil {
 		return ZoneAssignment{}, err
 	}
-	if cur.Version != *c.Version {
+	if cur.Version != *c.Version || cur.ZoneID != a.ZoneID {
 		return ZoneAssignment{}, ErrConflict
+	}
+	if err := s.stillHolds(ctx, req, a.ZoneID, a.AreaKey, r); err != nil {
+		return ZoneAssignment{}, err
+	}
+	if next.ZoneID != a.ZoneID {
+		if err := s.stillHolds(ctx, req, next.ZoneID, next.AreaKey, tr); err != nil {
+			return ZoneAssignment{}, err
+		}
+	}
+	if next.Status, err = statusIn(ctx, q, tr, next.AreaKey, cur.Status); err != nil {
+		return ZoneAssignment{}, err
 	}
 	if err := s.checkAreaList(ctx, q, next.CommandListID, next.AreaKey, next.Role); err != nil {
 		return ZoneAssignment{}, err
 	}
 	if err := q.UpdateZoneAssignment(ctx, sqlitedb.UpdateZoneAssignmentParams{
 		Role: string(next.Role), ZoneID: next.ZoneID, CommandListID: next.CommandListID,
-		MayManageSupporters: boolInt(next.MayManageSupporters), ID: id,
+		MayManageSupporters: boolInt(next.MayManageSupporters), Status: next.Status, ID: id,
 	}); err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
 			return ZoneAssignment{}, ErrConflict
 		}
 		return ZoneAssignment{}, err
 	}
+	if cur.Status == StatusActive && next.Status == StatusPending {
+		// Waiting for approval, the user may hold no role any more (ROLE-017).
+		if err := q.StartCountdownIfUnassigned(ctx, sqlitedb.StartCountdownIfUnassignedParams{
+			Now:    sql.NullString{String: s.Now().Format(store.TimeLayout), Valid: true},
+			ZoneID: sql.NullString{String: next.ZoneID, Valid: true}, UserID: next.UserID,
+		}); err != nil {
+			return ZoneAssignment{}, err
+		}
+	}
 	if err := s.auditOn(ctx, tx, req, action, "assignment", id, map[string]any{
 		"role": next.Role, "zone_id": next.ZoneID, "command_list_id": next.CommandListID, "may_manage_supporters": next.MayManageSupporters,
+		"status": next.Status,
 	}); err != nil {
 		return ZoneAssignment{}, err
 	}
