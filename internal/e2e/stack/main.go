@@ -304,7 +304,7 @@ func (c *client) call(method, path string, body, out any) error {
 	return nil
 }
 
-var versionedPath = regexp.MustCompile(`^/(user-groups|command-lists|servers|server-groups)/[^/?]+$|^/settings$`)
+var versionedPath = regexp.MustCompile(`^/(users|user-groups|command-lists|servers|server-groups)/[^/?]+$|^/settings$`)
 
 // version reads the current version of a versioned object.
 func (c *client) version(path string) (string, error) {

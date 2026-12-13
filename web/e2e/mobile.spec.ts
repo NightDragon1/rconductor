@@ -363,8 +363,10 @@ test('users: search and details read; lock and end sessions ask (candidate 26)',
     await dialog.getByRole('button', { name: 'Unlock' }).tap();
     await expect(locked).not.toBeChecked();
   } finally {
+    const user = await page.request.get(`${state.base_url}api/v1/users/${id}`, { headers: rcd });
+    const { version } = (await user.json()) as { version: string };
     const r = await page.request.patch(`${state.base_url}api/v1/users/${id}`, {
-      headers: { ...rcd, Origin: new URL(state.base_url).origin },
+      headers: { ...rcd, Origin: new URL(state.base_url).origin, 'If-Match': version },
       data: { disabled: false },
     });
     expect(r.ok()).toBe(true);
