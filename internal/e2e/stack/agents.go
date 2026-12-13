@@ -382,14 +382,21 @@ func seedHosts(ctx context.Context, admin *client, panel, o, agentAddr, root, ga
 	}
 	ids["hostile"] = hostile.ID
 	// hmod moderates only hostile, for the commands page (SEC-006).
-	hmodID, err := invite(admin, panel, o, "moderator", "hmod")
-	if err != nil {
-		return err
-	}
-	if err := admin.call(http.MethodPut, "/users/"+hmodID+"/assignments", map[string]any{
-		"groups": []string{st.moderators}, "grants": []map[string]string{{"group_id": st.moderators, "server_id": hostile.ID}},
-	}, nil); err != nil {
-		return err
+	if st.model14 {
+		// Without the moderation of the old model hmod is a member only.
+		if _, err := invite(admin, panel, o, "member", "hmod"); err != nil {
+			return err
+		}
+	} else {
+		hmodID, err := invite(admin, panel, o, "moderator", "hmod")
+		if err != nil {
+			return err
+		}
+		if err := admin.call(http.MethodPut, "/users/"+hmodID+"/assignments", map[string]any{
+			"groups": []string{st.moderators}, "grants": []map[string]string{{"group_id": st.moderators, "server_id": hostile.ID}},
+		}, nil); err != nil {
+			return err
+		}
 	}
 	st.Users["hmod"] = userPassword
 	st.Servers = ids
@@ -404,7 +411,11 @@ func seedHosts(ctx context.Context, admin *client, panel, o, agentAddr, root, ga
 			return err
 		}
 	}
-	lockedID, err := invite(admin, panel, o, "supporter", "locked")
+	lockedRole := "supporter"
+	if st.model14 {
+		lockedRole = "member"
+	}
+	lockedID, err := invite(admin, panel, o, lockedRole, "locked")
 	if err != nil {
 		return err
 	}
@@ -412,12 +423,12 @@ func seedHosts(ctx context.Context, admin *client, panel, o, agentAddr, root, ga
 	if err := admin.call(http.MethodPatch, "/users/"+lockedID, map[string]bool{"disabled": true}, nil); err != nil {
 		return err
 	}
-	return seedHistory(admin, panel, o, ids["survival"])
+	return seedHistory(admin, panel, o, ids["survival"], st.model14)
 }
 
 // seedHistory sends commands of the admin and of the moderator to
 // survival, for the history tab; one answer carries color codes.
-func seedHistory(admin *client, panel, o, server string) error {
+func seedHistory(admin *client, panel, o, server string, model14 bool) error {
 	if err := waitConnected(admin, server); err != nil {
 		return err
 	}
@@ -425,6 +436,9 @@ func seedHistory(admin *client, panel, o, server string) error {
 		if err := admin.call(http.MethodPost, "/servers/"+server+"/commands", map[string]string{"command": c}, nil); err != nil {
 			return err
 		}
+	}
+	if model14 {
+		return nil // no moderator of the old model
 	}
 	mod := &client{base: panel, origin: o}
 	if err := mod.call(http.MethodPost, "/auth/login", map[string]string{"pseudonym": "mod", "password": userPassword}, nil); err != nil {
