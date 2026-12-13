@@ -1048,6 +1048,14 @@
       "auth_recovery_queue": {
         "label": "Recovery queue",
         "help": "Recovery requests waiting in the background; further ones are dropped with the same answer."
+      },
+      "accounts_unassigned_retention": {
+        "label": "Accounts without role kept for",
+        "help": "How long an account without server admin role or assignment stays before it is deleted."
+      },
+      "email_confirm_lifetime": {
+        "label": "Email confirmation lifetime",
+        "help": "How long the link that confirms a new email address can be used."
       }
     },
     "badDuration": "Use a number and h, min or s, e.g. 72 h."
