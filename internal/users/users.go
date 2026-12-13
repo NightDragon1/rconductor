@@ -289,7 +289,7 @@ type Update struct {
 	RealName *string
 	Email    *string
 	// Version is the version read before, from If-Match (ROLE-019); a
-	// stale one refuses the write. Required once the contract names it.
+	// write without it is refused (428), a stale one too (409).
 	Version *int64
 }
 
@@ -605,9 +605,12 @@ func (s *Service) checkUpdate(ctx context.Context, req Request, id string, u *Up
 	return nil
 }
 
-// checkValues checks the account fields of a change (422), after role and
-// scope.
+// checkValues checks the version (428) and the account fields (422) of a
+// change, after role and scope.
 func checkValues(u *Update) error {
+	if u.Version == nil {
+		return ErrPreconditionRequired
+	}
 	if u.RealName != nil {
 		v, err := plainText(*u.RealName, maxRealName, "the real name")
 		if err != nil {

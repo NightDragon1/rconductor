@@ -1822,6 +1822,8 @@ paths:
         removes the user's scopes, group memberships and grants, which
         belong to the old role.
       tags: [users]
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
@@ -1843,6 +1845,12 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
     delete:
       operationId: deleteUser
       summary: Delete a managed user (soft delete, Design 4.1).
