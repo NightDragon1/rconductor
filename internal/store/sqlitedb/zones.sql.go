@@ -24,6 +24,16 @@ func (q *Queries) DeleteZone(ctx context.Context, arg DeleteZoneParams) error {
 	return err
 }
 
+const deleteZoneAssignment = `-- name: DeleteZoneAssignment :exec
+DELETE FROM assignments WHERE id = ?
+`
+
+// An assignment that ends with a change of the structure (M-6, M-12).
+func (q *Queries) DeleteZoneAssignment(ctx context.Context, id string) error {
+	_, err := q.db.ExecContext(ctx, deleteZoneAssignment, id)
+	return err
+}
+
 const getLiveServerZone = `-- name: GetLiveServerZone :one
 SELECT id, zone_id FROM servers WHERE id = ? AND deleted_at IS NULL
 `
@@ -115,6 +125,85 @@ func (q *Queries) GetZone(ctx context.Context, id string) (Zone, error) {
 	return i, err
 }
 
+const insertAssignmentCopy = `-- name: InsertAssignmentCopy :exec
+INSERT INTO assignments (id, user_id, zone_id, role, command_list_id, may_manage_supporters, status, assigned_by, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+`
+
+type InsertAssignmentCopyParams struct {
+	ID                  string
+	UserID              string
+	ZoneID              string
+	Role                string
+	CommandListID       string
+	MayManageSupporters int64
+	Status              string
+	AssignedBy          string
+	CreatedAt           string
+}
+
+// The copy of an assignment in a new zone (M-3 copy).
+func (q *Queries) InsertAssignmentCopy(ctx context.Context, arg InsertAssignmentCopyParams) error {
+	_, err := q.db.ExecContext(ctx, insertAssignmentCopy,
+		arg.ID,
+		arg.UserID,
+		arg.ZoneID,
+		arg.Role,
+		arg.CommandListID,
+		arg.MayManageSupporters,
+		arg.Status,
+		arg.AssignedBy,
+		arg.CreatedAt,
+	)
+	return err
+}
+
+const insertListCopy = `-- name: InsertListCopy :exec
+INSERT INTO command_lists (id, name, owner_id, area_key, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+`
+
+type InsertListCopyParams struct {
+	ID        string
+	Name      string
+	OwnerID   string
+	AreaKey   sql.NullString
+	CreatedAt string
+	UpdatedAt string
+}
+
+func (q *Queries) InsertListCopy(ctx context.Context, arg InsertListCopyParams) error {
+	_, err := q.db.ExecContext(ctx, insertListCopy,
+		arg.ID,
+		arg.Name,
+		arg.OwnerID,
+		arg.AreaKey,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	return err
+}
+
+const insertListEntryCopy = `-- name: InsertListEntryCopy :exec
+INSERT INTO command_list_entries (id, command_list_id, path, passable) VALUES (?, ?, ?, ?)
+`
+
+type InsertListEntryCopyParams struct {
+	ID            string
+	CommandListID string
+	Path          string
+	Passable      int64
+}
+
+func (q *Queries) InsertListEntryCopy(ctx context.Context, arg InsertListEntryCopyParams) error {
+	_, err := q.db.ExecContext(ctx, insertListEntryCopy,
+		arg.ID,
+		arg.CommandListID,
+		arg.Path,
+		arg.Passable,
+	)
+	return err
+}
+
 const insertZone = `-- name: InsertZone :exec
 INSERT INTO zones (id, area_key, name, is_unassigned, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)
 `
@@ -138,6 +227,54 @@ func (q *Queries) InsertZone(ctx context.Context, arg InsertZoneParams) error {
 		arg.CreatedAt,
 	)
 	return err
+}
+
+const listAssignmentListAreas = `-- name: ListAssignmentListAreas :many
+SELECT a.id, a.command_list_id, z.area_key, l.area_key AS list_area, l.owner_id, l.name AS list_name
+FROM assignments a
+JOIN zones z ON z.id = a.zone_id
+JOIN command_lists l ON l.id = a.command_list_id
+ORDER BY a.id
+`
+
+type ListAssignmentListAreasRow struct {
+	ID            string
+	CommandListID string
+	AreaKey       string
+	ListArea      sql.NullString
+	OwnerID       string
+	ListName      string
+}
+
+// Every assignment with the area of its zone and its list (M-9).
+func (q *Queries) ListAssignmentListAreas(ctx context.Context) ([]ListAssignmentListAreasRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAssignmentListAreas)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAssignmentListAreasRow{}
+	for rows.Next() {
+		var i ListAssignmentListAreasRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CommandListID,
+			&i.AreaKey,
+			&i.ListArea,
+			&i.OwnerID,
+			&i.ListName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listLiveZones = `-- name: ListLiveZones :many
@@ -178,6 +315,22 @@ func (q *Queries) ListLiveZones(ctx context.Context) ([]Zone, error) {
 	return items, nil
 }
 
+const listNameTaken = `-- name: ListNameTaken :one
+SELECT count(*) FROM command_lists WHERE owner_id = ? AND name = ? COLLATE NOCASE AND deleted_at IS NULL
+`
+
+type ListNameTakenParams struct {
+	OwnerID string
+	Name    string
+}
+
+func (q *Queries) ListNameTaken(ctx context.Context, arg ListNameTakenParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, listNameTaken, arg.OwnerID, arg.Name)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const listOwnAssignmentZones = `-- name: ListOwnAssignmentZones :many
 SELECT zone_id FROM assignments WHERE user_id = ? AND status = 'active'
 `
@@ -196,6 +349,49 @@ func (q *Queries) ListOwnAssignmentZones(ctx context.Context, userID string) ([]
 			return nil, err
 		}
 		items = append(items, zone_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listZoneAssignmentRows = `-- name: ListZoneAssignmentRows :many
+SELECT id, user_id, role, command_list_id, may_manage_supporters, status FROM assignments WHERE zone_id = ? ORDER BY id
+`
+
+type ListZoneAssignmentRowsRow struct {
+	ID                  string
+	UserID              string
+	Role                string
+	CommandListID       string
+	MayManageSupporters int64
+	Status              string
+}
+
+func (q *Queries) ListZoneAssignmentRows(ctx context.Context, zoneID string) ([]ListZoneAssignmentRowsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listZoneAssignmentRows, zoneID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListZoneAssignmentRowsRow{}
+	for rows.Next() {
+		var i ListZoneAssignmentRowsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Role,
+			&i.CommandListID,
+			&i.MayManageSupporters,
+			&i.Status,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -328,6 +524,34 @@ func (q *Queries) ListZonesOfArea(ctx context.Context, areaKey string) ([]Zone, 
 		return nil, err
 	}
 	return items, nil
+}
+
+const setAssignmentList = `-- name: SetAssignmentList :exec
+UPDATE assignments SET command_list_id = ? WHERE id = ?
+`
+
+type SetAssignmentListParams struct {
+	CommandListID string
+	ID            string
+}
+
+func (q *Queries) SetAssignmentList(ctx context.Context, arg SetAssignmentListParams) error {
+	_, err := q.db.ExecContext(ctx, setAssignmentList, arg.CommandListID, arg.ID)
+	return err
+}
+
+const setListArea = `-- name: SetListArea :exec
+UPDATE command_lists SET area_key = ? WHERE id = ?
+`
+
+type SetListAreaParams struct {
+	AreaKey sql.NullString
+	ID      string
+}
+
+func (q *Queries) SetListArea(ctx context.Context, arg SetListAreaParams) error {
+	_, err := q.db.ExecContext(ctx, setListArea, arg.AreaKey, arg.ID)
+	return err
 }
 
 const setServerZone = `-- name: SetServerZone :exec

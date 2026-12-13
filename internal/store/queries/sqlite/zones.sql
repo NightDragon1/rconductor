@@ -70,5 +70,40 @@ SELECT pseudonym FROM users WHERE id = ?;
 SELECT z.say_prefix FROM servers s JOIN zones z ON z.id = s.zone_id AND z.deleted_at IS NULL
 WHERE s.id = ?;
 
+-- name: ListZoneAssignmentRows :many
+SELECT id, user_id, role, command_list_id, may_manage_supporters, status FROM assignments WHERE zone_id = ? ORDER BY id;
+
+-- name: DeleteZoneAssignment :exec
+-- An assignment that ends with a change of the structure (M-6, M-12).
+DELETE FROM assignments WHERE id = ?;
+
+-- name: InsertAssignmentCopy :exec
+-- The copy of an assignment in a new zone (M-3 copy).
+INSERT INTO assignments (id, user_id, zone_id, role, command_list_id, may_manage_supporters, status, assigned_by, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- name: ListAssignmentListAreas :many
+-- Every assignment with the area of its zone and its list (M-9).
+SELECT a.id, a.command_list_id, z.area_key, l.area_key AS list_area, l.owner_id, l.name AS list_name
+FROM assignments a
+JOIN zones z ON z.id = a.zone_id
+JOIN command_lists l ON l.id = a.command_list_id
+ORDER BY a.id;
+
+-- name: SetListArea :exec
+UPDATE command_lists SET area_key = ? WHERE id = ?;
+
+-- name: SetAssignmentList :exec
+UPDATE assignments SET command_list_id = ? WHERE id = ?;
+
+-- name: ListNameTaken :one
+SELECT count(*) FROM command_lists WHERE owner_id = ? AND name = ? COLLATE NOCASE AND deleted_at IS NULL;
+
+-- name: InsertListCopy :exec
+INSERT INTO command_lists (id, name, owner_id, area_key, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?);
+
+-- name: InsertListEntryCopy :exec
+INSERT INTO command_list_entries (id, command_list_id, path, passable) VALUES (?, ?, ?, ?);
+
 -- SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 -- SPDX-License-Identifier: AGPL-3.0-or-later

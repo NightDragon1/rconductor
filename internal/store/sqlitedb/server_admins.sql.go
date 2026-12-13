@@ -9,6 +9,36 @@ import (
 	"context"
 )
 
+const deleteServerAdmins = `-- name: DeleteServerAdmins :exec
+DELETE FROM server_admins WHERE server_id = ?
+`
+
+func (q *Queries) DeleteServerAdmins(ctx context.Context, serverID string) error {
+	_, err := q.db.ExecContext(ctx, deleteServerAdmins, serverID)
+	return err
+}
+
+const insertServerAdmin = `-- name: InsertServerAdmin :exec
+INSERT INTO server_admins (server_id, user_id, assigned_by, created_at) VALUES (?, ?, ?, ?)
+`
+
+type InsertServerAdminParams struct {
+	ServerID   string
+	UserID     string
+	AssignedBy string
+	CreatedAt  string
+}
+
+func (q *Queries) InsertServerAdmin(ctx context.Context, arg InsertServerAdminParams) error {
+	_, err := q.db.ExecContext(ctx, insertServerAdmin,
+		arg.ServerID,
+		arg.UserID,
+		arg.AssignedBy,
+		arg.CreatedAt,
+	)
+	return err
+}
+
 const listAdminsOfServer = `-- name: ListAdminsOfServer :many
 SELECT user_id FROM server_admins WHERE server_id = ? ORDER BY user_id
 `

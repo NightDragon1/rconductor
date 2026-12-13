@@ -11,5 +11,11 @@ SELECT version FROM server_admins_version WHERE id = 1;
 -- name: ListAdminsOfServer :many
 SELECT user_id FROM server_admins WHERE server_id = ? ORDER BY user_id;
 
+-- name: DeleteServerAdmins :exec
+DELETE FROM server_admins WHERE server_id = ?;
+
+-- name: InsertServerAdmin :exec
+INSERT INTO server_admins (server_id, user_id, assigned_by, created_at) VALUES (?, ?, ?, ?);
+
 -- SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 -- SPDX-License-Identifier: AGPL-3.0-or-later
