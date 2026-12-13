@@ -101,6 +101,17 @@ func messageText(cmd string, m *profiles.MessageCommand, caseSensitive bool) (st
 // sayPrefix is the prefix for a server: that of the first of its groups,
 // by name in byte order and then by ID, that has one (D-082).
 func (s *Service) sayPrefix(ctx context.Context, serverID string) (string, error) {
+	// The model 1.4: the prefix of the server's zone (D-131).
+	if s.perm.ModelV2() {
+		p, err := s.st.Queries.GetServerSayPrefix(ctx, serverID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", nil
+		}
+		if err != nil {
+			return "", err
+		}
+		return cleanPart(p, sayconf.MaxPrefix), nil
+	}
 	// Only the groups of this server, in one read: a say costs no more
 	// than its own groups (CMD-020).
 	ids, err := s.st.Queries.ListGroupsOfServer(ctx, serverID)

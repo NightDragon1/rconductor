@@ -19,10 +19,23 @@ import (
 func toAPIInvite(i users.Invite) api.Invite {
 	id, _ := uuid.Parse(i.ID)
 	by, _ := uuid.Parse(i.CreatedBy)
-	return api.Invite{
+	out := api.Invite{
 		Id: id, CreatedBy: by, Role: api.Role(i.Role), TemplateUserId: uuidPtr(i.TemplateUserID),
 		CreatedAt: i.CreatedAt, ExpiresAt: i.ExpiresAt, UsedAt: i.UsedAt, UsedBy: uuidPtr(i.UsedBy),
 	}
+	// The rights model 1.4 (ROLE-015).
+	if i.Status != "" {
+		st := api.InviteStatus(i.Status)
+		zs := make([]uuid.UUID, 0, len(i.ZoneIDs))
+		for _, z := range i.ZoneIDs {
+			if u := uuidPtr(z); u != nil {
+				zs = append(zs, *u)
+			}
+		}
+		out.Status, out.ZoneIds, out.CommandListId, out.ClaimedBy = &st, &zs, uuidPtr(i.CommandListID), uuidPtr(i.ClaimedBy)
+		out.MayManageSupporters = &i.MayManageSupporters
+	}
+	return out
 }
 
 // inviteURL is the link for an invitee; the token goes into the fragment,
@@ -40,6 +53,9 @@ func (s *apiServer) inviteURL(ctx context.Context, token string) string {
 
 func (s *apiServer) ListInvites(ctx context.Context, _ api.ListInvitesRequestObject) (api.ListInvitesResponseObject, error) {
 	list, err := s.invites.List(ctx, adminRequest(ctx))
+	if s.perm.ModelV2() {
+		list, err = s.invites.ListZoneInvites(ctx, adminRequest(ctx))
+	}
 	if err != nil {
 		return nil, adminError(err)
 	}
@@ -54,7 +70,21 @@ func (s *apiServer) CreateInvite(ctx context.Context, req api.CreateInviteReques
 	if req.Body == nil {
 		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "body required"}
 	}
-	inv, token, err := s.invites.Create(ctx, adminRequest(ctx), perm.Role(req.Body.Role), idOf(req.Body.TemplateUserId))
+	var inv users.Invite
+	var token string
+	var err error
+	if s.perm.ModelV2() {
+		in := users.ZoneInviteInput{Role: perm.Role(req.Body.Role), CommandListID: idOf(req.Body.CommandListId),
+			MayManageSupporters: req.Body.MayManageSupporters != nil && *req.Body.MayManageSupporters}
+		if req.Body.ZoneIds != nil {
+			for _, z := range *req.Body.ZoneIds {
+				in.ZoneIDs = append(in.ZoneIDs, z.String())
+			}
+		}
+		inv, token, err = s.invites.CreateInZones(ctx, adminRequest(ctx), in)
+	} else {
+		inv, token, err = s.invites.Create(ctx, adminRequest(ctx), perm.Role(req.Body.Role), idOf(req.Body.TemplateUserId))
+	}
 	if err != nil {
 		return nil, adminError(err)
 	}

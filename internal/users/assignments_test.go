@@ -188,13 +188,13 @@ func TestSupporterRelease(t *testing.T) {
 	f.exec(`UPDATE settings SET value = 'true' WHERE key = ?`, perm.SettingSupportersEnabled)
 	on, off := true, false
 
-	if _, err := f.svc.Update(ctx, f.as("sa"), f.ids["sa2"], Update{SupportersAllowed: &on}); !errors.Is(err, ErrNotFound) {
+	if _, err := f.svc.Update(ctx, f.as("sa"), f.ids["sa2"], Update{Version: f.version("users", f.ids["sa2"]), SupportersAllowed: &on}); !errors.Is(err, ErrNotFound) {
 		t.Errorf("release for a server admin: %v", err)
 	}
-	if _, err := f.svc.Update(ctx, f.as("admin"), f.ids["sa"], Update{SupportersAllowed: &on}); !errors.Is(err, ErrForbidden) {
+	if _, err := f.svc.Update(ctx, f.as("admin"), f.ids["sa"], Update{Version: f.version("users", f.ids["sa"]), SupportersAllowed: &on}); !errors.Is(err, ErrForbidden) {
 		t.Errorf("release for a non-moderator: %v", err)
 	}
-	u, err := f.svc.Update(ctx, f.as("sa"), f.ids["m"], Update{SupportersAllowed: &on})
+	u, err := f.svc.Update(ctx, f.as("sa"), f.ids["m"], Update{Version: f.version("users", f.ids["m"]), SupportersAllowed: &on})
 	if err != nil || !u.SupportersAllowed {
 		t.Fatalf("release: %+v %v", u, err)
 	}
@@ -203,7 +203,7 @@ func TestSupporterRelease(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.revoked = nil
-	if _, err := f.svc.Update(ctx, f.as("sa"), f.ids["m"], Update{SupportersAllowed: &off}); err != nil {
+	if _, err := f.svc.Update(ctx, f.as("sa"), f.ids["m"], Update{Version: f.version("users", f.ids["m"]), SupportersAllowed: &off}); err != nil {
 		t.Fatal(err)
 	}
 	if r, _ := f.checker.For(ctx, f.ids["sup"]); len(r.ServerIDs()) != 0 {

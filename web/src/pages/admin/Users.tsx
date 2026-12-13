@@ -10,6 +10,7 @@ import {
   assignmentsKey,
   fetchAssignments,
   invitesKey,
+  patchUser,
   managedUsersKey,
   outcome,
   sameSections,
@@ -190,8 +191,7 @@ export function UsersPage() {
       })();
     });
   };
-  const setDisabled = async (u: User, disabled: boolean) =>
-    must(await api.PATCH('/users/{id}', { params: { path: { id: u.id } }, body: { disabled } }));
+  const setDisabled = (u: User, disabled: boolean) => patchUser(u.id, u.version, { disabled });
   const lock = () =>
     bulk(t('admin.lock'), async (u) => {
       await setDisabled(u, true);

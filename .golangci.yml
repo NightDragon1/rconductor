@@ -5,6 +5,9 @@ version: "2"
 
 run:
   timeout: 5m
+  # Worktrees commit in parallel; without this every pre-commit lint waits
+  # for the shared lock of the other runs.
+  allow-parallel-runners: true
   build-tags:
     - integration
     - minecraft

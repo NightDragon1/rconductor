@@ -10,6 +10,27 @@ import (
 	"database/sql"
 )
 
+const approveZoneAssignment = `-- name: ApproveZoneAssignment :execrows
+UPDATE assignments SET status = 'active', version = version + 1 WHERE id = ? AND status = 'pending_approval'
+`
+
+func (q *Queries) ApproveZoneAssignment(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.ExecContext(ctx, approveZoneAssignment, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const clearCountdown = `-- name: ClearCountdown :exec
+UPDATE users SET unassigned_since = NULL, deletion_mails_sent = 0 WHERE id = ?
+`
+
+func (q *Queries) ClearCountdown(ctx context.Context, id string) error {
+	_, err := q.db.ExecContext(ctx, clearCountdown, id)
+	return err
+}
+
 const deleteAdminScope = `-- name: DeleteAdminScope :exec
 DELETE FROM admin_scopes WHERE id = ?
 `
@@ -17,6 +38,18 @@ DELETE FROM admin_scopes WHERE id = ?
 func (q *Queries) DeleteAdminScope(ctx context.Context, id string) error {
 	_, err := q.db.ExecContext(ctx, deleteAdminScope, id)
 	return err
+}
+
+const deleteAssignment = `-- name: DeleteAssignment :execrows
+DELETE FROM assignments WHERE id = ?
+`
+
+func (q *Queries) DeleteAssignment(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteAssignment, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const deleteGrant = `-- name: DeleteGrant :exec
@@ -68,6 +101,68 @@ func (q *Queries) GetActiveGroup(ctx context.Context, id string) (GetActiveGroup
 	return i, err
 }
 
+const getAreaList = `-- name: GetAreaList :one
+SELECT l.id, l.area_key,
+       (SELECT count(*) FROM command_list_entries e WHERE e.command_list_id = l.id AND e.passable = 0) AS locked
+FROM command_lists l WHERE l.id = ? AND l.deleted_at IS NULL
+`
+
+type GetAreaListRow struct {
+	ID      string
+	AreaKey sql.NullString
+	Locked  int64
+}
+
+// A list of an area (M-9) and how many of its commands are not passable.
+func (q *Queries) GetAreaList(ctx context.Context, id string) (GetAreaListRow, error) {
+	row := q.db.QueryRowContext(ctx, getAreaList, id)
+	var i GetAreaListRow
+	err := row.Scan(&i.ID, &i.AreaKey, &i.Locked)
+	return i, err
+}
+
+const getZoneAssignment = `-- name: GetZoneAssignment :one
+SELECT a.id, a.user_id, a.zone_id, z.name AS zone_name, z.area_key, a.role, a.command_list_id,
+       a.may_manage_supporters, a.status, a.assigned_by, a.created_at, a.version
+FROM assignments a JOIN zones z ON z.id = a.zone_id
+WHERE a.id = ?
+`
+
+type GetZoneAssignmentRow struct {
+	ID                  string
+	UserID              string
+	ZoneID              string
+	ZoneName            string
+	AreaKey             string
+	Role                string
+	CommandListID       string
+	MayManageSupporters int64
+	Status              string
+	AssignedBy          string
+	CreatedAt           string
+	Version             int64
+}
+
+func (q *Queries) GetZoneAssignment(ctx context.Context, id string) (GetZoneAssignmentRow, error) {
+	row := q.db.QueryRowContext(ctx, getZoneAssignment, id)
+	var i GetZoneAssignmentRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.ZoneID,
+		&i.ZoneName,
+		&i.AreaKey,
+		&i.Role,
+		&i.CommandListID,
+		&i.MayManageSupporters,
+		&i.Status,
+		&i.AssignedBy,
+		&i.CreatedAt,
+		&i.Version,
+	)
+	return i, err
+}
+
 const insertAdminScope = `-- name: InsertAdminScope :exec
 INSERT INTO admin_scopes (id, user_id, server_group_id, server_id, assigned_by, created_at)
 VALUES (?, ?, ?, ?, ?, ?)
@@ -90,6 +185,31 @@ func (q *Queries) InsertAdminScope(ctx context.Context, arg InsertAdminScopePara
 		arg.ServerID,
 		arg.AssignedBy,
 		arg.CreatedAt,
+	)
+	return err
+}
+
+const insertAreaList = `-- name: InsertAreaList :exec
+INSERT INTO command_lists (id, name, owner_id, area_key, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+`
+
+type InsertAreaListParams struct {
+	ID        string
+	Name      string
+	OwnerID   string
+	AreaKey   sql.NullString
+	CreatedAt string
+	UpdatedAt string
+}
+
+func (q *Queries) InsertAreaList(ctx context.Context, arg InsertAreaListParams) error {
+	_, err := q.db.ExecContext(ctx, insertAreaList,
+		arg.ID,
+		arg.Name,
+		arg.OwnerID,
+		arg.AreaKey,
+		arg.CreatedAt,
+		arg.UpdatedAt,
 	)
 	return err
 }
@@ -169,6 +289,110 @@ func (q *Queries) InsertSupporterGrant(ctx context.Context, arg InsertSupporterG
 	return err
 }
 
+const insertZoneAssignment = `-- name: InsertZoneAssignment :exec
+
+INSERT INTO assignments (id, user_id, zone_id, role, command_list_id, may_manage_supporters, status, assigned_by, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+`
+
+type InsertZoneAssignmentParams struct {
+	ID                  string
+	UserID              string
+	ZoneID              string
+	Role                string
+	CommandListID       string
+	MayManageSupporters int64
+	Status              string
+	AssignedBy          string
+	CreatedAt           string
+}
+
+// The assignments of the rights model 1.4 (ROLE-014, ROLE-019, Design
+// 9.1): one per user and zone, with role, list and supporter right.
+func (q *Queries) InsertZoneAssignment(ctx context.Context, arg InsertZoneAssignmentParams) error {
+	_, err := q.db.ExecContext(ctx, insertZoneAssignment,
+		arg.ID,
+		arg.UserID,
+		arg.ZoneID,
+		arg.Role,
+		arg.CommandListID,
+		arg.MayManageSupporters,
+		arg.Status,
+		arg.AssignedBy,
+		arg.CreatedAt,
+	)
+	return err
+}
+
+const listAreaLists = `-- name: ListAreaLists :many
+SELECT id, name, owner_id, area_key, version FROM command_lists
+WHERE deleted_at IS NULL AND area_key IS NOT NULL ORDER BY name COLLATE NOCASE
+`
+
+type ListAreaListsRow struct {
+	ID      string
+	Name    string
+	OwnerID string
+	AreaKey sql.NullString
+	Version int64
+}
+
+func (q *Queries) ListAreaLists(ctx context.Context) ([]ListAreaListsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAreaLists)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAreaListsRow{}
+	for rows.Next() {
+		var i ListAreaListsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.OwnerID,
+			&i.AreaKey,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRCONAdmins = `-- name: ListRCONAdmins :many
+SELECT id FROM users WHERE role = 'rcon_admin' AND deleted_at IS NULL AND disabled_at IS NULL
+`
+
+func (q *Queries) ListRCONAdmins(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listRCONAdmins)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listServerGroupServerIDs = `-- name: ListServerGroupServerIDs :many
 SELECT s.id FROM server_group_members m
 JOIN servers s ON s.id = m.server_id AND s.deleted_at IS NULL
@@ -188,6 +412,68 @@ func (q *Queries) ListServerGroupServerIDs(ctx context.Context, serverGroupID st
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listServersOfAreas = `-- name: ListServersOfAreas :many
+SELECT s.id, z.area_key FROM servers s JOIN zones z ON z.id = s.zone_id
+WHERE s.deleted_at IS NULL AND z.deleted_at IS NULL ORDER BY s.id
+`
+
+type ListServersOfAreasRow struct {
+	ID      string
+	AreaKey string
+}
+
+// The servers with the area of their zone.
+func (q *Queries) ListServersOfAreas(ctx context.Context) ([]ListServersOfAreasRow, error) {
+	rows, err := q.db.QueryContext(ctx, listServersOfAreas)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListServersOfAreasRow{}
+	for rows.Next() {
+		var i ListServersOfAreasRow
+		if err := rows.Scan(&i.ID, &i.AreaKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSupporterManagers = `-- name: ListSupporterManagers :many
+SELECT user_id FROM assignments WHERE zone_id = ? AND role = 'moderator' AND status = 'active' AND may_manage_supporters = 1
+`
+
+// The moderators of a zone who manage its supporters (D-130).
+func (q *Queries) ListSupporterManagers(ctx context.Context, zoneID string) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listSupporterManagers, zoneID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var user_id string
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -344,6 +630,65 @@ func (q *Queries) ListUserSupporterGrants(ctx context.Context, supporterID strin
 	return items, nil
 }
 
+const listZoneAssignments = `-- name: ListZoneAssignments :many
+SELECT a.id, a.user_id, a.zone_id, z.name AS zone_name, z.area_key, a.role, a.command_list_id,
+       a.may_manage_supporters, a.status, a.assigned_by, a.created_at, a.version
+FROM assignments a JOIN zones z ON z.id = a.zone_id
+JOIN users u ON u.id = a.user_id AND u.deleted_at IS NULL
+ORDER BY a.created_at, a.id
+`
+
+type ListZoneAssignmentsRow struct {
+	ID                  string
+	UserID              string
+	ZoneID              string
+	ZoneName            string
+	AreaKey             string
+	Role                string
+	CommandListID       string
+	MayManageSupporters int64
+	Status              string
+	AssignedBy          string
+	CreatedAt           string
+	Version             int64
+}
+
+func (q *Queries) ListZoneAssignments(ctx context.Context) ([]ListZoneAssignmentsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listZoneAssignments)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListZoneAssignmentsRow{}
+	for rows.Next() {
+		var i ListZoneAssignmentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.ZoneID,
+			&i.ZoneName,
+			&i.AreaKey,
+			&i.Role,
+			&i.CommandListID,
+			&i.MayManageSupporters,
+			&i.Status,
+			&i.AssignedBy,
+			&i.CreatedAt,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const serverExists = `-- name: ServerExists :one
 SELECT count(*) FROM servers WHERE id = ? AND deleted_at IS NULL
 `
@@ -361,6 +706,66 @@ SELECT count(*) FROM server_groups WHERE id = ? AND deleted_at IS NULL
 
 func (q *Queries) ServerGroupExists(ctx context.Context, id string) (int64, error) {
 	row := q.db.QueryRowContext(ctx, serverGroupExists, id)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const startCountdownIfUnassigned = `-- name: StartCountdownIfUnassigned :exec
+UPDATE users SET unassigned_since = ?1, deletion_mails_sent = 0, last_zone_id = ?2
+WHERE users.id = ?3 AND role <> 'rcon_admin' AND is_emergency = 0 AND unassigned_since IS NULL
+  AND NOT EXISTS (SELECT 1 FROM server_admins sa WHERE sa.user_id = users.id)
+  AND NOT EXISTS (SELECT 1 FROM assignments a WHERE a.user_id = users.id AND a.status = 'active')
+`
+
+type StartCountdownIfUnassignedParams struct {
+	Now    sql.NullString
+	ZoneID sql.NullString
+	UserID string
+}
+
+// An account that loses its last role starts the countdown (ROLE-017) and
+// shows up in the list Unassigned of its last zone (D-125).
+func (q *Queries) StartCountdownIfUnassigned(ctx context.Context, arg StartCountdownIfUnassignedParams) error {
+	_, err := q.db.ExecContext(ctx, startCountdownIfUnassigned, arg.Now, arg.ZoneID, arg.UserID)
+	return err
+}
+
+const updateZoneAssignment = `-- name: UpdateZoneAssignment :exec
+UPDATE assignments SET role = ?, zone_id = ?, command_list_id = ?, may_manage_supporters = ?, version = version + 1
+WHERE id = ?
+`
+
+type UpdateZoneAssignmentParams struct {
+	Role                string
+	ZoneID              string
+	CommandListID       string
+	MayManageSupporters int64
+	ID                  string
+}
+
+func (q *Queries) UpdateZoneAssignment(ctx context.Context, arg UpdateZoneAssignmentParams) error {
+	_, err := q.db.ExecContext(ctx, updateZoneAssignment,
+		arg.Role,
+		arg.ZoneID,
+		arg.CommandListID,
+		arg.MayManageSupporters,
+		arg.ID,
+	)
+	return err
+}
+
+const userInZone = `-- name: UserInZone :one
+SELECT count(*) FROM assignments WHERE user_id = ? AND zone_id = ? AND status = 'active'
+`
+
+type UserInZoneParams struct {
+	UserID string
+	ZoneID string
+}
+
+func (q *Queries) UserInZone(ctx context.Context, arg UserInZoneParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, userInZone, arg.UserID, arg.ZoneID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err

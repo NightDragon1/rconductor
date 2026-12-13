@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useQueryClient } from '@tanstack/react-query';
 import { X } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, must } from '@/api/client';
 import type { Server, ServerGroup } from '@/api/servers';
@@ -11,6 +11,7 @@ import {
   fetchAssignments,
   managedUsersKey,
   outcome,
+  patchUser,
   rolesBelow,
   sameSections,
   useAssignments,
@@ -167,10 +168,19 @@ export function UserPanel({
       (saw.current = must(
         await api.PUT('/users/{id}/assignments', { params: { path: { id: user.id } }, body }),
       ));
+  // The version of the last read or write goes along as If-Match
+  // (ROLE-019); a write in this panel moves it on for the next one.
+  const version = useRef(user.version);
+  useEffect(() => {
+    version.current = user.version;
+  }, [user.version]);
   const patch =
     (body: { disabled?: boolean; supporters_allowed?: boolean; role?: Role }): Send =>
-    async () =>
-      must(await api.PATCH('/users/{id}', { params: { path: { id: user.id } }, body }));
+    async () => {
+      const u = await patchUser(user.id, version.current, body);
+      version.current = u.version ?? version.current;
+      return u;
+    };
 
   // Edits collect here; Save sends them at once, Undo the previous state
   // (D-048). Sessions end except for the scope alone (D-044).

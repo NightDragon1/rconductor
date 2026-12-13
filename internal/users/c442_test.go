@@ -24,7 +24,7 @@ func TestC442ManagedReadInTheLock(t *testing.T) {
 	}
 	f.svc.beforeTx = leave
 	off := true
-	if _, err := f.svc.Update(ctx, f.as("sa"), f.ids["m"], Update{Disabled: &off}); !errors.Is(err, ErrNotFound) {
+	if _, err := f.svc.Update(ctx, f.as("sa"), f.ids["m"], Update{Version: f.version("users", f.ids["m"]), Disabled: &off}); !errors.Is(err, ErrNotFound) {
 		t.Errorf("update: %v", err)
 	}
 	if n := f.count(`SELECT count(*) FROM users WHERE id = ? AND disabled_at IS NOT NULL`, f.ids["m"]); n != 0 {

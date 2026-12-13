@@ -111,3 +111,23 @@ export function useCommandLists(enabled: boolean) {
     enabled,
   });
 }
+
+export type UserUpdate = components['schemas']['UserUpdate'];
+
+// patchUser changes a user with the version read before as If-Match
+// (ROLE-019): a change by someone else in between gives 409 and nothing
+// is overwritten. Until the API file names If-Match for PATCH
+// /users/{id} (then patchVersioned takes over), the header goes along
+// past the generated type; a user without a version goes without.
+export async function patchUser(id: string, version: string | undefined, body: UserUpdate) {
+  const send = api.PATCH as unknown as (
+    url: '/users/{id}',
+    init: { params: { path: { id: string }; header?: { 'If-Match': string } }; body: UserUpdate },
+  ) => Promise<{ data?: User; error?: unknown; response: Response }>;
+  return must(
+    await send('/users/{id}', {
+      params: { path: { id }, ...(version ? { header: { 'If-Match': version } } : {}) },
+      body,
+    }),
+  );
+}
