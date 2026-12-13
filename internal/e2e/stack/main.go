@@ -443,7 +443,7 @@ func invite(inviter *client, panel, o, role, name string) (string, error) {
 	return created.ID, err
 }
 
-// seedModeration adds the zone "moderation" with survival in it: mod
+// seedModeration adds the zone "core" with survival in it: mod
 // moderates it with the command list moderation and manages supporters,
 // mod2 moderates it without, and sup supports there with the passable
 // commands (ROLE-014).
@@ -469,7 +469,7 @@ func seedModeration(admin *client, panel, o string, st *State) error {
 	if err != nil {
 		return err
 	}
-	zone, err := zoneWith(admin, area, "moderation", st.ServerID)
+	zone, err := zoneWith(admin, area, "core", st.ServerID)
 	if err != nil {
 		return err
 	}

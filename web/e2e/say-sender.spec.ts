@@ -5,7 +5,7 @@ import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
 // Say with sender (CMD-020, D-082, D-131): the prefix of messages to the
 // players is set per zone on the page Zones. survival (profile
-// minecraft-java, in the zone moderation) answers every command with
+// minecraft-java, in the zone core) answers every command with
 // "Done: <command>" (internal/e2e/stack), so a say shows as the tellraw the
 // panel sent. Every test puts the prefix back through the API, also when it
 // fails.
@@ -34,7 +34,7 @@ async function openZone(page: Page) {
   await expect(page.getByRole('heading', { name: 'Zones', level: 1 })).toBeVisible();
   await page.getByRole('tab', { name: 'Zones by area' }).click();
   await page.getByRole('tab', { name: /sadmin/ }).click();
-  await page.getByRole('button', { name: 'Zone moderation settings' }).click();
+  await page.getByRole('button', { name: 'Zone core settings' }).click();
   await page.getByRole('menuitem', { name: 'Rename and say prefix' }).click();
   await expect(dialog(page)).toBeVisible();
 }
@@ -55,7 +55,7 @@ async function adminApi(playwright: Playwright, state: StackState) {
 async function zoneOf(api: APIRequestContext, state: StackState): Promise<Zone> {
   const { items } = (await (await api.get('api/v1/zones')).json()) as { items: Zone[] };
   const z = items.find((x) => !x.is_unassigned && x.server_ids.includes(state.server_id));
-  expect(z?.name, 'zone of survival').toBe('moderation');
+  expect(z?.name, 'zone of survival').toBe('core');
   return z as Zone;
 }
 
@@ -68,7 +68,7 @@ async function setPrefix(api: APIRequestContext, state: StackState, value: strin
   expect(r.status(), `set prefix ${value}`).toBe(200);
 }
 
-// cleanup clears the prefix of the zone moderation.
+// cleanup clears the prefix of the zone core.
 async function cleanup(playwright: Playwright, state: StackState) {
   const api = await adminApi(playwright, state);
   try {

@@ -224,7 +224,7 @@ export function AdminColumns({
       <p className="text-sm text-muted">
         {t(phone ? 'zones.adminsHintPhone' : 'zones.adminsHint')}
       </p>
-      <div className="flex items-start gap-4 overflow-x-auto pb-2">
+      <div data-scrolls className="flex items-start gap-4 overflow-x-auto pb-2">
         {column(null)}
         {columns.map((a) => column(a))}
       </div>

@@ -399,7 +399,9 @@ func seedHosts(ctx context.Context, admin *client, panel, o, agentAddr, root, ga
 	if err != nil {
 		return err
 	}
-	hostileList, err := commandList(admin, "hostile", hostileArea, []map[string]any{{"path": "list", "passable": true}, {"path": "say", "passable": true}})
+	hostileList, err := commandList(admin, "hostile", hostileArea, []map[string]any{
+		{"path": "list", "passable": true}, {"path": "kick", "passable": false}, {"path": "say", "passable": true},
+	})
 	if err != nil {
 		return err
 	}

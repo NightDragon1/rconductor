@@ -7,6 +7,8 @@ import { useSession } from '@/api/session';
 import { useManagedUsers } from '@/api/users';
 import { useAreas, useServerAdmins, useZoneAssignments, useZones } from '@/api/zones';
 import { PageHeader } from '@/components/PageHeader';
+import { usePhone } from '@/lib/phone';
+import { PhoneNote } from './PhoneNote';
 import { Button } from '@/components/ui/button';
 import { InviteAssignDialog } from './InviteAssign';
 import { AdminColumns } from './ZonesAdmins';
@@ -19,6 +21,7 @@ import { AreaZones } from './ZonesArea';
 export function ZonesPage() {
   const { t } = useTranslation();
   const { data: session } = useSession();
+  const phone = usePhone();
   const rcon = session?.user.role === 'rcon_admin';
   const [tab, setTab] = useState<'admins' | 'areas'>(rcon ? 'admins' : 'areas');
   const [area, setArea] = useState<string | null>(null);
@@ -40,9 +43,13 @@ export function ZonesPage() {
         title={t('zones.title')}
         description={t('zones.description')}
         actions={
-          <Button onClick={() => setInvite({ key: Date.now() })}>{t('zones.invite')}</Button>
+          !phone && (
+            <Button onClick={() => setInvite({ key: Date.now() })}>{t('zones.invite')}</Button>
+          )
         }
       />
+      {/* A phone reads; only a server moves with "Move to …" (D-128). */}
+      <PhoneNote />
       <div role="tablist" aria-label={t('zones.title')} className="flex flex-wrap gap-1">
         {rcon && (
           <TabButton active={tab === 'admins'} onClick={() => setTab('admins')}>

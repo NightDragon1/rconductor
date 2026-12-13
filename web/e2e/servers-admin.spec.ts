@@ -59,9 +59,7 @@ test('servers and agents can be searched; a server shows its zone (UI-007, Desig
   await search.fill('SURV');
   await expect(server('survival')).toBeVisible();
   await expect(server('arena')).toHaveCount(0);
-  await expect(page.getByRole('row').filter({ has: server('survival') })).toContainText(
-    'moderation',
-  );
+  await expect(page.getByRole('row').filter({ has: server('survival') })).toContainText('core');
   await search.fill('');
   await expect(server('arena')).toBeVisible();
 

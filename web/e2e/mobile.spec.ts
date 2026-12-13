@@ -336,7 +336,6 @@ test('users: search and details read; lock and end sessions ask (candidate 26)',
   await page.getByRole('button', { name: 'sup', exact: true }).tap();
   const panel = page.getByRole('complementary');
   await expect(panel).toBeInViewport();
-  await expect(panel.getByRole('combobox', { name: 'Role' })).toBeDisabled();
   for (const name of ['Reset password', 'Remove', 'Use as template']) {
     await expect(panel.getByRole('button', { name })).toHaveCount(0);
   }

@@ -130,11 +130,12 @@ test('undo restores a change; shortcuts are off by default (UI-008)', async ({ p
   // The supporter right of an assignment is stored at once (ROLE-014).
   const release = panel.getByRole('checkbox', { name: 'May manage supporters' });
   await expect(release).not.toBeChecked();
-  await release.check();
+  await release.click();
+  await expect(release).toBeChecked();
   await page.reload();
   await row(page, 'mod2').getByRole('button', { name: 'mod2' }).click();
   await expect(release).toBeChecked();
-  await release.uncheck();
+  await release.click();
   await expect(release).not.toBeChecked();
   await page.reload();
   await row(page, 'mod2').getByRole('button', { name: 'mod2' }).click();
@@ -163,7 +164,7 @@ test('the server admin sees his invitation open, then the new user (UI-008)', as
   await page.getByRole('button', { name: 'Invite or assign' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Role').selectOption('moderator');
-  await dialog.getByRole('checkbox', { name: 'moderation' }).check();
+  await dialog.getByRole('checkbox', { name: 'core' }).check();
   await dialog.getByLabel('Command list').selectOption({ label: 'moderation' });
   await dialog.getByRole('button', { name: 'Create link' }).click();
   const url = (await dialog.locator('p.font-mono').textContent()) ?? '';
@@ -196,13 +197,27 @@ test('misuse: a moderator without supporter release has no users and no invitati
   await login(page, 'mod2', secret(state, 'mod2'));
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Users' })).toHaveCount(0);
-  const status = await page.evaluate(() =>
-    fetch('api/v1/invites', {
+  // Even into his own zone with a passable list (ROLE-015).
+  const status = await page.evaluate(async () => {
+    const h = { 'X-RCD-Request': '1', 'Content-Type': 'application/json' };
+    const zones = (await fetch('api/v1/zones', { headers: h }).then((r) => r.json())) as {
+      items: { id: string; name: string; area_key: string }[];
+    };
+    const zone = zones.items.find((z) => z.name === 'core');
+    const lists = (await fetch(
+      `api/v1/command-lists?area=${encodeURIComponent(zone?.area_key ?? '')}`,
+      { headers: h },
+    ).then((r) => r.json())) as { items: { id: string; name: string }[] };
+    return fetch('api/v1/invites', {
       method: 'POST',
-      headers: { 'X-RCD-Request': '1', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ role: 'supporter' }),
-    }).then((r) => r.status),
-  );
+      headers: h,
+      body: JSON.stringify({
+        role: 'supporter',
+        zone_ids: [zone?.id],
+        command_list_id: lists.items.find((l) => l.name === 'support')?.id,
+      }),
+    }).then((r) => r.status);
+  });
   expect(status).toBe(403);
 });
 

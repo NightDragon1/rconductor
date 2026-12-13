@@ -47,6 +47,15 @@ async function member(page: Page, prefix: string) {
   return { name, id: u.body.id };
 }
 
+// The servers of a test go again afterwards, so that the counts of the
+// other specs stay as the stack seeded them.
+const created: string[] = [];
+test.afterEach(async ({ page }) => {
+  for (const id of created.splice(0)) {
+    expect((await api(page, 'DELETE', `/servers/${id}`)).status).toBe(204);
+  }
+});
+
 async function servers(page: Page, n: number) {
   const profiles = await api<{ items: { id: string; protocol: string }[] }>(
     page,
@@ -65,6 +74,7 @@ async function servers(page: Page, n: number) {
     });
     expect(s.status).toBe(201);
     ids.push(s.body.id);
+    created.push(s.body.id);
   }
   return ids;
 }
@@ -226,7 +236,7 @@ test('every invite entry opens the same dialog; old group routes are gone (UI-02
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
 
   await page.goto('admin/users');
-  await page.getByRole('button', { name: 'Invite' }).click();
+  await page.getByRole('button', { name: 'Invite or assign' }).click();
   await expect(page.getByRole('dialog', { name: 'Invite or assign' })).toBeVisible();
   await page.keyboard.press('Escape');
 

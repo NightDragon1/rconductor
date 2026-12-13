@@ -136,7 +136,7 @@ export function AreaZones({
           {error}
         </p>
       )}
-      <div className="flex items-start gap-4 overflow-x-auto pb-2">
+      <div data-scrolls className="flex items-start gap-4 overflow-x-auto pb-2">
         {own.map((z) => {
           const label = z.is_unassigned ? t('zones.unassigned') : z.name;
           const people = assignments.filter((a) => a.zone_id === z.id);
