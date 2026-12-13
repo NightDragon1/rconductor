@@ -51,6 +51,7 @@ import (
 	"github.com/NightDragon1/rconductor/internal/syslog"
 	"github.com/NightDragon1/rconductor/internal/users"
 	"github.com/NightDragon1/rconductor/internal/web"
+	"github.com/NightDragon1/rconductor/internal/zones"
 	builtinprofiles "github.com/NightDragon1/rconductor/profiles"
 )
 
@@ -242,6 +243,8 @@ func runPanel(ctx context.Context, cfg config.Panel, logs *logging.Factory, sink
 	if opts.Now != nil {
 		userSvc.SetClock(opts.Now)
 	}
+	// The structure of zones and areas (Design 9.8) for the assignments.
+	userSvc.UseStructure(zones.New(st, checker, logs.Module("perm")))
 	// Accounts without assignment (ROLE-017) exist only in the rights
 	// model 1.4.
 	accountsJob := accounts.New(st, userSvc, mailSvc, logs.Module("users"))
