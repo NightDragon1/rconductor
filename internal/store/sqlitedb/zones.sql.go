@@ -10,6 +10,40 @@ import (
 	"database/sql"
 )
 
+const getLiveServerZone = `-- name: GetLiveServerZone :one
+SELECT id, zone_id FROM servers WHERE id = ? AND deleted_at IS NULL
+`
+
+type GetLiveServerZoneRow struct {
+	ID     string
+	ZoneID sql.NullString
+}
+
+func (q *Queries) GetLiveServerZone(ctx context.Context, id string) (GetLiveServerZoneRow, error) {
+	row := q.db.QueryRowContext(ctx, getLiveServerZone, id)
+	var i GetLiveServerZoneRow
+	err := row.Scan(&i.ID, &i.ZoneID)
+	return i, err
+}
+
+const getManagingAssignment = `-- name: GetManagingAssignment :one
+SELECT may_manage_supporters FROM assignments
+WHERE user_id = ? AND zone_id = ? AND role = 'moderator' AND status = 'active'
+`
+
+type GetManagingAssignmentParams struct {
+	UserID string
+	ZoneID string
+}
+
+// The active moderator assignment of a user in a zone (D-130).
+func (q *Queries) GetManagingAssignment(ctx context.Context, arg GetManagingAssignmentParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, getManagingAssignment, arg.UserID, arg.ZoneID)
+	var may_manage_supporters int64
+	err := row.Scan(&may_manage_supporters)
+	return may_manage_supporters, err
+}
+
 const getZone = `-- name: GetZone :one
 SELECT id, area_key, name, is_unassigned, say_prefix, version, created_by, created_at, deleted_at FROM zones WHERE id = ? AND deleted_at IS NULL
 `
@@ -32,6 +66,44 @@ func (q *Queries) GetZone(ctx context.Context, id string) (Zone, error) {
 	return i, err
 }
 
+const listLiveZones = `-- name: ListLiveZones :many
+SELECT id, area_key, name, is_unassigned, say_prefix, version, created_by, created_at, deleted_at FROM zones WHERE deleted_at IS NULL ORDER BY area_key, is_unassigned DESC, name COLLATE NOCASE
+`
+
+// Every zone that is not deleted, of all areas.
+func (q *Queries) ListLiveZones(ctx context.Context) ([]Zone, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveZones)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Zone{}
+	for rows.Next() {
+		var i Zone
+		if err := rows.Scan(
+			&i.ID,
+			&i.AreaKey,
+			&i.Name,
+			&i.IsUnassigned,
+			&i.SayPrefix,
+			&i.Version,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listZoneServers = `-- name: ListZoneServers :many
 SELECT id FROM servers WHERE zone_id = ? AND deleted_at IS NULL ORDER BY name COLLATE NOCASE
 `
@@ -49,6 +121,39 @@ func (q *Queries) ListZoneServers(ctx context.Context, zoneID sql.NullString) ([
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listZonedServers = `-- name: ListZonedServers :many
+SELECT id, zone_id FROM servers WHERE deleted_at IS NULL ORDER BY name COLLATE NOCASE
+`
+
+type ListZonedServersRow struct {
+	ID     string
+	ZoneID sql.NullString
+}
+
+// The zone of every server that is not deleted.
+func (q *Queries) ListZonedServers(ctx context.Context) ([]ListZonedServersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listZonedServers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListZonedServersRow{}
+	for rows.Next() {
+		var i ListZonedServersRow
+		if err := rows.Scan(&i.ID, &i.ZoneID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

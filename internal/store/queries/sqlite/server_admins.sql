@@ -8,5 +8,8 @@ ORDER BY sa.server_id, sa.user_id;
 -- name: ServerAdminsVersion :one
 SELECT version FROM server_admins_version WHERE id = 1;
 
+-- name: ListAdminsOfServer :many
+SELECT user_id FROM server_admins WHERE server_id = ? ORDER BY user_id;
+
 -- SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 -- SPDX-License-Identifier: AGPL-3.0-or-later
