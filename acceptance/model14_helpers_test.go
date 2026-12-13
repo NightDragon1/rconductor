@@ -289,3 +289,12 @@ func newArea(t *testing.T, a *client, n int) area {
 		"command_list_id": ar.list, "may_manage_supporters": true})
 	return ar
 }
+
+// createdInvite is the answer to POST /invites (InviteCreated).
+type createdInvite struct {
+	Invite struct {
+		ID     string `json:"id"`
+		Status string `json:"status"`
+	} `json:"invite"`
+	Token string `json:"token"`
+}

@@ -42,3 +42,38 @@ export const DropdownMenuItem = React.forwardRef<
   />
 ));
 DropdownMenuItem.displayName = 'DropdownMenuItem';
+
+// A submenu, such as "Also assign to …" with one entry per person (UI-026).
+export const DropdownMenuSub = MenuPrimitive.Sub;
+
+export const DropdownMenuSubTrigger = React.forwardRef<
+  React.ComponentRef<typeof MenuPrimitive.SubTrigger>,
+  React.ComponentPropsWithoutRef<typeof MenuPrimitive.SubTrigger>
+>(({ className, ...props }, ref) => (
+  <MenuPrimitive.SubTrigger
+    ref={ref}
+    className={cn(
+      'flex min-h-11 items-center rounded-md px-3 text-sm outline-none select-none data-[highlighted]:bg-surface data-[state=open]:bg-surface',
+      className,
+    )}
+    {...props}
+  />
+));
+DropdownMenuSubTrigger.displayName = 'DropdownMenuSubTrigger';
+
+export const DropdownMenuSubContent = React.forwardRef<
+  React.ComponentRef<typeof MenuPrimitive.SubContent>,
+  React.ComponentPropsWithoutRef<typeof MenuPrimitive.SubContent>
+>(({ className, ...props }, ref) => (
+  <MenuPrimitive.Portal>
+    <MenuPrimitive.SubContent
+      ref={ref}
+      className={cn(
+        'z-50 max-h-80 min-w-40 overflow-y-auto rounded-lg border border-border bg-surface-raised p-1 shadow-lg',
+        className,
+      )}
+      {...props}
+    />
+  </MenuPrimitive.Portal>
+));
+DropdownMenuSubContent.displayName = 'DropdownMenuSubContent';

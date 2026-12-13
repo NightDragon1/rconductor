@@ -100,6 +100,45 @@ func (q *Queries) ListAdminScopeServerIDs(ctx context.Context, userID string) ([
 	return items, nil
 }
 
+const listAssignmentServers = `-- name: ListAssignmentServers :many
+SELECT s.id AS server_id, a.role, a.command_list_id FROM assignments a
+JOIN zones z ON z.id = a.zone_id AND z.deleted_at IS NULL
+JOIN servers s ON s.zone_id = z.id AND s.deleted_at IS NULL
+WHERE a.user_id = ? AND a.status = 'active'
+ORDER BY s.id
+`
+
+type ListAssignmentServersRow struct {
+	ServerID      string
+	Role          string
+	CommandListID string
+}
+
+// The servers of the active assignments of a user, with role and list
+// (ROLE-010, ROLE-011): through the zone of each server.
+func (q *Queries) ListAssignmentServers(ctx context.Context, userID string) ([]ListAssignmentServersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAssignmentServers, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAssignmentServersRow{}
+	for rows.Next() {
+		var i ListAssignmentServersRow
+		if err := rows.Scan(&i.ServerID, &i.Role, &i.CommandListID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCommandListEntries = `-- name: ListCommandListEntries :many
 SELECT e.path, e.passable FROM command_list_entries e
 JOIN command_lists l ON l.id = e.command_list_id AND l.deleted_at IS NULL
@@ -260,6 +299,81 @@ func (q *Queries) ListModeratorGroupOwners(ctx context.Context) ([]ListModerator
 	return items, nil
 }
 
+const listRoleHolders = `-- name: ListRoleHolders :many
+SELECT sa.user_id, sa.server_id, 'server_admin' AS role FROM server_admins sa
+JOIN servers s ON s.id = sa.server_id AND s.deleted_at IS NULL
+JOIN users u ON u.id = sa.user_id AND u.deleted_at IS NULL AND u.disabled_at IS NULL
+UNION ALL
+SELECT a.user_id, s.id AS server_id, a.role FROM assignments a
+JOIN zones z ON z.id = a.zone_id AND z.deleted_at IS NULL
+JOIN servers s ON s.zone_id = z.id AND s.deleted_at IS NULL
+JOIN users u ON u.id = a.user_id AND u.deleted_at IS NULL AND u.disabled_at IS NULL
+WHERE a.status = 'active'
+`
+
+type ListRoleHoldersRow struct {
+	UserID   string
+	ServerID string
+	Role     string
+}
+
+// Every active user with a role on a server of the model 1.4, for the
+// audiences of messages and the management relation (MSG-002, R3).
+func (q *Queries) ListRoleHolders(ctx context.Context) ([]ListRoleHoldersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listRoleHolders)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRoleHoldersRow{}
+	for rows.Next() {
+		var i ListRoleHoldersRow
+		if err := rows.Scan(&i.UserID, &i.ServerID, &i.Role); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listServerAdminServerIDs = `-- name: ListServerAdminServerIDs :many
+
+SELECT s.id FROM server_admins sa
+JOIN servers s ON s.id = sa.server_id AND s.deleted_at IS NULL
+WHERE sa.user_id = ? ORDER BY s.id
+`
+
+// Inputs of the rights model 1.4 (Design 9.3).
+// The servers on which a user is server admin (ROLE-012).
+func (q *Queries) ListServerAdminServerIDs(ctx context.Context, userID string) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listServerAdminServerIDs, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSupporterGrants = `-- name: ListSupporterGrants :many
 SELECT moderator_id, server_id FROM supporter_grants WHERE supporter_id = ?
 `
@@ -311,6 +425,54 @@ func (q *Queries) ListSupporterLinks(ctx context.Context) ([]ListSupporterLinksR
 	for rows.Next() {
 		var i ListSupporterLinksRow
 		if err := rows.Scan(&i.SupporterID, &i.ModeratorID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listZoneAssignees = `-- name: ListZoneAssignees :many
+SELECT a.user_id, a.zone_id, z.area_key, a.role, a.status, a.may_manage_supporters FROM assignments a
+JOIN zones z ON z.id = a.zone_id AND z.deleted_at IS NULL
+JOIN users u ON u.id = a.user_id AND u.deleted_at IS NULL
+ORDER BY a.user_id
+`
+
+type ListZoneAssigneesRow struct {
+	UserID              string
+	ZoneID              string
+	AreaKey             string
+	Role                string
+	Status              string
+	MayManageSupporters int64
+}
+
+// Every assignment of a user who is not deleted, with the area of its
+// zone: the management relation of the model 1.4 (Design 9.3).
+func (q *Queries) ListZoneAssignees(ctx context.Context) ([]ListZoneAssigneesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listZoneAssignees)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListZoneAssigneesRow{}
+	for rows.Next() {
+		var i ListZoneAssigneesRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.ZoneID,
+			&i.AreaKey,
+			&i.Role,
+			&i.Status,
+			&i.MayManageSupporters,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

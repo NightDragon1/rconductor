@@ -16,6 +16,9 @@ const stacks = [
   { name: 'insecure', port: 4382, base: '/', host: 'rcon.lan', dist: '', trusted: '' },
   { name: 'language', port: 4383, base: '/', host: '', dist: language, trusted: '' },
 ];
+// RCD_MODEL14=1 starts the panels with the rights model 1.4 (flag
+// model.v2, D-143), through the test binary only.
+const model14 = process.env.RCD_MODEL14 === '1' ? ' -model14' : '';
 const insecureOnly = /clipboard\.spec\.ts/;
 const phoneOnly = /mobile\.spec\.ts/;
 const languageOnly = /language\.spec\.ts/;
@@ -30,7 +33,7 @@ export default defineConfig<{ stack: string }>({
   use: { trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   webServer: stacks.map((s) => ({
     // From the repository root: web/ has its own go.mod as a barrier.
-    command: `${s.dist ? `(cd web && node node_modules/vite/bin/vite.js build --config vite.config.ts --mode language --outDir ${s.dist.replace('web/', '')}) && ` : ''}go run -tags e2e ./internal/e2e/stack -addr 127.0.0.1:${s.port} -base ${s.base}${s.host ? ` -host ${s.host}` : ''}${s.trusted ? ` -trusted ${s.trusted}` : ''} -dist ${s.dist || 'internal/webui/dist'} -state web/e2e/.state-${s.name}.json -log web/e2e/.panel-${s.name}.log`,
+    command: `${s.dist ? `(cd web && node node_modules/vite/bin/vite.js build --config vite.config.ts --mode language --outDir ${s.dist.replace('web/', '')}) && ` : ''}go run -tags e2e ./internal/e2e/stack -addr 127.0.0.1:${s.port} -base ${s.base}${s.host ? ` -host ${s.host}` : ''}${s.trusted ? ` -trusted ${s.trusted}` : ''} -dist ${s.dist || 'internal/webui/dist'} -state web/e2e/.state-${s.name}.json -log web/e2e/.panel-${s.name}.log${model14}`,
     cwd: '..',
     url: `http://127.0.0.1:${s.port}${s.base === '/' ? '' : s.base}/`,
     reuseExistingServer: false,

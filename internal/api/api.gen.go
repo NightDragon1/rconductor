@@ -460,6 +460,7 @@ const (
 	ReasonCodeCommandFailed          ReasonCode = "command_failed"
 	ReasonCodeConflict               ReasonCode = "conflict"
 	ReasonCodeContainerBound         ReasonCode = "container_bound"
+	ReasonCodeDecisionRequired       ReasonCode = "decision_required"
 	ReasonCodeForbidden              ReasonCode = "forbidden"
 	ReasonCodeInvalid                ReasonCode = "invalid"
 	ReasonCodeMessageTooLong         ReasonCode = "message_too_long"
@@ -494,6 +495,8 @@ func (e ReasonCode) Valid() bool {
 	case ReasonCodeConflict:
 		return true
 	case ReasonCodeContainerBound:
+		return true
+	case ReasonCodeDecisionRequired:
 		return true
 	case ReasonCodeForbidden:
 		return true
@@ -2084,6 +2087,9 @@ type Session struct {
 
 	// Ui Global interface settings everyone needs (revision 2.4 candidate 7); only the RCON admin changes them in /settings.
 	Ui struct {
+		// ServerAdmin Model 1.4: the user is server admin of at least one server, so the interface shows zones, users and command lists (UI-026). Only hides entries; the backend decides.
+		ServerAdmin *bool `json:"server_admin,omitempty"`
+
 		// ShortcutsEnabled Keyboard shortcuts, off by default (UI-008).
 		ShortcutsEnabled bool `json:"shortcuts_enabled"`
 
