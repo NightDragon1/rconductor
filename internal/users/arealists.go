@@ -35,8 +35,10 @@ func (s *Service) listAccess(ctx context.Context, req Request, area string, writ
 	if err != nil {
 		return false, err
 	}
+	// A moderator reads the lists of his area; a supporter none: he would
+	// see the locked commands of his moderator (Design 9.3).
 	return slices.ContainsFunc(rows, func(r sqlitedb.ListZoneAssignmentsRow) bool {
-		return r.UserID == req.Actor.ID && r.AreaKey == area && r.Status == StatusActive
+		return r.UserID == req.Actor.ID && r.AreaKey == area && r.Status == StatusActive && r.Role == string(perm.Moderator)
 	}), nil
 }
 

@@ -12,7 +12,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"log/slog"
-	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -60,10 +59,11 @@ var senders = map[perm.Role][]string{
 	perm.ServerAdmin: {AudienceScope, AudienceScopeModerators},
 }
 
-// readers are the roles that can be recipients, senders or the RCON admin
-// of a message; whether the caller is one of them for a given message is
-// decided on the message itself.
-var readers = []perm.Role{perm.RCONAdmin, perm.ServerAdmin, perm.Moderator, perm.Supporter}
+// readers are the account roles that can be recipients, senders or the
+// RCON admin of a message: every account (D-147), as a member may get a
+// system message without any role on a server (D-140); whether the caller
+// is one of them for a given message is decided on the message itself.
+var readers = []perm.Role{perm.RCONAdmin, users.RoleMember}
 
 // Service answers the message operations.
 type Service struct {
@@ -491,6 +491,13 @@ func (s *Service) audited(ctx context.Context, tx *sql.Tx, req users.Request, ac
 // resolved audience (unknown user, no or too many recipients) comes after
 // it and counts against the hour.
 func (s *Service) Send(ctx context.Context, req users.Request, in Input) (Message, error) {
+	// The role that sends is the highest the sender has on any server
+	// (R3, D-169), not the account role.
+	top, err := s.perm.TopRole(ctx, req.Actor)
+	if err != nil {
+		return Message{}, err
+	}
+	req.Actor.Role = top
 	allowed := false
 	for _, a := range senders[req.Actor.Role] {
 		allowed = allowed || a == in.Audience
@@ -550,29 +557,15 @@ func (s *Service) recipients(ctx context.Context, q *sqlitedb.Queries, req users
 			}
 		}
 	} else {
-		all, err := q.ListActiveUserRoles(ctx)
+		ids, err := s.audience(ctx, q, req, in.Audience)
 		if err != nil {
 			return nil, err
 		}
-		var mine []string
-		if in.Audience == AudienceScope || in.Audience == AudienceScopeModerators {
-			r, err := s.perm.FreshTx(ctx, q, req.Actor.ID)
-			if err != nil {
-				return nil, err
-			}
-			mine = r.ServerIDs()
-		}
-		for _, u := range all {
-			if u.ID == req.Actor.ID {
+		for _, id := range ids {
+			if id == req.Actor.ID {
 				continue
 			}
-			ok, err := s.receives(ctx, q, in.Audience, perm.Role(u.Role), u.ID, mine)
-			if err != nil {
-				return nil, err
-			}
-			if ok {
-				to = append(to, u.ID)
-			}
+			to = append(to, id)
 			if len(to) > maxResolved {
 				return nil, ErrTooManyRecipients
 			}
@@ -587,27 +580,38 @@ func (s *Service) recipients(ctx context.Context, q *sqlitedb.Queries, req users
 	return to, nil
 }
 
-// receives reports whether a user of the given role belongs to the
-// audience; for a scope, by a server shared with the sender's scope.
-func (s *Service) receives(ctx context.Context, q *sqlitedb.Queries, audience string, role perm.Role, id string, scope []string) (bool, error) {
+// audience lists the active users of an audience by their roles on the
+// servers (Design 9.3, R3): a scope is the servers on which the sender is
+// server admin (D-176), its people the moderators and supporters there.
+func (s *Service) audience(ctx context.Context, q *sqlitedb.Queries, req users.Request, audience string) ([]string, error) {
 	switch audience {
 	case AudienceAll:
-		return true, nil
-	case AudienceServerAdmins:
-		return role == perm.ServerAdmin, nil
-	case AudienceModerators:
-		return role == perm.Moderator, nil
-	case AudienceScope, AudienceScopeModerators:
-		if role != perm.Moderator && (audience == AudienceScopeModerators || role != perm.Supporter) {
-			return false, nil
-		}
-		r, err := s.perm.FreshTx(ctx, q, id)
+		all, err := q.ListActiveUserRoles(ctx)
 		if err != nil {
-			return false, err
+			return nil, err
 		}
-		return slices.ContainsFunc(r.ServerIDs(), func(sv string) bool { return slices.Contains(scope, sv) }), nil
+		ids := make([]string, 0, len(all))
+		for _, u := range all {
+			ids = append(ids, u.ID)
+		}
+		return ids, nil
+	case AudienceServerAdmins:
+		return s.perm.RoleHolders(ctx, q, nil, perm.ServerAdmin)
+	case AudienceModerators:
+		return s.perm.RoleHolders(ctx, q, nil, perm.Moderator)
 	}
-	return false, nil
+	r, err := s.perm.FreshTx(ctx, q, req.Actor.ID)
+	if err != nil {
+		return nil, err
+	}
+	scope := r.ServersWithRole(perm.ServerAdmin)
+	if len(scope) == 0 {
+		return nil, nil
+	}
+	if audience == AudienceScopeModerators {
+		return s.perm.RoleHolders(ctx, q, scope, perm.Moderator)
+	}
+	return s.perm.RoleHolders(ctx, q, scope, perm.Moderator, perm.Supporter)
 }
 
 // store counts the sends of the last hour (429), resolves the audience and
@@ -640,9 +644,13 @@ func (s *Service) store(ctx context.Context, req users.Request, in Input) (Messa
 	// A sender removed or given another role since the request was taken
 	// sends nothing and leaves no count behind (MSG-001); the refusal is
 	// logged and audited after the transaction (no audit inside it).
-	role, err := q.GetActiveUserRole(ctx, req.Actor.ID)
+	_, err = q.GetActiveUserRole(ctx, req.Actor.ID)
+	var current *perm.Rights
+	if err == nil {
+		current, err = s.perm.FreshTx(ctx, q, req.Actor.ID)
+	}
 	switch {
-	case errors.Is(err, sql.ErrNoRows) || (err == nil && role != string(req.Actor.Role)):
+	case errors.Is(err, sql.ErrNoRows) || (err == nil && current.Role != req.Actor.Role):
 		_ = tx.Rollback()
 		return Message{}, nil, s.refused(ctx, req, "message.sent", "", "forbidden", users.ErrForbidden, nil)
 	case err != nil:

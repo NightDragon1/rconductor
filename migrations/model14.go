@@ -898,8 +898,13 @@ func stripComments(s string) string {
 	return strings.Join(out, "\n")
 }
 
-// writeReport writes what changed into the audit log and the log (D-105).
+// writeReport writes what changed into the audit log and the log (D-105);
+// a new installation, with nothing of the old model, gets no report.
 func (m *model14) writeReport() error {
+	r := m.report
+	if len(r.ServerGroups)+len(r.UserGroups)+len(r.PrefixConflict)+len(r.NewLists)+len(r.Countdown)+r.GroupSettings == 0 {
+		return nil
+	}
 	payload, err := json.Marshal(m.report)
 	if err != nil {
 		return err
