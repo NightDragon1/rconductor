@@ -5,6 +5,7 @@ package store
 
 import (
 	"context"
+	"path/filepath"
 	"testing"
 
 	"github.com/pressly/goose/v3"
@@ -28,10 +29,16 @@ func TestModel14Schema(t *testing.T) {
 			t.Fatalf("%s: %v", q, err)
 		}
 	}
-	must(`INSERT INTO users (id, pseudonym, role, password_hash, created_at, updated_at) VALUES ('u1', 'u1', 'rcon_admin', 'x', 't', 't'), ('u2', 'u2', 'moderator', 'x', 't', 't')`)
-	must(`INSERT INTO servers (id, name, created_at, updated_at) VALUES ('s1', 's1', 't', 't')`)
+	must(`INSERT INTO users (id, pseudonym, role, password_hash, created_at, updated_at) VALUES ('u1', 'u1', 'rcon_admin', 'x', 't', 't'), ('u2', 'u2', 'member', 'x', 't', 't')`)
+	if exec(`INSERT INTO users (id, pseudonym, role, password_hash, created_at, updated_at) VALUES ('u3', 'u3', 'moderator', 'x', 't', 't')`) == nil {
+		t.Error("an account role of the old model stored (D-147)")
+	}
 	must(`INSERT INTO command_lists (id, name, owner_id, created_at, updated_at) VALUES ('l1', 'l1', 'u1', 't', 't')`)
 	must(`INSERT INTO zones (id, area_key, name, is_unassigned, created_at) VALUES ('z1', 'u1', 'Z', 0, 't'), ('zu', 'u1', 'Unassigned', 1, 't')`)
+	if exec(`INSERT INTO servers (id, name, created_at, updated_at) VALUES ('s0', 's0', 't', 't')`) == nil {
+		t.Error("a server without zone stored (Design 9.1)")
+	}
+	must(`INSERT INTO servers (id, name, zone_id, created_at, updated_at) VALUES ('s1', 's1', 'z1', 't', 't')`)
 
 	for _, c := range []struct{ what, q string }{
 		{"same zone name in an area", `INSERT INTO zones (id, area_key, name, created_at) VALUES ('z2', 'u1', 'z', 't')`},
@@ -80,18 +87,39 @@ func TestModel14Schema(t *testing.T) {
 
 	must(`INSERT INTO invites (id, token_hash, created_by, role, created_at, expires_at) VALUES ('i1', 'h', 'u1', 'moderator', 't', 't'), ('i2', 'h2', 'u1', 'member', 't', 't')`)
 	must(`INSERT INTO invite_zones (invite_id, zone_id) VALUES ('i1', 'z1')`)
+}
+
+// TestModel14SchemaDown: 00026 goes back to 00024 and keeps the
+// invitations the old schema knows; the way back is before 00027, which
+// has no down (the old model does not come back).
+func TestModel14SchemaDown(t *testing.T) {
+	s := openStore(t, filepath.Join(t.TempDir(), "data"))
+	ctx := context.Background()
 	p, err := goose.NewProvider(goose.DialectSQLite3, s.DB, migrations.SQLite(), goose.WithGoMigrations(migrations.SQLiteGo()...))
 	if err != nil {
 		t.Fatal(err)
 	}
-	must(`DELETE FROM assignments`)
+	if _, err := p.UpTo(ctx, 26); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`INSERT INTO users (id, pseudonym, role, password_hash, created_at, updated_at) VALUES ('u1', 'u1', 'rcon_admin', 'x', 't', 't')`,
+		`INSERT INTO zones (id, area_key, name, created_at) VALUES ('z1', 'u1', 'Z', 't')`,
+		`INSERT INTO invites (id, token_hash, created_by, role, created_at, expires_at) VALUES ('i1', 'h', 'u1', 'moderator', 't', 't'), ('i2', 'h2', 'u1', 'member', 't', 't')`,
+		`INSERT INTO invite_zones (invite_id, zone_id) VALUES ('i1', 'z1')`,
+	} {
+		if _, err := s.DB.ExecContext(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
 	if _, err := p.DownTo(ctx, 24); err != nil {
 		t.Fatal(err)
 	}
-	if n := version(`SELECT count(*) FROM invites`); n != 1 {
-		t.Errorf("%d invitations after down, want the moderator one", n)
+	var n int
+	if err := s.DB.QueryRowContext(ctx, `SELECT count(*) FROM invites`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("%d invitations after down, want the moderator one (%v)", n, err)
 	}
-	if _, err := p.Up(ctx); err != nil {
+	if _, err := p.UpTo(ctx, 26); err != nil {
 		t.Fatal(err)
 	}
 }

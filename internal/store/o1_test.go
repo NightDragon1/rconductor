@@ -68,7 +68,8 @@ func TestO1OrphanAssignmentsMigration(t *testing.T) {
 	}
 	exec(`INSERT INTO audit_log (id, ts, kind, action, result) VALUES ('before', 't', 'admin', 'server.delete', 'ok')`)
 
-	if _, err := p.Up(ctx); err != nil {
+	// Up to the schema before the model 1.4, whose tables this test reads.
+	if _, err := p.UpTo(ctx, 26); err != nil {
 		t.Fatal(err)
 	}
 
