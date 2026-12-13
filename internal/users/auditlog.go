@@ -72,7 +72,11 @@ func DecodeCursor(c string) (ts, id string, err error) {
 // admin; for a server admin the entries about servers in his scope, about
 // users he manages and his own actions. Nobody else may read it.
 func (s *Service) Audit(ctx context.Context, req Request, q AuditQuery) ([]AuditEntry, string, error) {
-	if req.Actor.Role != perm.RCONAdmin && req.Actor.Role != perm.ServerAdmin {
+	top, err := s.perm.TopRole(ctx, req.Actor)
+	if err != nil {
+		return nil, "", err
+	}
+	if !perm.IsAdmin(top) {
 		s.deniedOn(ctx, req, "audit.read", "audit", "", "forbidden", nil)
 		return nil, "", ErrForbidden
 	}
@@ -100,7 +104,13 @@ func (s *Service) Audit(ctx context.Context, req Request, q AuditQuery) ([]Audit
 		if managed, err = s.perm.Managed(ctx, req.Actor); err != nil {
 			return nil, "", err
 		}
-		servers, _ := json.Marshal(r.ServerIDs())
+		// The scope of the role (R3, AUD-004): the servers on which he
+		// is server admin; in the old model all servers of his scope.
+		scope := r.ServerIDs()
+		if s.perm.ModelV2() {
+			scope = r.ServersWithRole(perm.ServerAdmin)
+		}
+		servers, _ := json.Marshal(scope)
 		users, _ := json.Marshal(keys(managed))
 		rows, err = s.st.Queries.ListAuditScoped(ctx, sqlitedb.ListAuditScopedParams{
 			CursorTs: cts, CursorID: cid, Kind: q.Kind, ServerID: q.ServerID,

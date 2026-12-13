@@ -39,7 +39,11 @@ type LogTail struct {
 // the server (revision 2.4 candidate 14); the agent's rate limit per
 // container applies.
 func (s *Service) Logs(ctx context.Context, req users.Request, id string, n int) (LogTail, error) {
-	if req.Actor.Role != perm.RCONAdmin && req.Actor.Role != perm.ServerAdmin {
+	top, err := s.perm.TopRole(ctx, req.Actor)
+	if err != nil {
+		return LogTail{}, err
+	}
+	if !perm.IsAdmin(top) {
 		s.denied(ctx, req, "server.logs", "server", id, "forbidden")
 		return LogTail{}, users.ErrForbidden
 	}
