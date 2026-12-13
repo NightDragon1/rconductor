@@ -69,6 +69,8 @@ type Service struct {
 	perm    *perm.Checker
 	log     *slog.Logger
 	onMoved []func(ctx context.Context, tx *sql.Tx, ev ZoneMoved) error
+	// beforeWrite, set only by tests, runs before each writing transaction.
+	beforeWrite func()
 }
 
 // New returns the service.
