@@ -50,6 +50,7 @@ import (
 	"github.com/NightDragon1/rconductor/internal/syslog"
 	"github.com/NightDragon1/rconductor/internal/users"
 	"github.com/NightDragon1/rconductor/internal/web"
+	"github.com/NightDragon1/rconductor/internal/zones"
 	builtinprofiles "github.com/NightDragon1/rconductor/profiles"
 )
 
@@ -224,6 +225,7 @@ func runPanel(ctx context.Context, cfg config.Panel, logs *logging.Factory, sink
 	userSvc := users.NewService(st, checker, logs.Module("users"), authSvc.RevokeUser)
 	userSvc.UseFeatures(features.Default())
 	serverSvc := servers.NewService(st, checker, box, logs.Module("servers"))
+	zoneSvc := zones.New(st, checker, logs.Module("zones"))
 	if err := serverSvc.CheckCredentials(ctx); err != nil {
 		return err
 	}
@@ -326,7 +328,7 @@ func runPanel(ctx context.Context, cfg config.Panel, logs *logging.Factory, sink
 	}
 	handler := web.NewHandler(web.Options{Features: features.Default(), Log: webLog, UI: opts.UI, Proxies: proxies, Store: st, Servers: serverSvc, Commands: cmdSvc, Cache: runtime, Hub: hub, Auth: authSvc, Perm: checker, Users: userSvc, Mail: mailSvc, Masking: maskSettings,
 		Invites: users.NewInvites(userSvc, hasher), Profiles: users.NewProfiles(userSvc, hasher, authSvc.RevokeOtherSessions),
-		Agents: agentSvc, Runtime: views, Diag: diagSvc,
+		Agents: agentSvc, Runtime: views, Diag: diagSvc, Zones: zoneSvc,
 	})
 	return web.Serve(ctx, cfg.HTTPAddr, netlimit.Options{Max: cfg.MaxConnections, PerClient: cfg.MaxClientConnections, MaxAge: cfg.MaxAnonymousAge, Exempt: proxies.Trust}, handler, webLog,
 		func(addr net.Addr) {
