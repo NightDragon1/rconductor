@@ -124,6 +124,7 @@ export function AdminColumns({
         key={s.id}
         aria-label={s.name}
         data-server-id={s.id}
+        data-zone-move=""
         draggable={!phone}
         onDragStart={(e) => e.dataTransfer.setData('text/x-rcd-server', s.id)}
         className={`flex min-h-11 items-center gap-2 rounded-md border bg-surface-raised px-3 py-2 ${

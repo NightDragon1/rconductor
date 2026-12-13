@@ -189,6 +189,7 @@ export function AreaZones({
                   key={id}
                   aria-label={serverName(id)}
                   data-server-id={id}
+                  data-zone-move=""
                   draggable={!phone}
                   onDragStart={(e) => e.dataTransfer.setData('text/x-rcd-server', id)}
                   className="flex min-h-11 items-center gap-2 rounded-md border border-border bg-surface-raised px-3 py-1"

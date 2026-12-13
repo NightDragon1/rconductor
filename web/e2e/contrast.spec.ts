@@ -22,13 +22,20 @@ async function check(page: Page, theme: string, what: string) {
   expect.soft(found, what).toEqual([]);
   // UI-001: no area or tile can be dragged around; only entries of a
   // sortable list may, marked with data-sortable-list inside a list, and
-  // each has the arrow buttons for keyboard and touch (D-075).
+  // each has the arrow buttons for keyboard and touch (D-075); and the
+  // server cards of the zones page, marked with data-zone-move, each with
+  // its menu that holds "Move to …" for keyboard and touch (D-132).
   await expect
     .soft(
-      page.locator('[draggable="true"]:not(ol > [data-sortable-list], ul > [data-sortable-list])'),
+      page.locator(
+        '[draggable="true"]:not(ol > [data-sortable-list], ul > [data-sortable-list], [data-zone-move])',
+      ),
       what,
     )
     .toHaveCount(0);
+  for (const card of await page.locator('[data-zone-move][draggable="true"]').all()) {
+    await expect.soft(card.getByRole('button', { name: /^Actions for / }), what).toHaveCount(1);
+  }
   for (const item of await page.locator('[data-sortable-list][draggable="true"]').all()) {
     await expect.soft(item.getByRole('button', { name: /^Move .* up$/ }), what).toHaveCount(1);
     await expect.soft(item.getByRole('button', { name: /^Move .* down$/ }), what).toHaveCount(1);
