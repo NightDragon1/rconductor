@@ -36,6 +36,7 @@ import { ProfilePage } from '@/pages/Profile';
 import { CommandListsPage } from '@/pages/admin/CommandLists';
 import { GroupsPage } from '@/pages/admin/Groups';
 import { UsersPage } from '@/pages/admin/Users';
+import { ZonesPage } from '@/pages/admin/Zones';
 import { InvitePage } from '@/pages/Invite';
 import { LoginPage } from '@/pages/Login';
 import { NotFoundPage } from '@/pages/NotFound';
@@ -134,6 +135,7 @@ const pages = [
   guarded('/messages', 'messages', MessagesPage),
   guarded('/admin/users', 'users', UsersPage),
   guarded('/admin/groups', 'groups', GroupsPage),
+  guarded('/admin/zones', 'zones', ZonesPage),
   guarded('/admin/command-lists', 'commandLists', CommandListsPage),
   guarded('/admin/agents', 'agents', AgentsPage),
   guarded('/admin/settings', 'settings', SettingsPage),

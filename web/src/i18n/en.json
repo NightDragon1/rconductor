@@ -89,7 +89,8 @@
     "settings": "Settings",
     "profile": "Your profile",
     "messages": "Messages",
-    "systemLog": "System log"
+    "systemLog": "System log",
+    "zones": "Zones"
   },
   "home": {
     "explain": "The servers you may see at a glance, with their state kept live.",
@@ -116,7 +117,8 @@
     "rcon_admin": "RCON admin",
     "server_admin": "Server admin",
     "moderator": "Moderator",
-    "supporter": "Supporter"
+    "supporter": "Supporter",
+    "member": "Member"
   },
   "notFound": {
     "title": "Page not found",
@@ -1344,5 +1346,91 @@
     "failedWith": "Failed: {{reason}}",
     "export": "Download diagnostic package",
     "exporting": "Preparing package…"
+  },
+  "zones": {
+    "title": "Zones",
+    "description": "Server admins per server, and zones of servers per area. People are edited under Users.",
+    "invite": "Invite",
+    "tabAdmins": "Server admins",
+    "tabAreas": "Zones by area",
+    "area": "Area",
+    "noAreas": "No area yet. An area forms from the server admins of its servers.",
+    "noAdmin": "No admin",
+    "servers_one": "{{count}} server",
+    "servers_other": "{{count}} servers",
+    "adminsHint": "Drag a server card to an admin to replace its admins, hold Ctrl to also assign. With the keyboard: card menu \"Move to …\" or \"Also assign to …\". Nothing is saved before the preview.",
+    "adminsHintPhone": "On a phone, use \"Move to …\" in the card menu. Nothing is saved before the preview.",
+    "areaHint": "Drag servers between the zones of this area. People are shown read only.",
+    "areaHintPhone": "On a phone, use \"Move to …\" in the card menu.",
+    "actionsFor": "Actions for {{name}}",
+    "moveTo": "Move to …",
+    "alsoAssign": "Also assign to …",
+    "removeAdmin": "Remove admin {{name}}",
+    "unsaved_one": "{{count}} unsaved change",
+    "unsaved_other": "{{count}} unsaved changes",
+    "discard": "Discard",
+    "save": "Save changes",
+    "conflict": "Someone changed this meanwhile. The current state is loaded; check and try again.",
+    "unassigned": "Unassigned",
+    "newZone": "New zone",
+    "zoneSettings": "Zone {{name}} settings",
+    "edit": "Rename and say prefix",
+    "inviteHere": "Invite to this zone",
+    "delete": "Delete zone",
+    "deleteTitle": "Delete zone {{name}}?",
+    "deleteText": "Only an empty zone can be deleted: without servers, assignments and invitations.",
+    "prefix": "say prefix {{prefix}}",
+    "noPrefix": "no say prefix",
+    "awaitingApproval": "awaiting approval",
+    "noServersYet": "No servers yet: the people here have no rights.",
+    "moveTitle": "Move to zone {{zone}}?",
+    "moveConfirm": "Move",
+    "zoneExplain": "A zone groups servers of one area; people get rights on its servers through assignments.",
+    "name": "Name",
+    "sayPrefix": "say prefix",
+    "preview": {
+      "title": "Preview changes",
+      "explain": "Nothing is saved until you confirm.",
+      "nothing": "This change has no effect on zones. Nothing is saved until you confirm.",
+      "general": "Server admins",
+      "zone": "Zone {{name}}",
+      "back": "Back",
+      "askPartial": "Only part of zone {{zone}} changes. What happens to the changed servers?",
+      "askLast": "Zone {{zone}} loses its last admin. Keep or dissolve it?"
+    },
+    "choice": {
+      "copy": "Copy as new zone",
+      "copyHint": "The changed servers become a new zone in the new area; the people keep their access.",
+      "unassigned": "Put into Unassigned",
+      "unassignedHint": "The changed servers go to Unassigned; the people of the zone lose access to them.",
+      "assign_all": "Assign to all servers",
+      "assign_allHint": "The change applies to every server of the zone; the zone moves as a whole.",
+      "keep": "Keep with me",
+      "keepHint": "The zone stays without a server admin; moderators and supporters keep working.",
+      "dissolve": "Dissolve",
+      "dissolveHint": "The servers go to Unassigned and the assignments of the zone end."
+    }
+  },
+  "invite14": {
+    "title": "Invite or assign",
+    "explainLink": "The link works for a new account and for an existing account. An existing user signs in and sees \"Invitation open\" under My profile › Assignments.",
+    "explainUser": "The user gets an assignment in each chosen zone.",
+    "mode": {
+      "user": "Existing user",
+      "link": "Invitation link"
+    },
+    "user": "User",
+    "chooseUser": "Choose a user",
+    "member": "Account without role",
+    "memberHint": "An account without role has no rights until it becomes a server admin or gets an assignment.",
+    "zonesOf": "Zones of area {{area}}",
+    "noZones": "No zone yet.",
+    "list": "Command list",
+    "chooseList": "Choose a command list",
+    "passableOnly": "Supporter lists may only contain passable commands.",
+    "mayManage": "May manage supporters",
+    "assign": "Assign",
+    "assigned": "Assigned.",
+    "duplicate": "The user already has an assignment in one of these zones."
   }
 }
