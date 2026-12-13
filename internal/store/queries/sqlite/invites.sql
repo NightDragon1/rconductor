@@ -21,5 +21,49 @@ UPDATE invites SET used_at = ?, used_by = ? WHERE id = ? AND used_at IS NULL;
 -- name: DeleteInvite :exec
 DELETE FROM invites WHERE id = ?;
 
+-- Invitations of the rights model 1.4 (ROLE-015, D-123, R2): status,
+-- list, supporter right, the zones, and the account that claimed one.
+
+-- name: InsertZoneInvite :exec
+INSERT INTO invites (id, token_hash, created_by, role, created_at, expires_at, status, command_list_id, may_manage_supporters)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- name: InsertInviteZone :exec
+INSERT INTO invite_zones (invite_id, zone_id) VALUES (?, ?);
+
+-- name: ListInviteZoneRows :many
+SELECT invite_id, zone_id FROM invite_zones ORDER BY invite_id, zone_id;
+
+-- name: GetZoneInvite :one
+SELECT id, created_by, role, template_user_id, created_at, expires_at, used_at, used_by,
+       status, command_list_id, may_manage_supporters, claimed_by
+FROM invites WHERE id = ?;
+
+-- name: GetZoneInviteByToken :one
+SELECT id, created_by, role, template_user_id, created_at, expires_at, used_at, used_by,
+       status, command_list_id, may_manage_supporters, claimed_by
+FROM invites WHERE token_hash = ?;
+
+-- name: ListZoneInvites :many
+SELECT id, created_by, role, template_user_id, created_at, expires_at, used_at, used_by,
+       status, command_list_id, may_manage_supporters, claimed_by
+FROM invites ORDER BY created_at DESC;
+
+-- name: ApproveZoneInvite :execrows
+UPDATE invites SET status = 'open' WHERE id = ? AND status = 'pending_approval';
+
+-- name: ClaimZoneInvite :execrows
+UPDATE invites SET status = 'claimed', claimed_by = ? WHERE id = ? AND status = 'open' AND used_at IS NULL;
+
+-- name: AcceptZoneInvite :execrows
+UPDATE invites SET status = 'accepted', used_at = sqlc.arg(now), used_by = sqlc.arg(user_id)
+WHERE id = sqlc.arg(id) AND status = 'claimed' AND claimed_by = sqlc.arg(user_id);
+
+-- name: DeclineZoneInvite :execrows
+UPDATE invites SET status = 'declined' WHERE id = ? AND status = 'claimed' AND claimed_by = ?;
+
+-- name: RedeemZoneInvite :execrows
+UPDATE invites SET status = 'accepted', used_at = ?, used_by = ? WHERE id = ? AND status = 'open' AND used_at IS NULL;
+
 -- SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 -- SPDX-License-Identifier: AGPL-3.0-or-later

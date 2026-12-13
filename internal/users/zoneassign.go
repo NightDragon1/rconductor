@@ -697,6 +697,9 @@ func (s *Service) OwnAssignments(ctx context.Context, req Request) (Own, error) 
 			out.Assignments = append(out.Assignments, toZoneAssignment(sqlitedb.GetZoneAssignmentRow(r)))
 		}
 	}
+	if out.Invites, err = s.ownInvites(ctx, req); err != nil {
+		return out, err
+	}
 	if req.Actor.Role == perm.RCONAdmin {
 		return out, nil
 	}

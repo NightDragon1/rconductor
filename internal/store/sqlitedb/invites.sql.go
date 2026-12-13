@@ -10,6 +10,71 @@ import (
 	"database/sql"
 )
 
+const acceptZoneInvite = `-- name: AcceptZoneInvite :execrows
+UPDATE invites SET status = 'accepted', used_at = ?1, used_by = ?2
+WHERE id = ?3 AND status = 'claimed' AND claimed_by = ?2
+`
+
+type AcceptZoneInviteParams struct {
+	Now    sql.NullString
+	UserID sql.NullString
+	ID     string
+}
+
+func (q *Queries) AcceptZoneInvite(ctx context.Context, arg AcceptZoneInviteParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, acceptZoneInvite, arg.Now, arg.UserID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const approveZoneInvite = `-- name: ApproveZoneInvite :execrows
+UPDATE invites SET status = 'open' WHERE id = ? AND status = 'pending_approval'
+`
+
+func (q *Queries) ApproveZoneInvite(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.ExecContext(ctx, approveZoneInvite, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const claimZoneInvite = `-- name: ClaimZoneInvite :execrows
+UPDATE invites SET status = 'claimed', claimed_by = ? WHERE id = ? AND status = 'open' AND used_at IS NULL
+`
+
+type ClaimZoneInviteParams struct {
+	ClaimedBy sql.NullString
+	ID        string
+}
+
+func (q *Queries) ClaimZoneInvite(ctx context.Context, arg ClaimZoneInviteParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, claimZoneInvite, arg.ClaimedBy, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const declineZoneInvite = `-- name: DeclineZoneInvite :execrows
+UPDATE invites SET status = 'declined' WHERE id = ? AND status = 'claimed' AND claimed_by = ?
+`
+
+type DeclineZoneInviteParams struct {
+	ID        string
+	ClaimedBy sql.NullString
+}
+
+func (q *Queries) DeclineZoneInvite(ctx context.Context, arg DeclineZoneInviteParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, declineZoneInvite, arg.ID, arg.ClaimedBy)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deleteInvite = `-- name: DeleteInvite :exec
 DELETE FROM invites WHERE id = ?
 `
@@ -78,6 +143,88 @@ func (q *Queries) GetInviteByToken(ctx context.Context, tokenHash string) (GetIn
 	return i, err
 }
 
+const getZoneInvite = `-- name: GetZoneInvite :one
+SELECT id, created_by, role, template_user_id, created_at, expires_at, used_at, used_by,
+       status, command_list_id, may_manage_supporters, claimed_by
+FROM invites WHERE id = ?
+`
+
+type GetZoneInviteRow struct {
+	ID                  string
+	CreatedBy           string
+	Role                string
+	TemplateUserID      sql.NullString
+	CreatedAt           string
+	ExpiresAt           string
+	UsedAt              sql.NullString
+	UsedBy              sql.NullString
+	Status              sql.NullString
+	CommandListID       sql.NullString
+	MayManageSupporters int64
+	ClaimedBy           sql.NullString
+}
+
+func (q *Queries) GetZoneInvite(ctx context.Context, id string) (GetZoneInviteRow, error) {
+	row := q.db.QueryRowContext(ctx, getZoneInvite, id)
+	var i GetZoneInviteRow
+	err := row.Scan(
+		&i.ID,
+		&i.CreatedBy,
+		&i.Role,
+		&i.TemplateUserID,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.UsedAt,
+		&i.UsedBy,
+		&i.Status,
+		&i.CommandListID,
+		&i.MayManageSupporters,
+		&i.ClaimedBy,
+	)
+	return i, err
+}
+
+const getZoneInviteByToken = `-- name: GetZoneInviteByToken :one
+SELECT id, created_by, role, template_user_id, created_at, expires_at, used_at, used_by,
+       status, command_list_id, may_manage_supporters, claimed_by
+FROM invites WHERE token_hash = ?
+`
+
+type GetZoneInviteByTokenRow struct {
+	ID                  string
+	CreatedBy           string
+	Role                string
+	TemplateUserID      sql.NullString
+	CreatedAt           string
+	ExpiresAt           string
+	UsedAt              sql.NullString
+	UsedBy              sql.NullString
+	Status              sql.NullString
+	CommandListID       sql.NullString
+	MayManageSupporters int64
+	ClaimedBy           sql.NullString
+}
+
+func (q *Queries) GetZoneInviteByToken(ctx context.Context, tokenHash string) (GetZoneInviteByTokenRow, error) {
+	row := q.db.QueryRowContext(ctx, getZoneInviteByToken, tokenHash)
+	var i GetZoneInviteByTokenRow
+	err := row.Scan(
+		&i.ID,
+		&i.CreatedBy,
+		&i.Role,
+		&i.TemplateUserID,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.UsedAt,
+		&i.UsedBy,
+		&i.Status,
+		&i.CommandListID,
+		&i.MayManageSupporters,
+		&i.ClaimedBy,
+	)
+	return i, err
+}
+
 const insertInvite = `-- name: InsertInvite :exec
 
 INSERT INTO invites (id, token_hash, created_by, role, template_user_id, created_at, expires_at)
@@ -106,6 +253,82 @@ func (q *Queries) InsertInvite(ctx context.Context, arg InsertInviteParams) erro
 		arg.ExpiresAt,
 	)
 	return err
+}
+
+const insertInviteZone = `-- name: InsertInviteZone :exec
+INSERT INTO invite_zones (invite_id, zone_id) VALUES (?, ?)
+`
+
+type InsertInviteZoneParams struct {
+	InviteID string
+	ZoneID   string
+}
+
+func (q *Queries) InsertInviteZone(ctx context.Context, arg InsertInviteZoneParams) error {
+	_, err := q.db.ExecContext(ctx, insertInviteZone, arg.InviteID, arg.ZoneID)
+	return err
+}
+
+const insertZoneInvite = `-- name: InsertZoneInvite :exec
+
+INSERT INTO invites (id, token_hash, created_by, role, created_at, expires_at, status, command_list_id, may_manage_supporters)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+`
+
+type InsertZoneInviteParams struct {
+	ID                  string
+	TokenHash           string
+	CreatedBy           string
+	Role                string
+	CreatedAt           string
+	ExpiresAt           string
+	Status              sql.NullString
+	CommandListID       sql.NullString
+	MayManageSupporters int64
+}
+
+// Invitations of the rights model 1.4 (ROLE-015, D-123, R2): status,
+// list, supporter right, the zones, and the account that claimed one.
+func (q *Queries) InsertZoneInvite(ctx context.Context, arg InsertZoneInviteParams) error {
+	_, err := q.db.ExecContext(ctx, insertZoneInvite,
+		arg.ID,
+		arg.TokenHash,
+		arg.CreatedBy,
+		arg.Role,
+		arg.CreatedAt,
+		arg.ExpiresAt,
+		arg.Status,
+		arg.CommandListID,
+		arg.MayManageSupporters,
+	)
+	return err
+}
+
+const listInviteZoneRows = `-- name: ListInviteZoneRows :many
+SELECT invite_id, zone_id FROM invite_zones ORDER BY invite_id, zone_id
+`
+
+func (q *Queries) ListInviteZoneRows(ctx context.Context) ([]InviteZone, error) {
+	rows, err := q.db.QueryContext(ctx, listInviteZoneRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []InviteZone{}
+	for rows.Next() {
+		var i InviteZone
+		if err := rows.Scan(&i.InviteID, &i.ZoneID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listInvites = `-- name: ListInvites :many
@@ -154,6 +377,81 @@ func (q *Queries) ListInvites(ctx context.Context) ([]ListInvitesRow, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const listZoneInvites = `-- name: ListZoneInvites :many
+SELECT id, created_by, role, template_user_id, created_at, expires_at, used_at, used_by,
+       status, command_list_id, may_manage_supporters, claimed_by
+FROM invites ORDER BY created_at DESC
+`
+
+type ListZoneInvitesRow struct {
+	ID                  string
+	CreatedBy           string
+	Role                string
+	TemplateUserID      sql.NullString
+	CreatedAt           string
+	ExpiresAt           string
+	UsedAt              sql.NullString
+	UsedBy              sql.NullString
+	Status              sql.NullString
+	CommandListID       sql.NullString
+	MayManageSupporters int64
+	ClaimedBy           sql.NullString
+}
+
+func (q *Queries) ListZoneInvites(ctx context.Context) ([]ListZoneInvitesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listZoneInvites)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListZoneInvitesRow{}
+	for rows.Next() {
+		var i ListZoneInvitesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CreatedBy,
+			&i.Role,
+			&i.TemplateUserID,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+			&i.UsedAt,
+			&i.UsedBy,
+			&i.Status,
+			&i.CommandListID,
+			&i.MayManageSupporters,
+			&i.ClaimedBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const redeemZoneInvite = `-- name: RedeemZoneInvite :execrows
+UPDATE invites SET status = 'accepted', used_at = ?, used_by = ? WHERE id = ? AND status = 'open' AND used_at IS NULL
+`
+
+type RedeemZoneInviteParams struct {
+	UsedAt sql.NullString
+	UsedBy sql.NullString
+	ID     string
+}
+
+func (q *Queries) RedeemZoneInvite(ctx context.Context, arg RedeemZoneInviteParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, redeemZoneInvite, arg.UsedAt, arg.UsedBy, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const useInvite = `-- name: UseInvite :execrows
