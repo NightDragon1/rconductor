@@ -176,7 +176,7 @@ func (s *stack) waitStatus(want string) {
 			return
 		}
 		if time.Now().After(deadline) {
-			s.t.Fatalf("server status %s, want %s", srv.Status, want)
+			s.t.Fatalf("server status %s, want %s; RCON events of the panel:\n%s", srv.Status, want, rconLines(s.logs.String()))
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
@@ -372,4 +372,16 @@ func (c *client) version(path string) string {
 	var o struct{ Version string }
 	_ = json.NewDecoder(resp.Body).Decode(&o)
 	return o.Version
+}
+
+// rconLines keeps the lines of the panel log about RCON, so that a server
+// that does not connect shows why (#235).
+func rconLines(log string) string {
+	var out []string
+	for _, l := range strings.Split(log, "\n") {
+		if strings.Contains(l, `"event":"rcon.`) {
+			out = append(out, l)
+		}
+	}
+	return strings.Join(out, "\n")
 }
