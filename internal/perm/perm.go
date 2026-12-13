@@ -70,9 +70,13 @@ type ServerRights struct {
 	Passable []string
 	// Agent allows start, stop, restart and logs via the agent (AGT-008).
 	Agent bool
+	// role is the role on this server in the model 1.4 (ROLE-011).
+	role Role
 }
 
-// Rights are the computed rights of one user.
+// Rights are the computed rights of one user. Role is the role of the
+// account in the old model; in the model 1.4 the highest role the user has
+// on any server (RCONAdmin only for the account role rcon_admin), or none.
 type Rights struct {
 	UserID  string
 	Role    Role
@@ -94,7 +98,10 @@ func (r *Rights) RoleOn(serverID string) Role {
 	if r.Role == RCONAdmin {
 		return RCONAdmin
 	}
-	if _, ok := r.servers[serverID]; ok {
+	if s, ok := r.servers[serverID]; ok {
+		if s.role != "" {
+			return s.role
+		}
 		return r.Role
 	}
 	return ""
@@ -219,7 +226,17 @@ func (c *Checker) compute(ctx context.Context, q *sqlitedb.Queries, userID strin
 		return nil, fmt.Errorf("load user for rights: %w", err)
 	}
 	r := &Rights{UserID: userID, Role: Role(u.Role), servers: map[string]ServerRights{}}
-	if u.DisabledAt.Valid || u.DeletedAt.Valid || !r.Role.Valid() {
+	if u.DisabledAt.Valid || u.DeletedAt.Valid {
+		return r, nil
+	}
+	// The model 1.4 knows no account role but rcon_admin (D-147).
+	if r.Role != RCONAdmin && c.ModelV2() {
+		if err := c.computeV2(ctx, q, r); err != nil {
+			return nil, err
+		}
+		return r, nil
+	}
+	if !r.Role.Valid() {
 		return r, nil
 	}
 
@@ -436,7 +453,7 @@ func (r *Rights) CommandVisible(serverID string, author Role) bool {
 	if _, ok := r.Server(serverID); !ok {
 		return false
 	}
-	return slices.Contains(VisibleAuthors(r.Role), author)
+	return slices.Contains(VisibleAuthors(r.RoleOn(serverID)), author)
 }
 
 // AuthorRank and MinVisibleRank are VisibleAuthors as numbers, for the
