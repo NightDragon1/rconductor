@@ -274,3 +274,22 @@ func TestModel14Managed(t *testing.T) {
 		t.Errorf("RCON admin manages %d", len(got))
 	}
 }
+
+// TopRole: the account role in the old model; in the model 1.4 the RCON
+// admin or the highest role on any server, whatever users.role says.
+func TestModel14TopRole(t *testing.T) {
+	w := newWorld14(t)
+	ctx := context.Background()
+	for user, want := range map[string]Role{"admin": RCONAdmin, "a": ServerAdmin, "b": ServerAdmin, "m": Moderator, "sp": "", "none": ""} {
+		role := Supporter // the placeholder role of the account (D-147)
+		if user == "admin" {
+			role = RCONAdmin
+		}
+		if got, err := w.c.TopRole(ctx, Actor{ID: w.ids[user], Role: role}); err != nil || got != want {
+			t.Errorf("TopRole(%s) = %q, %v; want %q", user, got, err, want)
+		}
+	}
+	if !IsAdmin(ServerAdmin) || !IsAdmin(RCONAdmin) || IsAdmin(Moderator) || IsAdmin("") {
+		t.Error("IsAdmin")
+	}
+}
