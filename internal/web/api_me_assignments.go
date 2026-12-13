@@ -38,14 +38,14 @@ func toAPIOwn(o users.Own) api.OwnAssignments {
 func (s *apiServer) ListOwnAssignments(ctx context.Context, _ api.ListOwnAssignmentsRequestObject) (api.ListOwnAssignmentsResponseObject, error) {
 	o, err := s.users.OwnAssignments(ctx, adminRequest(ctx))
 	if err != nil {
-		return nil, s.assignmentError(ctx, "listOwnAssignments", false, err)
+		return nil, adminError(err)
 	}
 	return api.ListOwnAssignments200JSONResponse(toAPIOwn(o)), nil
 }
 
 func (s *apiServer) LeaveAssignment(ctx context.Context, req api.LeaveAssignmentRequestObject) (api.LeaveAssignmentResponseObject, error) {
 	if err := s.users.LeaveAssignment(ctx, adminRequest(ctx), req.Id, s.messages); err != nil {
-		return nil, s.assignmentError(ctx, "leaveAssignment", true, err)
+		return nil, adminError(err)
 	}
 	return api.LeaveAssignment204Response{}, nil
 }
@@ -53,7 +53,7 @@ func (s *apiServer) LeaveAssignment(ctx context.Context, req api.LeaveAssignment
 func (s *apiServer) AcceptInvite(ctx context.Context, req api.AcceptInviteRequestObject) (api.AcceptInviteResponseObject, error) {
 	r := adminRequest(ctx)
 	if err := s.invites.Accept(ctx, r, req.Id.String()); err != nil {
-		return nil, s.assignmentError(ctx, "acceptInvite", true, err)
+		return nil, adminError(err)
 	}
 	o, err := s.users.OwnAssignments(ctx, r)
 	if err != nil {
@@ -64,7 +64,7 @@ func (s *apiServer) AcceptInvite(ctx context.Context, req api.AcceptInviteReques
 
 func (s *apiServer) DeclineInvite(ctx context.Context, req api.DeclineInviteRequestObject) (api.DeclineInviteResponseObject, error) {
 	if err := s.invites.Decline(ctx, adminRequest(ctx), req.Id.String()); err != nil {
-		return nil, s.assignmentError(ctx, "declineInvite", true, err)
+		return nil, adminError(err)
 	}
 	return api.DeclineInvite204Response{}, nil
 }

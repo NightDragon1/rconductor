@@ -81,10 +81,6 @@ type AssignmentChange struct {
 	Version *int64
 }
 
-// ErrNotBuilt answers the operations of the rights model 1.4 without the
-// structure or the flag.
-var ErrNotBuilt = errors.New("not available")
-
 func actorOf(req Request) zones.Actor {
 	return zones.Actor{UserID: req.Actor.ID, RCONAdmin: req.Actor.Role == perm.RCONAdmin}
 }
