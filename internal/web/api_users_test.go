@@ -49,8 +49,18 @@ func TestUsersAPI(t *testing.T) {
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("promotion = %d %s", rec.Code, rec.Body.String())
 	}
+	var cur api.User
+	if rec := f.do(t, call{method: http.MethodGet, path: "/api/v1/users/" + f.userID, cookies: []*http.Cookie{admin}}); json.Unmarshal(rec.Body.Bytes(), &cur) != nil || cur.Version == nil {
+		t.Fatalf("read the version: %d %s", rec.Code, rec.Body.String())
+	}
+	// ROLE-019: the version read before is required.
 	rec = f.do(t, call{method: http.MethodPatch, path: "/api/v1/users/" + f.userID, body: `{"role":"supporter"}`,
 		cookies: []*http.Cookie{admin}, origin: "http://panel.lan"})
+	if rec.Code != http.StatusPreconditionRequired {
+		t.Errorf("demotion without If-Match = %d", rec.Code)
+	}
+	rec = f.do(t, call{method: http.MethodPatch, path: "/api/v1/users/" + f.userID, body: `{"role":"supporter"}`,
+		cookies: []*http.Cookie{admin}, origin: "http://panel.lan", headers: map[string]string{"If-Match": `"` + *cur.Version + `"`}})
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"role":"supporter"`) {
 		t.Errorf("demotion = %d %s", rec.Code, rec.Body.String())
 	}

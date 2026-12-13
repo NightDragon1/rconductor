@@ -40,6 +40,7 @@ export type VersionedPath =
   | '/server-groups/{id}/say-prefix'
   | '/zones/{id}'
   | '/assignments/{id}'
+  | '/users/{id}'
   | '/server-admins/apply';
 
 // PatchPath are the versioned writes by PATCH; /settings/smtp (putVersioned)
