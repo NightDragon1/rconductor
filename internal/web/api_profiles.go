@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/NightDragon1/rconductor/internal/api"
+	"github.com/NightDragon1/rconductor/internal/auth"
 	"github.com/NightDragon1/rconductor/internal/perm"
 	"github.com/NightDragon1/rconductor/internal/profiles"
 )
@@ -23,7 +24,7 @@ func (s *apiServer) ListProfiles(ctx context.Context, _ api.ListProfilesRequestO
 	admin := perm.Role(p.Role) == perm.RCONAdmin
 	// Ports by role (D-056): the RCON port only for the RCON admin, game
 	// ports also for server admins, none for moderators and supporters.
-	gamePorts := admin || perm.Role(p.Role) == perm.ServerAdmin
+	gamePorts := admin || s.topRole(ctx, p) == perm.ServerAdmin
 	out := api.ProfileList{Items: make([]api.GameProfile, 0, len(list))}
 	for _, sp := range list {
 		id, _ := uuid.Parse(sp.ID)
@@ -112,7 +113,7 @@ func (s *apiServer) GetServerProfile(ctx context.Context, req api.GetServerProfi
 		out.Wrappers = append(out.Wrappers, r.Wrappers...)
 		out.Separators = append(out.Separators, r.Separators...)
 		p, _ := principal(ctx)
-		if role := perm.Role(p.Role); role == perm.RCONAdmin || role == perm.ServerAdmin {
+		if role := s.topRole(ctx, p); role == perm.RCONAdmin || role == perm.ServerAdmin {
 			ports := make([]api.GamePort, 0, len(eff.Ports.Game))
 			for _, gp := range eff.Ports.Game {
 				ports = append(ports, api.GamePort{Port: gp.Port, Proto: api.GamePortProto(gp.Proto), Name: gp.Name})
@@ -136,4 +137,15 @@ func messageCommandOf(m *profiles.MessageCommand) *api.MessageCommand {
 		return nil
 	}
 	return &api.MessageCommand{Path: m.Path, Render: api.MessageCommandRender(m.Render)}
+}
+
+// topRole is the highest role of the caller over all servers; under the
+// rights model 1.4 it comes from server admins and assignments, not from
+// users.role (Design 9.3). Unknown on error, which shows the least.
+func (s *apiServer) topRole(ctx context.Context, p auth.Principal) perm.Role {
+	r, err := s.perm.TopRole(ctx, perm.Actor{ID: p.UserID, Role: perm.Role(p.Role)})
+	if err != nil {
+		return ""
+	}
+	return r
 }
