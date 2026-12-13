@@ -55,7 +55,6 @@ func newFixture(t *testing.T) *fixture {
 	st := storetest.New(t)
 	log := logging.New(&bytes.Buffer{}, "panel", config.Log{Format: "json"}).Module("users")
 	checker := perm.NewChecker(st, log)
-	checker.UseModelV2()
 	f := &fixture{t: t, st: st, now: t0, mails: &mails{sent: map[string]int{}}}
 	u := users.NewService(st, checker, log, func(_ context.Context, id, _, _ string) error {
 		f.mu.Lock()
@@ -94,7 +93,7 @@ func (f *fixture) exec(q string, args ...any) {
 
 func (f *fixture) member(name, email string) string {
 	f.t.Helper()
-	id := storetest.CreateUser(f.t, f.st, storetest.User{Pseudonym: name, Role: "supporter"})
+	id := storetest.CreateUser(f.t, f.st, storetest.User{Pseudonym: name})
 	f.exec(`UPDATE users SET email = ? WHERE id = ?`, email, id)
 	return id
 }
@@ -121,9 +120,9 @@ func TestCountdownMailsAndDeletion(t *testing.T) {
 	admin := f.member("admin", "admin@example.org")
 	mod := f.member("mod", "mod@example.org")
 	waiting := f.member("waiting", "waiting@example.org")
-	f.exec(`INSERT INTO servers (id, name, created_at, updated_at) VALUES ('s1', 's1', 't', 't')`)
-	f.exec(`INSERT INTO server_admins (server_id, user_id, assigned_by, created_at) VALUES ('s1', ?, ?, 't')`, admin, rcon)
 	f.exec(`INSERT INTO zones (id, area_key, name, created_at) VALUES ('z1', ?, 'Z', 't')`, admin)
+	f.exec(`INSERT INTO servers (id, name, zone_id, created_at, updated_at) VALUES ('s1', 's1', 'z1', 't', 't')`)
+	f.exec(`INSERT INTO server_admins (server_id, user_id, assigned_by, created_at) VALUES ('s1', ?, ?, 't')`, admin, rcon)
 	f.exec(`INSERT INTO command_lists (id, name, owner_id, created_at, updated_at) VALUES ('l1', 'l1', ?, 't', 't')`, admin)
 	f.exec(`INSERT INTO assignments (id, user_id, zone_id, role, command_list_id, assigned_by, created_at) VALUES ('a1', ?, 'z1', 'moderator', 'l1', ?, 't')`, mod, admin)
 	f.exec(`INSERT INTO assignments (id, user_id, zone_id, role, command_list_id, status, assigned_by, created_at) VALUES ('a2', ?, 'z1', 'supporter', 'l1', 'pending_approval', ?, 't')`, waiting, admin)
