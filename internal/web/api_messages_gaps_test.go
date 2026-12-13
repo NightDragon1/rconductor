@@ -21,8 +21,12 @@ func TestMessagesOverHTTP(t *testing.T) {
 	if err := f.st.DB.QueryRow(`SELECT password_hash FROM users WHERE id = ?`, f.userID).Scan(&hash); err != nil {
 		t.Fatal(err)
 	}
-	storetest.CreateUser(t, f.st, storetest.User{Pseudonym: "SA", Role: "server_admin", PasswordHash: hash, CreatedBy: f.adminID})
-	storetest.CreateUser(t, f.st, storetest.User{Pseudonym: "Mod2", Role: "moderator", PasswordHash: hash, CreatedBy: f.adminID})
+	// The roles of the model 1.4 on servers of their own (Design 9.3).
+	saID := storetest.CreateUser(t, f.st, storetest.User{Pseudonym: "SA", PasswordHash: hash, CreatedBy: f.adminID})
+	mod2ID := storetest.CreateUser(t, f.st, storetest.User{Pseudonym: "Mod2", PasswordHash: hash, CreatedBy: f.adminID})
+	storetest.ServerAdmin(t, f.st, saID, storetest.CreateServer(t, f.st, "", "s1"))
+	storetest.Assign(t, f.st, storetest.Assignment{User: f.userID, Servers: []string{storetest.CreateServer(t, f.st, "", "s2")}})
+	storetest.Assign(t, f.st, storetest.Assignment{User: mod2ID, Servers: []string{storetest.CreateServer(t, f.st, "", "s3")}})
 	admin, sa, mod, mod2 := f.login(t, "Boss"), f.login(t, "SA"), f.login(t, "Mod"), f.login(t, "Mod2")
 	const origin = "http://panel.lan"
 	as := func(who *http.Cookie, c call) call {

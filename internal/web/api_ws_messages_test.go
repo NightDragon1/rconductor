@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/NightDragon1/rconductor/internal/store/storetest"
 	"github.com/coder/websocket"
 )
 
@@ -23,6 +24,7 @@ func TestWebSocketMessages(t *testing.T) {
 	srv := httptest.NewServer(f.h)
 	t.Cleanup(srv.Close)
 	w := &wsFixture{apiFixture: f, srv: srv}
+	storetest.Assign(t, f.st, storetest.Assignment{User: f.userID, Servers: []string{storetest.CreateServer(t, f.st, "", "mc")}})
 	admin, mod := f.login(t, "Boss"), f.login(t, "Mod")
 	const origin = "http://panel.lan"
 	ca, _, err := w.dial(t, admin, w.origin())
