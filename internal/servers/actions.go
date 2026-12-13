@@ -79,7 +79,11 @@ func (s *Service) Action(ctx context.Context, req users.Request, id, action stri
 	}
 	// Actions are for the RCON admin and server admins only (Design 2.2);
 	// the role is checked before the server is looked up.
-	if req.Actor.Role != perm.RCONAdmin && req.Actor.Role != perm.ServerAdmin {
+	top, err := s.perm.TopRole(ctx, req.Actor)
+	if err != nil {
+		return ActionResult{}, err
+	}
+	if !perm.IsAdmin(top) {
 		return ActionResult{}, s.actionForbidden(ctx, req, id, action)
 	}
 	rights, err := s.perm.For(ctx, req.Actor.ID)

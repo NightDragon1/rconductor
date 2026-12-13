@@ -2728,6 +2728,8 @@ export interface components {
                 supporters_enabled: boolean;
                 /** @description The user's own supporter release (moderators); with supporters_enabled it shows whether he manages supporters. The interface needs nothing else to hide entries. */
                 supporters_allowed: boolean;
+                /** @description Model 1.4: the user is server admin of at least one server, so the interface shows zones, users and command lists (UI-026). Only hides entries; the backend decides. */
+                server_admin?: boolean;
             };
             /** @description Until the password is changed only /me/password, /auth/logout and /auth/session are allowed (AUTH-010). */
             must_change_password: boolean;
@@ -2742,7 +2744,7 @@ export interface components {
          * @description Machine-readable reason of a rejection (Design 3.5).
          * @enum {string}
          */
-        ReasonCode: "unauthenticated" | "not_found" | "not_in_list" | "wrapper_blocked" | "invalid" | "rate_limited" | "server_unavailable" | "forbidden" | "busy" | "password_change_required" | "timeout" | "agent_unavailable" | "agent_unsupported" | "action_failed" | "conflict" | "precondition_required" | "totp_setup_required" | "own_totp_required" | "container_bound" | "command_failed" | "message_too_long" | "too_many_recipients" | "time_budget";
+        ReasonCode: "unauthenticated" | "not_found" | "not_in_list" | "wrapper_blocked" | "invalid" | "rate_limited" | "server_unavailable" | "forbidden" | "busy" | "password_change_required" | "timeout" | "agent_unavailable" | "agent_unsupported" | "action_failed" | "conflict" | "precondition_required" | "totp_setup_required" | "own_totp_required" | "container_bound" | "command_failed" | "message_too_long" | "too_many_recipients" | "time_budget" | "decision_required";
         /** @description Problem Details for HTTP APIs (RFC 9457). */
         Problem: {
             /**

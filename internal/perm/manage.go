@@ -41,6 +41,9 @@ func (c *Checker) ManagedTx(ctx context.Context, q *sqlitedb.Queries, actor Acto
 	if err != nil {
 		return nil, fmt.Errorf("load users: %w", err)
 	}
+	if c.ModelV2() {
+		return c.managedV2(ctx, q, actor, users)
+	}
 	out := map[string]bool{}
 	switch actor.Role {
 	case RCONAdmin:
@@ -134,6 +137,9 @@ func (c *Checker) dropNonRole(ids map[string]bool, users []sqlitedbUser, roles .
 // all (Design 2.2, 3.6): the RCON admin and server admins; a moderator only
 // while supporters are released globally and for him; a supporter never.
 func (c *Checker) MayManageUsers(ctx context.Context, actor Actor) (bool, error) {
+	if c.ModelV2() && actor.Role != RCONAdmin {
+		return c.mayManageUsersV2(ctx, actor.ID)
+	}
 	switch actor.Role {
 	case RCONAdmin, ServerAdmin:
 		return true, nil

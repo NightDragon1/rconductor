@@ -4,6 +4,9 @@
 # Nightly on main (PRJ-005, NFR-021):
 #   - ci.yml in full: E2E without path filter, arm64 images, Minecraft and
 #     the long tests (stage 3);
+#   - tellraw of a say with sender against Minecraft 1.7.10 (Java 8) and
+#     1.21.5, the oldest and the first SNBT version (#235); the current
+#     version runs in ci.yml;
 #   - image scan of panel and agent (amd64) with Grype, failing on high and
 #     critical findings that have a fix, and an SBOM of each image;
 #   - watchdog: cancels workflow runs that are in progress, queued or
@@ -31,6 +34,36 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+
+  minecraft-versions:
+    name: Minecraft tellraw (${{ matrix.version }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ["1.7.10", "1.21.5"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/minecraft
+          key: minecraft-server-${{ matrix.version }}-${{ hashFiles('scripts/minecraft-server.sh') }}
+      - run: scripts/pull-test-images.sh internal/app
+      # Running the test server means accepting the Minecraft EULA
+      # (https://aka.ms/MinecraftEULA), see README.
+      - name: tellraw
+        env:
+          MINECRAFT_ACCEPT_EULA: "true"
+          MINECRAFT_VERSION: ${{ matrix.version }}
+        run: |
+          jar=$(scripts/minecraft-server.sh .cache/minecraft)
+          RCD_MINECRAFT_JAR=$jar go test -tags minecraft -count=1 -run TestMinecraftTellraw ./internal/app/
 
   scan:
     name: Image scan and SBOM (${{ matrix.target }})
