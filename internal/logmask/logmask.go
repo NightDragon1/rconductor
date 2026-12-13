@@ -86,7 +86,7 @@ func (m *Masker) Line(s string) string {
 // and once it reports true the line is not finished: stopped is true and
 // the line must not leave.
 func (m *Masker) line(s string, over func() bool) (out string, stopped bool) {
-	s = cut(s, agentproto.MaxLogLine)
+	s = osc.ReplaceAllString(cut(s, agentproto.MaxLogLine), "")
 	cover := make([]int32, len(s)+1)
 	found, stopped := markPatterns(builtin, s, cover, over)
 	if m != nil && !stopped {
@@ -118,6 +118,11 @@ func (m *Masker) line(s string, over func() bool) (out string, stopped bool) {
 	}
 	return cut(b.String(), agentproto.MaxLogLine), false
 }
+
+// osc is an operating system command, such as a window title or a
+// hyperlink: ESC ] up to BEL or ESC \, or up to the next escape or the
+// line end when it is not closed. It never reaches the log view (#423).
+var osc = regexp.MustCompile(`\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?`)
 
 // markPatterns counts every match of the patterns in cover: from the end
 // of group 1 to the start of group 2 or the end of the match. A match the
