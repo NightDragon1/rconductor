@@ -452,7 +452,7 @@ func (s *Service) UpdateAssignment(ctx context.Context, req Request, id string, 
 // removeAssignmentTx deletes an assignment in tx; a user who keeps no role
 // starts his countdown with the zone as his last one (ROLE-017, D-125).
 func removeAssignmentTx(ctx context.Context, q *sqlitedb.Queries, a ZoneAssignment, now time.Time) error {
-	n, err := q.DeleteZoneAssignment(ctx, a.ID)
+	n, err := q.DeleteAssignment(ctx, a.ID)
 	if err != nil {
 		return err
 	}
