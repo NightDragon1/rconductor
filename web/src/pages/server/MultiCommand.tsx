@@ -3,7 +3,8 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
-import { useServerGroups, useServers } from '@/api/servers';
+import { useServers } from '@/api/servers';
+import { useZones } from '@/api/zones';
 import { useMultiCommand, type MultiResult } from '@/api/multi';
 import { ForeignText } from '@/components/ForeignText';
 import { Button } from '@/components/ui/button';
@@ -34,13 +35,18 @@ export function MultiCommand({
 }) {
   const { t } = useTranslation();
   const servers = useServers();
-  const groups = useServerGroups(open);
+  const zones = useZones(open);
   const send = useMultiCommand();
   const [picked, setPicked] = useState<Set<string>>(() => new Set([current]));
   const [command, setCommand] = useState('');
   const commandId = useId();
   const all = [...(servers.data ?? [])].sort((a, b) => a.name.localeCompare(b.name));
   const name = (id: string) => all.find((s) => s.id === id)?.name ?? id;
+  // A zone adds its servers of the caller's scope at once (Design 9.6).
+  const groups = (zones.data ?? [])
+    .map((z) => ({ ...z, server_ids: z.server_ids.filter((id) => all.some((s) => s.id === id)) }))
+    .filter((z) => z.server_ids.length > 0)
+    .sort((a, b) => a.name.localeCompare(b.name));
   const toggle = (id: string) =>
     setPicked((p) => {
       const n = new Set(p);
@@ -61,23 +67,15 @@ export function MultiCommand({
         <form onSubmit={submit} className="flex flex-col gap-3">
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 text-sm text-muted">{t('multi.servers')}</legend>
-            {(groups.data ?? []).length > 0 && (
+            {groups.length > 0 && (
               <div data-scrolls className="flex flex-wrap gap-2">
-                {(groups.data ?? []).map((g) => (
+                {groups.map((g) => (
                   <Button
                     key={g.id}
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() =>
-                      setPicked(
-                        (p) =>
-                          new Set([
-                            ...p,
-                            ...g.server_ids.filter((id) => all.some((s) => s.id === id)),
-                          ]),
-                      )
-                    }
+                    onClick={() => setPicked((p) => new Set([...p, ...g.server_ids]))}
                   >
                     {t('multi.addGroup', { name: g.name })}
                   </Button>

@@ -13,14 +13,12 @@ import type { components } from './schema';
 
 export type Server = components['schemas']['Server'];
 export type ServerRuntime = components['schemas']['ServerRuntime'];
-export type ServerGroup = components['schemas']['ServerGroup'];
 export type GameProfile = components['schemas']['GameProfile'];
 export type EffectiveProfile = components['schemas']['EffectiveProfile'];
 export type Agent = components['schemas']['Agent'];
 export type User = components['schemas']['User'];
 
 export const serversKey = ['servers'] as const;
-export const serverGroupsKey = ['server-groups'] as const;
 export const profilesKey = ['profiles'] as const;
 export const agentsKey = ['agents'] as const;
 export const usersKey = ['users'] as const;
@@ -92,16 +90,6 @@ export function useSetFavorites() {
     mutationFn: async (ids: string[]) =>
       must(await api.PUT('/me/favorites', { body: { server_ids: ids } })).server_ids,
     onSuccess: (ids) => qc.setQueryData(favoritesKey, ids),
-  });
-}
-
-// Server groups are readable for RCON admin and server admin only
-// (Design 2.2); the others never ask.
-export function useServerGroups(enabled: boolean) {
-  return useQuery({
-    queryKey: serverGroupsKey,
-    queryFn: async () => must(await api.GET('/server-groups')).items,
-    enabled,
   });
 }
 

@@ -13,6 +13,7 @@ import { useServer } from '@/api/live-servers';
 import { PortChips } from '@/components/PortChips';
 import { portsOf } from '@/lib/ports';
 import { ForeignText } from '@/components/ForeignText';
+import { roleOf } from '@/nav';
 
 interface Metrics {
   cpu_percent: number;
@@ -55,7 +56,7 @@ export function OverviewTab() {
   const server = useServer();
   const now = useNow();
   const players = usePlayers(server?.id ?? '');
-  const withLoad = isAdmin(session?.user.role) && !!server?.agent_id;
+  const withLoad = !!session && isAdmin(roleOf(session)) && !!server?.agent_id;
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   useTopic(withLoad && server ? `server.${server.id}.metrics` : undefined, (m) => {
     if (m.type === 'event' && m.data && typeof m.data === 'object') setMetrics(m.data as Metrics);
@@ -68,7 +69,7 @@ export function OverviewTab() {
       : t('overview.bytes', { value: decimal(lng, bytes / 2 ** 20), unit: 'MB' });
   const p = players.data;
   const pc = playerCount(p);
-  const admin = isAdmin(session?.user.role);
+  const admin = !!session && isAdmin(roleOf(session));
   const ports = admin ? portsOf(server) : [];
   const volumes = admin ? (server.runtime?.container?.volumes ?? []) : [];
   return (

@@ -22,6 +22,7 @@ import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui
 import { dateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/PageHeader';
+import { roleOf } from '@/nav';
 
 const pageSize = 50;
 
@@ -68,7 +69,7 @@ export function MessagesPage() {
   const [open, setOpen] = useState<string | null>(null);
   const [compose, setCompose] = useState(false);
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
-  const role = session?.user.role ?? '';
+  const role = session ? roleOf(session) : '';
   const choices = audiences[role];
   // A deleted message is gone from the list, and so from the view.
   const current = items.find((m) => m.id === open);

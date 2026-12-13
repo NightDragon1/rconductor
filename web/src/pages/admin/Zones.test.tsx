@@ -8,7 +8,7 @@ import { sessionKey } from '@/api/session';
 import { managedUsersKey } from '@/api/users';
 import { areasKey, serverAdminsKey, zoneAssignmentsKey, zonesKey } from '@/api/zones';
 import { renderPage, setLanguage, unmarked } from '@/test/render';
-import { GroupsPage } from './Groups';
+import { entryFor } from '@/nav';
 import { ZonesPage } from './Zones';
 
 const now = new Date().toISOString();
@@ -33,7 +33,6 @@ const user = (id: string, pseudonym: string, role = 'member') => ({
 });
 const server = (id: string, name: string) => ({ id, name });
 const data = (more: [readonly unknown[], unknown][] = []): [readonly unknown[], unknown][] => [
-  [['areas', 'model'], true],
   [sessionKey, session],
   [serversKey, [server('s1', 'pvp-1'), server('s2', 'pvp-2'), server('s3', 'lone')]],
   [managedUsersKey, [user('root', 'boss', 'rcon_admin'), user('a', 'anna'), user('b', 'ben')]],
@@ -244,19 +243,10 @@ describe('zones of an area (UI-026)', () => {
   });
 });
 
-describe('model switch (UI-028)', () => {
-  it('the groups page does not exist in the model 1.4', async () => {
-    setLanguage('en');
-    await renderPage(GroupsPage, data());
-    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeTruthy();
-  });
-
-  it('the zones page does not exist in the old model', async () => {
-    setLanguage('en');
-    await renderPage(ZonesPage, [
-      [['areas', 'model'], false],
-      [sessionKey, session],
-    ]);
-    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeTruthy();
+describe('the old model is gone (UI-028)', () => {
+  it('no page of the groups is left, the zones page is in the navigation', () => {
+    expect(entryFor('/admin/groups')).toBeUndefined();
+    expect(entryFor('/user-groups')).toBeUndefined();
+    expect(entryFor('/admin/zones')?.key).toBe('zones');
   });
 });

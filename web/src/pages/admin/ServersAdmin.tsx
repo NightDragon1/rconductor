@@ -7,16 +7,7 @@ import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { certNotice } from '@/lib/cert';
 import { api, must, patchVersioned } from '@/api/client';
-import {
-  serverGroupsKey,
-  serversKey,
-  useAgents,
-  useProfiles,
-  useServerGroups,
-  useServers,
-  type Server,
-  type ServerGroup,
-} from '@/api/servers';
+import { serversKey, useAgents, useProfiles, useServers, type Server } from '@/api/servers';
 import { useSession } from '@/api/session';
 import { outcome } from '@/api/users';
 import type { components } from '@/api/schema';
@@ -34,8 +25,9 @@ import { cn } from '@/lib/utils';
 import { Card, Cards } from './Cards';
 import { PhoneNote } from './PhoneNote';
 import { ProfileList } from './ProfileList';
-import { SayPrefixField } from './SayPrefix';
 import { PageHeader } from '@/components/PageHeader';
+import { roleOf } from '@/nav';
+import { useZones } from '@/api/zones';
 
 type GamePort = components['schemas']['GamePort'];
 type Message = { ok: boolean; text: string } | null;
@@ -617,209 +609,11 @@ function ServerPanel({
   );
 }
 
-// GroupPanel changes a server group (SRV-003): its servers, as a whole
-// with If-Match; a server may be in several groups. It also holds the
-// prefix of messages to the players (CMD-020); whether it shows and may be changed the backend decides.
-function GroupPanel({
-  group,
-  groups,
-  canEdit,
-  readOnly,
-  servers,
-  onClose,
-}: {
-  group: ServerGroup;
-  groups: ServerGroup[];
-  canEdit: boolean;
-  readOnly: boolean;
-  servers: Server[];
-  onClose: () => void;
-}) {
-  const { t } = useTranslation();
-  const qc = useQueryClient();
-  const { saved, saving } = useUndo();
-  const panel = useReveal<HTMLElement>();
-  const [draft, setDraft] = useState(group);
-  const [message, setMessage] = useState<Message>(null);
-  const [conflict, setConflict] = useState(false);
-  const [removing, setRemoving] = useState(false);
-  const [base, setBase] = useState(group);
-  const dirty = JSON.stringify(draft.server_ids) !== JSON.stringify(base.server_ids);
-  useUnsaved(dirty);
-  const pickId = useId();
-  const name = (id: string) => servers.find((s) => s.id === id)?.name ?? id;
-
-  // Edits change the draft; Save sends it at once (D-048).
-  const write = async (from: ServerGroup, to: ServerGroup) => {
-    let done = null as ServerGroup | null;
-    const r = await saving(
-      outcome(group.id, async () => {
-        done = must(
-          await patchVersioned('/server-groups/{id}', from.version, {
-            path: { id: group.id },
-            body: { name: to.name, server_ids: to.server_ids },
-          }),
-        );
-      }),
-    );
-    if (r.reason === 'conflict') {
-      setConflict(true);
-      setMessage({ ok: false, text: t('admin.conflict') });
-      return null;
-    }
-    setMessage(r.ok ? { ok: true, text: t('admin.saved') } : { ok: false, text: reasonText(t, r) });
-    if (done) {
-      setBase(done);
-      setDraft(done);
-    }
-    void qc.invalidateQueries({ queryKey: serverGroupsKey });
-    void qc.invalidateQueries({ queryKey: serversKey });
-    return done;
-  };
-  const save = async () => {
-    const before = base;
-    const after = await write(before, draft);
-    if (after) {
-      saved(t('servers.undo.groupChanged', { name: after.name }), () => void write(after, before));
-    }
-  };
-  const change = (next: ServerGroup) => {
-    if (conflict) return;
-    setMessage(null);
-    setDraft(next);
-  };
-
-  return (
-    <aside
-      ref={panel}
-      aria-label={t('admin.panel', { name: draft.name })}
-      className="flex w-full flex-col gap-3 rounded-lg border border-border bg-surface p-5 xl:w-[28rem]"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <h2 className="wrap-anywhere md:truncate font-mono text-lg font-semibold uppercase">
-          <bdi>{draft.name}</bdi>
-        </h2>
-        <Button variant="ghost" size="sm" aria-label={t('admin.closePanel')} onClick={onClose}>
-          <X aria-hidden className="size-4" />
-        </Button>
-      </div>
-      <h3 className="text-sm text-muted">{t('servers.groupServers')}</h3>
-      <ul aria-label={t('servers.groupServers')} className="flex flex-wrap gap-2">
-        {draft.server_ids.map((id) => (
-          <li
-            key={id}
-            className="flex items-center gap-1 rounded-md border border-border px-2 py-1 font-mono text-sm"
-          >
-            <bdi>{name(id)}</bdi>
-            {canEdit && (
-              <button
-                type="button"
-                className="ml-1 text-muted hover:text-danger"
-                aria-label={t('admin.removeItem', { name: name(id) })}
-                onClick={() =>
-                  change({ ...draft, server_ids: draft.server_ids.filter((x) => x !== id) })
-                }
-              >
-                <X aria-hidden className="size-4" />
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-      {canEdit && (
-        <>
-          <label htmlFor={pickId} className="sr-only">
-            {t('servers.addToGroup')}
-          </label>
-          <select
-            id={pickId}
-            className="h-9 rounded-md border border-control bg-surface px-2 text-sm"
-            value=""
-            onChange={(e) =>
-              e.target.value &&
-              change({ ...draft, server_ids: [...draft.server_ids, e.target.value] })
-            }
-          >
-            <option value="">{t('servers.addToGroup')}</option>
-            {servers
-              .filter((s) => !draft.server_ids.includes(s.id))
-              .map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-          </select>
-        </>
-      )}
-      <Note message={message} />
-      {canEdit && conflict && (
-        <Button
-          variant="outline"
-          className="self-start"
-          onClick={async () => {
-            const fresh = must(
-              await api.GET('/server-groups/{id}', { params: { path: { id: group.id } } }),
-            );
-            setBase(fresh);
-            setDraft(fresh);
-            setConflict(false);
-            setMessage(null);
-          }}
-        >
-          {t('admin.reload')}
-        </Button>
-      )}
-      {canEdit && !conflict && (
-        <Button className="self-start" disabled={!dirty} onClick={() => void save()}>
-          {t('admin.save')}
-        </Button>
-      )}
-      <SayPrefixField
-        group={group}
-        groups={groups}
-        servers={servers}
-        readOnly={readOnly}
-        onVersion={(version) => {
-          setBase((b) => ({ ...b, version }));
-          setDraft((d) => ({ ...d, version }));
-          void qc.invalidateQueries({ queryKey: serverGroupsKey });
-        }}
-      />
-      {canEdit && (
-        <Button
-          variant="outline"
-          className="self-start border-danger text-danger"
-          onClick={() => setRemoving(true)}
-        >
-          {t('servers.deleteGroup')}
-        </Button>
-      )}
-      <ConfirmDialog
-        open={removing}
-        title={t('servers.deleteGroupTitle', { name: group.name })}
-        text={t('servers.deleteGroupText')}
-        action={t('servers.deleteGroup')}
-        onClose={() => setRemoving(false)}
-        onConfirm={async () => {
-          setRemoving(false);
-          const r = await outcome(group.id, async () =>
-            must(await api.DELETE('/server-groups/{id}', { params: { path: { id: group.id } } })),
-          );
-          void qc.invalidateQueries({ queryKey: serverGroupsKey });
-          if (r.ok) onClose();
-          else setMessage({ ok: false, text: reasonText(t, r) });
-        }}
-      />
-    </aside>
-  );
-}
-
-// ServersAdminPage lists servers and server groups (SRV-001, SRV-003):
-// the RCON admin creates and changes them, a server admin reads those in
-// his scope (Design 6.2); a phone only reads (UI-012).
+// ServersAdminPage lists the servers with their zone (SRV-001, Design
+// 9.6): the RCON admin creates and changes them, a server admin reads those
+// in his scope (Design 6.2); a phone only reads (UI-012).
 export function ServersAdminPage() {
   const { t } = useTranslation();
-  const qc = useQueryClient();
   const { data: session } = useSession();
   const phone = usePhone();
   // Agents, host and RCON port: the RCON admin only (D-056).
@@ -827,19 +621,16 @@ export function ServersAdminPage() {
   const canEdit = canSeeAgents && !phone;
   // A server admin changes the profile list of the servers in his scope;
   // the list shows only those (SRV-008, Design 6.2).
-  const canEditProfiles = session?.user.role === 'server_admin' && !phone;
+  const canEditProfiles = !!session && roleOf(session) === 'server_admin' && !phone;
   const servers = useServers();
-  const groups = useServerGroups(true);
+  const zones = useZones();
   const profiles = useProfiles();
-  const [open, setOpen] = useState<{ kind: 'server' | 'group'; id: string } | null>(null);
+  const [open, setOpen] = useState<{ kind: 'server'; id: string } | null>(null);
   // Each New server opens a fresh form, also after a create kept the panel
   // open with Save as New (UI-017).
   const [fresh, setFresh] = useState(0);
   const { guard } = useUndo();
-  const [groupName, setGroupName] = useState('');
-  const [error, setError] = useState('');
   const [q, setQ] = useState('');
-  const groupNameId = useId();
   useShortcuts({ Escape: () => guard(() => setOpen(null)) });
   const all = servers.data ?? [];
   const needle = q.trim().toLowerCase();
@@ -847,33 +638,11 @@ export function ServersAdminPage() {
     (s) =>
       !needle || s.name.toLowerCase().includes(needle) || s.host?.toLowerCase().includes(needle),
   );
-  const shownGroups = (groups.data ?? []).filter(
-    (g) => !needle || g.name.toLowerCase().includes(needle),
-  );
   const profileName = (ids?: string[]) => topProfile(t, ids, profiles.data ?? []);
-  const groupNames = (s: Server) =>
-    (groups.data ?? [])
-      .filter((g) => g.server_ids.includes(s.id))
-      .map((g) => g.name)
-      .join(', ');
+  const zoneName = (s: Server) =>
+    (zones.data ?? []).find((z) => !z.is_unassigned && z.server_ids.includes(s.id))?.name ?? '';
   const current =
     open?.kind === 'server' && open.id !== 'new' ? all.find((s) => s.id === open.id) : undefined;
-  const currentGroup =
-    open?.kind === 'group' ? groups.data?.find((g) => g.id === open.id) : undefined;
-
-  const createGroup = async (e: FormEvent) => {
-    e.preventDefault();
-    setError('');
-    const r = await outcome('new', async () => {
-      const g = must(
-        await api.POST('/server-groups', { body: { name: groupName.trim(), server_ids: [] } }),
-      );
-      setGroupName('');
-      setOpen({ kind: 'group', id: g.id });
-    });
-    void qc.invalidateQueries({ queryKey: serverGroupsKey });
-    if (!r.ok) setError(reasonText(t, r));
-  };
 
   return (
     <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
@@ -943,7 +712,7 @@ export function ServersAdminPage() {
                   <th className="p-3 font-medium">{t('servers.profile')}</th>
                   {canSeeAgents && <th className="p-3 font-medium">{t('servers.address')}</th>}
                   <th className="p-3 font-medium">{t('servers.container')}</th>
-                  <th className="p-3 font-medium">{t('servers.groups')}</th>
+                  <th className="p-3 font-medium">{t('servers.zone')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -982,7 +751,7 @@ export function ServersAdminPage() {
                       <bdi>{s.container_name ?? ''}</bdi>
                     </td>
                     <td className="p-3">
-                      <bdi>{groupNames(s)}</bdi>
+                      <bdi>{zoneName(s)}</bdi>
                     </td>
                   </tr>
                 ))}
@@ -990,101 +759,6 @@ export function ServersAdminPage() {
             </table>
           </section>
         )}
-
-        <section aria-label={t('servers.serverGroups')} className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 className="text-lg font-semibold">{t('servers.serverGroups')}</h2>
-            {canEdit && (
-              <form onSubmit={createGroup} className="flex gap-2">
-                <label htmlFor={groupNameId} className="sr-only">
-                  {t('servers.newGroupName')}
-                </label>
-                <Input
-                  id={groupNameId}
-                  placeholder={t('servers.newGroupName')}
-                  value={groupName}
-                  onChange={(e) => setGroupName(e.target.value)}
-                />
-                <Button type="submit" disabled={!groupName.trim()}>
-                  {t('servers.createGroup')}
-                </Button>
-              </form>
-            )}
-          </div>
-          {error && (
-            <p role="alert" className="text-sm text-danger">
-              {error}
-            </p>
-          )}
-          {phone ? (
-            <Cards
-              label={t('servers.serverGroups')}
-              empty={(groups.data ?? []).length === 0 ? t('servers.noGroups') : undefined}
-            >
-              {shownGroups.map((g) => (
-                <Card
-                  key={g.id}
-                  mono
-                  title={<bdi className="uppercase">{g.name}</bdi>}
-                  selected={open?.id === g.id}
-                  onOpen={() => guard(() => setOpen({ kind: 'group', id: g.id }))}
-                  facts={[
-                    {
-                      label: t('nav.servers'),
-                      value: (
-                        <bdi>
-                          {g.server_ids
-                            .map((id) => all.find((s) => s.id === id)?.name ?? '')
-                            .filter(Boolean)
-                            .join(', ')}
-                        </bdi>
-                      ),
-                    },
-                  ]}
-                />
-              ))}
-            </Cards>
-          ) : (
-            <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-              <table className="w-full text-sm">
-                <tbody>
-                  {shownGroups.map((g) => (
-                    <tr
-                      key={g.id}
-                      className={cn(
-                        'border-t border-border first:border-t-0',
-                        open?.id === g.id && 'bg-surface-raised',
-                      )}
-                    >
-                      <td className="p-3">
-                        <button
-                          type="button"
-                          className="font-mono uppercase hover:underline"
-                          onClick={() => guard(() => setOpen({ kind: 'group', id: g.id }))}
-                        >
-                          <bdi>{g.name}</bdi>
-                        </button>
-                      </td>
-                      <td className="p-3">
-                        <bdi>
-                          {g.server_ids
-                            .map((id) => all.find((s) => s.id === id)?.name ?? '')
-                            .filter(Boolean)
-                            .join(', ')}
-                        </bdi>
-                      </td>
-                    </tr>
-                  ))}
-                  {(groups.data ?? []).length === 0 && (
-                    <tr>
-                      <td className="p-6 text-center text-muted">{t('servers.noGroups')}</td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
       </div>
       {open?.kind === 'server' && (open.id === 'new' || current) && (
         <ServerPanel
@@ -1093,17 +767,6 @@ export function ServersAdminPage() {
           canEdit={canEdit}
           canEditProfiles={canEditProfiles}
           canSeeAgents={canSeeAgents}
-          onClose={() => guard(() => setOpen(null))}
-        />
-      )}
-      {currentGroup && (
-        <GroupPanel
-          key={currentGroup.id}
-          group={currentGroup}
-          groups={groups.data ?? []}
-          canEdit={canEdit}
-          readOnly={phone}
-          servers={all}
           onClose={() => guard(() => setOpen(null))}
         />
       )}

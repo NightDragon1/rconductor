@@ -12,7 +12,6 @@ import {
   ScrollText,
   Server,
   Settings,
-  ShieldCheck,
   UsersRound,
   type LucideIcon,
 } from 'lucide-react';
@@ -26,10 +25,20 @@ export type Role = components['schemas']['Role'];
 export interface NavContext {
   supportersEnabled: boolean;
   supportersAllowed: boolean;
-  // model14 is true under the rights model 1.4 and false under the old
-  // one; unknown (the route guard) shows both, and the page itself then
-  // answers "not found" (UI-028, until the old model is gone).
-  model14?: boolean;
+}
+
+type Session = components['schemas']['Session'];
+
+// roleOf is the role the interface shows and hides by (ROLE-011, UI-026):
+// the account role of the RCON admin; for a member the highest role the
+// session tells, server admin somewhere, else moderator while he manages
+// supporters, else member (moderator or supporter on the servers he
+// sees). It only hides; the backend decides per server.
+export function roleOf(s: Pick<Session, 'user' | 'ui'>): Role {
+  if (s.user.role !== 'member') return s.user.role;
+  if (s.ui.server_admin) return 'server_admin';
+  if (s.ui.supporters_enabled && s.ui.supporters_allowed) return 'moderator';
+  return 'member';
 }
 
 export interface NavEntry {
@@ -42,14 +51,10 @@ export interface NavEntry {
 }
 
 // navContext takes what the entries need from the session.
-export function navContext(
-  ui: components['schemas']['Session']['ui'],
-  model14?: boolean,
-): NavContext {
+export function navContext(ui: Session['ui']): NavContext {
   return {
     supportersEnabled: ui.supporters_enabled,
     supportersAllowed: ui.supporters_allowed,
-    model14,
   };
 }
 
@@ -81,19 +86,8 @@ export const adminNav: NavEntry[] = [
     allowed: (r, me) =>
       admins(r) || (r === 'moderator' && me.supportersEnabled && me.supportersAllowed),
   },
-  // Zones replace the groups in the rights model 1.4 (UI-026, UI-028).
-  {
-    to: '/admin/zones',
-    key: 'zones',
-    icon: Boxes,
-    allowed: (r, me) => admins(r) && me.model14 !== false,
-  },
-  {
-    to: '/admin/groups',
-    key: 'groups',
-    icon: ShieldCheck,
-    allowed: (r, me) => admins(r) && me.model14 !== true,
-  },
+  // Zones replace the groups of the old model (UI-026, UI-028).
+  { to: '/admin/zones', key: 'zones', icon: Boxes, allowed: admins },
   { to: '/admin/command-lists', key: 'commandLists', icon: ListChecks, allowed: admins },
   { to: '/admin/agents', key: 'agents', icon: Bot, allowed: rconAdmin },
   { to: '/admin/settings', key: 'settings', icon: Settings, allowed: rconAdmin },
@@ -102,7 +96,7 @@ export const adminNav: NavEntry[] = [
 ];
 
 // The tabs of the main entry Servers: the cards for every role, the
-// management of servers and server groups for the admins, read only for
+// management of servers for the admins, read only for
 // the server admin as before (Design 6.2). The keys sit below servers.tab.
 export const serverViews: NavEntry[] = [
   { to: '/servers', key: 'cards', icon: LayoutGrid, allowed: () => true },

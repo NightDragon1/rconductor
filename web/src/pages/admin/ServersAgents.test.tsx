@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { agentsKey, profilesKey, serverGroupsKey, serversKey } from '@/api/servers';
+import { agentsKey, profilesKey, serversKey } from '@/api/servers';
 import { sessionKey } from '@/api/session';
 import { renderPage, setLanguage, unmarked } from '@/test/render';
 import { AgentsPage } from './Agents';
@@ -36,7 +36,6 @@ const data: [readonly unknown[], unknown][] = [
       },
     ],
   ],
-  [serverGroupsKey, [{ id: 'g1', name: 'main', server_ids: ['s1'], version: 'v' }]],
   [profilesKey, [{ id: 'p1', name: 'Minecraft' }]],
   [
     agentsKey,
