@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, login, secret, test, rcd } from './fixtures';
 
 // UI-011: the visible entries per role are exactly those of the table in
@@ -98,21 +98,64 @@ test('pages outside the role do not exist', async ({ page, state }) => {
   await expect(page.getByRole('heading', { name: 'Users' })).toBeVisible();
 });
 
-// Servers has three tabs: the cards for every role, the topology and the
-// management of servers for the admins only (D-222); the old addresses lead to
-// the tab (Design 6.2). Moderator and supporter see no tabs and the tab's
-// address does not exist for them.
+// Servers has the tabs cards for every role, topology and the management
+// of servers for the admins only; the old addresses lead to the tabs
+// (Design 6.2, D-222). Moderator and supporter see no tab bar and the
+// tabs' addresses do not exist for them.
 const manage = 'Manage servers';
+
+// tabBar checks the shared tab bar (FB-10, D-216): below the page title,
+// above what follows, one tab selected, never a vertical scroll and no
+// visible scrollbar when it scrolls sideways.
+async function tabBar(
+  page: Page,
+  label: string,
+  names: string[],
+  selected: string,
+  below: Locator,
+) {
+  const bar = page.getByRole('tablist', { name: label });
+  await expect(bar.getByRole('tab')).toHaveText(names);
+  for (const name of names) {
+    await expect(bar.getByRole('tab', { name, exact: true })).toHaveAttribute(
+      'aria-selected',
+      String(name === selected),
+    );
+  }
+  const title = await page.getByRole('heading', { level: 1 }).boundingBox();
+  const box = await bar.boundingBox();
+  const next = await below.boundingBox();
+  expect(title && box && title.y + title.height <= box.y).toBe(true);
+  expect(box && next && box.y + box.height <= next.y).toBe(true);
+  expect(await bar.evaluate((e) => e.scrollHeight - e.clientHeight)).toBe(0);
+  expect(await bar.evaluate((e) => getComputedStyle(e).scrollbarWidth)).toBe('none');
+}
+
 for (const user of ['admin', 'sadmin']) {
-  test(`the servers tabs of ${user}`, async ({ page, state }) => {
+  test(`the servers tabs of ${user} (FB-10, FB-11)`, async ({ page, state }) => {
     await login(page, user, secret(state, user));
     await page.getByRole('navigation').getByRole('link', { name: 'Servers', exact: true }).click();
-    const tabs = page.getByRole('navigation', { name: 'Server views' });
-    await expect(tabs.getByRole('link')).toHaveText(['Cards', 'Topology', manage]);
-    await expect(tabs.getByRole('link', { name: 'Cards' })).toHaveAttribute('aria-current', 'page');
-    await tabs.getByRole('link', { name: manage }).click();
+    const names = ['Cards', 'Topology', manage];
+    const search = page.getByRole('searchbox', { name: 'Search servers by name' });
+    await expect(page.getByRole('heading', { name: 'Servers', level: 1 })).toBeVisible();
+    await tabBar(page, 'Server views', names, 'Cards', search);
+
+    const bar = page.getByRole('tablist', { name: 'Server views' });
+    await bar.getByRole('tab', { name: 'Topology' }).click();
+    await expect(page).toHaveURL(/servers\/topology$/);
+    await expect(page.getByRole('heading', { name: 'Servers', level: 1 })).toBeVisible();
+    await tabBar(page, 'Server views', names, 'Topology', page.getByText('Panel', { exact: true }));
+
+    await bar.getByRole('tab', { name: manage }).click();
     await expect(page).toHaveURL(/servers\/manage$/);
-    await expect(page.getByRole('heading', { name: 'Manage servers', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Servers', level: 1 })).toBeVisible();
+    await tabBar(
+      page,
+      'Server views',
+      names,
+      manage,
+      page.getByRole('searchbox', { name: 'Search servers', exact: true }),
+    );
     await expect(
       page
         .getByRole('navigation', { name: 'Main navigation' })
@@ -122,11 +165,15 @@ for (const user of ['admin', 'sadmin']) {
     await expect(page.getByRole('button', { name: 'New server' })).toHaveCount(
       user === 'admin' ? 1 : 0,
     );
-    await page.goto('topology');
-    await expect(page).toHaveURL(/servers\/topology$/);
     await page.goto('admin/servers');
     await expect(page).toHaveURL(/servers\/manage$/);
-    await expect(page.getByRole('heading', { name: 'Manage servers', level: 1 })).toBeVisible();
+    await expect(bar.getByRole('tab', { name: manage })).toHaveAttribute('aria-selected', 'true');
+    await page.goto('topology');
+    await expect(page).toHaveURL(/servers\/topology$/);
+    await expect(bar.getByRole('tab', { name: 'Topology' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
   });
 }
 
@@ -135,6 +182,7 @@ for (const user of ['mod', 'sup']) {
     await login(page, user, secret(state, user));
     await page.getByRole('navigation').getByRole('link', { name: 'Servers', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Servers', level: 1 })).toBeVisible();
+    await expect(page.getByRole('tablist', { name: 'Server views' })).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: 'Server views' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: manage })).toHaveCount(0);
     for (const path of ['servers/manage', 'admin/servers']) {
