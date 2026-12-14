@@ -17,6 +17,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { reasonText } from '@/lib/admin';
 import { usePhone } from '@/lib/phone';
+import { TrustSection } from './SmtpPanelTrust';
+import { choiceOf, failText, trustOf, type Choice, type TestResult } from './SmtpPanelTrustLib';
 
 type SMTP = components['schemas']['SMTPSettings'];
 type Encryption = SMTP['encryption'];
@@ -29,6 +31,7 @@ interface Draft {
   username: string;
   password: string;
   from: string;
+  trust: Choice;
 }
 
 const draftOf = (s: SMTP): Draft => ({
@@ -38,6 +41,7 @@ const draftOf = (s: SMTP): Draft => ({
   username: s.username,
   password: '',
   from: s.from,
+  trust: choiceOf(s),
 });
 
 // SmtpPanel sets up the SMTP server of the panel and sends a test mail
@@ -56,6 +60,8 @@ export function SmtpPanel() {
   const [removePassword, setRemovePassword] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [testOpen, setTestOpen] = useState(false);
+  // seen is the last certificate a test mail or probe showed (FB-2).
+  const [seen, setSeen] = useState<TestResult | null>(null);
   if (!smtp.data) {
     return smtp.isPending ? null : <p className="text-danger">{t('app.error')}</p>;
   }
@@ -74,6 +80,7 @@ export function SmtpPanel() {
       encryption: d.encryption,
       username: tls ? d.username : '',
       from: d.from.trim(),
+      trust: trustOf(d.trust),
     };
     if (d.password !== '') body.password = d.password;
     else if (removePassword || !tls) body.password = '';
@@ -91,7 +98,16 @@ export function SmtpPanel() {
     setRemovePassword(false);
     qc.setQueryData(smtpKey, r.data);
     setMessage({ ok: true, text: t('admin.saved') });
+    // A first pin needs the server's fingerprint: show it right away.
+    if (r.data.trust === 'pin' && !r.data.pin_sha256) {
+      try {
+        setSeen(must(await api.POST('/settings/smtp/probe', {})));
+      } catch {
+        // the button of the trust section asks again
+      }
+    }
   };
+  const saved = (s: SMTP) => qc.setQueryData(smtpKey, s);
 
   return (
     <section
@@ -191,6 +207,17 @@ export function SmtpPanel() {
         ) : (
           <p className="text-sm text-warn sm:col-span-2">{t('smtp.noTLS')}</p>
         )}
+        {tls && (
+          <TrustSection
+            smtp={smtp.data}
+            choice={d.trust}
+            onChoice={(c) => set({ trust: c })}
+            readOnly={readOnly}
+            seen={seen}
+            onSeen={setSeen}
+            onSaved={saved}
+          />
+        )}
         {!readOnly && (
           <div className="flex flex-wrap gap-2 sm:col-span-2">
             <Button type="submit" disabled={draft === null && !removePassword}>
@@ -210,14 +237,26 @@ export function SmtpPanel() {
       <p role="status" className={message?.ok ? 'text-sm text-ok' : 'text-sm text-danger'}>
         {message?.text}
       </p>
-      <TestDialog open={testOpen} onClose={() => setTestOpen(false)} />
+      <TestDialog
+        open={testOpen}
+        onClose={() => setTestOpen(false)}
+        onResult={(r) => r.cert && setSeen(r)}
+      />
     </section>
   );
 }
 
 // TestDialog sends the fixed test mail to a recipient typed in and shows
 // the result; a failure names only its category (NFR-017).
-function TestDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+function TestDialog({
+  open,
+  onClose,
+  onResult,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onResult: (r: TestResult) => void;
+}) {
   const { t } = useTranslation();
   const [to, setTo] = useState('');
   const [busy, setBusy] = useState(false);
@@ -228,11 +267,8 @@ function TestDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     setResult(null);
     try {
       const r = must(await api.POST('/settings/smtp/test', { body: { to: to.trim() } }));
-      setResult(
-        r.ok
-          ? { ok: true, text: t('smtp.sent') }
-          : { ok: false, text: t(`smtp.failed.${r.category ?? 'connect'}`) },
-      );
+      onResult(r);
+      setResult(r.ok ? { ok: true, text: t('smtp.sent') } : { ok: false, text: failText(t, r) });
     } catch (err) {
       const reason = err instanceof ApiError ? err.problem?.reason : undefined;
       setResult({

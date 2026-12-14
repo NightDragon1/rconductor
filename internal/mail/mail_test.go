@@ -241,8 +241,9 @@ func contains(list []string, v string) bool {
 
 // TestFailureCategories covers NFR-017: a failure is named only by its
 // category (mail.failed); STARTTLS is a must once chosen: a server
-// that does not offer it fails as tls and gets nothing in plain text; an
-// untrusted certificate fails as tls, with STARTTLS and SSL.
+// that does not offer it fails as no_starttls and gets nothing in plain
+// text; an untrusted certificate fails as untrusted, with STARTTLS and SSL
+// (FB-2).
 func TestFailureCategories(t *testing.T) {
 	for _, tc := range []struct {
 		name, encryption, want string
@@ -250,9 +251,9 @@ func TestFailureCategories(t *testing.T) {
 		set                    func(*fakeSMTP)
 		untrusted              bool
 	}{
-		{"starttls not offered", EncryptionSTARTTLS, CategoryTLS, true, func(*fakeSMTP) {}, false},
-		{"starttls untrusted", EncryptionSTARTTLS, CategoryTLS, true, func(s *fakeSMTP) { s.starttls = true }, true},
-		{"ssl untrusted", EncryptionSSL, CategoryTLS, true, func(s *fakeSMTP) { s.ssl = true }, true},
+		{"starttls not offered", EncryptionSTARTTLS, CategoryNoSTARTTLS, true, func(*fakeSMTP) {}, false},
+		{"starttls untrusted", EncryptionSTARTTLS, CategoryUntrusted, true, func(s *fakeSMTP) { s.starttls = true }, true},
+		{"ssl untrusted", EncryptionSSL, CategoryUntrusted, true, func(s *fakeSMTP) { s.ssl = true }, true},
 		{"wrong password", EncryptionSTARTTLS, CategoryAuth, true, func(s *fakeSMTP) { s.starttls, s.password = true, "another" }, false},
 		{"recipient refused", EncryptionNone, CategoryRejected, false, func(s *fakeSMTP) { s.rejectTo = true }, false},
 		{"no answer", EncryptionNone, CategoryTimeout, false, func(s *fakeSMTP) { s.silent = true }, false},

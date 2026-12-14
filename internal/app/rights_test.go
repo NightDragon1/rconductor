@@ -856,9 +856,13 @@ func matrix() []matrixOp {
 		}, false},
 		{"POST", "/me/email/resend", "NNNNNNUP", at("/me/email/resend"), false},
 		{"DELETE", "/me/email/pending", "OOOOOOUP", at("/me/email/pending"), false},
-		{"PUT", "/settings/smtp/ca", "IFFFFFUP", nil, false},
-		{"POST", "/settings/smtp/ca/fetch", "IFFFFFUP", nil, false},
-		{"POST", "/settings/smtp/probe", "OFFFFFUP", nil, false},
+		{"PUT", "/settings/smtp/ca", "IFFFFFUP", func(*rightsFixture, string) request {
+			return request{path: "/settings/smtp/ca", body: map[string]any{"pem": "not a certificate"}}
+		}, false},
+		{"POST", "/settings/smtp/ca/fetch", "IFFFFFUP", func(*rightsFixture, string) request {
+			return request{path: "/settings/smtp/ca/fetch", body: map[string]any{"url": "http://ca.example.org/root.pem"}}
+		}, false},
+		{"POST", "/settings/smtp/probe", "OFFFFFUP", at("/settings/smtp/probe"), false},
 	}
 }
 
