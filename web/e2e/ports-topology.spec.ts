@@ -51,7 +51,7 @@ test('topology per role, live without reload (UI-010)', async ({ page, state, br
   await login(page, 'admin', secret(state, 'admin'));
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
   await page.goto('topology');
-  // Panel → host → server from left to right (UI-010).
+  // Panel → hosts → servers from top to bottom (UI-010, FB-15).
   await expect(page.getByRole('main')).toContainText('Panel');
   await expect(page.getByRole('main')).toContainText(/ · :8080 web · :8443 agents/);
   const hosts = page.getByRole('list', { name: 'Hosts' });
@@ -60,7 +60,7 @@ test('topology per role, live without reload (UI-010)', async ({ page, state, br
   const host1 = hostOf(page, 'survival').locator('a[href*="admin/agents"]');
   await expect(host1).toContainText(/Agent \S+ · connected/);
   await expect(host1).not.toContainText('host-1');
-  await expect(host1).not.toContainText('Major version');
+  await expect(host1).not.toContainText('older than panel');
   await expect(hosts.getByRole('link', { name: 'survival', exact: true })).toBeVisible();
   const rest = hosts.getByRole('listitem').filter({ hasText: 'Without agent' });
   const outpost = rest.getByRole('listitem').filter({ hasText: /^outpost/ });
@@ -124,25 +124,26 @@ test('the topology opens agent and server (UI-010)', async ({ page, state }) => 
   await expect(page).toHaveURL(new RegExp(`servers/${state.servers.survival}`));
 });
 
-// UI-010: from 1024 px on the servers stand right of their host, below it
-// they stack under the host card.
-test('the topology stacks below 1024 px (UI-010)', async ({ page, state }) => {
+// FB-15: the servers stand straight below their host, the hosts in a row
+// below the panel, at every width; a narrow view scrolls the row.
+test('the topology puts the servers below their host (UI-010, FB-15)', async ({ page, state }) => {
   await login(page, 'admin', secret(state, 'admin'));
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
   await page.goto('topology');
   const host = hostOf(page, 'survival').locator('a[href*="admin/agents"]');
   const card = hostOf(page, 'survival').getByRole('link', { name: 'survival', exact: true });
-  for (const [width, right] of [
-    [1280, true],
-    [1000, false],
-  ] as const) {
+  const panel = page.locator('[data-node="panel"]');
+  for (const width of [1280, 1000]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(host).toBeVisible();
+    const p = await panel.boundingBox();
     const h = await host.boundingBox();
     const c = await card.boundingBox();
-    if (!h || !c) throw new Error('topology node not laid out');
-    if (right) expect(c.x).toBeGreaterThan(h.x + h.width);
-    else expect(c.y).toBeGreaterThan(h.y + h.height);
+    if (!p || !h || !c) throw new Error('topology node not laid out');
+    expect(h.y).toBeGreaterThan(p.y + p.height);
+    expect(c.y).toBeGreaterThan(h.y + h.height);
+    expect(c.x).toBeGreaterThanOrEqual(h.x);
+    expect(c.x).toBeLessThan(h.x + h.width);
   }
 });
 
