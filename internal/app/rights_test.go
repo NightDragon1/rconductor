@@ -720,7 +720,7 @@ func matrix() []matrixOp {
 			return request{path: "/me/email", body: map[string]string{"email": "", "password": matrixPassword}}
 		}, false},
 		{"PATCH", "/me", "OOOOOOUP", func(*rightsFixture, string) request {
-			return request{path: "/me", body: map[string]any{"real_name": "Real Name"}}
+			return request{path: "/me", body: map[string]any{"first_name": "Real Name"}}
 		}, false},
 		{"GET", "/me/favorites", "OOOOOOUP", at("/me/favorites"), false},
 		{"PUT", "/me/favorites", "OOOOOOUP", func(*rightsFixture, string) request {

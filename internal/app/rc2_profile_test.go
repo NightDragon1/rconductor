@@ -83,7 +83,7 @@ func (m *model14) limits(n int) {
 
 type meView struct {
 	Pseudonym            string     `json:"pseudonym"`
-	RealName             string     `json:"real_name"`
+	RealName             string     `json:"first_name"`
 	Email                string     `json:"email"`
 	PendingEmail         string     `json:"pending_email"`
 	PendingExpiresAt     *time.Time `json:"pending_expires_at"`
@@ -286,7 +286,7 @@ func TestFB5SaveTogether(t *testing.T) {
 	m := newModel14(t)
 	m.smtpOn()
 	u, _ := m.member("together")
-	r := raw(t, u, http.MethodPatch, "/me", map[string]any{"real_name": "Kim", "email": "kim@example.org", "password": "wrong"})
+	r := raw(t, u, http.MethodPatch, "/me", map[string]any{"first_name": "Kim", "email": "kim@example.org", "password": "wrong"})
 	if r.status != http.StatusUnprocessableEntity || r.reason() != "password_wrong" {
 		t.Fatalf("wrong password = %d %v", r.status, r.body)
 	}
@@ -296,12 +296,12 @@ func TestFB5SaveTogether(t *testing.T) {
 	if r := raw(t, u, http.MethodPatch, "/me", map[string]any{"email": "kim@example.org"}); r.status != http.StatusUnprocessableEntity || r.reason() != "password_wrong" {
 		t.Fatalf("without the password = %d %v", r.status, r.body)
 	}
-	r = raw(t, u, http.MethodPatch, "/me", map[string]any{"real_name": "Kim", "email": "kim@example.org", "password": model14Password})
-	if r.status != http.StatusOK || r.body["real_name"] != "Kim" || r.body["pending_email"] != "kim@example.org" {
+	r = raw(t, u, http.MethodPatch, "/me", map[string]any{"first_name": "Kim", "email": "kim@example.org", "password": model14Password})
+	if r.status != http.StatusOK || r.body["first_name"] != "Kim" || r.body["pending_email"] != "kim@example.org" {
 		t.Fatalf("save = %d %v", r.status, r.body)
 	}
 	// Without an address in the body no password is needed.
-	if r := raw(t, u, http.MethodPatch, "/me", map[string]any{"real_name": "Kim B"}); r.status != http.StatusOK {
+	if r := raw(t, u, http.MethodPatch, "/me", map[string]any{"first_name": "Kim B"}); r.status != http.StatusOK {
 		t.Fatalf("without address = %d", r.status)
 	}
 
@@ -313,7 +313,7 @@ func TestFB5SaveTogether(t *testing.T) {
 	if r := raw(t, u, http.MethodPatch, "/me", map[string]any{"email": "x@example.org", "password": model14Password, "code": "000000"}); r.status != http.StatusUnprocessableEntity || r.reason() != "code_wrong" {
 		t.Fatalf("wrong code = %d %v", r.status, r.body)
 	}
-	if r := raw(t, u, http.MethodPatch, "/me", map[string]any{"real_name": "Other", "email": "x@example.org", "password": model14Password, "code": code}); r.status != http.StatusUnprocessableEntity || r.reason() != "code_used" {
+	if r := raw(t, u, http.MethodPatch, "/me", map[string]any{"first_name": "Other", "email": "x@example.org", "password": model14Password, "code": code}); r.status != http.StatusUnprocessableEntity || r.reason() != "code_used" {
 		t.Fatalf("used code = %d %v", r.status, r.body)
 	}
 	if v := me(t, u); v.RealName != "Kim B" || v.PendingEmail != "kim@example.org" {

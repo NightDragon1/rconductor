@@ -234,7 +234,7 @@ test('profile data only for those who manage the user (AUTH-009)', async ({
     fetch('api/v1/me', {
       method: 'PATCH',
       headers: { 'X-RCD-Request': '1', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ real_name: 'Sam Supporter' }),
+      body: JSON.stringify({ first_name: 'Sam Supporter' }),
     }).then((r) => r.status),
   );
   expect(status).toBe(200);

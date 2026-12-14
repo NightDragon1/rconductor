@@ -1841,12 +1841,15 @@ type ProfileUpdate struct {
 	// Email One plain address; empty removes it. Needs password (and code with the second factor on).
 	Email *string `json:"email,omitempty"`
 
+	// FirstName An empty string removes the first name (FB-12).
+	FirstName *string `json:"first_name,omitempty"`
+
+	// LastName An empty string removes the last name (FB-12).
+	LastName *string `json:"last_name,omitempty"`
+
 	// Password Only with email.
 	Password  *string `json:"password,omitempty"`
 	Pseudonym *string `json:"pseudonym,omitempty"`
-
-	// RealName An empty string removes the real name.
-	RealName *string `json:"real_name,omitempty"`
 }
 
 // ReasonCode Machine-readable reason of a rejection (Design 3.5).
@@ -2316,11 +2319,17 @@ type User struct {
 	Email *string `json:"email,omitempty"`
 
 	// EmailSet An address for the recovery is on file; the address itself only its owner reads.
-	EmailSet    bool               `json:"email_set"`
+	EmailSet bool `json:"email_set"`
+
+	// FirstName Shown to the user and to the roles that manage the user (AUTH-009, FB-12).
+	FirstName   *string            `json:"first_name,omitempty"`
 	HasAvatar   bool               `json:"has_avatar"`
 	Id          openapi_types.UUID `json:"id"`
 	IsEmergency bool               `json:"is_emergency"`
 	LastLoginAt *time.Time         `json:"last_login_at,omitempty"`
+
+	// LastName Shown to the user and to the roles that manage the user (AUTH-009, FB-12).
+	LastName *string `json:"last_name,omitempty"`
 
 	// PendingEmail The address waiting for its link; only in GET/PATCH /me (D-215).
 	PendingEmail *string `json:"pending_email,omitempty"`
@@ -2337,7 +2346,6 @@ type User struct {
 
 	// PseudonymChangedAt Last own change of the pseudonym; only in GET/PATCH /me (D-214).
 	PseudonymChangedAt *time.Time `json:"pseudonym_changed_at,omitempty"`
-	RealName           *string    `json:"real_name,omitempty"`
 
 	// Role The kind of account (ROLE-001). From 1.4 an account is rcon_admin or member; the role on a server comes from server admins and assignments (ROLE-011). An invitation with role member comes only from the RCON admin and has no zones (D-144).
 	Role Role `json:"role"`
@@ -2407,8 +2415,11 @@ type UserUpdate struct {
 	// Email RCON admin only (D-141); empty removes the address.
 	Email *string `json:"email,omitempty"`
 
-	// RealName RCON admin only (D-141).
-	RealName *string `json:"real_name,omitempty"`
+	// FirstName RCON admin only (D-141, FB-12).
+	FirstName *string `json:"first_name,omitempty"`
+
+	// LastName RCON admin only (D-141, FB-12).
+	LastName *string `json:"last_name,omitempty"`
 
 	// Role The kind of account (ROLE-001). From 1.4 an account is rcon_admin or member; the role on a server comes from server admins and assignments (ROLE-011). An invitation with role member comes only from the RCON admin and has no zones (D-144).
 	Role *Role `json:"role,omitempty"`
@@ -2680,7 +2691,7 @@ type ListSystemLogParams struct {
 type ListUsersParams struct {
 	Role *Role `form:"role,omitempty" json:"role,omitempty"`
 
-	// Q Part of the pseudonym or real name, ignoring case.
+	// Q Part of the pseudonym, first name or last name, ignoring case.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 }
 
@@ -2946,7 +2957,7 @@ type ServerInterface interface {
 	// GetMe The caller's own profile (AUTH-009).
 	// (GET /me)
 	GetMe(w http.ResponseWriter, r *http.Request)
-	// UpdateMe Change pseudonym, real name, contacts or mail address together (AUTH-009, D-213).
+	// UpdateMe Change pseudonym, first and last name, contacts or mail address together (AUTH-009, D-213).
 	// (PATCH /me)
 	UpdateMe(w http.ResponseWriter, r *http.Request)
 	// ListOwnAssignments The caller's assignments, server admin roles and open invitations (UI-027, D-126).
@@ -15281,7 +15292,7 @@ type StrictServerInterface interface {
 	// GetMe The caller's own profile (AUTH-009).
 	// (GET /me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
-	// UpdateMe Change pseudonym, real name, contacts or mail address together (AUTH-009, D-213).
+	// UpdateMe Change pseudonym, first and last name, contacts or mail address together (AUTH-009, D-213).
 	// (PATCH /me)
 	UpdateMe(ctx context.Context, request UpdateMeRequestObject) (UpdateMeResponseObject, error)
 	// ListOwnAssignments The caller's assignments, server admin roles and open invitations (UI-027, D-126).

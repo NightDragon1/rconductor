@@ -20,7 +20,7 @@ func TestROLE016Visibility(t *testing.T) {
 	setAdmins(t, a, each(ar.servers, ar.adminID, b))
 
 	ar.admin.do(http.MethodGet, "/users/"+b, nil).want(t, "A reads co-admin B", http.StatusOK)
-	ar.admin.do(http.MethodPatch, "/users/"+b, map[string]any{"real_name": "x"}, "If-Match", userVersion(t, ar.admin, b)).
+	ar.admin.do(http.MethodPatch, "/users/"+b, map[string]any{"first_name": "x"}, "If-Match", userVersion(t, ar.admin, b)).
 		want(t, "A changes co-admin B", http.StatusForbidden)
 
 	other := newArea(t, a, 1)

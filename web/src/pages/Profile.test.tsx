@@ -58,7 +58,7 @@ describe('account details (FB-4, FB-5, FB-7, FB-9; D-212, D-213)', () => {
     expect(screen.getByText(/^Was kiwi\. After saving you can change it again on \S/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(patch).toHaveBeenCalled());
-    expect(patch.mock.calls[0]?.[1]).toEqual({ body: { pseudonym: 'kiwi2', real_name: 'Kim' } });
+    expect(patch.mock.calls[0]?.[1]).toEqual({ body: { pseudonym: 'kiwi2', first_name: 'Kim' } });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(await screen.findByText('Changes saved.')).toBeTruthy();
   });
@@ -90,7 +90,7 @@ describe('account details (FB-4, FB-5, FB-7, FB-9; D-212, D-213)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Apply changes' }));
     expect((await within(dialog).findByRole('alert')).textContent).toBe('Password wrong.');
     expect(patch.mock.calls[0]?.[1]).toEqual({
-      body: { real_name: 'Kim', email: 'new@example.org', password: 'pw', code: '123456' },
+      body: { first_name: 'Kim', email: 'new@example.org', password: 'pw', code: '123456' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Apply changes' }));
     await waitFor(() =>

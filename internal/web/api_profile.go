@@ -63,7 +63,7 @@ func (s *apiServer) UpdateMe(ctx context.Context, req api.UpdateMeRequestObject)
 	}
 	b := req.Body
 	up := users.ProfileUpdate{
-		Pseudonym: b.Pseudonym, RealName: b.RealName, Contacts: b.Contacts,
+		Pseudonym: b.Pseudonym, RealName: b.FirstName, Contacts: b.Contacts,
 		ApproveSupporterInvites: b.ApproveSupporterInvites,
 	}
 	// A new address is saved with the rest or not at all (D-219); its link

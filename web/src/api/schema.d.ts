@@ -996,7 +996,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change pseudonym, real name, contacts or mail address together (AUTH-009, D-213).
+         * Change pseudonym, first and last name, contacts or mail address together (AUTH-009, D-213).
          * @description The emergency admin keeps his pseudonym. A new pseudonym blocks the next change for accounts.username_change_interval (409 conflict while blocked, D-214). A new or removed email needs password and, with the second factor on, code; all fields are written together or none (D-219). With SMTP a new address waits for its link (pending_email). Wrong confirmation: 422 with reason password_wrong, code_wrong or code_used; too many attempts: 429 with Retry-After.
          */
         patch: operations["updateMe"];
@@ -1776,7 +1776,10 @@ export interface components {
             id: string;
             pseudonym: string;
             role: components["schemas"]["Role"];
-            real_name?: string;
+            /** @description Shown to the user and to the roles that manage the user (AUTH-009, FB-12). */
+            first_name?: string;
+            /** @description Shown to the user and to the roles that manage the user (AUTH-009, FB-12). */
+            last_name?: string;
             /** @description Contact details such as telegram or whatsapp (AUTH-009). */
             contacts: {
                 [key: string]: string;
@@ -2542,8 +2545,10 @@ export interface components {
         };
         ProfileUpdate: {
             pseudonym?: string;
-            /** @description An empty string removes the real name. */
-            real_name?: string;
+            /** @description An empty string removes the first name (FB-12). */
+            first_name?: string;
+            /** @description An empty string removes the last name (FB-12). */
+            last_name?: string;
             contacts?: {
                 [key: string]: string;
             };
@@ -2740,8 +2745,10 @@ export interface components {
             supporter_grants?: components["schemas"]["SupporterGrant"][];
         };
         UserUpdate: {
-            /** @description RCON admin only (D-141). */
-            real_name?: string;
+            /** @description RCON admin only (D-141, FB-12). */
+            first_name?: string;
+            /** @description RCON admin only (D-141, FB-12). */
+            last_name?: string;
             /** @description RCON admin only (D-141); empty removes the address. */
             email?: string;
             role?: components["schemas"]["Role"];
@@ -4569,7 +4576,7 @@ export interface operations {
         parameters: {
             query?: {
                 role?: components["schemas"]["Role"];
-                /** @description Part of the pseudonym or real name, ignoring case. */
+                /** @description Part of the pseudonym, first name or last name, ignoring case. */
                 q?: string;
             };
             header?: never;

@@ -93,7 +93,7 @@ describe('settings, audit and profile', () => {
           id: 'a',
           pseudonym: 'boss',
           role: 'rcon_admin',
-          real_name: 'Bo Ss',
+          first_name: 'Bo Ss',
           contacts: { telegram: '@boss' },
           has_avatar: false,
         },
