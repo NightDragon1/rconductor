@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import type { Server } from '@/api/servers';
-import { cardStatus, rconFailing, shownImage } from './status';
+import { cardStatus, loadOf, rconFailing, shownImage, sinceOf } from './status';
 
 const base: Server = {
   number: 1,
@@ -109,5 +109,75 @@ describe('container health and states', () => {
     expect(cardStatus(withContainer('dead'))).toBe('dead');
     expect(cardStatus(withContainer('exited', { health: 'unhealthy' }))).toBe('stopped');
     expect(cardStatus(withContainer('created'))).toBe('stopped');
+  });
+});
+
+// FB-15: the card says since when its status holds. A fault counts from
+// the status change, a running or starting container from its start;
+// stopped cards and cards without container data have no matching time.
+describe('sinceOf', () => {
+  const started = '2026-12-01T08:00:00Z';
+  it('takes the status change for a fault', () => {
+    expect(sinceOf(withContainer('running', { started_at: started }, 'offline'))).toBe(
+      base.status_since,
+    );
+    expect(sinceOf(withContainer('running', { restart_loop: true, started_at: started }))).toBe(
+      base.status_since,
+    );
+    expect(sinceOf(withContainer('dead'))).toBe(base.status_since);
+  });
+  it('takes the container start for running and starting', () => {
+    expect(sinceOf(withContainer('running', { started_at: started }))).toBe(started);
+    expect(sinceOf(withContainer('running', { health: 'healthy', started_at: started }))).toBe(
+      started,
+    );
+    expect(sinceOf(withContainer('running', { health: 'starting', started_at: started }))).toBe(
+      started,
+    );
+  });
+  it('has none for a stopped server or without container data', () => {
+    expect(sinceOf(withContainer('exited', { started_at: started }))).toBeUndefined();
+    expect(sinceOf(withContainer('unknown', { stale: true, started_at: started }))).toBeUndefined();
+    expect(sinceOf(base)).toBeUndefined();
+    expect(sinceOf({ ...base, status: 'offline' })).toBeUndefined();
+  });
+});
+
+// FB-15, D-238: CPU in percent and RAM in GB; from 90 % (RAM against its
+// limit) in the warning colour. Stopped and stale show no value; without a
+// container part there is no load at all (UI-006).
+describe('loadOf', () => {
+  const gb = 2 ** 30;
+  it('gives the values and warns from 90 %', () => {
+    expect(
+      loadOf(withContainer('running', { cpu_percent: 89.9, mem_bytes: 7 * gb, mem_limit: 8 * gb })),
+    ).toEqual({
+      cpu: { value: 89.9, warn: false },
+      ram: { value: 7 * gb, limit: 8 * gb, warn: false },
+    });
+    expect(
+      loadOf(withContainer('running', { cpu_percent: 90, mem_bytes: 7.2 * gb, mem_limit: 8 * gb })),
+    ).toEqual({
+      cpu: { value: 90, warn: true },
+      ram: { value: 7.2 * gb, limit: 8 * gb, warn: true },
+    });
+  });
+  it('warns for RAM only against a limit', () => {
+    expect(loadOf(withContainer('running', { cpu_percent: 5, mem_bytes: 64 * gb }))?.ram).toEqual({
+      value: 64 * gb,
+      warn: false,
+    });
+  });
+  it('shows no value for a stopped server or stale values', () => {
+    const none = { cpu: { warn: false }, ram: { warn: false } };
+    expect(loadOf(withContainer('exited', { cpu_percent: 95, mem_bytes: gb }))).toEqual(none);
+    expect(loadOf(withContainer('running', { stale: true, cpu_percent: 95 }))).toEqual(none);
+    expect(loadOf(withContainer('running'))).toEqual({
+      cpu: { warn: false },
+      ram: { warn: false },
+    });
+  });
+  it('has no load without a container part', () => {
+    expect(loadOf(base)).toBeUndefined();
   });
 });
