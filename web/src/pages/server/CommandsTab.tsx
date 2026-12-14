@@ -24,7 +24,7 @@ import {
   type Values,
 } from '@/lib/commandform';
 import type { CmdBlock } from '@/lib/console';
-import { ago, clock, useNow } from '@/lib/format';
+import { ago, useNow } from '@/lib/format';
 import { usePhone } from '@/lib/phone';
 import { stripCodes } from '@/lib/serverpage';
 import { fillTemplate, matchesTemplate, templateParams, type Template } from '@/lib/templates';
@@ -32,6 +32,7 @@ import { playerCount } from '@/lib/players';
 import { cn } from '@/lib/utils';
 import { useConsoleFeed } from './useConsoleFeed';
 import { plainText } from '@/lib/foreign';
+import { formatClock } from '@/lib/datetime';
 
 // Reason codes with their own text (Design 3.5).
 const reasons = [
@@ -315,7 +316,7 @@ export function TemplateCard({
 }
 
 export function HistoryItem({ b }: { b: CmdBlock }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   // Answers are foreign data: text only, color codes dropped (SEC-006).
   const answer = b.response ? stripCodes(b.response) : '';
   const why =
@@ -332,7 +333,7 @@ export function HistoryItem({ b }: { b: CmdBlock }) {
     <li className="flex flex-col gap-1 border-t border-border px-4 py-2.5 text-sm first:border-t-0">
       <div className="flex items-baseline gap-2">
         <time dateTime={b.ts} className="font-mono text-xs text-muted">
-          {clock(i18n.language, b.ts)}
+          {formatClock(b.ts)}
         </time>
         <code className="min-w-0 flex-1 wrap-anywhere md:truncate font-mono">
           <ForeignText text={b.command} />

@@ -28,6 +28,7 @@ import { ProfileList } from './ProfileList';
 import { PageHeader } from '@/components/PageHeader';
 import { roleOf } from '@/nav';
 import { useZones } from '@/api/zones';
+import { formatDateTime } from '@/lib/datetime';
 
 type GamePort = components['schemas']['GamePort'];
 type Message = { ok: boolean; text: string } | null;
@@ -115,7 +116,7 @@ function ServerPanel({
   canSeeAgents: boolean;
   onClose: () => void;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const { saved, saving } = useUndo();
   const profiles = useProfiles();
@@ -161,8 +162,6 @@ function ServerPanel({
   // The protocol of the top profile decides the form (D-074).
   const httpApi =
     (profiles.data ?? []).find((p) => p.id === d.profile_ids[0])?.protocol === 'http-api';
-  const lng = i18n.language;
-  const day = (iso: string) => new Date(iso).toLocaleDateString(lng);
 
   // Tests what is in the form without saving it (SRV-007).
   const testConnection = async () => {
@@ -386,7 +385,6 @@ function ServerPanel({
             seen={seen}
             canTrust={!off}
             onTrust={(fp) => set({ tls_fingerprint: fp })}
-            day={day}
           />
         )}
         <Row label={t('servers.agent')}>
@@ -787,7 +785,6 @@ function CertificateBlock({
   seen,
   canTrust,
   onTrust,
-  day,
 }: {
   trusted: string;
   stored?: string;
@@ -795,7 +792,6 @@ function CertificateBlock({
   seen: Seen | null;
   canTrust: boolean;
   onTrust: (fp: string) => void;
-  day: (iso: string) => string;
 }) {
   const { t } = useTranslation();
   const notice = certNotice(notAfter, new Date());
@@ -814,7 +810,9 @@ function CertificateBlock({
       )}
       {trusted && trusted === stored && (
         <p className="text-xs text-muted">
-          {notAfter ? t('servers.validUntil', { date: day(notAfter) }) : t('servers.validUnknown')}
+          {notAfter
+            ? t('servers.validUntil', { date: formatDateTime(notAfter) })
+            : t('servers.validUnknown')}
         </p>
       )}
       {notice && notAfter && (
@@ -823,7 +821,7 @@ function CertificateBlock({
           className={notice === 'expired' ? 'text-xs text-danger' : 'text-xs text-warn'}
         >
           {t(notice === 'expired' ? 'servers.certExpired' : 'servers.certSoon', {
-            date: day(notAfter),
+            date: formatDateTime(notAfter),
           })}
         </p>
       )}
@@ -835,7 +833,7 @@ function CertificateBlock({
           </code>
           {seen.notAfter && (
             <p className="text-xs text-muted">
-              {t('servers.validUntil', { date: day(seen.notAfter) })}
+              {t('servers.validUntil', { date: formatDateTime(seen.notAfter) })}
             </p>
           )}
           {canTrust && (

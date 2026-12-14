@@ -24,13 +24,13 @@ import {
   type Tracks,
 } from '@/lib/console';
 import { playerRule } from '@/lib/commandform';
-import { clock } from '@/lib/format';
 import { stripCodes } from '@/lib/serverpage';
 import { type Formatting } from '@/lib/formatting';
 import { cn } from '@/lib/utils';
 import { MultiCommand } from './MultiCommand';
 import { TemplatesPanel } from './TemplatesPanel';
 import { useConsoleFeed } from './useConsoleFeed';
+import { formatClock } from '@/lib/datetime';
 
 // tone colors a block and its marker on the timeline (CMD-013): own
 // commands, those of others, logs; errors red.
@@ -67,7 +67,7 @@ function CommandView({
   collapsed: boolean;
   onToggle: () => void;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const pre = useRef<HTMLPreElement>(null);
   // Answers are foreign data: text only, color codes dropped (SEC-006),
   // or shown as styles of the fixed list with formatting (CMD-017). The
@@ -93,7 +93,7 @@ function CommandView({
           {collapsed ? '▸' : '▾'}
         </button>
         <time dateTime={b.ts} className="font-mono text-muted">
-          {clock(i18n.language, b.ts)}
+          {formatClock(b.ts)}
         </time>
         {b.pseudonym && <bdi className="font-semibold">{b.pseudonym}</bdi>}
         {b.role && (

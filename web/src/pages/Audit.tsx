@@ -10,10 +10,10 @@ import { useManagedUsers } from '@/api/users';
 import { cell, headCell, rowButton, useWide } from '@/components/DenseTable';
 import { ForeignText } from '@/components/ForeignText';
 import { Button } from '@/components/ui/button';
-import { dateTime } from '@/lib/format';
 import { stripCodes } from '@/lib/serverpage';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/PageHeader';
+import { formatDateTime } from '@/lib/datetime';
 
 type Kind = 'command' | 'agent' | 'admin' | 'auth';
 
@@ -28,7 +28,7 @@ const resultTone: Record<string, string> = {
 // all, a server admin his scope; the backend decides. Payloads are shown
 // as text.
 export function AuditPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { data: session } = useSession();
   const [kind, setKind] = useState<Kind | ''>('');
   const [server, setServer] = useState('');
@@ -138,7 +138,7 @@ export function AuditPage() {
                 <Fragment key={e.id}>
                   <tr className="border-t border-border">
                     <td className={`${cell} font-mono whitespace-nowrap text-muted`}>
-                      <time dateTime={e.ts}>{dateTime(i18n.language, e.ts)}</time>
+                      <time dateTime={e.ts}>{formatDateTime(e.ts)}</time>
                     </td>
                     <td className={cell}>
                       <span className="rounded border border-border px-1.5 text-xs whitespace-nowrap">
@@ -203,7 +203,7 @@ export function AuditPage() {
             >
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <time dateTime={e.ts} className="font-mono text-muted">
-                  {dateTime(i18n.language, e.ts)}
+                  {formatDateTime(e.ts)}
                 </time>
                 <span className="rounded border border-border px-1.5 text-xs">
                   {t(`audit.kinds.${e.kind}`)}

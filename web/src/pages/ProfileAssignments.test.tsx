@@ -9,6 +9,7 @@ import { ownAssignmentsKey } from '@/api/zones';
 import { DeletionBanner } from '@/components/DeletionBanner';
 import { renderPage, setLanguage, unmarked } from '@/test/render';
 import { ProfileAssignmentsPage } from './ProfileAssignments';
+import { formatDateTime } from '@/lib/datetime';
 
 const now = new Date().toISOString();
 const own = {
@@ -142,9 +143,7 @@ describe('countdown banner (ROLE-017, D-124)', () => {
     setLanguage('en');
     const at = '2027-03-05T10:00:00Z';
     await renderPage(DeletionBanner, [[meKey, { deletion_at: at }]]);
-    expect(screen.getByRole('alert').textContent).toContain(
-      new Date(at).toLocaleDateString('en', { dateStyle: 'medium' }),
-    );
+    expect(screen.getByRole('alert').textContent).toContain(formatDateTime(at));
   });
 
   it('is absent without a date', async () => {

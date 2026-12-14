@@ -14,10 +14,11 @@ import { useInvites } from '@/api/users';
 import { useZoneAssignments } from '@/api/zones';
 import { ForeignText } from '@/components/ForeignText';
 import { PageHeader } from '@/components/PageHeader';
-import { ago, clock, useNow } from '@/lib/format';
+import { ago, useNow } from '@/lib/format';
 import { cardStatus, summaryOf, toneOf, type CardStatus } from '@/lib/status';
 import { cn } from '@/lib/utils';
 import { roleOf } from '@/nav';
+import { formatDateTime } from '@/lib/datetime';
 
 // The pages the overview leads to; the router builds them from the navigation.
 const agentsPage: string = '/admin/agents';
@@ -98,8 +99,7 @@ function reason(t: (k: string) => string, s: Server, st: CardStatus): string {
 // the API today: agents for the RCON admin (UI-003), approvals for who may
 // give them (R2). It only hides; the backend decides on every request.
 export function HomePage() {
-  const { t, i18n } = useTranslation();
-  const lng = i18n.language;
+  const { t } = useTranslation();
   const now = useNow();
   const { data: session } = useSession();
   const rconAdmin = session?.user.role === 'rcon_admin';
@@ -149,8 +149,8 @@ export function HomePage() {
       text: reason(t, s, st),
       time:
         st === 'restartLoop' && s.runtime?.container?.started_at
-          ? t('health.at', { time: clock(lng, s.runtime.container.started_at) })
-          : t('health.since', { time: clock(lng, s.status_since) }),
+          ? t('health.at', { time: formatDateTime(s.runtime.container.started_at) })
+          : t('health.since', { time: formatDateTime(s.status_since) }),
       link: (
         <Link to="/servers/$serverId" params={{ serverId: s.id }} className={link}>
           {t('health.openServer')}
@@ -162,7 +162,9 @@ export function HomePage() {
       tone: 'danger' as const,
       name: <ForeignText text={a.name} />,
       text: t('health.agentGone'),
-      time: a.last_seen_at ? t('health.since', { time: clock(lng, a.last_seen_at) }) : undefined,
+      time: a.last_seen_at
+        ? t('health.since', { time: formatDateTime(a.last_seen_at) })
+        : undefined,
       link: (
         <Link to={agentsPage} hash={a.id} className={link}>
           {t('health.openAgents')}

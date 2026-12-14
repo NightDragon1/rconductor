@@ -19,10 +19,10 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ForeignText } from '@/components/ForeignText';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { dateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/PageHeader';
 import { roleOf } from '@/nav';
+import { formatDateTime } from '@/lib/datetime';
 
 const pageSize = 50;
 
@@ -298,7 +298,7 @@ function MessageItem({
   active: boolean;
   onOpen: () => void;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   return (
     <li className="border-t border-border first:border-t-0" data-testid="message">
       <button
@@ -322,7 +322,7 @@ function MessageItem({
           )}
           <bdi className="wrap-anywhere">{m.sender.pseudonym}</bdi>
           <time dateTime={m.created_at} className="font-mono text-muted">
-            {dateTime(i18n.language, m.created_at)}
+            {formatDateTime(m.created_at)}
           </time>
           {m.comment_count > 0 && (
             <span className="text-muted">{t('messages.comments', { count: m.comment_count })}</span>
@@ -340,7 +340,7 @@ const notToAdmin: string[] = ['server_admins', 'moderators', 'scope', 'scope_mod
 // thread, marks it read for a recipient and offers deleting to the sender
 // and the RCON admin (D-085). Below 768 px it leads back to the list.
 function MessageView({ message: m, onBack }: { message: Message; onBack: () => void }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const { data: session } = useSession();
   const [confirm, setConfirm] = useState(false);
@@ -381,7 +381,7 @@ function MessageView({ message: m, onBack }: { message: Message; onBack: () => v
         <bdi className="font-semibold wrap-anywhere">{m.sender.pseudonym}</bdi>
         {mine && <span className="text-xs text-muted">{t('messages.mine')}</span>}
         <time dateTime={m.created_at} className="font-mono text-muted">
-          {dateTime(i18n.language, m.created_at)}
+          {formatDateTime(m.created_at)}
         </time>
         <span className="rounded border border-border px-1.5 text-xs">
           {t(`messages.audience.${m.audience}`)}
@@ -422,7 +422,7 @@ function MessageView({ message: m, onBack }: { message: Message; onBack: () => v
 // bottom: a reply is a comment. Recipients and the sender comment; the
 // author, the sender and the RCON admin delete a comment.
 function Comments({ message: m, mine }: { message: Message; mine: boolean }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const { data: session } = useSession();
   const key = [...messagesKey, m.id, 'comments'];
@@ -509,7 +509,7 @@ function Comments({ message: m, mine }: { message: Message; mine: boolean }) {
               <span className="flex flex-wrap items-baseline gap-x-3">
                 <bdi className="font-semibold wrap-anywhere">{c.author.pseudonym}</bdi>
                 <time dateTime={c.created_at} className="font-mono text-muted">
-                  {dateTime(i18n.language, c.created_at)}
+                  {formatDateTime(c.created_at)}
                 </time>
                 {mayDelete(c) && (
                   <Button

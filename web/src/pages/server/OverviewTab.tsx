@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { playerCount } from '@/lib/players';
 import { usePlayers } from '@/api/servers';
 import { useSession } from '@/api/session';
-import { ago, dateTime, decimal, gib, useNow } from '@/lib/format';
+import { ago, decimal, gib, useNow } from '@/lib/format';
 import { useTopic } from '@/lib/live-context';
 import { isAdmin, stripCodes } from '@/lib/serverpage';
 import { cardStatus } from '@/lib/status';
@@ -14,6 +14,7 @@ import { PortChips } from '@/components/PortChips';
 import { portsOf } from '@/lib/ports';
 import { ForeignText } from '@/components/ForeignText';
 import { roleOf } from '@/nav';
+import { formatDateTime } from '@/lib/datetime';
 
 interface Metrics {
   cpu_percent: number;
@@ -78,7 +79,7 @@ export function OverviewTab() {
         <dl>
           <Row label={t('overview.status')}>{t(`status.${cardStatus(server)}`)}</Row>
           <Row label={t('overview.rcon')}>
-            {t('overview.since', { time: dateTime(lng, server.status_since) })}
+            {t('overview.since', { time: formatDateTime(server.status_since) })}
           </Row>
         </dl>
       </Panel>
