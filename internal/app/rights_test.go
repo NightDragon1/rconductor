@@ -844,13 +844,13 @@ func matrix() []matrixOp {
 		}, false},
 		// RC2 (D-211, D-215, D-217): a made-up link is gone (410) for
 		// everyone, public; the limit per client is raised for the rows.
-		// TODO(main): pwchange back to G once api.go whileMustChange takes
-		// both public operations.
-		{"POST", "/email-confirmations/lookup", "GGGGGGGP", func(f *rightsFixture, _ string) request {
+		// Public, also during a forced password change (AUTH-010): a
+		// made-up token is 410 for every caller, the checks passed.
+		{"POST", "/email-confirmations/lookup", "GGGGGGGG", func(f *rightsFixture, _ string) request {
 			f.as(rA).must(http.MethodPatch, "/settings", map[string]any{"auth.recovery_per_hour": 100}, nil, http.StatusOK)
 			return request{path: "/email-confirmations/lookup", body: map[string]string{"token": "made-up"}}
 		}, false},
-		{"POST", "/email-confirmations/confirm", "GGGGGGGP", func(f *rightsFixture, _ string) request {
+		{"POST", "/email-confirmations/confirm", "GGGGGGGG", func(f *rightsFixture, _ string) request {
 			f.as(rA).must(http.MethodPatch, "/settings", map[string]any{"auth.recovery_per_hour": 100}, nil, http.StatusOK)
 			return request{path: "/email-confirmations/confirm", body: map[string]string{"token": "made-up"}}
 		}, false},
