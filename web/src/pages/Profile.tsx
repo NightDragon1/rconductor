@@ -256,7 +256,7 @@ export function ProfilePage() {
             ref={file}
             type="file"
             aria-label={t('profile.choosePicture')}
-            className="sr-only"
+            className="hidden"
             accept="image/png,image/jpeg"
             onChange={(e) => {
               const f = e.target.files?.[0];
