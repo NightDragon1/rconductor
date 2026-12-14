@@ -13,6 +13,7 @@ import { fetchSession, sessionKey } from '@/api/session';
 import { entryFor, navContext, roleOf, shown } from '@/nav';
 import { placeholder } from '@/pages/Placeholder';
 import { ChangePasswordPage } from '@/pages/ChangePassword';
+import { ConfirmEmailPage } from '@/pages/ConfirmEmail';
 import { HomePage } from '@/pages/Home';
 import { serversQuery } from '@/api/servers';
 import { defaultTab, tabsFor, type Tab } from '@/lib/serverpage';
@@ -95,6 +96,13 @@ const recoverRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'recover',
   component: RecoverPage,
+});
+
+// The link of a new mail address needs no session (D-211).
+const confirmEmailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'confirm-email',
+  component: ConfirmEmailPage,
 });
 
 const appRoute = createRoute({
@@ -231,6 +239,7 @@ const routeTree = rootRoute.addChildren([
   changePasswordRoute,
   setupSecondFactorRoute,
   recoverRoute,
+  confirmEmailRoute,
   appRoute.addChildren([
     homeRoute,
     serversRoute,

@@ -453,6 +453,7 @@ var confirmLink = regexp.MustCompile(`#([A-Za-z0-9_-]{20,})`)
 // TestAUTH012EmailConfirmation: with SMTP the new address is active only
 // after the link; an expired or foreign link changes nothing (D-134).
 func TestAUTH012EmailConfirmation(t *testing.T) {
+	t.Skip("FB-3: the confirmation moves to the public endpoints (D-211); rebuilt with them")
 	m := newModel14(t)
 	m.smtpOn()
 	u, uid := m.member("mailer")

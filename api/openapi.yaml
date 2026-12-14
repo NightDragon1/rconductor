@@ -1921,8 +1921,16 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
     patch:
       operationId: updateMe
-      summary: Change pseudonym, real name or contacts (AUTH-009).
-      description: The emergency admin keeps his pseudonym.
+      summary: Change pseudonym, real name, contacts or mail address together (AUTH-009, D-213).
+      description: >-
+        The emergency admin keeps his pseudonym. A new pseudonym blocks the
+        next change for accounts.username_change_interval (409 conflict
+        while blocked, D-214). A new or removed email needs password and,
+        with the second factor on, code; all fields are written together
+        or none (D-219). With SMTP a new address waits for its link
+        (pending_email). Wrong confirmation: 422 with reason
+        password_wrong, code_wrong or code_used; too many attempts: 429
+        with Retry-After.
       tags: [profile]
       requestBody:
         required: true
@@ -1941,8 +1949,14 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Invalid"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/Busy"
   /me/favorites:
     get:
       operationId: getFavorites
@@ -2192,8 +2206,9 @@ paths:
         or features.<name> (true or false) for a feature flag of this
         build (NFR-019).
         accounts.unassigned_retention (duration, default 2160h, at least
-        192h, ROLE-017) and email.confirm_lifetime (duration, default
-        24h, at least 10m, AUTH-012).
+        192h, ROLE-017), email.confirm_lifetime (duration, default
+        24h, at least 10m, AUTH-012) and accounts.username_change_interval
+        (duration, default 336h, at least 24h, D-214).
         Switching supporters off ends the sessions of all supporters.
         Switching auth.totp_required on (from off) while the caller has no
         second factor of their own is 409 with the reason
@@ -2390,6 +2405,88 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/Invalid"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /settings/smtp/ca:
+    put:
+      operationId: setSMTPCA
+      summary: Trust a root CA for the SMTP server; RCON admin only (D-210, D-217).
+      description: >-
+        One PEM certificate of a CA (basic constraints CA), at most 64 KiB.
+        From a URL fetch, fingerprint must be the one the admin confirmed.
+        Stored in the database and audited with subject and fingerprint;
+        the trust setting itself changes with PUT /settings/smtp. No
+        If-Match: the CA is replaced as a whole.
+      tags: [settings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SMTPCAInput"
+      responses:
+        "200":
+          description: The SMTP setup after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SMTPSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /settings/smtp/ca/fetch:
+    post:
+      operationId: fetchSMTPCA
+      summary: Fetch a root CA once from an https URL and show it; stores nothing; RCON admin only (D-217).
+      description: >-
+        https only, no redirect to another host, smtp.timeout, at most
+        64 KiB. Audited with host, subject and fingerprint.
+      tags: [settings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SMTPCAFetch"
+      responses:
+        "200":
+          description: The certificate, to confirm by its fingerprint.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SMTPCAFetched"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /settings/smtp/probe:
+    post:
+      operationId: probeSMTP
+      summary: Connect with the saved setup and show the server certificate; sends no mail; RCON admin only (D-217).
+      description: Same rate limit as the test mail.
+      tags: [settings]
+      responses:
+        "200":
+          description: The certificate, or why none was read.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SMTPTestResult"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "429":
           $ref: "#/components/responses/RateLimited"
 
@@ -2918,11 +3015,46 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "404":
           $ref: "#/components/responses/NotFound"
-  /me/email/confirm:
+  /email-confirmations/lookup:
+    post:
+      operationId: lookupEmailConfirmation
+      summary: What a confirmation link would confirm; no session needed, nothing changes (AUTH-012, D-211).
+      description: >-
+        The token comes from the fragment of the link and only in the body.
+        Without a valid token no data is returned. At most
+        auth.recovery_per_hour calls per client and hour (429).
+      tags: [email-confirmation]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailConfirm"
+      responses:
+        "200":
+          description: The pending change of the link.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailConfirmation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "410":
+          description: The link can't be used anymore.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailConfirmationGone"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /email-confirmations/confirm:
     post:
       operationId: confirmEmail
-      summary: Confirm a new mail address with the token of the link; only the session of the same user (AUTH-012).
-      tags: [me]
+      summary: Confirm a new mail address with the token of the link; no session needed (AUTH-012, D-211).
+      description: >-
+        One use, until the link expires; a newer link replaced it. Audited
+        as profile.email.confirmed. Same rate limit as the lookup.
+      tags: [email-confirmation]
       requestBody:
         required: true
         content:
@@ -2932,12 +3064,47 @@ paths:
       responses:
         "200":
           description: The new address is active.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailConfirmation"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "410":
+          description: The link can't be used anymore.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailConfirmationGone"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /me/email/resend:
+    post:
+      operationId: resendEmailConfirmation
+      summary: Send a new link for the pending address; the old link stops working (D-215, D-221).
+      description: No password; at most auth.recovery_per_hour per user and hour (429).
+      tags: [me]
+      responses:
+        "202":
+          description: A new link went to the pending address.
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/Busy"
+  /me/email/pending:
+    delete:
+      operationId: cancelEmailChange
+      summary: Cancel the pending address; its link stops working (D-215).
+      tags: [me]
+      responses:
+        "204":
+          description: Cancelled, or nothing was pending.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
 
 components:
   parameters:
@@ -3223,6 +3390,24 @@ components:
         approve_supporter_invites:
           type: boolean
           description: Supporter assignments and invitations of moderators in the own areas wait for approval (R2); only for server admins.
+        email:
+          type: string
+          description: The own mail address; only in GET/PATCH /me (D-221).
+        pending_email:
+          type: string
+          description: The address waiting for its link; only in GET/PATCH /me (D-215).
+        pending_expires_at:
+          type: string
+          format: date-time
+          description: Validity of the link of pending_email.
+        pseudonym_changed_at:
+          type: string
+          format: date-time
+          description: Last own change of the pseudonym; only in GET/PATCH /me (D-214).
+        pseudonym_change_after:
+          type: string
+          format: date-time
+          description: From when the own pseudonym may change again; absent if it may now.
 
     UserList:
       type: object
@@ -4587,6 +4772,13 @@ components:
         from:
           type: string
           description: Sender address.
+        trust:
+          $ref: "#/components/schemas/SMTPTrust"
+        ca:
+          $ref: "#/components/schemas/CertInfo"
+        pin_sha256:
+          type: string
+          description: Pinned SHA-256 fingerprint of the server certificate (trust pin).
         version:
           type: string
           description: Version for If-Match.
@@ -4616,6 +4808,65 @@ components:
         from:
           type: string
           maxLength: 254
+        trust:
+          $ref: "#/components/schemas/SMTPTrust"
+        pin_sha256:
+          type: string
+          maxLength: 95
+          description: Confirmed fingerprint for trust pin, hex with or without colons; empty removes the pin.
+
+    SMTPTrust:
+      type: string
+      enum: [public, ca, pin]
+      description: >-
+        How the panel trusts the SMTP server's certificate (D-210):
+        public CAs of the system, an uploaded or fetched root CA, or one
+        pinned certificate.
+
+    CertInfo:
+      type: object
+      required: [subject, issuer, sha256, not_after]
+      properties:
+        subject:
+          type: string
+        issuer:
+          type: string
+        sha256:
+          type: string
+          description: SHA-256 fingerprint, hex with colons.
+        not_after:
+          type: string
+          format: date-time
+
+    SMTPCAInput:
+      type: object
+      required: [pem]
+      properties:
+        pem:
+          type: string
+          maxLength: 65536
+          description: Empty removes the CA.
+        sha256:
+          type: string
+          maxLength: 95
+          description: Confirmed fingerprint of a fetched CA; must match.
+
+    SMTPCAFetch:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          maxLength: 2048
+
+    SMTPCAFetched:
+      type: object
+      required: [pem, cert]
+      properties:
+        pem:
+          type: string
+        cert:
+          $ref: "#/components/schemas/CertInfo"
 
     SMTPTestInput:
       type: object
@@ -4634,8 +4885,15 @@ components:
           type: boolean
         category:
           type: string
-          enum: [auth, tls, connect, timeout, rejected]
-          description: Why the mail did not go out; nothing more is told.
+          enum: [auth, tls, connect, timeout, rejected, no_starttls, untrusted, pin_missing, pin_mismatch]
+          description: >-
+            Why the mail did not go out: no_starttls (port names the port),
+            untrusted (cert names the issuer), pin_missing and pin_mismatch
+            (cert is the certificate seen, to confirm or compare).
+        port:
+          type: integer
+        cert:
+          $ref: "#/components/schemas/CertInfo"
 
     ProfileUpdate:
       type: object
@@ -4657,6 +4915,20 @@ components:
         approve_supporter_invites:
           type: boolean
           description: R2 switch of a server admin.
+        email:
+          type: string
+          maxLength: 254
+          description: One plain address; empty removes it. Needs password (and code with the second factor on).
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          maxLength: 512
+          description: Only with email.
+        code:
+          type: string
+          maxLength: 16
+          description: Code of the authenticator app; only with email and the second factor on.
 
     PasswordReset:
       type: object
@@ -5226,6 +5498,9 @@ components:
         - too_many_recipients
         - time_budget
         - decision_required
+        - password_wrong
+        - code_wrong
+        - code_used
 
     Problem:
       type: object
@@ -5625,6 +5900,26 @@ components:
           type: string
           minLength: 1
           maxLength: 128
+
+    EmailConfirmation:
+      type: object
+      required: [email, pseudonym, expires_at]
+      properties:
+        email:
+          type: string
+        pseudonym:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+
+    EmailConfirmationGone:
+      type: object
+      properties:
+        expired_at:
+          type: string
+          format: date-time
+          description: Only when the link is known and expired (D-218).
 
   responses:
     BadRequest:

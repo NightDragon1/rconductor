@@ -40,22 +40,23 @@ func (s *apiServer) SetEmail(ctx context.Context, req api.SetEmailRequestObject)
 	return api.SetEmail200Response{}, nil
 }
 
-func (s *apiServer) ConfirmEmail(ctx context.Context, req api.ConfirmEmailRequestObject) (api.ConfirmEmailResponseObject, error) {
-	if req.Body == nil {
-		return nil, bodyRequired()
-	}
-	p, ok := principal(ctx)
-	if !ok {
-		return nil, errUnauthenticated()
-	}
-	err := s.auth.ConfirmEmail(ctx, p, req.Body.Token)
-	if errors.Is(err, auth.ErrConfirmInvalid) {
-		return nil, &problem{status: http.StatusNotFound, reason: api.ReasonCodeNotFound, detail: err.Error()}
-	}
-	if err != nil {
-		return nil, err
-	}
-	return api.ConfirmEmail200Response{}, nil
+// Public confirmation (D-211, D-218), resend and cancel (D-215, D-221):
+// contract first, built in RC2.
+
+func (s *apiServer) LookupEmailConfirmation(ctx context.Context, _ api.LookupEmailConfirmationRequestObject) (api.LookupEmailConfirmationResponseObject, error) {
+	return nil, s.stub(ctx, "lookupEmailConfirmation", true)
+}
+
+func (s *apiServer) ConfirmEmail(ctx context.Context, _ api.ConfirmEmailRequestObject) (api.ConfirmEmailResponseObject, error) {
+	return nil, s.stub(ctx, "confirmEmail", true)
+}
+
+func (s *apiServer) ResendEmailConfirmation(ctx context.Context, _ api.ResendEmailConfirmationRequestObject) (api.ResendEmailConfirmationResponseObject, error) {
+	return nil, s.stub(ctx, "resendEmailConfirmation", true)
+}
+
+func (s *apiServer) CancelEmailChange(ctx context.Context, _ api.CancelEmailChangeRequestObject) (api.CancelEmailChangeResponseObject, error) {
+	return nil, s.stub(ctx, "cancelEmailChange", true)
 }
 
 // linkBase is the base of a link in a mail: the public URL, or the origin

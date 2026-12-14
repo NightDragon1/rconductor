@@ -839,10 +839,15 @@ func matrix() []matrixOp {
 		{"POST", "/me/invites/{id}/decline", "NOOOOOUP", func(f *rightsFixture, role string) request {
 			return request{path: "/me/invites/" + f.claimed(role) + "/decline"}
 		}, false},
-		// A made-up token is not found for every session (AUTH-012).
-		{"POST", "/me/email/confirm", "NNNNNNUP", func(*rightsFixture, string) request {
-			return request{path: "/me/email/confirm", body: map[string]string{"token": "made-up-token-made-up-token"}}
-		}, false},
+		// RC2, contract first (D-211, D-215, D-217); G is 410 gone for a
+		// made-up token, set with the request when the endpoint is built.
+		{"POST", "/email-confirmations/lookup", "GGGGGGGG", nil, false},
+		{"POST", "/email-confirmations/confirm", "GGGGGGGG", nil, false},
+		{"POST", "/me/email/resend", "NNNNNNUP", nil, false},
+		{"DELETE", "/me/email/pending", "OOOOOOUP", nil, false},
+		{"PUT", "/settings/smtp/ca", "IFFFFFUP", nil, false},
+		{"POST", "/settings/smtp/ca/fetch", "IFFFFFUP", nil, false},
+		{"POST", "/settings/smtp/probe", "OFFFFFUP", nil, false},
 	}
 }
 

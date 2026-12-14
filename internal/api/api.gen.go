@@ -457,6 +457,8 @@ const (
 	ReasonCodeAgentUnavailable       ReasonCode = "agent_unavailable"
 	ReasonCodeAgentUnsupported       ReasonCode = "agent_unsupported"
 	ReasonCodeBusy                   ReasonCode = "busy"
+	ReasonCodeCodeUsed               ReasonCode = "code_used"
+	ReasonCodeCodeWrong              ReasonCode = "code_wrong"
 	ReasonCodeCommandFailed          ReasonCode = "command_failed"
 	ReasonCodeConflict               ReasonCode = "conflict"
 	ReasonCodeContainerBound         ReasonCode = "container_bound"
@@ -468,6 +470,7 @@ const (
 	ReasonCodeNotInList              ReasonCode = "not_in_list"
 	ReasonCodeOwnTotpRequired        ReasonCode = "own_totp_required"
 	ReasonCodePasswordChangeRequired ReasonCode = "password_change_required"
+	ReasonCodePasswordWrong          ReasonCode = "password_wrong"
 	ReasonCodePreconditionRequired   ReasonCode = "precondition_required"
 	ReasonCodeRateLimited            ReasonCode = "rate_limited"
 	ReasonCodeServerUnavailable      ReasonCode = "server_unavailable"
@@ -490,6 +493,10 @@ func (e ReasonCode) Valid() bool {
 		return true
 	case ReasonCodeBusy:
 		return true
+	case ReasonCodeCodeUsed:
+		return true
+	case ReasonCodeCodeWrong:
+		return true
 	case ReasonCodeCommandFailed:
 		return true
 	case ReasonCodeConflict:
@@ -511,6 +518,8 @@ func (e ReasonCode) Valid() bool {
 	case ReasonCodeOwnTotpRequired:
 		return true
 	case ReasonCodePasswordChangeRequired:
+		return true
+	case ReasonCodePasswordWrong:
 		return true
 	case ReasonCodePreconditionRequired:
 		return true
@@ -627,11 +636,15 @@ func (e SMTPSettingsInputEncryption) Valid() bool {
 
 // Defines values for SMTPTestResultCategory.
 const (
-	SMTPTestResultCategoryAuth     SMTPTestResultCategory = "auth"
-	SMTPTestResultCategoryConnect  SMTPTestResultCategory = "connect"
-	SMTPTestResultCategoryRejected SMTPTestResultCategory = "rejected"
-	SMTPTestResultCategoryTimeout  SMTPTestResultCategory = "timeout"
-	SMTPTestResultCategoryTls      SMTPTestResultCategory = "tls"
+	SMTPTestResultCategoryAuth        SMTPTestResultCategory = "auth"
+	SMTPTestResultCategoryConnect     SMTPTestResultCategory = "connect"
+	SMTPTestResultCategoryNoStarttls  SMTPTestResultCategory = "no_starttls"
+	SMTPTestResultCategoryPinMismatch SMTPTestResultCategory = "pin_mismatch"
+	SMTPTestResultCategoryPinMissing  SMTPTestResultCategory = "pin_missing"
+	SMTPTestResultCategoryRejected    SMTPTestResultCategory = "rejected"
+	SMTPTestResultCategoryTimeout     SMTPTestResultCategory = "timeout"
+	SMTPTestResultCategoryTls         SMTPTestResultCategory = "tls"
+	SMTPTestResultCategoryUntrusted   SMTPTestResultCategory = "untrusted"
 )
 
 // Valid indicates whether the value is a known member of the SMTPTestResultCategory enum.
@@ -641,11 +654,40 @@ func (e SMTPTestResultCategory) Valid() bool {
 		return true
 	case SMTPTestResultCategoryConnect:
 		return true
+	case SMTPTestResultCategoryNoStarttls:
+		return true
+	case SMTPTestResultCategoryPinMismatch:
+		return true
+	case SMTPTestResultCategoryPinMissing:
+		return true
 	case SMTPTestResultCategoryRejected:
 		return true
 	case SMTPTestResultCategoryTimeout:
 		return true
 	case SMTPTestResultCategoryTls:
+		return true
+	case SMTPTestResultCategoryUntrusted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SMTPTrust.
+const (
+	Ca     SMTPTrust = "ca"
+	Pin    SMTPTrust = "pin"
+	Public SMTPTrust = "public"
+)
+
+// Valid indicates whether the value is a known member of the SMTPTrust enum.
+func (e SMTPTrust) Valid() bool {
+	switch e {
+	case Ca:
+		return true
+	case Pin:
+		return true
+	case Public:
 		return true
 	default:
 		return false
@@ -1093,6 +1135,16 @@ type CatalogCommand struct {
 	Path        string         `json:"path"`
 }
 
+// CertInfo defines model for CertInfo.
+type CertInfo struct {
+	Issuer   string    `json:"issuer"`
+	NotAfter time.Time `json:"not_after"`
+
+	// Sha256 SHA-256 fingerprint, hex with colons.
+	Sha256  string `json:"sha256"`
+	Subject string `json:"subject"`
+}
+
 // CodeInput defines model for CodeInput.
 type CodeInput struct {
 	// Code The 6 digits of the authenticator app; spaces are ignored.
@@ -1283,6 +1335,19 @@ type EffectiveProfile struct {
 // EmailConfirm defines model for EmailConfirm.
 type EmailConfirm struct {
 	Token string `json:"token"`
+}
+
+// EmailConfirmation defines model for EmailConfirmation.
+type EmailConfirmation struct {
+	Email     string    `json:"email"`
+	ExpiresAt time.Time `json:"expires_at"`
+	Pseudonym string    `json:"pseudonym"`
+}
+
+// EmailConfirmationGone defines model for EmailConfirmationGone.
+type EmailConfirmationGone struct {
+	// ExpiredAt Only when the link is known and expired (D-218).
+	ExpiredAt *time.Time `json:"expired_at,omitempty"`
 }
 
 // EmailInput defines model for EmailInput.
@@ -1767,9 +1832,18 @@ type ProfileParamType string
 // ProfileUpdate defines model for ProfileUpdate.
 type ProfileUpdate struct {
 	// ApproveSupporterInvites R2 switch of a server admin.
-	ApproveSupporterInvites *bool              `json:"approve_supporter_invites,omitempty"`
-	Contacts                *map[string]string `json:"contacts,omitempty"`
-	Pseudonym               *string            `json:"pseudonym,omitempty"`
+	ApproveSupporterInvites *bool `json:"approve_supporter_invites,omitempty"`
+
+	// Code Code of the authenticator app; only with email and the second factor on.
+	Code     *string            `json:"code,omitempty"`
+	Contacts *map[string]string `json:"contacts,omitempty"`
+
+	// Email One plain address; empty removes it. Needs password (and code with the second factor on).
+	Email *string `json:"email,omitempty"`
+
+	// Password Only with email.
+	Password  *string `json:"password,omitempty"`
+	Pseudonym *string `json:"pseudonym,omitempty"`
 
 	// RealName An empty string removes the real name.
 	RealName *string `json:"real_name,omitempty"`
@@ -1792,8 +1866,29 @@ type RecoveryRequest struct {
 // Role The kind of account (ROLE-001). From 1.4 an account is rcon_admin or member; the role on a server comes from server admins and assignments (ROLE-011). An invitation with role member comes only from the RCON admin and has no zones (D-144).
 type Role string
 
+// SMTPCAFetch defines model for SMTPCAFetch.
+type SMTPCAFetch struct {
+	Url string `json:"url"`
+}
+
+// SMTPCAFetched defines model for SMTPCAFetched.
+type SMTPCAFetched struct {
+	Cert CertInfo `json:"cert"`
+	Pem  string   `json:"pem"`
+}
+
+// SMTPCAInput defines model for SMTPCAInput.
+type SMTPCAInput struct {
+	// Pem Empty removes the CA.
+	Pem string `json:"pem"`
+
+	// Sha256 Confirmed fingerprint of a fetched CA; must match.
+	Sha256 *string `json:"sha256,omitempty"`
+}
+
 // SMTPSettings defines model for SMTPSettings.
 type SMTPSettings struct {
+	Ca         *CertInfo              `json:"ca,omitempty"`
 	Encryption SMTPSettingsEncryption `json:"encryption"`
 
 	// From Sender address.
@@ -1805,8 +1900,14 @@ type SMTPSettings struct {
 
 	// PasswordState none: no password stored; set: stored and readable; unreadable: stored, but it cannot be decrypted, e.g. it was sealed with another master key (NFR-017), so mail fails with category auth until the password is entered again.
 	PasswordState SMTPSettingsPasswordState `json:"password_state"`
-	Port          int                       `json:"port"`
-	Username      string                    `json:"username"`
+
+	// PinSha256 Pinned SHA-256 fingerprint of the server certificate (trust pin).
+	PinSha256 *string `json:"pin_sha256,omitempty"`
+	Port      int     `json:"port"`
+
+	// Trust How the panel trusts the SMTP server's certificate (D-210): public CAs of the system, an uploaded or fetched root CA, or one pinned certificate.
+	Trust    *SMTPTrust `json:"trust,omitempty"`
+	Username string     `json:"username"`
 
 	// Version Version for If-Match.
 	Version string `json:"version"`
@@ -1826,8 +1927,14 @@ type SMTPSettingsInput struct {
 
 	// Password Write-only; an empty string removes the password.
 	Password *string `json:"password,omitempty"`
-	Port     *int    `json:"port,omitempty"`
-	Username *string `json:"username,omitempty"`
+
+	// PinSha256 Confirmed fingerprint for trust pin, hex with or without colons; empty removes the pin.
+	PinSha256 *string `json:"pin_sha256,omitempty"`
+	Port      *int    `json:"port,omitempty"`
+
+	// Trust How the panel trusts the SMTP server's certificate (D-210): public CAs of the system, an uploaded or fetched root CA, or one pinned certificate.
+	Trust    *SMTPTrust `json:"trust,omitempty"`
+	Username *string    `json:"username,omitempty"`
 }
 
 // SMTPSettingsInputEncryption defines model for SMTPSettingsInput.Encryption.
@@ -1841,13 +1948,18 @@ type SMTPTestInput struct {
 
 // SMTPTestResult defines model for SMTPTestResult.
 type SMTPTestResult struct {
-	// Category Why the mail did not go out; nothing more is told.
+	// Category Why the mail did not go out: no_starttls (port names the port), untrusted (cert names the issuer), pin_missing and pin_mismatch (cert is the certificate seen, to confirm or compare).
 	Category *SMTPTestResultCategory `json:"category,omitempty"`
+	Cert     *CertInfo               `json:"cert,omitempty"`
 	Ok       bool                    `json:"ok"`
+	Port     *int                    `json:"port,omitempty"`
 }
 
-// SMTPTestResultCategory Why the mail did not go out; nothing more is told.
+// SMTPTestResultCategory Why the mail did not go out: no_starttls (port names the port), untrusted (cert names the issuer), pin_missing and pin_mismatch (cert is the certificate seen, to confirm or compare).
 type SMTPTestResultCategory string
+
+// SMTPTrust How the panel trusts the SMTP server's certificate (D-210): public CAs of the system, an uploaded or fetched root CA, or one pinned certificate.
+type SMTPTrust string
 
 // SayPrefix defines model for SayPrefix.
 type SayPrefix struct {
@@ -2200,14 +2312,29 @@ type User struct {
 	DeletionAt *time.Time `json:"deletion_at,omitempty"`
 	Disabled   bool       `json:"disabled"`
 
+	// Email The own mail address; only in GET/PATCH /me (D-221).
+	Email *string `json:"email,omitempty"`
+
 	// EmailSet An address for the recovery is on file; the address itself only its owner reads.
 	EmailSet    bool               `json:"email_set"`
 	HasAvatar   bool               `json:"has_avatar"`
 	Id          openapi_types.UUID `json:"id"`
 	IsEmergency bool               `json:"is_emergency"`
 	LastLoginAt *time.Time         `json:"last_login_at,omitempty"`
-	Pseudonym   string             `json:"pseudonym"`
-	RealName    *string            `json:"real_name,omitempty"`
+
+	// PendingEmail The address waiting for its link; only in GET/PATCH /me (D-215).
+	PendingEmail *string `json:"pending_email,omitempty"`
+
+	// PendingExpiresAt Validity of the link of pending_email.
+	PendingExpiresAt *time.Time `json:"pending_expires_at,omitempty"`
+	Pseudonym        string     `json:"pseudonym"`
+
+	// PseudonymChangeAfter From when the own pseudonym may change again; absent if it may now.
+	PseudonymChangeAfter *time.Time `json:"pseudonym_change_after,omitempty"`
+
+	// PseudonymChangedAt Last own change of the pseudonym; only in GET/PATCH /me (D-214).
+	PseudonymChangedAt *time.Time `json:"pseudonym_changed_at,omitempty"`
+	RealName           *string    `json:"real_name,omitempty"`
 
 	// Role The kind of account (ROLE-001). From 1.4 an account is rcon_admin or member; the role on a server comes from server admins and assignments (ROLE-011). An invitation with role member comes only from the RCON admin and has no zones (D-144).
 	Role Role `json:"role"`
@@ -2601,6 +2728,12 @@ type UpdateCommandListJSONRequestBody = CommandListUpdate
 // SendMultiCommandJSONRequestBody defines body for SendMultiCommand for application/json ContentType.
 type SendMultiCommandJSONRequestBody = MultiCommandInput
 
+// ConfirmEmailJSONRequestBody defines body for ConfirmEmail for application/json ContentType.
+type ConfirmEmailJSONRequestBody = EmailConfirm
+
+// LookupEmailConfirmationJSONRequestBody defines body for LookupEmailConfirmation for application/json ContentType.
+type LookupEmailConfirmationJSONRequestBody = EmailConfirm
+
 // CreateInviteJSONRequestBody defines body for CreateInvite for application/json ContentType.
 type CreateInviteJSONRequestBody = InviteCreate
 
@@ -2615,9 +2748,6 @@ type UpdateMeJSONRequestBody = ProfileUpdate
 
 // SetEmailJSONRequestBody defines body for SetEmail for application/json ContentType.
 type SetEmailJSONRequestBody = EmailInput
-
-// ConfirmEmailJSONRequestBody defines body for ConfirmEmail for application/json ContentType.
-type ConfirmEmailJSONRequestBody = EmailConfirm
 
 // SetFavoritesJSONRequestBody defines body for SetFavorites for application/json ContentType.
 type SetFavoritesJSONRequestBody = Favorites
@@ -2675,6 +2805,12 @@ type UpdateLogMaskingJSONRequestBody = LogMaskingInput
 
 // UpdateSMTPSettingsJSONRequestBody defines body for UpdateSMTPSettings for application/json ContentType.
 type UpdateSMTPSettingsJSONRequestBody = SMTPSettingsInput
+
+// SetSMTPCAJSONRequestBody defines body for SetSMTPCA for application/json ContentType.
+type SetSMTPCAJSONRequestBody = SMTPCAInput
+
+// FetchSMTPCAJSONRequestBody defines body for FetchSMTPCA for application/json ContentType.
+type FetchSMTPCAJSONRequestBody = SMTPCAFetch
 
 // TestSMTPJSONRequestBody defines body for TestSMTP for application/json ContentType.
 type TestSMTPJSONRequestBody = SMTPTestInput
@@ -2780,6 +2916,12 @@ type ServerInterface interface {
 	// GetDiagnostics Diagnostic export as ZIP (NFR-018, D-090); RCON admin only.
 	// (GET /diagnostics)
 	GetDiagnostics(w http.ResponseWriter, r *http.Request, params GetDiagnosticsParams)
+	// ConfirmEmail Confirm a new mail address with the token of the link; no session needed (AUTH-012, D-211).
+	// (POST /email-confirmations/confirm)
+	ConfirmEmail(w http.ResponseWriter, r *http.Request)
+	// LookupEmailConfirmation What a confirmation link would confirm; no session needed, nothing changes (AUTH-012, D-211).
+	// (POST /email-confirmations/lookup)
+	LookupEmailConfirmation(w http.ResponseWriter, r *http.Request)
 	// ListInvites Invitations of the caller; the RCON admin sees all (UI-008).
 	// (GET /invites)
 	ListInvites(w http.ResponseWriter, r *http.Request)
@@ -2801,7 +2943,7 @@ type ServerInterface interface {
 	// GetMe The caller's own profile (AUTH-009).
 	// (GET /me)
 	GetMe(w http.ResponseWriter, r *http.Request)
-	// UpdateMe Change pseudonym, real name or contacts (AUTH-009).
+	// UpdateMe Change pseudonym, real name, contacts or mail address together (AUTH-009, D-213).
 	// (PATCH /me)
 	UpdateMe(w http.ResponseWriter, r *http.Request)
 	// ListOwnAssignments The caller's assignments, server admin roles and open invitations (UI-027, D-126).
@@ -2819,9 +2961,12 @@ type ServerInterface interface {
 	// SetEmail Change the own mail address for the recovery; needs the password and, with the second factor on, a code (AUTH-008).
 	// (PUT /me/email)
 	SetEmail(w http.ResponseWriter, r *http.Request)
-	// ConfirmEmail Confirm a new mail address with the token of the link; only the session of the same user (AUTH-012).
-	// (POST /me/email/confirm)
-	ConfirmEmail(w http.ResponseWriter, r *http.Request)
+	// CancelEmailChange Cancel the pending address; its link stops working (D-215).
+	// (DELETE /me/email/pending)
+	CancelEmailChange(w http.ResponseWriter, r *http.Request)
+	// ResendEmailConfirmation Send a new link for the pending address; the old link stops working (D-215, D-221).
+	// (POST /me/email/resend)
+	ResendEmailConfirmation(w http.ResponseWriter, r *http.Request)
 	// GetFavorites The caller's favorite servers for the console (CMD-001).
 	// (GET /me/favorites)
 	GetFavorites(w http.ResponseWriter, r *http.Request)
@@ -2957,6 +3102,15 @@ type ServerInterface interface {
 	// UpdateSMTPSettings Change the SMTP setup; RCON admin only (NFR-017).
 	// (PUT /settings/smtp)
 	UpdateSMTPSettings(w http.ResponseWriter, r *http.Request, params UpdateSMTPSettingsParams)
+	// SetSMTPCA Trust a root CA for the SMTP server; RCON admin only (D-210, D-217).
+	// (PUT /settings/smtp/ca)
+	SetSMTPCA(w http.ResponseWriter, r *http.Request)
+	// FetchSMTPCA Fetch a root CA once from an https URL and show it; stores nothing; RCON admin only (D-217).
+	// (POST /settings/smtp/ca/fetch)
+	FetchSMTPCA(w http.ResponseWriter, r *http.Request)
+	// ProbeSMTP Connect with the saved setup and show the server certificate; sends no mail; RCON admin only (D-217).
+	// (POST /settings/smtp/probe)
+	ProbeSMTP(w http.ResponseWriter, r *http.Request)
 	// TestSMTP Send the fixed test mail to a recipient; RCON admin only (NFR-017).
 	// (POST /settings/smtp/test)
 	TestSMTP(w http.ResponseWriter, r *http.Request)
@@ -3774,6 +3928,34 @@ func (siw *ServerInterfaceWrapper) GetDiagnostics(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ConfirmEmail operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmEmail(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmEmail(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LookupEmailConfirmation operation middleware
+func (siw *ServerInterfaceWrapper) LookupEmailConfirmation(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LookupEmailConfirmation(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListInvites operation middleware
 func (siw *ServerInterfaceWrapper) ListInvites(w http.ResponseWriter, r *http.Request) {
 
@@ -3992,11 +4174,25 @@ func (siw *ServerInterfaceWrapper) SetEmail(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
-// ConfirmEmail operation middleware
-func (siw *ServerInterfaceWrapper) ConfirmEmail(w http.ResponseWriter, r *http.Request) {
+// CancelEmailChange operation middleware
+func (siw *ServerInterfaceWrapper) CancelEmailChange(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ConfirmEmail(w, r)
+		siw.Handler.CancelEmailChange(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResendEmailConfirmation operation middleware
+func (siw *ServerInterfaceWrapper) ResendEmailConfirmation(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResendEmailConfirmation(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5249,6 +5445,48 @@ func (siw *ServerInterfaceWrapper) UpdateSMTPSettings(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// SetSMTPCA operation middleware
+func (siw *ServerInterfaceWrapper) SetSMTPCA(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetSMTPCA(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FetchSMTPCA operation middleware
+func (siw *ServerInterfaceWrapper) FetchSMTPCA(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FetchSMTPCA(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ProbeSMTP operation middleware
+func (siw *ServerInterfaceWrapper) ProbeSMTP(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ProbeSMTP(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // TestSMTP operation middleware
 func (siw *ServerInterfaceWrapper) TestSMTP(w http.ResponseWriter, r *http.Request) {
 
@@ -6018,6 +6256,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/settings/smtp", wrapper.GetSMTPSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/settings/smtp", wrapper.UpdateSMTPSettings)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/settings/smtp/test", wrapper.TestSMTP)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/settings/smtp/ca", wrapper.SetSMTPCA)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/settings/smtp/ca/fetch", wrapper.FetchSMTPCA)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/settings/smtp/probe", wrapper.ProbeSMTP)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/areas", wrapper.ListAreas)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/server-admins", wrapper.GetServerAdmins)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/server-admins/preview", wrapper.PreviewServerAdmins)
@@ -6041,7 +6282,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/invites/{id}/approve", wrapper.ApproveInvite)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/invites/claim", wrapper.ClaimInvite)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/users/unassigned", wrapper.ListUnassignedUsers)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/email/confirm", wrapper.ConfirmEmail)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/email-confirmations/lookup", wrapper.LookupEmailConfirmation)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/email-confirmations/confirm", wrapper.ConfirmEmail)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/email/resend", wrapper.ResendEmailConfirmation)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/email/pending", wrapper.CancelEmailChange)
 
 	return m
 }
@@ -8128,6 +8372,148 @@ func (response GetDiagnostics503ApplicationProblemPlusJSONResponse) VisitGetDiag
 	return err
 }
 
+type ConfirmEmailRequestObject struct {
+	Body *ConfirmEmailJSONRequestBody
+}
+
+type ConfirmEmailResponseObject interface {
+	VisitConfirmEmailResponse(w http.ResponseWriter) error
+}
+
+type ConfirmEmail200JSONResponse EmailConfirmation
+
+func (response ConfirmEmail200JSONResponse) VisitConfirmEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmEmail400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmEmail400ApplicationProblemPlusJSONResponse) VisitConfirmEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmEmail410JSONResponse EmailConfirmationGone
+
+func (response ConfirmEmail410JSONResponse) VisitConfirmEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(410)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmEmail429ApplicationProblemPlusJSONResponse struct {
+	RateLimitedApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmEmail429ApplicationProblemPlusJSONResponse) VisitConfirmEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LookupEmailConfirmationRequestObject struct {
+	Body *LookupEmailConfirmationJSONRequestBody
+}
+
+type LookupEmailConfirmationResponseObject interface {
+	VisitLookupEmailConfirmationResponse(w http.ResponseWriter) error
+}
+
+type LookupEmailConfirmation200JSONResponse EmailConfirmation
+
+func (response LookupEmailConfirmation200JSONResponse) VisitLookupEmailConfirmationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LookupEmailConfirmation400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response LookupEmailConfirmation400ApplicationProblemPlusJSONResponse) VisitLookupEmailConfirmationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LookupEmailConfirmation410JSONResponse EmailConfirmationGone
+
+func (response LookupEmailConfirmation410JSONResponse) VisitLookupEmailConfirmationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(410)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LookupEmailConfirmation429ApplicationProblemPlusJSONResponse struct {
+	RateLimitedApplicationProblemPlusJSONResponse
+}
+
+func (response LookupEmailConfirmation429ApplicationProblemPlusJSONResponse) VisitLookupEmailConfirmationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListInvitesRequestObject struct {
 }
 
@@ -8683,6 +9069,22 @@ func (response UpdateMe401ApplicationProblemPlusJSONResponse) VisitUpdateMeRespo
 	return err
 }
 
+type UpdateMe409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateMe409ApplicationProblemPlusJSONResponse) VisitUpdateMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type UpdateMe422ApplicationProblemPlusJSONResponse struct {
 	InvalidApplicationProblemPlusJSONResponse
 }
@@ -8695,6 +9097,44 @@ func (response UpdateMe422ApplicationProblemPlusJSONResponse) VisitUpdateMeRespo
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMe429ApplicationProblemPlusJSONResponse struct {
+	RateLimitedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateMe429ApplicationProblemPlusJSONResponse) VisitUpdateMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMe503ApplicationProblemPlusJSONResponse struct {
+	BusyApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateMe503ApplicationProblemPlusJSONResponse) VisitUpdateMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -8982,43 +9422,26 @@ func (response SetEmail503ApplicationProblemPlusJSONResponse) VisitSetEmailRespo
 	return err
 }
 
-type ConfirmEmailRequestObject struct {
-	Body *ConfirmEmailJSONRequestBody
+type CancelEmailChangeRequestObject struct {
 }
 
-type ConfirmEmailResponseObject interface {
-	VisitConfirmEmailResponse(w http.ResponseWriter) error
+type CancelEmailChangeResponseObject interface {
+	VisitCancelEmailChangeResponse(w http.ResponseWriter) error
 }
 
-type ConfirmEmail200Response struct {
+type CancelEmailChange204Response struct {
 }
 
-func (response ConfirmEmail200Response) VisitConfirmEmailResponse(w http.ResponseWriter) error {
-	w.WriteHeader(200)
+func (response CancelEmailChange204Response) VisitCancelEmailChangeResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
 	return nil
 }
 
-type ConfirmEmail400ApplicationProblemPlusJSONResponse struct {
-	BadRequestApplicationProblemPlusJSONResponse
-}
-
-func (response ConfirmEmail400ApplicationProblemPlusJSONResponse) VisitConfirmEmailResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ConfirmEmail401ApplicationProblemPlusJSONResponse struct {
+type CancelEmailChange401ApplicationProblemPlusJSONResponse struct {
 	UnauthenticatedApplicationProblemPlusJSONResponse
 }
 
-func (response ConfirmEmail401ApplicationProblemPlusJSONResponse) VisitConfirmEmailResponse(w http.ResponseWriter) error {
+func (response CancelEmailChange401ApplicationProblemPlusJSONResponse) VisitCancelEmailChangeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -9030,11 +9453,42 @@ func (response ConfirmEmail401ApplicationProblemPlusJSONResponse) VisitConfirmEm
 	return err
 }
 
-type ConfirmEmail404ApplicationProblemPlusJSONResponse struct {
+type ResendEmailConfirmationRequestObject struct {
+}
+
+type ResendEmailConfirmationResponseObject interface {
+	VisitResendEmailConfirmationResponse(w http.ResponseWriter) error
+}
+
+type ResendEmailConfirmation202Response struct {
+}
+
+func (response ResendEmailConfirmation202Response) VisitResendEmailConfirmationResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type ResendEmailConfirmation401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ResendEmailConfirmation401ApplicationProblemPlusJSONResponse) VisitResendEmailConfirmationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResendEmailConfirmation404ApplicationProblemPlusJSONResponse struct {
 	NotFoundApplicationProblemPlusJSONResponse
 }
 
-func (response ConfirmEmail404ApplicationProblemPlusJSONResponse) VisitConfirmEmailResponse(w http.ResponseWriter) error {
+func (response ResendEmailConfirmation404ApplicationProblemPlusJSONResponse) VisitResendEmailConfirmationResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -9042,6 +9496,44 @@ func (response ConfirmEmail404ApplicationProblemPlusJSONResponse) VisitConfirmEm
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResendEmailConfirmation429ApplicationProblemPlusJSONResponse struct {
+	RateLimitedApplicationProblemPlusJSONResponse
+}
+
+func (response ResendEmailConfirmation429ApplicationProblemPlusJSONResponse) VisitResendEmailConfirmationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResendEmailConfirmation503ApplicationProblemPlusJSONResponse struct {
+	BusyApplicationProblemPlusJSONResponse
+}
+
+func (response ResendEmailConfirmation503ApplicationProblemPlusJSONResponse) VisitResendEmailConfirmationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -12946,6 +13438,269 @@ func (response UpdateSMTPSettings428ApplicationProblemPlusJSONResponse) VisitUpd
 	return err
 }
 
+type SetSMTPCARequestObject struct {
+	Body *SetSMTPCAJSONRequestBody
+}
+
+type SetSMTPCAResponseObject interface {
+	VisitSetSMTPCAResponse(w http.ResponseWriter) error
+}
+
+type SetSMTPCA200JSONResponse SMTPSettings
+
+func (response SetSMTPCA200JSONResponse) VisitSetSMTPCAResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetSMTPCA400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response SetSMTPCA400ApplicationProblemPlusJSONResponse) VisitSetSMTPCAResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetSMTPCA401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response SetSMTPCA401ApplicationProblemPlusJSONResponse) VisitSetSMTPCAResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetSMTPCA403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SetSMTPCA403ApplicationProblemPlusJSONResponse) VisitSetSMTPCAResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetSMTPCA422ApplicationProblemPlusJSONResponse struct {
+	InvalidApplicationProblemPlusJSONResponse
+}
+
+func (response SetSMTPCA422ApplicationProblemPlusJSONResponse) VisitSetSMTPCAResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FetchSMTPCARequestObject struct {
+	Body *FetchSMTPCAJSONRequestBody
+}
+
+type FetchSMTPCAResponseObject interface {
+	VisitFetchSMTPCAResponse(w http.ResponseWriter) error
+}
+
+type FetchSMTPCA200JSONResponse SMTPCAFetched
+
+func (response FetchSMTPCA200JSONResponse) VisitFetchSMTPCAResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FetchSMTPCA400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response FetchSMTPCA400ApplicationProblemPlusJSONResponse) VisitFetchSMTPCAResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FetchSMTPCA401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response FetchSMTPCA401ApplicationProblemPlusJSONResponse) VisitFetchSMTPCAResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FetchSMTPCA403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response FetchSMTPCA403ApplicationProblemPlusJSONResponse) VisitFetchSMTPCAResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FetchSMTPCA422ApplicationProblemPlusJSONResponse struct {
+	InvalidApplicationProblemPlusJSONResponse
+}
+
+func (response FetchSMTPCA422ApplicationProblemPlusJSONResponse) VisitFetchSMTPCAResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FetchSMTPCA429ApplicationProblemPlusJSONResponse struct {
+	RateLimitedApplicationProblemPlusJSONResponse
+}
+
+func (response FetchSMTPCA429ApplicationProblemPlusJSONResponse) VisitFetchSMTPCAResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProbeSMTPRequestObject struct {
+}
+
+type ProbeSMTPResponseObject interface {
+	VisitProbeSMTPResponse(w http.ResponseWriter) error
+}
+
+type ProbeSMTP200JSONResponse SMTPTestResult
+
+func (response ProbeSMTP200JSONResponse) VisitProbeSMTPResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProbeSMTP401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ProbeSMTP401ApplicationProblemPlusJSONResponse) VisitProbeSMTPResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProbeSMTP403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ProbeSMTP403ApplicationProblemPlusJSONResponse) VisitProbeSMTPResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProbeSMTP429ApplicationProblemPlusJSONResponse struct {
+	RateLimitedApplicationProblemPlusJSONResponse
+}
+
+func (response ProbeSMTP429ApplicationProblemPlusJSONResponse) VisitProbeSMTPResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type TestSMTPRequestObject struct {
 	Body *TestSMTPJSONRequestBody
 }
@@ -14496,6 +15251,12 @@ type StrictServerInterface interface {
 	// GetDiagnostics Diagnostic export as ZIP (NFR-018, D-090); RCON admin only.
 	// (GET /diagnostics)
 	GetDiagnostics(ctx context.Context, request GetDiagnosticsRequestObject) (GetDiagnosticsResponseObject, error)
+	// ConfirmEmail Confirm a new mail address with the token of the link; no session needed (AUTH-012, D-211).
+	// (POST /email-confirmations/confirm)
+	ConfirmEmail(ctx context.Context, request ConfirmEmailRequestObject) (ConfirmEmailResponseObject, error)
+	// LookupEmailConfirmation What a confirmation link would confirm; no session needed, nothing changes (AUTH-012, D-211).
+	// (POST /email-confirmations/lookup)
+	LookupEmailConfirmation(ctx context.Context, request LookupEmailConfirmationRequestObject) (LookupEmailConfirmationResponseObject, error)
 	// ListInvites Invitations of the caller; the RCON admin sees all (UI-008).
 	// (GET /invites)
 	ListInvites(ctx context.Context, request ListInvitesRequestObject) (ListInvitesResponseObject, error)
@@ -14517,7 +15278,7 @@ type StrictServerInterface interface {
 	// GetMe The caller's own profile (AUTH-009).
 	// (GET /me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
-	// UpdateMe Change pseudonym, real name or contacts (AUTH-009).
+	// UpdateMe Change pseudonym, real name, contacts or mail address together (AUTH-009, D-213).
 	// (PATCH /me)
 	UpdateMe(ctx context.Context, request UpdateMeRequestObject) (UpdateMeResponseObject, error)
 	// ListOwnAssignments The caller's assignments, server admin roles and open invitations (UI-027, D-126).
@@ -14535,9 +15296,12 @@ type StrictServerInterface interface {
 	// SetEmail Change the own mail address for the recovery; needs the password and, with the second factor on, a code (AUTH-008).
 	// (PUT /me/email)
 	SetEmail(ctx context.Context, request SetEmailRequestObject) (SetEmailResponseObject, error)
-	// ConfirmEmail Confirm a new mail address with the token of the link; only the session of the same user (AUTH-012).
-	// (POST /me/email/confirm)
-	ConfirmEmail(ctx context.Context, request ConfirmEmailRequestObject) (ConfirmEmailResponseObject, error)
+	// CancelEmailChange Cancel the pending address; its link stops working (D-215).
+	// (DELETE /me/email/pending)
+	CancelEmailChange(ctx context.Context, request CancelEmailChangeRequestObject) (CancelEmailChangeResponseObject, error)
+	// ResendEmailConfirmation Send a new link for the pending address; the old link stops working (D-215, D-221).
+	// (POST /me/email/resend)
+	ResendEmailConfirmation(ctx context.Context, request ResendEmailConfirmationRequestObject) (ResendEmailConfirmationResponseObject, error)
 	// GetFavorites The caller's favorite servers for the console (CMD-001).
 	// (GET /me/favorites)
 	GetFavorites(ctx context.Context, request GetFavoritesRequestObject) (GetFavoritesResponseObject, error)
@@ -14673,6 +15437,15 @@ type StrictServerInterface interface {
 	// UpdateSMTPSettings Change the SMTP setup; RCON admin only (NFR-017).
 	// (PUT /settings/smtp)
 	UpdateSMTPSettings(ctx context.Context, request UpdateSMTPSettingsRequestObject) (UpdateSMTPSettingsResponseObject, error)
+	// SetSMTPCA Trust a root CA for the SMTP server; RCON admin only (D-210, D-217).
+	// (PUT /settings/smtp/ca)
+	SetSMTPCA(ctx context.Context, request SetSMTPCARequestObject) (SetSMTPCAResponseObject, error)
+	// FetchSMTPCA Fetch a root CA once from an https URL and show it; stores nothing; RCON admin only (D-217).
+	// (POST /settings/smtp/ca/fetch)
+	FetchSMTPCA(ctx context.Context, request FetchSMTPCARequestObject) (FetchSMTPCAResponseObject, error)
+	// ProbeSMTP Connect with the saved setup and show the server certificate; sends no mail; RCON admin only (D-217).
+	// (POST /settings/smtp/probe)
+	ProbeSMTP(ctx context.Context, request ProbeSMTPRequestObject) (ProbeSMTPResponseObject, error)
 	// TestSMTP Send the fixed test mail to a recipient; RCON admin only (NFR-017).
 	// (POST /settings/smtp/test)
 	TestSMTP(ctx context.Context, request TestSMTPRequestObject) (TestSMTPResponseObject, error)
@@ -15568,6 +16341,68 @@ func (sh *strictHandler) GetDiagnostics(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+// ConfirmEmail operation middleware
+func (sh *strictHandler) ConfirmEmail(w http.ResponseWriter, r *http.Request) {
+	var request ConfirmEmailRequestObject
+
+	var body ConfirmEmailJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ConfirmEmail(ctx, request.(ConfirmEmailRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmEmail")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmEmailResponseObject); ok {
+		if err := validResponse.VisitConfirmEmailResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LookupEmailConfirmation operation middleware
+func (sh *strictHandler) LookupEmailConfirmation(w http.ResponseWriter, r *http.Request) {
+	var request LookupEmailConfirmationRequestObject
+
+	var body LookupEmailConfirmationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.LookupEmailConfirmation(ctx, request.(LookupEmailConfirmationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LookupEmailConfirmation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LookupEmailConfirmationResponseObject); ok {
+		if err := validResponse.VisitLookupEmailConfirmationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListInvites operation middleware
 func (sh *strictHandler) ListInvites(w http.ResponseWriter, r *http.Request) {
 	var request ListInvitesRequestObject
@@ -15925,30 +16760,47 @@ func (sh *strictHandler) SetEmail(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// ConfirmEmail operation middleware
-func (sh *strictHandler) ConfirmEmail(w http.ResponseWriter, r *http.Request) {
-	var request ConfirmEmailRequestObject
-
-	var body ConfirmEmailJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
+// CancelEmailChange operation middleware
+func (sh *strictHandler) CancelEmailChange(w http.ResponseWriter, r *http.Request) {
+	var request CancelEmailChangeRequestObject
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ConfirmEmail(ctx, request.(ConfirmEmailRequestObject))
+		return sh.ssi.CancelEmailChange(ctx, request.(CancelEmailChangeRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ConfirmEmail")
+		handler = middleware(handler, "CancelEmailChange")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ConfirmEmailResponseObject); ok {
-		if err := validResponse.VisitConfirmEmailResponse(w); err != nil {
+	} else if validResponse, ok := response.(CancelEmailChangeResponseObject); ok {
+		if err := validResponse.VisitCancelEmailChangeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResendEmailConfirmation operation middleware
+func (sh *strictHandler) ResendEmailConfirmation(w http.ResponseWriter, r *http.Request) {
+	var request ResendEmailConfirmationRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ResendEmailConfirmation(ctx, request.(ResendEmailConfirmationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResendEmailConfirmation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResendEmailConfirmationResponseObject); ok {
+		if err := validResponse.VisitResendEmailConfirmationResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -17227,6 +18079,92 @@ func (sh *strictHandler) UpdateSMTPSettings(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateSMTPSettingsResponseObject); ok {
 		if err := validResponse.VisitUpdateSMTPSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetSMTPCA operation middleware
+func (sh *strictHandler) SetSMTPCA(w http.ResponseWriter, r *http.Request) {
+	var request SetSMTPCARequestObject
+
+	var body SetSMTPCAJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SetSMTPCA(ctx, request.(SetSMTPCARequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetSMTPCA")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetSMTPCAResponseObject); ok {
+		if err := validResponse.VisitSetSMTPCAResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FetchSMTPCA operation middleware
+func (sh *strictHandler) FetchSMTPCA(w http.ResponseWriter, r *http.Request) {
+	var request FetchSMTPCARequestObject
+
+	var body FetchSMTPCAJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.FetchSMTPCA(ctx, request.(FetchSMTPCARequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FetchSMTPCA")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FetchSMTPCAResponseObject); ok {
+		if err := validResponse.VisitFetchSMTPCAResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ProbeSMTP operation middleware
+func (sh *strictHandler) ProbeSMTP(w http.ResponseWriter, r *http.Request) {
+	var request ProbeSMTPRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ProbeSMTP(ctx, request.(ProbeSMTPRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ProbeSMTP")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ProbeSMTPResponseObject); ok {
+		if err := validResponse.VisitProbeSMTPResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
