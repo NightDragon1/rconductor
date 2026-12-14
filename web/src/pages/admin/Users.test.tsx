@@ -18,7 +18,7 @@ const users = [
     pseudonym: 'nyx',
     role: 'member',
     contacts: { telegram: '@nyx' },
-    real_name: 'Nyx N',
+    first_name: 'Nyx N',
     has_avatar: false,
     disabled: false,
     is_emergency: false,

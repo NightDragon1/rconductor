@@ -125,7 +125,7 @@ export function UsersPage() {
         (status === 'locked' ? u.disabled : status === 'active' ? !u.disabled : false)) &&
       (!needle ||
         u.pseudonym.toLowerCase().includes(needle) ||
-        (u.real_name ?? '').toLowerCase().includes(needle) ||
+        (u.first_name ?? '').toLowerCase().includes(needle) ||
         scopeText(u).toLowerCase().includes(needle)),
   );
   const openInvites = (invites.data ?? []).filter(

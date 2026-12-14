@@ -102,13 +102,13 @@ export function UserPanel({
         </Button>
       </div>
 
-      {(user.real_name || Object.keys(user.contacts).length > 0) && (
+      {(user.first_name || Object.keys(user.contacts).length > 0) && (
         <dl className="text-sm">
-          {user.real_name && (
+          {user.first_name && (
             <div className="flex justify-between gap-3">
               <dt className="text-muted">{t('admin.realName')}</dt>
               <dd>
-                <bdi>{user.real_name}</bdi>
+                <bdi>{user.first_name}</bdi>
               </dd>
             </div>
           )}

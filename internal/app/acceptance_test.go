@@ -774,7 +774,7 @@ func TestLargestRequestsFit(t *testing.T) {
 		{"assignment", http.MethodPost, "/assignments", map[string]any{"user_id": uuid, "zone_id": uuid, "role": "moderator", "command_list_id": uuid, "may_manage_supporters": true}},
 		{"command list", http.MethodPatch, "/command-lists/" + f.list, map[string]any{"name": text(64), "entries": entries}},
 		{"redeem", http.MethodPost, "/invites/redeem", map[string]any{"token": text(128), "pseudonym": text(32), "password": text(1024)}},
-		{"profile", http.MethodPatch, "/me", map[string]any{"pseudonym": text(32), "real_name": text(64), "contacts": contacts}},
+		{"profile", http.MethodPatch, "/me", map[string]any{"pseudonym": text(32), "first_name": text(64), "contacts": contacts}},
 		{"favorites", http.MethodPut, "/me/favorites", map[string]any{"server_ids": repeat(50, uuid)}},
 		{"password", http.MethodPost, "/me/password", map[string]any{"current_password": text(1024), "new_password": text(1024)}},
 		{"settings", http.MethodPatch, "/settings", settings},

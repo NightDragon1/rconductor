@@ -88,7 +88,7 @@ export function ProfilePage() {
     );
   const changed = {
     username: username !== null && username.trim() !== (m?.pseudonym ?? ''),
-    realName: realName !== null && realName.trim() !== (m?.real_name ?? ''),
+    realName: realName !== null && realName.trim() !== (m?.first_name ?? ''),
     email: email !== null && email.trim() !== (m?.email ?? ''),
     contacts: contacts !== null && cleanRows(contacts) !== cleanRows(savedRows),
     picture: picture !== null,
@@ -115,7 +115,7 @@ export function ProfilePage() {
   const save = async (password?: string, code?: string): Promise<string | null> => {
     const body: Record<string, unknown> = {};
     if (changed.username) body.pseudonym = (username ?? '').trim();
-    if (changed.realName) body.real_name = (realName ?? '').trim();
+    if (changed.realName) body.first_name = (realName ?? '').trim();
     if (changed.contacts)
       body.contacts = Object.fromEntries(JSON.parse(cleanRows(rows)) as [string, string][]);
     if (changed.email) {
@@ -310,7 +310,7 @@ export function ProfilePage() {
         </label>
         <Input
           id={ids.name}
-          value={realName ?? m?.real_name ?? ''}
+          value={realName ?? m?.first_name ?? ''}
           maxLength={64}
           onChange={(e) => setRealName(e.target.value)}
         />

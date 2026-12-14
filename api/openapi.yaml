@@ -1614,7 +1614,7 @@ paths:
             $ref: "#/components/schemas/Role"
         - name: q
           in: query
-          description: Part of the pseudonym or real name, ignoring case.
+          description: Part of the pseudonym, first name or last name, ignoring case.
           schema:
             type: string
             maxLength: 64
@@ -1921,7 +1921,7 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
     patch:
       operationId: updateMe
-      summary: Change pseudonym, real name, contacts or mail address together (AUTH-009, D-213).
+      summary: Change pseudonym, first and last name, contacts or mail address together (AUTH-009, D-213).
       description: >-
         The emergency admin keeps his pseudonym. A new pseudonym blocks the
         next change for accounts.username_change_interval (409 conflict
@@ -3358,8 +3358,12 @@ components:
           type: string
         role:
           $ref: "#/components/schemas/Role"
-        real_name:
+        first_name:
           type: string
+          description: Shown to the user and to the roles that manage the user (AUTH-009, FB-12).
+        last_name:
+          type: string
+          description: Shown to the user and to the roles that manage the user (AUTH-009, FB-12).
         contacts:
           type: object
           additionalProperties:
@@ -4907,10 +4911,14 @@ components:
           type: string
           minLength: 2
           maxLength: 32
-        real_name:
+        first_name:
           type: string
           maxLength: 64
-          description: An empty string removes the real name.
+          description: An empty string removes the first name (FB-12).
+        last_name:
+          type: string
+          maxLength: 64
+          description: An empty string removes the last name (FB-12).
         contacts:
           type: object
           maxProperties: 8
@@ -5365,10 +5373,14 @@ components:
     UserUpdate:
       type: object
       properties:
-        real_name:
+        first_name:
           type: string
           maxLength: 64
-          description: RCON admin only (D-141).
+          description: RCON admin only (D-141, FB-12).
+        last_name:
+          type: string
+          maxLength: 64
+          description: RCON admin only (D-141, FB-12).
         email:
           type: string
           maxLength: 254
