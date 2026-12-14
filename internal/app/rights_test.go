@@ -844,8 +844,6 @@ func matrix() []matrixOp {
 		}, false},
 		// RC2 (D-211, D-215, D-217): a made-up link is gone (410) for
 		// everyone, public; the limit per client is raised for the rows.
-		// Public, also during a forced password change (AUTH-010): a
-		// made-up token is 410 for every caller, the checks passed.
 		{"POST", "/email-confirmations/lookup", "GGGGGGGG", func(f *rightsFixture, _ string) request {
 			f.as(rA).must(http.MethodPatch, "/settings", map[string]any{"auth.recovery_per_hour": 100}, nil, http.StatusOK)
 			return request{path: "/email-confirmations/lookup", body: map[string]string{"token": "made-up"}}
