@@ -27,13 +27,16 @@ export function ServerTabs() {
   );
 }
 
-// ServersPage lists the servers in scope as cards with a search (F13).
+// ServersPage lists the servers in scope as cards with a search (F13),
+// framed by host for every role (UI-021) since the overview shows no
+// cards any more (D-222).
 export function ServersPage() {
   const { t } = useTranslation();
   return (
     <ServerBoard
       title={t('nav.servers')}
       description={t('servers.explainCards')}
+      hosts
       tabs={<ServerTabs />}
     />
   );

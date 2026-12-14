@@ -139,7 +139,7 @@ test('hostile player names and images are plain names (SEC-006)', async ({ page,
   await expect(players).not.toContainText(override);
   await expect(players.locator('script')).toHaveCount(0);
 
-  await page.goto('./');
+  await page.goto('servers');
   const card = page.getByRole('article', { name: 'hostile', exact: true });
   await expect(card).toContainText('<b>evil</b>');
   await expect(card).not.toContainText('§');

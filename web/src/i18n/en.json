@@ -92,7 +92,7 @@
     "zones": "Zones"
   },
   "home": {
-    "explain": "The servers you may see at a glance, with their state kept live.",
+    "explain": "What needs you now. The full server list is under Servers.",
     "title": "Overview",
     "summaryServers_one": "{{count}} server",
     "summaryServers_other": "{{count}} servers",
@@ -1485,5 +1485,25 @@
     "currentList": "Current list",
     "unassigned": "Unassigned",
     "deletedOn": "deleted on {{date}}"
+  },
+  "landing": {
+    "serversSub": "{{running}} running · {{stopped}} stopped · {{error}} error",
+    "agents": "Agents online",
+    "waiting": "Waiting for you",
+    "waitingSub": "approvals",
+    "unread": "Unread messages",
+    "attention": "Needs attention",
+    "nothing": "Nothing needs you right now.",
+    "assignmentWaits": "{{role}} assignment waits for approval",
+    "invite": "Invitation",
+    "inviteWaits": "as {{role}} waits for approval",
+    "review": "Review",
+    "emailWaits": "waits for confirmation",
+    "myProfile": "My profile",
+    "latest": "Latest messages",
+    "noMessages": "No messages.",
+    "allMessages": "All messages",
+    "yours": "Your servers",
+    "allServers": "All servers →"
   }
 }

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { profilesKey, serversKey, type Server } from '@/api/servers';
 import { sessionKey } from '@/api/session';
 import { renderPage, setLanguage } from '@/test/render';
-import { HomePage } from './Home';
+import { ServersPage } from './Servers';
 
 const now = new Date().toISOString();
 
@@ -37,13 +37,13 @@ const servers = [
   server('delta', 'connected'),
 ];
 
-// The overview by host (UI-021, D-089): a frame per host with the display
+// The server cards by host (UI-021, D-089, D-222): a frame per host with the display
 // name as text or a neutral placeholder, the count and the status summary;
 // servers without agent in their own frame.
-describe('overview by host', () => {
+describe('server cards by host', () => {
   it('frames the cards per host', async () => {
     setLanguage('en');
-    await renderPage(HomePage, [
+    await renderPage(ServersPage, [
       [sessionKey, session()],
       [serversKey, servers],
       [profilesKey, []],

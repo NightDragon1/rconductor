@@ -67,7 +67,7 @@ test('O6 host and ports per role on the server pages (UI-005, UI-006)', async ({
     const ports = page.getByRole('region', { name: 'Ports' }).getByRole('listitem');
     await expect(ports.filter({ hasText: 'game' })).not.toHaveCount(0);
     await expect(ports.filter({ hasText: 'RCON' })).toHaveCount(0);
-    await page.goto('');
+    await page.goto('servers');
     await expect(page.getByRole('article', { name: 'survival', exact: true })).toBeVisible();
     await page.goto('admin/servers');
     await expect(page.getByRole('tab', { name: 'Manage servers', selected: true })).toBeVisible();
@@ -97,6 +97,7 @@ test('O6 host and ports per role on the server pages (UI-005, UI-006)', async ({
   for (const user of ['mod', 'sup']) {
     const seen = record(page);
     await signIn(page, state, user);
+    await page.goto('servers');
     await expect(page.getByRole('article', { name: 'survival', exact: true })).toBeVisible();
     await page.goto(`servers/${survival}/overview`);
     await expect(page.getByRole('region', { name: 'Players online' })).toBeVisible();

@@ -7,9 +7,11 @@ import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 // column ID in Manage servers, badge before the name on cards and the
 // server page; a number is never given twice.
 
+// as signs in and opens the server cards, under Servers since 1.4 (D-222).
 async function as(page: Page, state: StackState, user: string) {
   await login(page, user, secret(state, user));
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+  await page.goto('servers');
 }
 
 test.describe('server number on', () => {

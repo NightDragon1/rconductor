@@ -1,9 +1,14 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { api } from '@/api/client';
+import { meKey } from '@/api/me';
+import { messagesKey } from '@/api/messages';
 import { agentsKey, profilesKey, serversKey, usersKey, type Server } from '@/api/servers';
 import { sessionKey } from '@/api/session';
+import { invitesKey } from '@/api/users';
+import { zoneAssignmentsKey } from '@/api/zones';
 import { renderPage, setLanguage, unmarked } from '@/test/render';
 import { HomePage } from './Home';
 import { ServersPage } from './Servers';
@@ -94,6 +99,63 @@ const users = [
   { id: 'u2', pseudonym: 'lime', role: 'moderator', disabled: false },
 ];
 
+const pending = (id: string, by: string) => ({
+  id,
+  user_id: `user-${id}`,
+  zone_id: 'z1',
+  zone_name: 'Survival',
+  area_key: 'k',
+  role: 'supporter',
+  command_list_id: 'l1',
+  may_manage_supporters: false,
+  status: 'pending_approval',
+  assigned_by: by,
+  created_at: now,
+  version: '1',
+});
+const assignments = [
+  pending('as1', 'mod1'),
+  // Nobody approves his own (R2).
+  pending('as2', 'u0'),
+  { ...pending('as3', 'mod1'), status: 'active' },
+];
+const invites = [
+  {
+    id: 'i1',
+    created_by: 'mod1',
+    role: 'supporter',
+    status: 'pending_approval',
+    created_at: now,
+    expires_at: now,
+  },
+  {
+    id: 'i2',
+    created_by: 'mod1',
+    role: 'supporter',
+    status: 'open',
+    created_at: now,
+    expires_at: now,
+  },
+];
+const message = (id: string, text: string, read: boolean) => ({
+  id,
+  sender: { id: 'u9', pseudonym: 'anna' },
+  text,
+  audience: { kind: 'all' },
+  created_at: now,
+  comment_count: 0,
+  read,
+});
+const messages = {
+  items: [
+    message('m1', 'Restart at 8', false),
+    message('m2', 'Hello', true),
+    message('m3', 'Maps', true),
+  ],
+  unread: 4,
+};
+const me = { id: 'u0', pseudonym: 'me', pending_email: 'me@example.org' };
+
 function adminData(role = 'rcon_admin') {
   return [
     [sessionKey, session(role)],
@@ -101,30 +163,141 @@ function adminData(role = 'rcon_admin') {
     [profilesKey, profiles],
     [agentsKey, agents],
     [usersKey, users],
+    [zoneAssignmentsKey, assignments],
+    [invitesKey, invites],
+    [[...messagesKey, 'latest'], messages],
+    [meKey, me],
   ] as [readonly unknown[], unknown][];
 }
 
-// Data, not texts: names, numbers and the image.
-const data = /^(aria-label=)?(alpha|beta|host-2|kiwi|itzg\/mc|beta, |#|[\d\s/]+|, )+$/;
+const tiles = () =>
+  ['Servers', 'Agents online', 'Waiting for you', 'Unread messages'].filter(
+    (name) => screen.queryByRole('region', { name }) !== null,
+  );
+const tile = (name: string) => screen.getByRole('region', { name });
+const attention = () => screen.getByRole('region', { name: 'Needs attention' });
 
-describe('landing pages', () => {
-  it('shows the RCON admin the health overview with links (UI-003)', async () => {
+// Data, not texts: names, numbers, the address and the message texts.
+const data =
+  /^(aria-label=)?(alpha|beta|host-2|kiwi|anna|Survival|me@example\.org|Restart at 8|Hello|Maps|[\d\s/·]+)+$/;
+
+// The overview of every role (UI-002, UI-003, D-222): what needs the user
+// now, the latest messages and his servers; the full list is under Servers.
+describe('overview', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('shows the RCON admin servers, agents, approvals and messages (UI-003)', async () => {
     setLanguage('en');
     await renderPage(HomePage, adminData());
-    const rcon = screen.getByRole('region', { name: 'RCON errors' });
-    expect(within(rcon).getByText('1')).toBeTruthy();
-    expect(
-      within(screen.getByRole('region', { name: 'Restart loops' })).getByText('beta'),
-    ).toBeTruthy();
-    expect(within(screen.getByRole('region', { name: 'Agents' })).getByText('1 / 2')).toBeTruthy();
-    expect(
-      within(screen.getByRole('region', { name: 'Users' })).getByText('active · 1 locked'),
-    ).toBeTruthy();
-    const notices = screen.getByRole('region', { name: 'Notices' });
-    const links = within(notices)
+    expect(tiles()).toEqual(['Servers', 'Agents online', 'Waiting for you', 'Unread messages']);
+    expect(tile('Servers').textContent).toBe('Servers21 running · 0 stopped · 1 error');
+    expect(within(tile('Agents online')).getByText('1 / 2')).toBeTruthy();
+    // The other one's assignment and invitation; not his own, not an open one.
+    expect(within(tile('Waiting for you')).getByText('2')).toBeTruthy();
+    expect(within(tile('Unread messages')).getByText('4')).toBeTruthy();
+    const links = within(attention())
       .getAllByRole('link')
-      .map((a) => a.getAttribute('href'));
-    expect(links).toEqual(['/servers/s2', '/servers/s2', '/admin/agents#a2', '/admin/users#u1']);
+      .map((a) => [a.textContent, a.getAttribute('href')]);
+    expect(links).toEqual([
+      ['Open server', '/servers/s2'],
+      ['Open agents', '/admin/agents#a2'],
+      ['Open user', '/admin/users#u1'],
+      ['Review', '/admin/users#user-as1'],
+      ['Review', '/admin/users'],
+      ['My profile', '/profile'],
+    ]);
+    const rows = within(attention()).getAllByRole('listitem');
+    expect(rows[0]?.textContent).toContain('restarts again and again');
+    expect(rows[3]?.textContent).toContain('SurvivalSupporter assignment waits for approval');
+    expect(rows[5]?.textContent).toContain('me@example.orgwaits for confirmation');
+  });
+
+  it('shows the latest messages and the servers as links', async () => {
+    setLanguage('en');
+    await renderPage(HomePage, adminData());
+    const latest = screen.getByRole('region', { name: 'Latest messages' });
+    expect(
+      within(latest)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([
+      expect.stringMatching(/^Restart at 8anna · /),
+      expect.stringMatching(/^Helloanna · /),
+      expect.stringMatching(/^Mapsanna · /),
+    ]);
+    expect(within(latest).getByRole('link', { name: 'All messages' }).getAttribute('href')).toBe(
+      '/messages',
+    );
+    const yours = screen.getByRole('region', { name: 'Your servers' });
+    expect(
+      within(yours)
+        .getAllByRole('link')
+        .map((a) => [a.textContent, a.getAttribute('href')]),
+    ).toEqual([
+      ['All servers →', '/servers'],
+      ['alpha', '/servers/s1'],
+      ['beta', '/servers/s2'],
+    ]);
+    // No cards any more: they are under Servers.
+    expect(screen.queryByRole('article')).toBeNull();
+  });
+
+  it('shows at most 8 servers', async () => {
+    setLanguage('en');
+    const many = Array.from({ length: 10 }, (_, i) => ({
+      ...(full[0] as Server),
+      id: `s${i}`,
+      name: `srv${i}`,
+    }));
+    await renderPage(HomePage, [
+      [sessionKey, session('moderator')],
+      [serversKey, many],
+    ]);
+    const yours = screen.getByRole('region', { name: 'Your servers' });
+    expect(within(yours).getAllByRole('link')).toHaveLength(9);
+    expect(within(yours).queryByText('srv8')).toBeNull();
+  });
+
+  it('gives the server admin approvals but no agents', async () => {
+    setLanguage('en');
+    await renderPage(HomePage, adminData('server_admin'));
+    expect(tiles()).toEqual(['Servers', 'Waiting for you', 'Unread messages']);
+    expect(within(attention()).queryByText('agent disconnected')).toBeNull();
+    expect(within(attention()).queryByText('locked')).toBeNull();
+    expect(within(attention()).getAllByRole('link', { name: 'Review' })).toHaveLength(2);
+  });
+
+  for (const role of ['moderator', 'supporter', 'member']) {
+    it(`asks nothing about agents or approvals for a ${role}`, async () => {
+      setLanguage('en');
+      const get = vi.spyOn(api, 'GET');
+      await renderPage(HomePage, [
+        [sessionKey, session(role)],
+        [serversKey, reduced],
+        [[...messagesKey, 'latest'], messages],
+        [meKey, { id: 'u0', pseudonym: 'me' }],
+      ]);
+      expect(tiles()).toEqual(['Servers', 'Unread messages']);
+      expect(within(attention()).queryByRole('link', { name: 'Review' })).toBeNull();
+      const asked = get.mock.calls.map((c) => c[0]);
+      for (const path of ['/agents', '/users', '/assignments', '/invites']) {
+        expect(asked).not.toContain(path);
+      }
+    });
+  }
+
+  it('says when nothing needs the user, no message came and no server is there', async () => {
+    setLanguage('en');
+    await renderPage(HomePage, [
+      [sessionKey, session('supporter')],
+      [serversKey, []],
+      [[...messagesKey, 'latest'], { items: [], unread: 0 }],
+      [meKey, { id: 'u0', pseudonym: 'me' }],
+    ]);
+    expect(within(attention()).getByText('Nothing needs you right now.')).toBeTruthy();
+    expect(screen.getByText('No messages.')).toBeTruthy();
+    expect(screen.getByText('No servers yet.')).toBeTruthy();
+    expect(tile('Servers').textContent).toBe('Servers00 running · 0 stopped · 0 error');
   });
 
   it('counts RCON offline as an error while the container state is unknown (UI-003)', async () => {
@@ -161,23 +334,20 @@ describe('landing pages', () => {
           offline('n3', 'halted', 'exited'),
         ],
       ],
-      [profilesKey, profiles],
       [agentsKey, []],
       [usersKey, []],
+      [zoneAssignmentsKey, []],
+      [invitesKey, []],
     ]);
-    const rcon = screen.getByRole('region', { name: 'RCON errors' });
-    expect(within(rcon).getByText('2')).toBeTruthy();
-    expect(within(rcon).getByText('noagent, agentgone')).toBeTruthy();
-    const rows = within(screen.getByRole('region', { name: 'Notices' })).getAllByRole('listitem');
+    const rows = within(attention()).getAllByRole('listitem');
     expect(rows.map((r) => r.querySelector('bdi')?.textContent)).toEqual(['noagent', 'agentgone']);
     expect(rows[0]?.textContent).toContain('RCON not reachable');
     expect(rows[0]?.textContent).not.toContain('container running');
   });
 
-  it('shows agent data on the cards to admins (UI-004)', async () => {
+  it('shows the cards on the page Servers without server groups (UI-004, UI-028)', async () => {
     setLanguage('en');
-    await renderPage(HomePage, adminData('server_admin'));
-    expect(screen.queryByRole('region', { name: 'Notices' })).toBeNull();
+    await renderPage(ServersPage, adminData('server_admin'));
     const alpha = screen.getByRole('article', { name: 'alpha' });
     // A bare digest shows the profile instead.
     expect(within(alpha).getByText('Profile: Minecraft Java')).toBeTruthy();
@@ -186,24 +356,16 @@ describe('landing pages', () => {
     const beta = screen.getByRole('article', { name: 'beta' });
     expect(beta.dataset.status).toBe('restartLoop');
     expect(within(beta).getByText('itzg/mc')).toBeTruthy();
-  });
-
-  it('shows the cards on the page Servers without server groups (UI-004, UI-028)', async () => {
-    setLanguage('en');
-    await renderPage(ServersPage, adminData('server_admin'));
-    expect(screen.getByRole('article', { name: 'alpha' })).toBeTruthy();
-    expect(screen.getByRole('article', { name: 'beta' })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Other servers' })).toBeNull();
   });
 
   it('gives moderators reduced cards without agent data (UI-006)', async () => {
     setLanguage('en');
-    await renderPage(HomePage, [
+    await renderPage(ServersPage, [
       [sessionKey, session('moderator')],
       [serversKey, reduced],
       [profilesKey, profiles],
     ]);
-    expect(screen.queryByRole('region', { name: 'Notices' })).toBeNull();
     expect(screen.queryAllByRole('meter')).toHaveLength(0);
     const beta = screen.getByRole('article', { name: 'beta' });
     expect(beta.dataset.status).toBe('authFailed');
