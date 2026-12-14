@@ -139,9 +139,9 @@ function HostNode({
 
 // TopologyPage is the live tree panel → host with its agent → game server,
 // from left to right, for RCON admin and server admin in their scope
-// (UI-010). It follows servers.overview like the cards; the backend
-// decides what the role gets.
-export function TopologyPage() {
+// (UI-010), a tab of Servers (D-222). It follows servers.overview like
+// the cards; the backend decides what the role gets.
+export function TopologyPage({ tabs }: { tabs?: ReactNode } = {}) {
   const { t } = useTranslation();
   const { data: session } = useSession();
   const rcon = session?.user.role === 'rcon_admin';
@@ -158,7 +158,8 @@ export function TopologyPage() {
   let unnamed = 0;
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader title={t('nav.topology')} description={t('topology.explain')} />
+      <PageHeader title={t('nav.servers')} description={t('topology.explain')} />
+      {tabs}
       {servers.isPending && <p className="text-muted">{t('app.loading')}</p>}
       {!servers.isPending && all.length === 0 && <p className="text-muted">{t('home.empty')}</p>}
       {all.length > 0 && (

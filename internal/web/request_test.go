@@ -40,6 +40,10 @@ func TestSEC014RequestHeader(t *testing.T) {
 		{http.MethodPost, "/api/v1/auth/login", "", http.StatusForbidden},
 		{http.MethodGet, "/api/v1/diagnostics", "", http.StatusForbidden},
 		{http.MethodGet, "/api/v1/auth/session", "1", http.StatusUnauthorized},
+		// The public mail confirmation needs the header too (D-211).
+		{http.MethodPost, "/api/v1/email-confirmations/lookup", "", http.StatusForbidden},
+		{http.MethodPost, "/api/v1/email-confirmations/confirm", "", http.StatusForbidden},
+		{http.MethodPost, "/api/v1/email-confirmations/confirm", "0", http.StatusForbidden},
 	} {
 		r := httptest.NewRequest(c.method, "http://panel.lan"+c.path, nil)
 		r.Header.Set("Origin", "http://panel.lan")

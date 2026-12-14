@@ -612,7 +612,7 @@ function ServerPanel({
 // ServersAdminPage lists the servers with their zone (SRV-001, Design
 // 9.6): the RCON admin creates and changes them, a server admin reads those
 // in his scope (Design 6.2); a phone only reads (UI-012).
-export function ServersAdminPage() {
+export function ServersAdminPage({ tabs }: { tabs?: ReactNode } = {}) {
   const { t } = useTranslation();
   const { data: session } = useSession();
   const phone = usePhone();
@@ -648,7 +648,7 @@ export function ServersAdminPage() {
     <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
       <div className="flex min-w-0 flex-1 flex-col gap-6">
         <PageHeader
-          title={t('nav.serverAdmin')}
+          title={t('nav.servers')}
           description={t(
             canEdit
               ? 'servers.explainAdmin'
@@ -656,32 +656,34 @@ export function ServersAdminPage() {
                 ? 'servers.explainProfiles'
                 : 'servers.explainRead',
           )}
-          actions={
-            canEdit && (
-              <Button
-                onClick={() =>
-                  guard(() => {
-                    setFresh((n) => n + 1);
-                    setOpen({ kind: 'server', id: 'new' });
-                  })
-                }
-              >
-                {t('servers.new')}
-              </Button>
-            )
-          }
         />
+        {tabs}
 
         <PhoneNote />
 
-        <Input
-          type="search"
-          className="w-full sm:w-72"
-          placeholder={t('servers.search')}
-          aria-label={t('servers.searchLabel')}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
+        {/* Title, tabs, then the filter and the buttons (D-216). */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Input
+            type="search"
+            className="w-full sm:w-72"
+            placeholder={t('servers.search')}
+            aria-label={t('servers.searchLabel')}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          {canEdit && (
+            <Button
+              onClick={() =>
+                guard(() => {
+                  setFresh((n) => n + 1);
+                  setOpen({ kind: 'server', id: 'new' });
+                })
+              }
+            >
+              {t('servers.new')}
+            </Button>
+          )}
+        </div>
 
         {phone ? (
           <Cards label={t('nav.servers')}>

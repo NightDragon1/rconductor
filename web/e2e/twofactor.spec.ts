@@ -68,8 +68,10 @@ test('two-factor sign-in: set up, sign in with the code, reset by the admin (AUT
   await page.goto('profile');
   const section = page.getByRole('region', { name: 'Two-factor sign-in' });
   await expect(section).toContainText('Off');
-  await section.getByLabel('Your password').fill(password);
   await section.getByRole('button', { name: 'Set up' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Confirm with your password' });
+  await dialog.getByLabel('Password', { exact: true }).fill(password);
+  await dialog.getByRole('button', { name: 'Apply changes' }).click();
   await expect(
     section.getByRole('img', { name: 'QR code for the authenticator app' }),
   ).toBeVisible();

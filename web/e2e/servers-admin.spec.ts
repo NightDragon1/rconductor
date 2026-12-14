@@ -3,11 +3,22 @@
 import type { Page } from '@playwright/test';
 import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
+// onPage checks the page by its title; the tabs of Servers carry the
+// title Servers and the open tab names the page (D-216).
+async function onPage(page: Page, title: string) {
+  if (title !== 'Manage servers') {
+    await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
+    return;
+  }
+  await expect(page.getByRole('heading', { name: 'Servers', level: 1 })).toBeVisible();
+  await expect(page.getByRole('tab', { name: title, selected: true })).toBeVisible();
+}
+
 async function as(page: Page, state: StackState, user: string, path: string, title: string) {
   await login(page, user, secret(state, user));
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
   await page.goto(path);
-  await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
+  await onPage(page, title);
 }
 
 test('a server with profile, host, port, password and an agent container (SRV-001)', async ({
@@ -169,7 +180,7 @@ test('the RCON admin reaches every administration page (ROLE-002)', async ({ pag
     ['audit', 'Audit'],
   ]) {
     await page.goto(path);
-    await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
+    await onPage(page, title);
   }
   for (const id of Object.values(state.servers)) {
     await page.goto(`servers/${id}/overview`);
@@ -301,7 +312,7 @@ test('a navigation during a save that fails asks with the reason (UI-008)', asyn
   await expect(question).toBeVisible();
   await expect(question.getByRole('alert')).toHaveText('a server with this name exists');
   await question.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByRole('heading', { name: 'Manage servers', level: 1 })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Manage servers', selected: true })).toBeVisible();
   await panel.getByRole('button', { name: 'Close the details' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Discard changes' }).click();
   await expect(panel).toHaveCount(0);

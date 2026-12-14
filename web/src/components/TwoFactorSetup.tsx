@@ -9,7 +9,7 @@ import { PasswordInput } from '@/components/PasswordInput';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
-type Setup = { secret: string; uri: string };
+export type Setup = { secret: string; uri: string };
 
 // problemText names a failed step without telling more than the backend.
 function useProblemText() {
@@ -25,12 +25,13 @@ function useProblemText() {
 // TwoFactorSetup sets up the second factor (AUTH-008): the password first,
 // then the QR code, made in the browser without any outside service, with
 // secret and otpauth URI to type in, and the first code that switches it
-// on.
-export function TwoFactorSetup({ onDone }: { onDone: () => void }) {
+// on. With initial the password was asked before (D-213) and the setup
+// starts at the QR code.
+export function TwoFactorSetup({ onDone, initial }: { onDone: () => void; initial?: Setup }) {
   const { t } = useTranslation();
   const problem = useProblemText();
   const ids = { pw: useId(), code: useId() };
-  const [setup, setSetup] = useState<Setup | null>(null);
+  const [setup, setSetup] = useState<Setup | null>(initial ?? null);
   const secretRef = useRef<HTMLElement>(null);
   const uriRef = useRef<HTMLElement>(null);
   const [qr, setQr] = useState('');

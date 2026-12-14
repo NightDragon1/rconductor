@@ -18,8 +18,8 @@ of an area.
 | --- | --- | --- | --- | --- |
 | Overview | yes | yes | yes | yes |
 | Servers, tab Cards | all | in scope | own | own |
+| Servers, tab Topology (new in 1.1, moved in 1.4) | yes | in scope, hosts without agent details | – | – |
 | Servers, tab Manage servers (new in 1.2) | yes | read-only, in scope; game profiles of a server | – | – |
-| Topology (new in 1.1) | yes | in scope, hosts without agent details | – | – |
 | Audit | yes | in scope | – | – |
 | Game profiles (new in 1.2) | yes | yes | yes | yes |
 | Messages (new in 1.2) | yes | yes | yes | yes |
@@ -33,10 +33,8 @@ of an area.
 (changed in 1.4) The page Groups is gone; the role columns mean the role on a
 server, see [roles](roles.md).
 
-Your own profile is at the bottom of the side bar: real name, contacts, picture,
-password, and (new in 1.1) two-factor sign-in and the address for its recovery.
-(new in 1.4) Its tab Assignments lists your assignments, server admin roles and
-open invitations, with Leave, Accept and Decline.
+Your own profile is at the bottom of the side bar, see
+[My profile](#my-profile-changed-in-14).
 (new in 1.2) About, also in the side bar, has two tabs: About with version, commit,
 build date and the paired agents, and Third-party with the full list of the Go and
 UI components and their licenses.
@@ -57,27 +55,69 @@ sign-in for everyone (setting `auth.totp_required`); who has none yet must set i
 up before anything else. (changed in 1.3) The RCON admin sets up his own first;
 before that, switching it on is refused with a hint.
 
-## Overview
+## My profile (changed in 1.4)
 
-Cards show each server with status, load and players, (new in 1.1) the game version
-and, for admins, the game ports. The RCON admin also gets a
-health overview: restart loops, disconnected agents, RCON errors and locked users,
-each with a link to the object. Values that are out of date are marked, not hidden.
-(new in 1.2) If a container has a healthcheck, its card shows healthy, starting or
-unhealthy instead of running; paused, restarting and dead are shown by name.
+The tabs are Profile and Assignments, plus the second factor. A tab bar sits below
+the page title; the pages Servers and a server use the same bar.
+
+**Profile** has one block, **Account details**: picture, **Username**, **Real name**,
+**Email address** and **Contacts**. Nothing is saved at once. A counter shows how many
+changes are unsaved; **Discard** drops them, **Save changes** saves them all or none.
+The password has its own block.
+
+- A password dialog, **Confirm with your password**, opens only when a change needs it:
+  a new or removed email address, and switching two-factor sign-in on or off (then also
+  with a code from your authenticator app). The other changes are saved with it. A wrong
+  password, a wrong or used code, or too many attempts is named in the dialog.
+- Your own **Username** can be changed. The same rules as for a new account apply.
+  Your sessions stay. After saving, the next change is possible only after
+  `accounts.username_change_interval` (14 days by default, at least 24 hours); the
+  page names the day. The RCON admin can still rename accounts.
+- The **Address for recovery** is gone: the recovery link goes to your email address.
+- With a mail server, a new email address is used only after you confirm it, see
+  [roles](roles.md#changing-your-e-mail-address-changed-in-14). Until then the
+  block shows **Pending confirmation** with **Resend link** and **Cancel change**.
+
+**Assignments** lists your assignments, server admin roles and open invitations,
+with Leave, Accept and Decline.
+
+### Confirmation page (new in 1.4)
+
+The link in the mail opens a page that needs no sign-in, so it also works in another
+browser or on a phone. It names the account and the day until which the link is valid;
+opening it changes nothing. Only the button **I confirm this email address is
+correct** does, so a mail scanner that opens links cannot confirm for you. The page then
+shows that the address is confirmed, or that the link cannot be used any more: it
+expired, was used already, or a newer link replaced it.
+
+## Overview (changed in 1.4)
+
+Overview is the start page and differs by role. Tiles count your servers and, for
+admins, the online agents; **Waiting for you** counts what you may approve (never your
+own) and **Unread messages** your news. **Needs attention** lists server errors with
+reason and time, approvals waiting for you and your own open email confirmation, and
+for the RCON admin disconnected agents and locked users. **Latest messages** shows the
+last three. **Your servers** shows up to eight with their status. Values that are out of
+date are marked, not hidden. The health overview is gone; its hints are in Needs
+attention.
 
 ## Servers (new in 1.2)
 
-Servers has two tabs. Cards shows every server you may see as a card, with a search.
-Manage servers, for the RCON admin and the server admin, is where servers are created
-and edited; the server admin only reads it, apart from the game profiles of a server.
-(changed in 1.4) A new server starts in the zone Unassigned of its area; zones are
-under [Zones](#zones-new-in-14). Server groups are gone. It replaces the entry
+Servers has the tabs **Cards**, **Topology** and **Manage servers**; a role that sees
+only one tab gets no bar. Cards shows every server you may see as a card, framed by
+host, with a search; a card has status, load and players, (new in 1.1) the game version
+and, for admins, the game ports; (new in 1.2) a container with a healthcheck shows
+healthy, starting or unhealthy instead of running, and paused, restarting and dead by
+name. Manage servers, for the RCON admin and the server admin, is where servers are
+created and edited; the server admin only reads it, apart from the game profiles of a
+server. (changed in 1.4) A new server starts in the zone Unassigned of its area; zones
+are under [Zones](#zones-new-in-14). Server groups are gone. It replaces the entry
 Servers and groups under Administration; its old address leads to the tab.
 
-## Topology (new in 1.1)
+### Topology (new in 1.1)
 
-(new in 1.2) The topology is a tree from left to right: the panel with its version,
+(changed in 1.4) The menu entry Topology is gone; the topology is the tab Topology of
+Servers, and the old address leads there. (new in 1.2) The topology is a tree from left to right: the panel with its version,
 then each host with its agent, then the game servers on that host. It follows status
 changes live. Servers without an agent hang on a branch of their own. A host shows
 its display name, or "Host 1", "Host 2" and so on without one. The RCON admin also
@@ -156,6 +196,9 @@ invitations; the dialog names the assignments. Zones and command lists stay with
 their area. Under Users, an assignment is made and removed in the side panel
 (**+ Assign to zone**, **Remove**, **Approve**), and the list **Unassigned** shows
 accounts without an assignment with the day they will be deleted.
+(new in 1.4) An invitation that waits for approval shows **Waiting for approval** in
+the list. A server admin of the area and the RCON admin release it with **Approve**;
+the person who made it never can. On a phone the list only reads.
 
 (new in 1.2) Settings are in groups such as Security, Users, Servers and commands,
 Agents and System. From 1024 px wide one group shows at a time, picked from

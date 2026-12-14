@@ -120,7 +120,7 @@ test('audit with filters; the server admin sees his scope (AUD-001)', async ({ p
   );
 });
 
-test('own profile: real name, contacts, picture; a wrong password is refused (AUTH-009)', async ({
+test('own profile: account details saved together, picture after the save; a wrong password is refused (AUTH-009, D-212, D-213)', async ({
   page,
   state,
 }) => {
@@ -128,30 +128,42 @@ test('own profile: real name, contacts, picture; a wrong password is refused (AU
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
   await page.getByTitle('Your profile').click();
   await expect(page.getByRole('heading', { name: 'Your profile', level: 1 })).toBeVisible();
-  const about = page.getByRole('form', { name: 'About you' });
-  await about.getByLabel('Real name').fill('Morgan Mod');
-  await about.getByRole('button', { name: '+ Contact' }).click();
-  await about.getByLabel('Kind of contact').fill('telegram');
-  await about.getByLabel('Contact', { exact: true }).fill('@morgan');
-  await about.getByRole('button', { name: 'Save' }).click();
-  await expect(about.getByRole('status')).toHaveText('Saved.');
-  await page.reload();
-  await expect(page.getByRole('form', { name: 'About you' }).getByLabel('Real name')).toHaveValue(
-    'Morgan Mod',
-  );
-
+  // One block of account details, saved together (D-212); the picture
+  // goes up only after the save (D-219).
+  const details = page.getByRole('form', { name: 'Account details' });
+  await details.getByLabel('Real name (optional)').fill('Morgan Mod');
+  await details.getByRole('button', { name: '+ Contact' }).click();
+  await details.getByLabel('Kind of contact').fill('telegram');
+  await details.getByLabel('Contact', { exact: true }).fill('@morgan');
   const png = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
     'base64',
   );
-  const picture = page.getByRole('region', { name: 'Profile picture' });
-  await picture
+  await details
     .getByLabel('Choose a picture (PNG or JPEG)')
     .setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: png });
-  await expect(picture.getByRole('status')).toHaveText('Picture saved.');
-  await expect(picture.getByRole('img', { name: 'Your profile picture' })).toBeVisible();
-  await picture.getByRole('button', { name: 'Remove picture' }).click();
-  await expect(picture.getByRole('status')).toHaveText('Picture removed.');
+  await expect(details.getByText('3 unsaved changes')).toBeVisible();
+  await details.getByRole('button', { name: 'Save changes' }).click();
+  await expect(details.getByRole('status')).toHaveText('Changes saved.');
+  await page.reload();
+  const again = page.getByRole('form', { name: 'Account details' });
+  await expect(again.getByLabel('Real name (optional)')).toHaveValue('Morgan Mod');
+  await expect(again.getByRole('img', { name: 'Your profile picture' })).toBeVisible();
+  await again.getByRole('button', { name: 'Remove picture' }).click();
+  await again.getByRole('button', { name: 'Save changes' }).click();
+  await expect(again.getByRole('status')).toHaveText('Changes saved.');
+  await expect(again.getByRole('img', { name: 'Your profile picture' })).toHaveCount(0);
+
+  // A new address needs the password; a wrong one is named (D-213, FB-5).
+  await again.getByLabel('Email address').fill('morgan@example.org');
+  await again.getByRole('button', { name: 'Save changes' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Confirm with your password' });
+  await expect(dialog).toContainText('New email address');
+  await dialog.getByLabel('Password', { exact: true }).fill('not my password at all');
+  await dialog.getByRole('button', { name: 'Apply changes' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Password wrong.');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await again.getByRole('button', { name: 'Discard' }).click();
 
   const pw = page.getByRole('form', { name: 'Change password' });
   await pw.getByLabel('Current password').fill('not my password at all');

@@ -1818,6 +1818,8 @@ export interface components {
              * @description From when the own pseudonym may change again; absent if it may now.
              */
             pseudonym_change_after?: string;
+            /** @description accounts.username_change_interval in seconds: how long a new own pseudonym blocks the next change; only in GET/PATCH /me (D-214). */
+            pseudonym_change_interval?: number;
         };
         UserList: {
             items: components["schemas"]["User"][];
