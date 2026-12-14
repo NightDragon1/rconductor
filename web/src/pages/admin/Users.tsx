@@ -142,6 +142,19 @@ export function UsersPage() {
       : (list.find((u) => u.id === i.created_by)?.pseudonym ?? '');
   // The backend lets the RCON admin withdraw any, everyone else his own.
   const mayWithdraw = (i: Invite) => role === 'rcon_admin' || i.created_by === session?.user.id;
+  // R2: an admin of the area approves an invitation of a moderator, never
+  // its creator (ROLE-014, ROLE-015); the backend decides.
+  const waiting = (i: Invite) => i.status === 'pending_approval';
+  const mayApprove = (i: Invite) =>
+    waiting(i) &&
+    (role === 'rcon_admin' || role === 'server_admin') &&
+    i.created_by !== session?.user.id;
+  const approve = async (i: Invite) => {
+    await outcome(i.id, async () =>
+      must(await api.POST('/invites/{id}/approve', { params: { path: { id: i.id } } })),
+    );
+    void qc.invalidateQueries({ queryKey: invitesKey });
+  };
   const withdraw = async (i: Invite) => {
     await outcome(i.id, async () =>
       must(await api.DELETE('/invites/{id}', { params: { path: { id: i.id } } })),
@@ -337,7 +350,13 @@ export function UsersPage() {
                     { label: t('admin.role'), value: t(`role.${i.role}`) },
                     {
                       label: t('admin.statusLabel'),
-                      value: t(expired ? 'admin.expired' : 'admin.inviteOpen'),
+                      value: t(
+                        expired
+                          ? 'admin.expired'
+                          : waiting(i)
+                            ? 'admin.inviteWaiting'
+                            : 'admin.inviteOpen',
+                      ),
                       className: expired ? 'text-muted' : 'text-warn',
                     },
                     { label: t('admin.inviteCreated'), value: ago(t, i.created_at, now) },
@@ -456,8 +475,24 @@ export function UsersPage() {
                       </td>
                       <td className={cell}>
                         <span className={expired ? 'text-muted' : 'text-warn'}>
-                          {t(expired ? 'admin.expired' : 'admin.inviteOpen')}
+                          {t(
+                            expired
+                              ? 'admin.expired'
+                              : waiting(i)
+                                ? 'admin.inviteWaiting'
+                                : 'admin.inviteOpen',
+                          )}
                         </span>
+                        {mayApprove(i) && !expired && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className={cn('ml-2', rowButton)}
+                            onClick={() => void approve(i)}
+                          >
+                            {t('admin.approveInvite')}
+                          </Button>
+                        )}
                         {mayWithdraw(i) && (
                           <Button
                             variant="ghost"

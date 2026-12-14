@@ -595,6 +595,8 @@
     "allServers": "all servers",
     "invitation": "Invitation",
     "inviteOpen": "Invitation open",
+    "inviteWaiting": "Waiting for approval",
+    "approveInvite": "Approve",
     "inviteCreated": "Created",
     "inviteCreatedAgo": "Created {{when}}",
     "inviteExpires": "Expires",

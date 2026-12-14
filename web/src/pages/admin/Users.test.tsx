@@ -241,6 +241,46 @@ describe('open invitations in the user list (UI-008)', () => {
     await waitFor(() => expect(del).toHaveBeenCalledOnce());
   });
 
+  // R2: an invitation of a moderator waits for an admin of the area, never
+  // its creator (ROLE-014, ROLE-015); the backend decides.
+  it('an admin approves an invitation waiting for approval', async () => {
+    setLanguage('en');
+    const post = vi.spyOn(api, 'POST').mockResolvedValue({
+      data: {},
+      response: new Response('{}', { status: 200 }),
+    } as never);
+    await renderPage(UsersPage, [
+      [sessionKey, session],
+      [managedUsersKey, users],
+      [invitesKey, [{ ...invites[0], id: 'i3', created_by: 'u1', status: 'pending_approval' }]],
+      [serversKey, []],
+      [areasKey, []],
+      [zoneAssignmentsKey, assignments],
+    ]);
+    const [row] = screen.getAllByTestId('invite') as [HTMLElement];
+    expect(row.textContent).toContain('Waiting for approval');
+    fireEvent.click(within(row).getByRole('button', { name: 'Approve' }));
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith('/invites/{id}/approve', {
+        params: { path: { id: 'i3' } },
+      }),
+    );
+  });
+
+  it('the creator does not approve his own invitation', async () => {
+    setLanguage('en');
+    await renderPage(UsersPage, [
+      [sessionKey, { ...session, user: { id: 'u1', pseudonym: 'nyx', role: 'member' } }],
+      [managedUsersKey, users],
+      [invitesKey, [{ ...invites[0], id: 'i3', created_by: 'u1', status: 'pending_approval' }]],
+      [serversKey, []],
+      [areasKey, []],
+      [zoneAssignmentsKey, assignments],
+    ]);
+    const [row] = screen.getAllByTestId('invite') as [HTMLElement];
+    expect(within(row).queryByRole('button', { name: 'Approve' })).toBeNull();
+  });
+
   it('a moderator withdraws his own, not those of others', async () => {
     setLanguage('en');
     await render({ id: 'u1', pseudonym: 'nyx', role: 'member' });
