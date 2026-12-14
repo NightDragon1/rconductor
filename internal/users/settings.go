@@ -295,6 +295,10 @@ func EnsureAuditDefaults(ctx context.Context, st *store.Store) error {
 	return nil
 }
 
+// ownEndpoint are settings kept through endpoints of their own, not shown
+// with the general ones: the trust in the SMTP certificate (D-217).
+var ownEndpoint = map[string]bool{"smtp.trust": true, "smtp.ca_pem": true, "smtp.pin_sha256": true}
+
 // Settings returns the global settings; only the RCON admin reads them.
 // Stored values of flags this build no longer has stay unread (NFR-019).
 func (s *Service) Settings(ctx context.Context, req Request) (map[string]json.RawMessage, error) {
@@ -308,7 +312,7 @@ func (s *Service) Settings(ctx context.Context, req Request) (map[string]json.Ra
 	}
 	out := map[string]json.RawMessage{}
 	for _, r := range rows {
-		if r.Key == SettingLogMasking || (strings.HasPrefix(r.Key, features.KeyPrefix) && !s.features.Known(r.Key)) {
+		if r.Key == SettingLogMasking || ownEndpoint[r.Key] || (strings.HasPrefix(r.Key, features.KeyPrefix) && !s.features.Known(r.Key)) {
 			continue
 		}
 		out[r.Key] = json.RawMessage(r.Value)
