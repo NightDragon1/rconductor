@@ -271,7 +271,36 @@
       "tls": "Not sent: no secure connection (STARTTLS missing or certificate not trusted).",
       "connect": "Not sent: the SMTP server could not be reached.",
       "timeout": "Not sent: the SMTP server did not answer in time.",
-      "rejected": "Not sent: the SMTP server refused sender or recipient."
+      "rejected": "Not sent: the SMTP server refused sender or recipient.",
+      "no_starttls": "The server does not offer STARTTLS on port {{port}}.",
+      "untrusted": "Certificate not trusted: issued by {{issuer}}, which is not trusted. Upload the root CA above.",
+      "pin_missing": "No certificate is pinned yet. Compare the fingerprint below with the one on your mail server, then trust it.",
+      "pin_mismatch": "The server's certificate is not the pinned one. Trust the new fingerprint only if you replaced the certificate on your mail server."
+    },
+    "trust": {
+      "title": "Trust the server's certificate",
+      "explain": "The panel checks who it talks to before it sends your mail password and recovery links. A home or company mail server often uses a certificate from its own CA, which the panel does not know.",
+      "public": "Public CA",
+      "upload": "Upload root CA",
+      "file": "Root CA file (PEM)",
+      "caCurrent": "Trusted root CA:",
+      "caStored": "Root CA stored. Choose it and save to use it.",
+      "url": "Root CA from URL",
+      "urlField": "URL of the root CA",
+      "urlPlaceholder": "https://",
+      "fetch": "Fetch",
+      "compare": "Compare the fingerprint with the one of your CA before you trust it.",
+      "confirmCA": "Trust this CA",
+      "pin": "Accept an unknown certificate",
+      "pinWarn": "Less safe: compare the fingerprint with the one on your mail server.",
+      "pinnedValue": "Pinned fingerprint: {{value}}",
+      "probe": "Show the server's certificate",
+      "probeOk": "The server's certificate is trusted.",
+      "confirmPin": "Trust this certificate",
+      "pinned": "Certificate pinned.",
+      "subject": "Subject: {{value}}",
+      "sha256": "SHA-256: {{value}}",
+      "notAfter": "Valid until: {{value}}"
     }
   },
   "logMasking": {

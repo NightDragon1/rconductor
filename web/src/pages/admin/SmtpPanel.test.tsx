@@ -122,22 +122,16 @@ describe('SMTP setup (NFR-017)', () => {
     const trust = screen.getByRole('group', { name: "Trust the server's certificate" });
     expect(trust.textContent).toContain('a certificate from its own CA');
     expect((within(trust).getByLabelText('Public CA') as HTMLInputElement).checked).toBe(true);
+    const off = (el: HTMLElement) => (el as HTMLInputElement | HTMLButtonElement).disabled;
     const file = within(trust).getByLabelText('Root CA file (PEM)');
     const url = within(trust).getByLabelText('URL of the root CA');
-    expect(file).toBeDisabled();
-    expect(url).toBeDisabled();
-    expect(within(trust).getByRole('button', { name: 'Fetch' })).toBeDisabled();
-    expect(
-      within(trust).getByRole('button', { name: "Show the server's certificate" }),
-    ).toBeDisabled();
+    const fetchButton = within(trust).getByRole('button', { name: 'Fetch' });
+    const probe = within(trust).getByRole('button', { name: "Show the server's certificate" });
+    expect([off(file), off(url), off(fetchButton), off(probe)]).toEqual([true, true, true, true]);
     fireEvent.click(within(trust).getByLabelText('Root CA from URL'));
-    expect(url).toBeEnabled();
-    expect(file).toBeDisabled();
+    expect([off(file), off(url), off(probe)]).toEqual([true, false, true]);
     fireEvent.click(within(trust).getByLabelText('Accept an unknown certificate'));
-    expect(url).toBeDisabled();
-    expect(
-      within(trust).getByRole('button', { name: "Show the server's certificate" }),
-    ).toBeEnabled();
+    expect([off(file), off(url), off(probe)]).toEqual([true, true, false]);
     expect(trust.textContent).toContain(
       'Less safe: compare the fingerprint with the one on your mail server.',
     );
