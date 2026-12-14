@@ -97,9 +97,8 @@ admins, the online agents; **Waiting for you** counts what you may approve (neve
 own) and **Unread messages** your news. **Needs attention** lists server errors with
 reason and time, approvals waiting for you and your own open email confirmation, and
 for the RCON admin disconnected agents and locked users. **Latest messages** shows the
-last three. **Your servers** shows up to eight with their status. Values that are out of
-date are marked, not hidden. The health overview is gone; its hints are in Needs
-attention.
+last three. **Your servers** shows up to eight with their status and a link to all
+servers. The health overview is gone; its hints are in Needs attention.
 
 ## Servers (new in 1.2)
 
