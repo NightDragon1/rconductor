@@ -6,6 +6,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, must, patchVersioned } from '@/api/client';
 import { useProfiles } from '@/api/servers';
+import { useAreas, useZones } from '@/api/zones';
 import { commandListsKey, outcome, useCommandLists, type CommandList } from '@/api/users';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { cell, headCell } from '@/components/DenseTable';
@@ -16,6 +17,7 @@ import { useShortcuts } from '@/lib/shortcuts';
 import { useUndo, useUnsaved } from '@/lib/undo';
 import { cn } from '@/lib/utils';
 import { lockedOk, reasonText } from '@/lib/admin';
+import { areaTitle } from '@/lib/zones';
 import { Card, Cards } from './Cards';
 import { PhoneNote } from './PhoneNote';
 import { PageHeader } from '@/components/PageHeader';
@@ -262,7 +264,9 @@ function ListPanel({
 
 // CommandListsPage manages the command lists and the passable commands
 // (ROLE-005, ROLE-007): all for the RCON admin, his own for a server
-// admin; the backend decides.
+// admin; the backend decides. A new list belongs to one of the areas the
+// caller sees; with only one there is nothing to choose (FB-1). The
+// servers without an admin form no area for a list.
 export function CommandListsPage() {
   const { t } = useTranslation();
   const phone = usePhone();
@@ -274,6 +278,19 @@ export function CommandListsPage() {
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const nameId = useId();
+  const areas = useAreas();
+  const zones = useZones();
+  const choices = (areas.data ?? []).filter((a) => a.key !== '');
+  const [picked, setPicked] = useState('');
+  const areaKey = choices.length === 1 ? (choices[0]?.key ?? '') : picked;
+  const areaOf = (key?: string) =>
+    key
+      ? areaTitle(
+          t,
+          areas.data?.find((a) => a.key === key),
+          zones.data ?? [],
+        )
+      : '';
   useShortcuts({ Escape: () => guard(() => setOpen(null)) });
   const all = lists.data ?? [];
   const needle = q.trim().toLowerCase();
@@ -290,7 +307,9 @@ export function CommandListsPage() {
     setError('');
     try {
       const l = must(
-        await api.POST('/command-lists', { body: { name: name.trim(), entries: [] } }),
+        await api.POST('/command-lists', {
+          body: { name: name.trim(), area_key: areaKey, entries: [] },
+        }),
       );
       setName('');
       await qc.invalidateQueries({ queryKey: commandListsKey });
@@ -327,7 +346,22 @@ export function CommandListsPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
-              <Button type="submit" disabled={!name.trim()}>
+              {choices.length > 1 && (
+                <select
+                  aria-label={t('lists.areaOfNew')}
+                  className="h-10 rounded-md border border-control bg-surface px-2 text-sm"
+                  value={picked}
+                  onChange={(e) => setPicked(e.target.value)}
+                >
+                  <option value="">{t('lists.areaChoose')}</option>
+                  {choices.map((a) => (
+                    <option key={a.key} value={a.key}>
+                      {areaOf(a.key)}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <Button type="submit" disabled={!name.trim() || !areaKey}>
                 {t('lists.create')}
               </Button>
             </form>
@@ -352,6 +386,7 @@ export function CommandListsPage() {
                 selected={open === l.id}
                 onOpen={() => guard(() => setOpen(l.id))}
                 facts={[
+                  { label: t('lists.area'), value: <bdi>{areaOf(l.area_key)}</bdi> },
                   {
                     label: t('lists.entries'),
                     value: (
@@ -374,6 +409,7 @@ export function CommandListsPage() {
               <thead className="text-left text-muted">
                 <tr>
                   <th className={headCell}>{t('lists.name')}</th>
+                  <th className={headCell}>{t('lists.area')}</th>
                   <th className={headCell}>{t('lists.entries')}</th>
                   <th className={headCell}>{t('lists.passable')}</th>
                 </tr>
@@ -393,6 +429,9 @@ export function CommandListsPage() {
                         <bdi>{l.name}</bdi>
                       </button>
                     </td>
+                    <td className={cell}>
+                      <bdi>{areaOf(l.area_key)}</bdi>
+                    </td>
                     <td className={`max-w-80 wrap-anywhere md:truncate ${cell} font-mono`}>
                       <bdi>{l.entries.map((e) => e.path).join(', ')}</bdi>
                     </td>
@@ -405,7 +444,7 @@ export function CommandListsPage() {
                 ))}
                 {shown.length === 0 && (
                   <tr>
-                    <td colSpan={3} className="p-6 text-center text-muted">
+                    <td colSpan={4} className="p-6 text-center text-muted">
                       {t(lists.isPending ? 'app.loading' : 'lists.none')}
                     </td>
                   </tr>

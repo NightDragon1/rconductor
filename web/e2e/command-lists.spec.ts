@@ -5,9 +5,10 @@ import { expect, login, secret, test } from './fixtures';
 
 // A command list belongs to an area (M-9, FB-1): the RCON admin chooses
 // one of the areas he sees, a server admin with one area creates in it
-// without a choice. The stack makes sadmin the admin of survival, in the
-// zone core of his area; the area shows as its admins with its zones.
-const sadminArea = /^sadmin \(.*\bcore\b.*\)$/;
+// without a choice. The stack makes sadmin (with reset) the admin of
+// survival, in the zone core of his area; the area shows as its admins
+// with its zones.
+const sadminArea = /^sadmin( \+ \S+)* \(.*\bcore\b.*\)$/;
 
 const uniq = (p: string) => `${p}-${Date.now() % 1000000}-${Math.floor(Math.random() * 1000)}`;
 
