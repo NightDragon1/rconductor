@@ -174,8 +174,27 @@ without the password.
 | User, Password | text | empty | up to 256 and 512 characters | sign-in at the SMTP server; only with STARTTLS or SSL/TLS. The password is stored encrypted with the master key and never shown again; a new host or port keeps it |
 | Sender address | mail address | empty | one plain address | the From of the panel's mail |
 
+### Trust the server's certificate (new in 1.4)
+
+Only the RCON admin sees this section. The panel checks the mail server's certificate
+before it sends a password or a mail. A mail server in a home or company network often
+uses a certificate of its own CA, which the panel does not know. Choose how to trust it:
+
+| Option | Use it when | What happens |
+| --- | --- | --- |
+| **Public CA** (default) | the server has a certificate from a public CA | the roots of the panel's system decide |
+| **Upload root CA** | you have the root certificate of your own CA as a PEM file | the file (CA certificate only, up to 64 KiB) is stored in the database and checked against |
+| **Root CA from URL** | your CA publishes its root at an https address | **Fetch** reads it once (PEM or DER, no change of host); it counts only after you compare the shown fingerprint with your CA's and press **Trust this CA** |
+| **Accept an unknown certificate** | no CA is at hand | **Show the server's certificate**, compare its SHA-256 fingerprint with the one on your mail server, then **Trust this certificate**; the panel accepts only that certificate, and a changed one is refused until you trust the new fingerprint (less safe) |
+
+The panel never falls back to plain text. The settings and the pinned fingerprint
+are changes in the audit, the log names only fingerprint and subject.
+
 "Send a test mail" sends a fixed mail to an address you type in. A failure names
 only its kind: `auth` (user or password refused), `tls` (STARTTLS missing or the
 certificate not trusted), `connect`, `timeout` or `rejected` (sender or recipient
-refused). The log notes the same with the codes `mail.sent` and `mail.failed`,
+refused). (new in 1.4) The message also says why a secure connection failed: the
+server offers no STARTTLS on the port, the certificate is not trusted (it names the
+issuer; upload the root CA), no certificate is pinned yet, or the server shows another
+than the pinned one. The log notes the same with the codes `mail.sent` and `mail.failed`,
 with the recipient's domain only.

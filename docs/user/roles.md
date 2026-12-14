@@ -27,7 +27,7 @@ of that server. Without either, a server does not exist for you.
   have its own say prefix. Every area has a zone **Unassigned**; servers there are
   for the admins only.
 - A new server starts in **Unassigned** of its area.
-- A **command list** belongs to an area too.
+- A **command list** belongs to an area too; when you create one, the field **Area** names it (hidden if you have only one area).
 - Servers without any admin form one area as well; only the RCON admin manages it.
 
 When the RCON admin changes the admins of servers, the zones follow:
@@ -110,14 +110,18 @@ Deleting an account ends its assignments and withdraws its unused invitations. A
 server admin who is deleted leaves his servers like with **Leave**: the other admins
 of those servers take over. Zones and command lists stay in their area.
 
-## Changing your e-mail address (new in 1.4)
+## Changing your e-mail address (changed in 1.4)
 
-With a mail server set up, a new address takes effect only after you click the link
-sent to it, while signed in as yourself; until then the old one stays. You confirm
-the change with your password, and with a code if two-factor sign-in is on. The link
-holds for `email.confirm_lifetime` (24 hours by default, 10 minutes to 7 days); a new
-request replaces the old link. Removing the address needs no link. Without a mail
-server the address changes at once.
+With a mail server set up, a new address takes effect only after you confirm the link
+sent to it; until then the old one stays and your profile shows **Pending
+confirmation**. You save the change in your profile with your password, and with a
+code if two-factor sign-in is on. The link needs no sign-in: it opens a page with a
+button, and only the button confirms, so a mail scanner cannot do it for you. The link
+works once and until `email.confirm_lifetime` ends (24 hours by default, 10 minutes to
+7 days); a new link replaces the old one. **Resend link** sends a new one, **Cancel
+change** drops the request. If the mail cannot be sent, the other changes stay saved and
+the address does not change. Removing the address needs no link. Without a mail server
+the address changes at once.
 
 ## Updating from 1.3 (new in 1.4)
 
