@@ -79,13 +79,17 @@ test('a hostile answer stays text in console and history (SEC-006)', async ({ pa
 test('hostile answers stay text in the audit log (SEC-006)', async ({ page, state }) => {
   await open(page, state, 'console');
   await run(page, 'say audited');
-  await page.goto('audit');
   // From 1024 px the log is a table: the payload opens in the row below (O6).
   const entry = page.getByRole('row').filter({ hasText: 'cmd.result' }).first();
-  await entry.getByRole('button', { name: 'Details' }).click();
   // The payload is JSON, so the quotes of the markup stand escaped.
   const box = entry.locator('xpath=following-sibling::tr[1]').locator('pre');
-  await expect(box).toContainText('<script>window.__xss=1</script>');
+  // The audit entry of the answer may land after the console shows it:
+  // load the log again until the newest result is this one.
+  await expect(async () => {
+    await page.goto('audit');
+    await entry.getByRole('button', { name: 'Details' }).click();
+    await expect(box).toContainText('<script>window.__xss=1</script>', { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
   await expect(box.locator('img, script')).toHaveCount(0);
   expect(await page.evaluate(() => '__xss' in window)).toBe(false);
   await expect(box).toContainText('hello §zworld');
