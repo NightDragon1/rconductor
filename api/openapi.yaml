@@ -3408,6 +3408,11 @@ components:
           type: string
           format: date-time
           description: From when the own pseudonym may change again; absent if it may now.
+        pseudonym_change_interval:
+          type: integer
+          description: >-
+            accounts.username_change_interval in seconds: how long a new own
+            pseudonym blocks the next change; only in GET/PATCH /me (D-214).
 
     UserList:
       type: object

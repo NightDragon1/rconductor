@@ -89,6 +89,7 @@ type meView struct {
 	PendingExpiresAt     *time.Time `json:"pending_expires_at"`
 	PseudonymChangedAt   *time.Time `json:"pseudonym_changed_at"`
 	PseudonymChangeAfter *time.Time `json:"pseudonym_change_after"`
+	PseudonymInterval    int        `json:"pseudonym_change_interval"`
 }
 
 func me(t *testing.T, c *client) meView {
@@ -337,6 +338,10 @@ func TestFB7OwnUsername(t *testing.T) {
 	}
 	if v := me(t, u); v.PseudonymChangedAt != nil || v.PseudonymChangeAfter != nil {
 		t.Fatalf("block before any change: %+v", v)
+	}
+	// The interval is known before the first change, for the hint (D-214).
+	if v := me(t, u); v.PseudonymInterval != 336*3600 {
+		t.Fatalf("interval = %d s, want 336 h", v.PseudonymInterval)
 	}
 	oldName := me(t, u).Pseudonym
 	r := raw(t, u, http.MethodPatch, "/me", map[string]any{"pseudonym": "renamed one"})

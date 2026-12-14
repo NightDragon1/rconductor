@@ -2332,6 +2332,9 @@ type User struct {
 	// PseudonymChangeAfter From when the own pseudonym may change again; absent if it may now.
 	PseudonymChangeAfter *time.Time `json:"pseudonym_change_after,omitempty"`
 
+	// PseudonymChangeInterval accounts.username_change_interval in seconds: how long a new own pseudonym blocks the next change; only in GET/PATCH /me (D-214).
+	PseudonymChangeInterval *int `json:"pseudonym_change_interval,omitempty"`
+
 	// PseudonymChangedAt Last own change of the pseudonym; only in GET/PATCH /me (D-214).
 	PseudonymChangedAt *time.Time `json:"pseudonym_changed_at,omitempty"`
 	RealName           *string    `json:"real_name,omitempty"`

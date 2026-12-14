@@ -43,7 +43,7 @@ describe('account details (FB-4, FB-5, FB-7, FB-9; D-212, D-213)', () => {
   it('saves together without a password when the address stays', async () => {
     setLanguage('en');
     const patch = vi.spyOn(api, 'PATCH').mockResolvedValue(reply(200));
-    await renderPage(ProfilePage, data({}));
+    await renderPage(ProfilePage, data({ pseudonym_change_interval: 14 * 86400 }));
     expect(
       screen.getByText(
         'Others see your username and picture. Your real name, email and contacts only those who manage you.',
@@ -54,9 +54,8 @@ describe('account details (FB-4, FB-5, FB-7, FB-9; D-212, D-213)', () => {
     });
     fireEvent.change(within(form()).getByLabelText('Username'), { target: { value: 'kiwi2' } });
     expect(screen.getByText('2 unsaved changes')).toBeTruthy();
-    expect(
-      screen.getByText("Was kiwi. After saving you can't change it again for a while."),
-    ).toBeTruthy();
+    // The date comes before the first change, too (D-214).
+    expect(screen.getByText(/^Was kiwi\. After saving you can change it again on \S/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(patch).toHaveBeenCalled());
     expect(patch.mock.calls[0]?.[1]).toEqual({ body: { pseudonym: 'kiwi2', real_name: 'Kim' } });

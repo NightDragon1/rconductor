@@ -148,6 +148,11 @@ func (p *Profiles) PseudonymChange(ctx context.Context, userID string) (changed,
 	return &at, after, nil
 }
 
+// UsernameInterval is accounts.username_change_interval (D-214).
+func (p *Profiles) UsernameInterval(ctx context.Context) time.Duration {
+	return p.usernameInterval(ctx)
+}
+
 // claimPseudonym records the own change in tx; it fails if the last one
 // is within the interval, also for a parallel save (D-220).
 func (p *Profiles) claimPseudonym(ctx context.Context, q *sqlitedb.Queries, userID string) error {
