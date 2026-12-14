@@ -87,14 +87,14 @@ func (s *apiServer) TestSMTP(ctx context.Context, req api.TestSMTPRequestObject)
 // Trust in the SMTP server's certificate (D-210, D-217): contract first,
 // built in RC2.
 
-func (s *apiServer) SetSMTPCA(context.Context, api.SetSMTPCARequestObject) (api.SetSMTPCAResponseObject, error) {
-	return nil, notImplemented("setSMTPCA")
+func (s *apiServer) SetSMTPCA(ctx context.Context, _ api.SetSMTPCARequestObject) (api.SetSMTPCAResponseObject, error) {
+	return nil, s.stub(ctx, "setSMTPCA", true)
 }
 
-func (s *apiServer) FetchSMTPCA(context.Context, api.FetchSMTPCARequestObject) (api.FetchSMTPCAResponseObject, error) {
-	return nil, notImplemented("fetchSMTPCA")
+func (s *apiServer) FetchSMTPCA(ctx context.Context, _ api.FetchSMTPCARequestObject) (api.FetchSMTPCAResponseObject, error) {
+	return nil, s.stub(ctx, "fetchSMTPCA", true)
 }
 
-func (s *apiServer) ProbeSMTP(context.Context, api.ProbeSMTPRequestObject) (api.ProbeSMTPResponseObject, error) {
-	return nil, notImplemented("probeSMTP")
+func (s *apiServer) ProbeSMTP(ctx context.Context, _ api.ProbeSMTPRequestObject) (api.ProbeSMTPResponseObject, error) {
+	return nil, s.stub(ctx, "probeSMTP", true)
 }
