@@ -101,7 +101,7 @@ that passes is imported.
 
 ## Command lists
 
-Command lists live in the database and are managed under **Command lists**. An entry is
+Command lists live in the database and are managed under **Command lists**. The table has a column **Area**, and a new list takes the field **Area** (shown by its admins and zones, hidden if you have only one area). An entry is
 a path of whole tokens: `whitelist add` allows `whitelist add x`, but not `whitelist
 remove x`, and `op` does not allow `opfoo`. Comparison follows the game profiles of the
 server, by default without regard to case.

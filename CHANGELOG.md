@@ -3,24 +3,25 @@
 ## 1.4
 
 ### New
-- Rights per server: server admins are set per server; servers with the same admins form an area, split into zones with an own say prefix; moderators and supporters get an assignment per zone with a command list of the area; changes work at once, without a new sign-in (ROLE-001, ROLE-003, ROLE-004, ROLE-011 to ROLE-014, ROLE-019, CMD-020).
+- Rights per server: server admins are set per server; servers with the same admins form an area, split into zones with an own say prefix; moderators and supporters get an assignment per zone; changes work at once (ROLE-001, ROLE-003, ROLE-004, ROLE-011 to ROLE-014, ROLE-019, CMD-020).
 - Zones page: drag servers to server admins or between zones, with a preview of every effect before anything is saved (ROLE-012, ROLE-013, UI-026).
-- One dialog Invite or assign; an existing account takes an invitation link while signed in and answers it under My profile, Assignments, where Leave ends an assignment; a server admin can require approval of supporters that moderators add (ROLE-015, UI-027, UI-028).
-- An account without assignment has no rights; a banner and mails 14, 7 and 2 days before name the day it is deleted (90 days by default, setting accounts.unassigned_retention); the list Unassigned shows them (ROLE-016, ROLE-017).
-- With a mail server, a new own mail address counts after a click on the link sent to it (setting email.confirm_lifetime) (AUTH-012).
+- One dialog Invite or assign; an existing account answers an invitation under My profile, Assignments; invitations that wait for approval are released with Approve by a server admin of the area, never by their maker (ROLE-015, UI-027, UI-028, ROLE-014).
+- An account without assignment has no rights; a banner and mails name the day it is deleted (90 days by default); the list Unassigned shows them (ROLE-016, ROLE-017).
+- Overview is a start page per role: tiles, Needs attention, Latest messages, Your servers (UI-010, UI-003).
+- Mail server certificates: trust a public CA, an uploaded or fetched root CA, or pin an unknown certificate; the test mail names the cause (NFR-017).
 
 ### Changed
-- Server groups, user groups and the page Groups are gone; update note: the first start rebuilds the rights after the backup, all or nothing, and the audit log and the log list what changed, see docs/user/roles.md (ROLE-018, UI-028).
-- Only the RCON admin locks, deletes and resets accounts; server admins and moderators remove assignments in their zones; command lists belong to an area and stay when a user is deleted (ROLE-014, ROLE-016).
-- API: /server-groups and /user-groups are gone; new /areas, /zones, /server-admins, /assignments; changes of users, assignments and zones need If-Match, a stale version is 409 (ROLE-011 to ROLE-019).
-- Servers has the tabs Cards and Manage servers; a new server starts in the zone Unassigned (ROLE-013, UI-028).
+- Server groups, user groups and the page Groups are gone; the first start rebuilds the rights after the backup, all or nothing, see docs/user/roles.md (ROLE-018, UI-028).
+- Only the RCON admin locks, deletes and resets accounts; server admins and moderators remove assignments in their zones; command lists belong to an area and have a field Area (ROLE-014, ROLE-016).
+- Servers has the tabs Cards, Topology and Manage servers; the menu entry Topology is gone (ROLE-013, UI-010, UI-028).
+- My profile: one block Account details saved together; the password is asked only when needed; you can change your own username, then wait `accounts.username_change_interval`; a new mail address counts after a button on a confirmation page that needs no sign-in, with Resend link and Cancel change (AUTH-009, AUTH-012).
+- API: /server-groups and /user-groups are gone; new /areas, /zones, /server-admins, /assignments; changes need If-Match, a stale version is 409 (ROLE-011 to ROLE-019).
 
 ### Fixed
 - Escape sequences of the terminal in log lines are removed before masking (UI-022).
 
 ### Security
-- Every API request needs the header X-RCD-Request: 1, the WebSocket needs the own Origin; otherwise 403 (SEC-014).
-- Rights are read per server at every request and every WebSocket message; a lost right works at once (ROLE-011).
+- Every API request needs the header X-RCD-Request: 1, the WebSocket the own Origin; rights are read at every request and message, so a lost right works at once (SEC-014, ROLE-011).
 - Images are pushed by digest, signed and verified before any tag; Go 1.27.5 and an update of golang.org/x/net (SEC-013).
 
 ## 1.3
