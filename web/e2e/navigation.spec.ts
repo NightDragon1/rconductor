@@ -10,14 +10,14 @@ import { expect, login, secret, test, rcd } from './fixtures';
 const design62: Record<string, { main: string[]; admin: string[] }> = {
   // RCON admin: everything.
   admin: {
-    main: ['Overview', 'Servers', 'Topology', 'Audit', 'Game profiles', 'Messages'],
+    main: ['Overview', 'Servers', 'Audit', 'Game profiles', 'Messages'],
     admin: ['Users', 'Zones', 'Command lists', 'Agents', 'Settings', 'System log'],
   },
   // Server admin: users (his moderators and supporters), the zones of
   // his areas, own lists; servers read-only in scope (a tab of Servers); no
   // agents, no settings.
   sadmin: {
-    main: ['Overview', 'Servers', 'Topology', 'Audit', 'Game profiles', 'Messages'],
+    main: ['Overview', 'Servers', 'Audit', 'Game profiles', 'Messages'],
     admin: ['Users', 'Zones', 'Command lists'],
   },
   // Moderator with supporters on (global and for him): his supporters.

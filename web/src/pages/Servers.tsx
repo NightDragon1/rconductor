@@ -7,6 +7,7 @@ import { useSession } from '@/api/session';
 import { ServerBoard } from '@/components/ServerBoard';
 import { navContext, roleOf, serverViews, shown } from '@/nav';
 import { ServersAdminPage } from '@/pages/admin/ServersAdmin';
+import { TopologyPage } from '@/pages/Topology';
 
 // ServerViews are the tabs of the main entry Servers (Design 6.2): a tab
 // the role may not open is hidden; the route and the backend check anyway.
@@ -61,6 +62,15 @@ export function ServersManagePage() {
   return (
     <ServerViews>
       <ServersAdminPage />
+    </ServerViews>
+  );
+}
+
+// ServersTopologyPage is the topology as a tab of Servers (D-222).
+export function ServersTopologyPage() {
+  return (
+    <ServerViews>
+      <TopologyPage />
     </ServerViews>
   );
 }

@@ -69,7 +69,6 @@ const rconAdmin = (r: Role) => r === 'rcon_admin';
 export const mainNav: NavEntry[] = [
   { to: '/', key: 'overview', icon: LayoutGrid, allowed: () => true },
   { to: '/servers', key: 'servers', icon: Server, allowed: () => true },
-  { to: '/topology', key: 'topology', icon: Network, allowed: admins },
   { to: '/audit', key: 'audit', icon: FileClock, allowed: admins },
   // Read only for every role (UI-020); the backend shows each role what it may see.
   { to: '/profiles', key: 'profiles', icon: BookOpen, allowed: () => true },
@@ -100,6 +99,8 @@ export const adminNav: NavEntry[] = [
 // the server admin as before (Design 6.2). The keys sit below servers.tab.
 export const serverViews: NavEntry[] = [
   { to: '/servers', key: 'cards', icon: LayoutGrid, allowed: () => true },
+  // Topology is a tab of Servers since 1.4 (D-222).
+  { to: '/servers/topology', key: 'topology', icon: Network, allowed: admins },
   { to: '/servers/manage', key: 'manage', icon: Server, allowed: admins },
 ];
 

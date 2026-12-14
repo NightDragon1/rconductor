@@ -23,12 +23,11 @@ import { HistoryTab } from '@/pages/server/HistoryTab';
 import { LogsTab } from '@/pages/server/LogsTab';
 import { OverviewTab } from '@/pages/server/OverviewTab';
 import { ServerLayout } from '@/pages/server/ServerLayout';
-import { ServersManagePage, ServersPage } from '@/pages/Servers';
+import { ServersManagePage, ServersPage, ServersTopologyPage } from '@/pages/Servers';
 import { AgentsPage } from '@/pages/admin/Agents';
 import { SettingsPage } from '@/pages/admin/Settings';
 import { SystemLogPage } from '@/pages/admin/SystemLog';
 import { AuditPage } from '@/pages/Audit';
-import { TopologyPage } from '@/pages/Topology';
 import { ProfilesPage } from '@/pages/Profiles';
 import { MessagesPage } from '@/pages/Messages';
 import { RecoverPage } from '@/pages/Recover';
@@ -137,7 +136,6 @@ function guarded(path: string, key: string, component?: () => React.JSX.Element 
 }
 
 const pages = [
-  guarded('/topology', 'topology', TopologyPage),
   guarded('/audit', 'audit', AuditPage),
   guarded('/profiles', 'profiles', ProfilesPage),
   guarded('/messages', 'messages', MessagesPage),
@@ -151,6 +149,7 @@ const pages = [
   // Servers; the static segment ranks before servers/$serverId, and server
   // IDs are UUIDs.
   guarded('/servers/manage', 'serverAdmin', ServersManagePage),
+  guarded('/servers/topology', 'topology', ServersTopologyPage),
 ];
 
 // The former address of the management leads to its tab; the tab's guard
@@ -161,6 +160,15 @@ const oldServersAdminRoute = createRoute({
   path: 'admin/servers',
   beforeLoad: () => {
     throw redirect({ to: manageTab, replace: true });
+  },
+});
+// Topology became a tab of Servers (D-222); its former address leads there.
+const topologyTab: string = '/servers/topology';
+const oldTopologyRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'topology',
+  beforeLoad: () => {
+    throw redirect({ to: topologyTab, replace: true });
   },
 });
 const serversRoute = createRoute({
@@ -247,6 +255,7 @@ const routeTree = rootRoute.addChildren([
     profileRoute,
     profileAssignmentsRoute,
     oldServersAdminRoute,
+    oldTopologyRoute,
     ...pages,
   ]),
 ]);
