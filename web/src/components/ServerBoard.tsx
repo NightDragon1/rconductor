@@ -39,20 +39,22 @@ function Cards({
 
 // ServerBoard is a page of server cards with a search: the overview and
 // the server list (F13). Admins see the cards by server group (Gesamtkonzept
-// 5); with hosts, every role sees them by host instead (UI-021). Summary and
-// head come from the page.
+// 5); with hosts, every role sees them by host instead (UI-021). Summary,
+// head and the tab bar below the title come from the page (D-216).
 export function ServerBoard({
   title,
   description,
   summary = [],
   head,
   hosts = false,
+  tabs,
 }: {
   title: string;
   description: string;
   summary?: (string | undefined)[];
   head?: ReactNode;
   hosts?: boolean;
+  tabs?: ReactNode;
 }) {
   const { t } = useTranslation();
   const servers = useLiveServers();
@@ -111,19 +113,18 @@ export function ServerBoard({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <PageHeader title={title} description={description}>
-          <p className="text-sm text-muted">{line.join(' · ')}</p>
-        </PageHeader>
-        <Input
-          type="search"
-          className="w-full sm:w-64"
-          placeholder={t('home.search')}
-          aria-label={t('home.searchLabel')}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </div>
+      <PageHeader title={title} description={description}>
+        <p className="text-sm text-muted">{line.join(' · ')}</p>
+      </PageHeader>
+      {tabs}
+      <Input
+        type="search"
+        className="w-full sm:w-64"
+        placeholder={t('home.search')}
+        aria-label={t('home.searchLabel')}
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
       {head}
       {cards}
     </div>

@@ -14,6 +14,7 @@ import {
 import { useSession } from '@/api/session';
 import { DockerHost, dockerHostParts } from '@/components/DockerHost';
 import { ServerNumber } from '@/components/ServerNumber';
+import { TabBar } from '@/components/TabBar';
 import { useServer } from '@/api/live-servers';
 import { useZones } from '@/api/zones';
 import { decimal, gib, span, useNow } from '@/lib/format';
@@ -217,26 +218,15 @@ export function ServerLayout() {
         <bdi className="text-text">{server.name}</bdi>
       </nav>
       <Head server={server} role={role} />
-      <nav
-        aria-label={t('server.tabs')}
-        data-scrolls
-        className="flex gap-1 overflow-x-auto border-b border-border"
-      >
-        {tabs.map((tab) => (
-          <Link
-            key={tab}
-            to={`/servers/$serverId/${tab}`}
-            params={{ serverId: server.id }}
-            className="-mb-px border-b-2 border-transparent px-4 py-2.5 whitespace-nowrap text-muted hover:text-text"
-            activeProps={{
-              className: 'border-accent! text-text! font-semibold',
-              'aria-current': 'page',
-            }}
-          >
-            {t(`server.tab.${tab}`)}
-          </Link>
-        ))}
-      </nav>
+      <TabBar
+        label={t('server.tabs')}
+        exact={false}
+        tabs={tabs.map((tab) => ({
+          to: `/servers/$serverId/${tab}`,
+          params: { serverId: server.id },
+          label: t(`server.tab.${tab}`),
+        }))}
+      />
       <Outlet />
     </div>
   );

@@ -3,8 +3,7 @@
 import type { Page } from '@playwright/test';
 import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
-const tabs = (page: Page) =>
-  page.getByRole('navigation', { name: 'Server tabs' }).getByRole('link');
+const tabs = (page: Page) => page.getByRole('tablist', { name: 'Server tabs' }).getByRole('tab');
 const actions = (page: Page) => page.getByRole('group', { name: 'Server actions' });
 
 async function open(page: Page, state: StackState, user: string, server: string, tab = '') {

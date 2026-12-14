@@ -34,8 +34,8 @@ test('container logs live, earlier lines, filter (UI-009)', async ({ page, state
   // Leaving the tab ends the subscription, and with the last one the
   // agent's logs.follow (UI-009).
   await page
-    .getByRole('navigation', { name: 'Server tabs' })
-    .getByRole('link', { name: 'Overview' })
+    .getByRole('tablist', { name: 'Server tabs' })
+    .getByRole('tab', { name: 'Overview' })
     .click();
   await expect
     .poll(() => sent.some((m) => m.includes('"unsubscribe"') && m.includes(topic)))

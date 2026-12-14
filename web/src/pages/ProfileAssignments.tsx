@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import { Check, LogOut, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +11,7 @@ import { sessionKey } from '@/api/session';
 import { ownAssignmentsKey, useOwnAssignments } from '@/api/zones';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { PageHeader } from '@/components/PageHeader';
+import { TabBar } from '@/components/TabBar';
 import { Button } from '@/components/ui/button';
 import { reasonText } from '@/lib/admin';
 
@@ -218,21 +218,14 @@ export function ProfileAssignmentsPage() {
 // ProfileTabs switch between the profile and the assignments (D-126).
 export function ProfileTabs({ current }: { current: 'profile' | 'assignments' }) {
   const { t } = useTranslation();
-  const tab = (to: '/profile' | '/profile/assignments', key: 'profile' | 'assignments') => (
-    <Link
-      to={to}
-      aria-current={current === key ? 'page' : undefined}
-      className={`tap min-h-11 px-3 py-2 text-sm ${
-        current === key ? 'border-b-2 border-accent font-semibold' : 'text-muted'
-      }`}
-    >
-      {t(`assignments.tab.${key}`)}
-    </Link>
-  );
   return (
-    <nav aria-label={t('nav.profile')} className="flex gap-1 border-b border-border">
-      {tab('/profile', 'profile')}
-      {tab('/profile/assignments', 'assignments')}
-    </nav>
+    <TabBar
+      label={t('nav.profile')}
+      current={current === 'profile' ? '/profile' : '/profile/assignments'}
+      tabs={[
+        { to: '/profile', label: t('assignments.tab.profile') },
+        { to: '/profile/assignments', label: t('assignments.tab.assignments') },
+      ]}
+    />
   );
 }
