@@ -517,18 +517,12 @@ func (s *Service) UseSink(sink func(to, subject, body string)) { s.sink = sink }
 func (s *Service) UseClock(now func() time.Time) { s.now = now }
 
 // The notice before the deletion of an account without assignment
-// (ROLE-017) and the link that confirms a new address (AUTH-012) are fixed
-// but for the date and the link; the token is in the fragment of the link
-// and never logged.
+// (ROLE-017) is fixed but for the date.
 const (
 	deletionSubject = "RCONductor: your account will be deleted"
 	deletionBody    = "Your RCONductor account has no assignment to any server.\r\n\r\n" +
 		"It will be deleted on %s unless an administrator assigns you again before then.\r\n" +
 		"Nothing is needed from you if you no longer use it.\r\n"
-	confirmSubject = "RCONductor: confirm your new mail address"
-	confirmBody    = "Someone asked to use this address for an RCONductor account.\r\n\r\n" +
-		"If it was you, open this link while signed in, within the time it is valid:\r\n\r\n%s\r\n\r\n" +
-		"If it was not you, ignore this mail; nothing changes.\r\n"
 )
 
 // SendDeletionNotice tells an account without assignment when it will be
@@ -538,9 +532,11 @@ func (s *Service) SendDeletionNotice(ctx context.Context, to string, at time.Tim
 }
 
 // SendEmailConfirm sends the link that confirms a new address (AUTH-012)
-// and returns the category of a failure, or "".
-func (s *Service) SendEmailConfirm(ctx context.Context, to, link string) string {
-	return s.sendFixed(ctx, "email_confirm", to, confirmSubject, fmt.Sprintf(confirmBody, link))
+// and returns the category of a failure, or "". The text comes from
+// internal/auth (D-215); the token is in the fragment of the link and
+// never logged.
+func (s *Service) SendEmailConfirm(ctx context.Context, to, subject, body string) string {
+	return s.sendFixed(ctx, "email_confirm", to, subject, body)
 }
 
 // Configured reports whether an SMTP server is set up.

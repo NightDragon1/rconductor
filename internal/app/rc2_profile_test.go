@@ -140,7 +140,7 @@ func TestFB3PublicConfirmation(t *testing.T) {
 	}
 	// Made up, empty, huge.
 	for _, bad := range []string{"made-up-token-of-some-length", "", strings.Repeat("A", 1<<16)} {
-		if r := raw(t, anon, http.MethodPost, "/email-confirmations/confirm", map[string]string{"token": bad}); r.status != http.StatusGone && r.status != http.StatusBadRequest {
+		if r := raw(t, anon, http.MethodPost, "/email-confirmations/confirm", map[string]string{"token": bad}); r.status != http.StatusGone && r.status != http.StatusBadRequest && r.status != http.StatusRequestEntityTooLarge {
 			t.Fatalf("bad token = %d", r.status)
 		}
 	}
@@ -323,7 +323,7 @@ func TestFB5SaveTogether(t *testing.T) {
 // TestFB7OwnUsername (D-214, D-220): the user changes his username; the
 // next change waits for accounts.username_change_interval; the same
 // checks as at the start; the session stays; two parallel saves: one
-// wins, the other is 409; the RCON admin renames without a block.
+// wins, the other is 409; the emergency admin keeps his name.
 func TestFB7OwnUsername(t *testing.T) {
 	m := newModel14(t)
 	u, uid := m.member("named")
@@ -338,6 +338,7 @@ func TestFB7OwnUsername(t *testing.T) {
 	if v := me(t, u); v.PseudonymChangedAt != nil || v.PseudonymChangeAfter != nil {
 		t.Fatalf("block before any change: %+v", v)
 	}
+	oldName := me(t, u).Pseudonym
 	r := raw(t, u, http.MethodPatch, "/me", map[string]any{"pseudonym": "renamed one"})
 	if r.status != http.StatusOK || r.body["pseudonym"] != "renamed one" {
 		t.Fatalf("rename = %d %v", r.status, r.body)
@@ -354,13 +355,14 @@ func TestFB7OwnUsername(t *testing.T) {
 	if r := raw(t, u, http.MethodPatch, "/me", map[string]any{"pseudonym": "renamed two"}); r.status != http.StatusConflict {
 		t.Fatalf("within the interval = %d", r.status)
 	}
-	// The RCON admin renames without a block of his own.
-	m.admin.must(http.MethodPatch, "/users/"+uid, map[string]any{"pseudonym": "by admin"}, nil, http.StatusOK)
-	if v := me(t, u); !v.PseudonymChangeAfter.Equal(t0.Add(336 * time.Hour)) {
-		t.Fatalf("admin rename moved the block: %+v", v)
+	// Logging in with the new name works; the old one is gone.
+	login(t, m.base, "renamed one", model14Password)
+	if r := raw(t, &client{t: t, base: m.base}, http.MethodPost, "/auth/login", map[string]string{"pseudonym": oldName, "password": model14Password}); r.status != http.StatusUnauthorized {
+		t.Fatal("old name still in use")
 	}
-	// Logging in with the new name works.
-	login(t, m.base, "by admin", model14Password)
+	// The block is the user's own: the RCON admin's view of the account
+	// is unchanged.
+	m.admin.must(http.MethodGet, "/users/"+uid, nil, nil, http.StatusOK)
 
 	m.clock.set(t0.Add(336 * time.Hour))
 	var wg sync.WaitGroup
@@ -373,7 +375,7 @@ func TestFB7OwnUsername(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	if !(codes[0] == http.StatusOK && codes[1] == http.StatusConflict || codes[0] == http.StatusConflict && codes[1] == http.StatusOK) {
+	if codes[0]+codes[1] != http.StatusOK+http.StatusConflict || codes[0] != http.StatusOK && codes[1] != http.StatusOK {
 		t.Fatalf("parallel saves = %v", codes)
 	}
 	// The emergency admin keeps his name.

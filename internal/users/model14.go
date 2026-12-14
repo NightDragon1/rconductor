@@ -35,21 +35,27 @@ const (
 	SettingEmailConfirmLifetime = "email.confirm_lifetime"
 	DefaultEmailConfirmLifetime = 24 * time.Hour
 	MinEmailConfirmLifetime     = 10 * time.Minute
+	// The own username changes again only after this interval (D-214).
+	SettingUsernameChangeInterval = "accounts.username_change_interval"
+	DefaultUsernameChangeInterval = 14 * 24 * time.Hour
+	MinUsernameChangeInterval     = 24 * time.Hour
 )
 
 // modelV2Rules are the settings of the accounts of the rights model 1.4
 // (ROLE-017, AUTH-012), checked like settingRules.
 var modelV2Rules = map[string]rule{
-	SettingUnassignedRetention:  durationRule(MinUnassignedRetention, 10*365*24*time.Hour),
-	SettingEmailConfirmLifetime: durationRule(MinEmailConfirmLifetime, 7*24*time.Hour),
+	SettingUnassignedRetention:    durationRule(MinUnassignedRetention, 10*365*24*time.Hour),
+	SettingEmailConfirmLifetime:   durationRule(MinEmailConfirmLifetime, 7*24*time.Hour),
+	SettingUsernameChangeInterval: durationRule(MinUsernameChangeInterval, 365*24*time.Hour),
 }
 
 // EnsureModelV2Defaults stores the defaults of the settings of the rights
 // model 1.4 unless they exist; the panel calls it only with the flag.
 func EnsureModelV2Defaults(ctx context.Context, st *store.Store) error {
 	for key, d := range map[string]time.Duration{
-		SettingUnassignedRetention:  DefaultUnassignedRetention,
-		SettingEmailConfirmLifetime: DefaultEmailConfirmLifetime,
+		SettingUnassignedRetention:    DefaultUnassignedRetention,
+		SettingEmailConfirmLifetime:   DefaultEmailConfirmLifetime,
+		SettingUsernameChangeInterval: DefaultUsernameChangeInterval,
 	} {
 		if _, err := st.EnsureDefault(ctx, key, d.String()); err != nil {
 			return err

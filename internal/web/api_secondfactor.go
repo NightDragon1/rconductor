@@ -77,8 +77,12 @@ func secondFactorError(err error) error {
 	switch {
 	case errors.As(err, &locked):
 		return lockedProblem(locked)
+	case errors.Is(err, auth.ErrCodeUsed):
+		return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodeCodeUsed, detail: "code used already, wait for the next one"}
+	case errors.Is(err, auth.ErrCodeWrong):
+		return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodeCodeWrong, detail: "code wrong"}
 	case errors.Is(err, auth.ErrInvalidCredentials):
-		return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodeInvalid, detail: "password or code wrong"}
+		return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodePasswordWrong, detail: "password wrong"}
 	case errors.Is(err, auth.ErrInvalidEmail):
 		return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodeInvalid, detail: err.Error()}
 	case errors.Is(err, auth.ErrTOTPActive), errors.Is(err, auth.ErrTOTPRequired), errors.Is(err, auth.ErrNoPending):

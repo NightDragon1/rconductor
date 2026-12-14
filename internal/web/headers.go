@@ -40,10 +40,11 @@ const (
 )
 
 // publicBody reports whether path takes a body without a session: the
-// login with its second step, the invitation and the recovery of the
-// second factor (AUTH-008).
+// login with its second step, the invitation, the recovery of the second
+// factor (AUTH-008) and the confirmation link of an address (D-211).
 func publicBody(path string) bool {
-	for _, p := range []string{"/auth/login", "/auth/login/totp", "/invites/redeem", "/auth/recovery", "/auth/recovery/redeem"} {
+	for _, p := range []string{"/auth/login", "/auth/login/totp", "/invites/redeem", "/auth/recovery", "/auth/recovery/redeem",
+		"/email-confirmations/lookup", "/email-confirmations/confirm"} {
 		if strings.HasSuffix(path, p) {
 			return true
 		}

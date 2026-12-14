@@ -451,27 +451,20 @@ func TestROLE017MailsBeforeTheStartFall(t *testing.T) {
 var confirmLink = regexp.MustCompile(`#([A-Za-z0-9_-]{20,})`)
 
 // TestAUTH012EmailConfirmation: with SMTP the new address is active only
-// after the link; an expired or foreign link changes nothing (D-134).
+// after the link; the link needs no session (D-211); an expired link
+// changes nothing (D-134).
 func TestAUTH012EmailConfirmation(t *testing.T) {
-	t.Skip("FB-3: the confirmation moves to the public endpoints (D-211); rebuilt with them")
 	m := newModel14(t)
 	m.smtpOn()
+	m.limits(100)
 	u, uid := m.member("mailer")
 	m.setEmail(uid, "old@example.org")
-	other, _ := m.member("other")
+	anon := &client{t: t, base: m.base}
 
 	change := func(addr string) string {
 		t.Helper()
 		u.must(http.MethodPut, "/me/email", map[string]string{"email": addr, "password": model14Password}, nil, http.StatusAccepted)
-		got := m.mails.to(addr)
-		if len(got) == 0 {
-			t.Fatalf("no confirmation mail to %s", addr)
-		}
-		tok := confirmLink.FindStringSubmatch(got[len(got)-1].Body)
-		if tok == nil {
-			t.Fatalf("no link with a token in %q", got[len(got)-1].Body)
-		}
-		return tok[1]
+		return m.lastToken(addr)
 	}
 	email := func() string {
 		var me struct{ Email string }
@@ -483,20 +476,14 @@ func TestAUTH012EmailConfirmation(t *testing.T) {
 	if email() != "old@example.org" {
 		t.Fatal("new address active before the confirmation")
 	}
-	if s := other.call(http.MethodPost, "/me/email/confirm", map[string]string{"token": tok}, nil); s < 400 {
-		t.Fatalf("confirm with a foreign session: %d", s)
-	}
-	if email() != "old@example.org" {
-		t.Fatal("a foreign session confirmed the address")
-	}
-	u.must(http.MethodPost, "/me/email/confirm", map[string]string{"token": tok}, nil, http.StatusOK)
+	anon.must(http.MethodPost, "/email-confirmations/confirm", map[string]string{"token": tok}, nil, http.StatusOK)
 	if email() != "new@example.org" {
 		t.Fatalf("address = %s after the confirmation", email())
 	}
 
 	tok = change("late@example.org")
 	m.clock.set(t0.Add(30 * 24 * time.Hour))
-	if s := u.call(http.MethodPost, "/me/email/confirm", map[string]string{"token": tok}, nil); s < 400 {
+	if s := anon.call(http.MethodPost, "/email-confirmations/confirm", map[string]string{"token": tok}, nil); s != http.StatusGone {
 		t.Fatalf("confirm an expired link: %d", s)
 	}
 	if email() != "new@example.org" {
