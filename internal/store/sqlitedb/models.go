@@ -196,6 +196,11 @@ type MessageSend struct {
 	SentAt string
 }
 
+type PseudonymChange struct {
+	UserID    string
+	ChangedAt string
+}
+
 type Server struct {
 	ID             string
 	Name           string

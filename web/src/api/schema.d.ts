@@ -996,8 +996,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change pseudonym, real name or contacts (AUTH-009).
-         * @description The emergency admin keeps his pseudonym.
+         * Change pseudonym, real name, contacts or mail address together (AUTH-009, D-213).
+         * @description The emergency admin keeps his pseudonym. A new pseudonym blocks the next change for accounts.username_change_interval (409 conflict while blocked, D-214). A new or removed email needs password and, with the second factor on, code; all fields are written together or none (D-219). With SMTP a new address waits for its link (pending_email). Wrong confirmation: 422 with reason password_wrong, code_wrong or code_used; too many attempts: 429 with Retry-After.
          */
         patch: operations["updateMe"];
         trace?: never;
@@ -1169,7 +1169,7 @@ export interface paths {
         head?: never;
         /**
          * Change global settings; RCON admin only (AUD-003).
-         * @description Only known keys with valid values, all or nothing; for example audit.retention_days, supporters.enabled, session.idle_timeout, or features.<name> (true or false) for a feature flag of this build (NFR-019). accounts.unassigned_retention (duration, default 2160h, at least 192h, ROLE-017) and email.confirm_lifetime (duration, default 24h, at least 10m, AUTH-012). Switching supporters off ends the sessions of all supporters. Switching auth.totp_required on (from off) while the caller has no second factor of their own is 409 with the reason own_totp_required (D-104). Order: 403, 428, 400, 409 conflict, then 409 own_totp_required; a refused change writes nothing.
+         * @description Only known keys with valid values, all or nothing; for example audit.retention_days, supporters.enabled, session.idle_timeout, or features.<name> (true or false) for a feature flag of this build (NFR-019). accounts.unassigned_retention (duration, default 2160h, at least 192h, ROLE-017), email.confirm_lifetime (duration, default 24h, at least 10m, AUTH-012) and accounts.username_change_interval (duration, default 336h, at least 24h, D-214). Switching supporters off ends the sessions of all supporters. Switching auth.totp_required on (from off) while the caller has no second factor of their own is 409 with the reason own_totp_required (D-104). Order: 403, 428, 400, 409 conflict, then 409 own_totp_required; a refused change writes nothing.
          */
         patch: operations["updateSettings"];
         trace?: never;
@@ -1236,6 +1236,66 @@ export interface paths {
          * @description Subject and text are fixed. With starttls and ssl the certificate is checked, and starttls never falls back to plain text. A failure names only its category. At most smtp.test_per_minute per user and minute (429).
          */
         post: operations["testSMTP"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/smtp/ca": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Trust a root CA for the SMTP server; RCON admin only (D-210, D-217).
+         * @description One PEM certificate of a CA (basic constraints CA), at most 64 KiB. From a URL fetch, fingerprint must be the one the admin confirmed. Stored in the database and audited with subject and fingerprint; the trust setting itself changes with PUT /settings/smtp. No If-Match: the CA is replaced as a whole.
+         */
+        put: operations["setSMTPCA"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/smtp/ca/fetch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetch a root CA once from an https URL and show it; stores nothing; RCON admin only (D-217).
+         * @description https only, no redirect to another host, smtp.timeout, at most 64 KiB. Audited with host, subject and fingerprint.
+         */
+        post: operations["fetchSMTPCA"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/smtp/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect with the saved setup and show the server certificate; sends no mail; RCON admin only (D-217).
+         * @description Same rate limit as the test mail.
+         */
+        post: operations["probeSMTP"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1569,7 +1629,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/email/confirm": {
+    "/email-confirmations/lookup": {
         parameters: {
             query?: never;
             header?: never;
@@ -1578,9 +1638,69 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Confirm a new mail address with the token of the link; only the session of the same user (AUTH-012). */
+        /**
+         * What a confirmation link would confirm; no session needed, nothing changes (AUTH-012, D-211).
+         * @description The token comes from the fragment of the link and only in the body. Without a valid token no data is returned. At most auth.recovery_per_hour calls per client and hour (429).
+         */
+        post: operations["lookupEmailConfirmation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/email-confirmations/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm a new mail address with the token of the link; no session needed (AUTH-012, D-211).
+         * @description One use, until the link expires; a newer link replaced it. Audited as profile.email.confirmed. Same rate limit as the lookup.
+         */
         post: operations["confirmEmail"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/email/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a new link for the pending address; the old link stops working (D-215, D-221).
+         * @description No password; at most auth.recovery_per_hour per user and hour (429).
+         */
+        post: operations["resendEmailConfirmation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/email/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel the pending address; its link stops working (D-215). */
+        delete: operations["cancelEmailChange"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1679,6 +1799,25 @@ export interface components {
             deletion_at?: string;
             /** @description Supporter assignments and invitations of moderators in the own areas wait for approval (R2); only for server admins. */
             approve_supporter_invites?: boolean;
+            /** @description The own mail address; only in GET/PATCH /me (D-221). */
+            email?: string;
+            /** @description The address waiting for its link; only in GET/PATCH /me (D-215). */
+            pending_email?: string;
+            /**
+             * Format: date-time
+             * @description Validity of the link of pending_email.
+             */
+            pending_expires_at?: string;
+            /**
+             * Format: date-time
+             * @description Last own change of the pseudonym; only in GET/PATCH /me (D-214).
+             */
+            pseudonym_changed_at?: string;
+            /**
+             * Format: date-time
+             * @description From when the own pseudonym may change again; absent if it may now.
+             */
+            pseudonym_change_after?: string;
         };
         UserList: {
             items: components["schemas"]["User"][];
@@ -2336,6 +2475,10 @@ export interface components {
             password_state: "none" | "set" | "unreadable";
             /** @description Sender address. */
             from: string;
+            trust?: components["schemas"]["SMTPTrust"];
+            ca?: components["schemas"]["CertInfo"];
+            /** @description Pinned SHA-256 fingerprint of the server certificate (trust pin). */
+            pin_sha256?: string;
             /** @description Version for If-Match. */
             version: string;
         };
@@ -2351,6 +2494,35 @@ export interface components {
              */
             password?: string;
             from?: string;
+            trust?: components["schemas"]["SMTPTrust"];
+            /** @description Confirmed fingerprint for trust pin, hex with or without colons; empty removes the pin. */
+            pin_sha256?: string;
+        };
+        /**
+         * @description How the panel trusts the SMTP server's certificate (D-210): public CAs of the system, an uploaded or fetched root CA, or one pinned certificate.
+         * @enum {string}
+         */
+        SMTPTrust: "public" | "ca" | "pin";
+        CertInfo: {
+            subject: string;
+            issuer: string;
+            /** @description SHA-256 fingerprint, hex with colons. */
+            sha256: string;
+            /** Format: date-time */
+            not_after: string;
+        };
+        SMTPCAInput: {
+            /** @description Empty removes the CA. */
+            pem: string;
+            /** @description Confirmed fingerprint of a fetched CA; must match. */
+            sha256?: string;
+        };
+        SMTPCAFetch: {
+            url: string;
+        };
+        SMTPCAFetched: {
+            pem: string;
+            cert: components["schemas"]["CertInfo"];
         };
         SMTPTestInput: {
             /** @description One plain mail address. */
@@ -2359,10 +2531,12 @@ export interface components {
         SMTPTestResult: {
             ok: boolean;
             /**
-             * @description Why the mail did not go out; nothing more is told.
+             * @description Why the mail did not go out: no_starttls (port names the port), untrusted (cert names the issuer), pin_missing and pin_mismatch (cert is the certificate seen, to confirm or compare).
              * @enum {string}
              */
-            category?: "auth" | "tls" | "connect" | "timeout" | "rejected";
+            category?: "auth" | "tls" | "connect" | "timeout" | "rejected" | "no_starttls" | "untrusted" | "pin_missing" | "pin_mismatch";
+            port?: number;
+            cert?: components["schemas"]["CertInfo"];
         };
         ProfileUpdate: {
             pseudonym?: string;
@@ -2373,6 +2547,15 @@ export interface components {
             };
             /** @description R2 switch of a server admin. */
             approve_supporter_invites?: boolean;
+            /** @description One plain address; empty removes it. Needs password (and code with the second factor on). */
+            email?: string;
+            /**
+             * Format: password
+             * @description Only with email.
+             */
+            password?: string;
+            /** @description Code of the authenticator app; only with email and the second factor on. */
+            code?: string;
         };
         PasswordReset: {
             /** @description Temporary password; shown only once. */
@@ -2608,7 +2791,7 @@ export interface components {
          * @description Machine-readable reason of a rejection (Design 3.5).
          * @enum {string}
          */
-        ReasonCode: "unauthenticated" | "not_found" | "not_in_list" | "wrapper_blocked" | "invalid" | "rate_limited" | "server_unavailable" | "forbidden" | "busy" | "password_change_required" | "timeout" | "agent_unavailable" | "agent_unsupported" | "action_failed" | "conflict" | "precondition_required" | "totp_setup_required" | "own_totp_required" | "container_bound" | "command_failed" | "message_too_long" | "too_many_recipients" | "time_budget" | "decision_required";
+        ReasonCode: "unauthenticated" | "not_found" | "not_in_list" | "wrapper_blocked" | "invalid" | "rate_limited" | "server_unavailable" | "forbidden" | "busy" | "password_change_required" | "timeout" | "agent_unavailable" | "agent_unsupported" | "action_failed" | "conflict" | "precondition_required" | "totp_setup_required" | "own_totp_required" | "container_bound" | "command_failed" | "message_too_long" | "too_many_recipients" | "time_budget" | "decision_required" | "password_wrong" | "code_wrong" | "code_used";
         /** @description Problem Details for HTTP APIs (RFC 9457). */
         Problem: {
             /**
@@ -2780,6 +2963,19 @@ export interface components {
         };
         EmailConfirm: {
             token: string;
+        };
+        EmailConfirmation: {
+            email: string;
+            pseudonym: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        EmailConfirmationGone: {
+            /**
+             * Format: date-time
+             * @description Only when the link is known and expired (D-218).
+             */
+            expired_at?: string;
         };
     };
     responses: {
@@ -4757,7 +4953,10 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["Invalid"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["Busy"];
         };
     };
     getFavorites: {
@@ -5178,6 +5377,86 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Invalid"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    setSMTPCA: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SMTPCAInput"];
+            };
+        };
+        responses: {
+            /** @description The SMTP setup after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SMTPSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    fetchSMTPCA: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SMTPCAFetch"];
+            };
+        };
+        responses: {
+            /** @description The certificate, to confirm by its fingerprint. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SMTPCAFetched"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    probeSMTP: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The certificate, or why none was read. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SMTPTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             429: components["responses"]["RateLimited"];
         };
     };
@@ -5785,6 +6064,41 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    lookupEmailConfirmation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailConfirm"];
+            };
+        };
+        responses: {
+            /** @description The pending change of the link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailConfirmation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description The link can't be used anymore. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailConfirmationGone"];
+                };
+            };
+            429: components["responses"]["RateLimited"];
+        };
+    };
     confirmEmail: {
         parameters: {
             query?: never;
@@ -5803,11 +6117,62 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["EmailConfirmation"];
+                };
             };
             400: components["responses"]["BadRequest"];
+            /** @description The link can't be used anymore. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailConfirmationGone"];
+                };
+            };
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    resendEmailConfirmation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A new link went to the pending address. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["Busy"];
+        };
+    };
+    cancelEmailChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled, or nothing was pending. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
         };
     };
 }
