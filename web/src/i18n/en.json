@@ -1137,7 +1137,6 @@
     "choosePicture": "Choose a picture (PNG or JPEG)",
     "username": "Username",
     "usernameWas": "Was {{old}}. After saving you can change it again on {{next}}.",
-    "usernameWasLater": "Was {{old}}. After saving you can't change it again for a while.",
     "usernameLocked": "Changed on {{changed}}. You can change it again on {{next}}.",
     "realName": "Real name (optional)",
     "email": "Email address",

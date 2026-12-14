@@ -104,12 +104,9 @@ export function ProfilePage() {
     if (file.current) file.current.value = '';
   };
 
-  // The interval of the own username is known only from a change before.
+  // The interval of the own username comes with the profile (D-214).
   const after = m?.pseudonym_change_after;
-  const interval =
-    m?.pseudonym_changed_at && after
-      ? new Date(after).getTime() - new Date(m.pseudonym_changed_at).getTime()
-      : null;
+  const interval = (m?.pseudonym_change_interval ?? 0) * 1000;
   const locked = !!m?.is_emergency || !!after;
 
   // save writes the fields in one PATCH, with the password if the address
@@ -301,12 +298,10 @@ export function ProfilePage() {
         )}
         {changed.username && (
           <p className="text-sm text-muted">
-            {interval
-              ? t('profile.usernameWas', {
-                  old: m?.pseudonym,
-                  next: dateTime(lng, new Date(editedAt + interval).toISOString()),
-                })
-              : t('profile.usernameWasLater', { old: m?.pseudonym })}
+            {t('profile.usernameWas', {
+              old: m?.pseudonym,
+              next: dateTime(lng, new Date(editedAt + interval).toISOString()),
+            })}
           </p>
         )}
 

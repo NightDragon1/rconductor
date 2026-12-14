@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"time"
 
 	"github.com/NightDragon1/rconductor/internal/api"
 	"github.com/NightDragon1/rconductor/internal/auth"
@@ -51,6 +52,8 @@ func (s *apiServer) meView(ctx context.Context, u users.User) (api.User, error) 
 	}
 	changed, after, err := s.profiles.PseudonymChange(ctx, u.ID)
 	out.PseudonymChangedAt, out.PseudonymChangeAfter = changed, after
+	secs := int(s.profiles.UsernameInterval(ctx) / time.Second)
+	out.PseudonymChangeInterval = &secs
 	return out, err
 }
 
