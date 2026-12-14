@@ -7,10 +7,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api/client';
 import { agentsKey } from '@/api/servers';
 import { sessionKey } from '@/api/session';
-import { dateTime } from '@/lib/format';
 import { makeRouter } from '@/router';
 import { renderPage, setLanguage, unmarked } from '@/test/render';
 import { SystemLogPage } from './SystemLog';
+import { formatDateTime } from '@/lib/datetime';
 
 const systemLogKey = ['system-log'];
 
@@ -256,7 +256,7 @@ describe('system log (UI-025, D-091)', () => {
     // Agent names, codes, texts and times are data.
     const texts = unmarked(container).filter(
       (s) =>
-        !['agent a1', 'PANEL-001', 'line 1', dateTime('xx', now)].includes(s) && /\p{L}/u.test(s),
+        !['agent a1', 'PANEL-001', 'line 1', formatDateTime(now)].includes(s) && /\p{L}/u.test(s),
     );
     expect(texts).toEqual([]);
     setLanguage('en');

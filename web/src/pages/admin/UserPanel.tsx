@@ -11,11 +11,11 @@ import { OwnedObjects } from '@/pages/admin/OwnedObjects';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { CopyButton } from '@/components/CopyButton';
 import { Button } from '@/components/ui/button';
-import { dateTime } from '@/lib/format';
 import { useReveal } from '@/lib/phone';
 import { useUndo } from '@/lib/undo';
 import { reasonText } from '@/lib/admin';
 import { UserZones } from './UserZones';
+import { formatDateTime } from '@/lib/datetime';
 
 // UserPanel shows a managed user beside the list (Design 6.1, 9.6): the
 // assignments per zone and the actions on the account. Only what the
@@ -33,7 +33,7 @@ export function UserPanel({
   readOnly?: boolean;
   onClose: () => void;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const { saved } = useUndo();
   const [confirm, setConfirm] = useState<
@@ -92,9 +92,9 @@ export function UserPanel({
             <bdi>{user.pseudonym}</bdi>
           </h2>
           <p className="text-xs text-muted">
-            {t('admin.created', { time: dateTime(i18n.language, user.created_at) })}
+            {t('admin.created', { time: formatDateTime(user.created_at) })}
             {user.last_login_at &&
-              ` · ${t('admin.lastLogin', { time: dateTime(i18n.language, user.last_login_at) })}`}
+              ` · ${t('admin.lastLogin', { time: formatDateTime(user.last_login_at) })}`}
           </p>
         </div>
         <Button variant="ghost" size="sm" aria-label={t('admin.closePanel')} onClick={onClose}>

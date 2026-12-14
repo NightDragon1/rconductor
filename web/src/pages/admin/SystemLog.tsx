@@ -10,9 +10,9 @@ import type { components } from '@/api/schema';
 import { useAgents } from '@/api/servers';
 import { ForeignText } from '@/components/ForeignText';
 import { Button } from '@/components/ui/button';
-import { dateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/PageHeader';
+import { formatDateTime } from '@/lib/datetime';
 
 type Level = components['schemas']['SystemLogLevel'];
 type LogPage = components['schemas']['SystemLogPage'];
@@ -55,7 +55,7 @@ const field = 'h-9 rounded-md border border-control bg-surface px-2 text-sm max-
 // are foreign data and stand as text (SEC-006). The backend checks every
 // request.
 export function SystemLogPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const agents = useAgents(true);
   const [source, setSource] = useState('panel');
@@ -224,7 +224,7 @@ export function SystemLogPage() {
               <li key={e.id ?? i} className="flex gap-2 py-0.5">
                 {e.time && (
                   <time dateTime={e.time} className="shrink-0 text-muted">
-                    {dateTime(i18n.language, e.time)}
+                    {formatDateTime(e.time)}
                   </time>
                 )}
                 {e.level && (

@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import type { components } from '@/api/schema';
 import { Button } from '@/components/ui/button';
-import { dateTime } from '@/lib/format';
+import { formatDateTime } from '@/lib/datetime';
 
 type Confirmation = components['schemas']['EmailConfirmation'];
 
@@ -31,7 +31,7 @@ function tokenOf(): string {
 // without a session (D-211): opening shows what the link confirms, only
 // the button confirms; the token goes to the panel only by POST.
 export function ConfirmEmailPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [token] = useState(tokenOf);
   const [after, setAfter] = useState<State | null>(null);
 
@@ -94,7 +94,7 @@ export function ConfirmEmailPage() {
           <p className="text-sm">
             {t('confirmEmail.forAccount', {
               username: state.c.pseudonym,
-              until: dateTime(i18n.language, state.c.expires_at),
+              until: formatDateTime(state.c.expires_at),
             })}
           </p>
           <Button className="self-start" onClick={() => void confirm()}>
@@ -117,7 +117,7 @@ export function ConfirmEmailPage() {
           <h1 className="text-xl font-semibold">{t('confirmEmail.goneTitle')}</h1>
           <p className="text-sm">
             {state.expiredAt
-              ? t('confirmEmail.goneAt', { at: dateTime(i18n.language, state.expiredAt) })
+              ? t('confirmEmail.goneAt', { at: formatDateTime(state.expiredAt) })
               : t('confirmEmail.gone')}
           </p>
           <p className="text-sm text-muted">{t('confirmEmail.newLink')}</p>

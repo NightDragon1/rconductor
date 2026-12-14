@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { reasonText } from '@/lib/admin';
 import { failText, type Cert, type Choice, type SMTP, type TestResult } from './SmtpPanelTrustLib';
+import { formatDateTime } from '@/lib/datetime';
 
 function problemText(t: TFunction, err: unknown) {
   const problem = err instanceof ApiError ? err.problem : undefined;
@@ -15,8 +16,8 @@ function problemText(t: TFunction, err: unknown) {
 }
 
 function CertLines({ cert }: { cert: Cert }) {
-  const { t, i18n } = useTranslation();
-  const until = new Date(cert.not_after).toLocaleDateString(i18n.language, { dateStyle: 'medium' });
+  const { t } = useTranslation();
+  const until = formatDateTime(cert.not_after);
   return (
     <ul className="break-all text-xs text-muted">
       <li>{t('smtp.trust.subject', { value: cert.subject })}</li>

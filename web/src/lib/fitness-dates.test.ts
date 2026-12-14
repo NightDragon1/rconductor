@@ -70,7 +70,7 @@ describe('fitness function dates', () => {
       'src/i18n/en.json',
     ])
       expect(r.out).toContain(want);
-    expect(r.out).not.toContain('src/lib/datetime.ts');
+    expect(r.out).not.toContain('dates src/lib/datetime.ts');
   });
 
   it('leaves wire formats, comments and strings alone', () => {

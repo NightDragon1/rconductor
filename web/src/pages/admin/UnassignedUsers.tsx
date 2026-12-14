@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { api, must } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { InviteAssignDialog } from './InviteAssign';
+import { formatDateTime } from '@/lib/datetime';
 
 export const unassignedKey = ['users', 'unassigned'] as const;
 
@@ -20,7 +21,7 @@ export function UnassignedUsers({
   rconAdmin: boolean;
   readOnly: boolean;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const q = useQuery({
     queryKey: unassignedKey,
     queryFn: async () => {
@@ -45,9 +46,7 @@ export function UnassignedUsers({
               <span className="text-muted">
                 {' · '}
                 {t('userZones.deletedOn', {
-                  date: new Date(u.deletion_at).toLocaleDateString(i18n.language, {
-                    dateStyle: 'medium',
-                  }),
+                  date: formatDateTime(u.deletion_at),
                 })}
               </span>
             )}

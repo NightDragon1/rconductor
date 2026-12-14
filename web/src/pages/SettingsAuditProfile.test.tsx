@@ -6,6 +6,7 @@ import { api } from '@/api/client';
 import { serversKey } from '@/api/servers';
 import { sessionKey } from '@/api/session';
 import { managedUsersKey } from '@/api/users';
+import { formatDateTime } from '@/lib/datetime';
 import { renderPage, setLanguage, unmarked } from '@/test/render';
 import { SettingsPage } from './admin/Settings';
 import { AuditPage } from './Audit';
@@ -74,8 +75,12 @@ describe('settings, audit and profile', () => {
       ],
     ]);
     // Dates come from the browser's formatting, not the language files.
-    const data = /^(user\.update|boss|aria-label=.*|[\d.,:/ APM]+)$/;
-    expect(unmarked(container).filter((s) => !data.test(s) && !/^[{}"]/.test(s))).toEqual([]);
+    const data = /^(user\.update|boss|aria-label=.*)$/;
+    expect(
+      unmarked(container).filter(
+        (s) => !data.test(s) && s !== formatDateTime(now) && !/^[{}"]/.test(s),
+      ),
+    ).toEqual([]);
   });
 
   it('profile page has no text outside the language files (NFR-007)', async () => {
@@ -258,7 +263,11 @@ describe('audit as a table from 1024 px (O6)', () => {
   it('has no text outside the language files (NFR-007)', async () => {
     const { container } = await render('xx');
     fireEvent.click(screen.getByRole('button', { name: /Details/ }));
-    const data = /^(user\.update|boss|Alpha|forbidden|\(|\)|aria-label=.*|[\d.,:/ APM]+)$/;
-    expect(unmarked(container).filter((s) => !data.test(s) && !/^[{}"]/.test(s))).toEqual([]);
+    const data = /^(user\.update|boss|Alpha|forbidden|\(|\)|aria-label=.*)$/;
+    expect(
+      unmarked(container).filter(
+        (s) => !data.test(s) && s !== formatDateTime(now) && !/^[{}"]/.test(s),
+      ),
+    ).toEqual([]);
   });
 });

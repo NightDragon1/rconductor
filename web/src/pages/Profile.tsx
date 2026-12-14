@@ -14,10 +14,10 @@ import { PasswordConfirmDialog } from '@/components/PasswordConfirmDialog';
 import { confirmProblem } from '@/lib/confirmProblem';
 import { Input } from '@/components/ui/input';
 import { reasonText } from '@/lib/admin';
-import { dateTime } from '@/lib/format';
 import { ProfileSecondFactor } from './ProfileSecondFactor';
 import { PageHeader } from '@/components/PageHeader';
 import { ProfileTabs } from './ProfileAssignments';
+import { formatDateTime } from '@/lib/datetime';
 
 type Message = { ok: boolean; text: string } | null;
 
@@ -44,7 +44,7 @@ function problemOf(e: unknown) {
 // details saved together, the password, the second factor. Who sees what
 // is decided by the backend.
 export function ProfilePage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const { data: session } = useSession();
   const me = useQuery({ queryKey: meKey, queryFn: async () => must(await api.GET('/me')) });
@@ -79,7 +79,6 @@ export function ProfilePage() {
   );
 
   const m = me.data;
-  const lng = i18n.language;
   const savedRows = Object.entries(m?.contacts ?? {});
   const rows = contacts ?? savedRows;
   const cleanRows = (r: [string, string][]) =>
@@ -291,8 +290,8 @@ export function ProfilePage() {
         {after && m?.pseudonym_changed_at && (
           <p className="text-sm text-muted">
             {t('profile.usernameLocked', {
-              changed: dateTime(lng, m.pseudonym_changed_at),
-              next: dateTime(lng, after),
+              changed: formatDateTime(m.pseudonym_changed_at),
+              next: formatDateTime(after),
             })}
           </p>
         )}
@@ -300,7 +299,7 @@ export function ProfilePage() {
           <p className="text-sm text-muted">
             {t('profile.usernameWas', {
               old: m?.pseudonym,
-              next: dateTime(lng, new Date(editedAt + interval).toISOString()),
+              next: formatDateTime(new Date(editedAt + interval).toISOString()),
             })}
           </p>
         )}
@@ -336,7 +335,7 @@ export function ProfilePage() {
               {t(m.email ? 'profile.pendingText' : 'profile.pendingTextNone', {
                 email: m.pending_email,
                 old: m.email,
-                until: m.pending_expires_at ? dateTime(lng, m.pending_expires_at) : '',
+                until: m.pending_expires_at ? formatDateTime(m.pending_expires_at) : '',
               })}
             </p>
             <div className="flex gap-2">
