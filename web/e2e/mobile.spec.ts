@@ -397,6 +397,8 @@ test('a long server name fits a phone (SEC-006)', async ({ page, state }) => {
   try {
     await page.goto('');
     await fits(page);
+    await page.goto('servers');
+    await fits(page);
     await page.goto(`servers/${state.servers.arena}/console`);
     await fits(page);
   } finally {

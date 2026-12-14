@@ -18,10 +18,11 @@ export function useManagedUsers() {
   });
 }
 
-export function useInvites() {
+export function useInvites(enabled = true) {
   return useQuery({
     queryKey: invitesKey,
     queryFn: async () => must(await api.GET('/invites')).items,
+    enabled,
   });
 }
 

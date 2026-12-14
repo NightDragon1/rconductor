@@ -286,6 +286,8 @@ test('a whole card opens its server and shows the pointer (UI-004, UI-001)', asy
   state,
 }) => {
   await login(page, 'admin', secret(state, 'admin'));
+  await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+  await page.goto('servers');
   const card = page.getByRole('article', { name: 'survival', exact: true });
   const before = await card.evaluate((e) => getComputedStyle(e).backgroundColor);
   await card.hover({ position: { x: 20, y: 60 } });

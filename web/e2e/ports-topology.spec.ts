@@ -24,7 +24,7 @@ test('ports and volumes per role (UI-005)', async ({ page, state }) => {
     await expect(volumes).toContainText(/7\.0 GB, measured/);
   }
   // The card carries the game ports only.
-  await page.goto('');
+  await page.goto('servers');
   const card = page.getByRole('article', { name: 'survival', exact: true });
   await expect(card.getByRole('list', { name: 'Ports' }).getByRole('listitem')).toHaveCount(1);
 

@@ -116,6 +116,7 @@ test('a supporter sees no agents and no approvals (FB-11)', async ({ page, state
 
 test('cards show only fields with a source (UI-004)', async ({ page, state }) => {
   await login(page, 'admin', secret(state, 'admin'));
+  await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
   await page.goto('servers');
   const survival = card(page, 'survival');
   // A bare sha256 image shows the profile instead.
@@ -156,6 +157,7 @@ test('moderator cards have no agent data (UI-006)', async ({ page, state }) => {
   for (const user of ['mod', 'sup']) {
     await page.context().clearCookies();
     await login(page, user, secret(state, user));
+    await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
     await page.goto('servers');
     const survival = card(page, 'survival');
     await expect(survival).toHaveAttribute('data-status', 'online');
@@ -172,6 +174,7 @@ test('moderator cards have no agent data (UI-006)', async ({ page, state }) => {
 
 test('the search narrows the cards', async ({ page, state }) => {
   await login(page, 'admin', secret(state, 'admin'));
+  await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
   await page.goto('servers');
   await page.getByRole('searchbox', { name: 'Search servers by name' }).fill('ARE');
   await expect(page.getByRole('article')).toHaveCount(1);
