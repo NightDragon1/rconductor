@@ -114,7 +114,7 @@ func (q *Queries) GetPasswordHash(ctx context.Context, id string) (string, error
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, pseudonym, role, real_name, contacts, CAST(avatar IS NOT NULL AS INTEGER) AS has_avatar,
+SELECT id, pseudonym, role, first_name, last_name, contacts, CAST(avatar IS NOT NULL AS INTEGER) AS has_avatar,
        disabled_at, is_emergency, created_at, last_login_at,
        CAST(totp_secret IS NOT NULL AS INTEGER) AS totp_enabled, CAST(email != '' AS INTEGER) AS email_set,
        version, unassigned_since, approve_supporter_invites, last_zone_id
@@ -125,7 +125,8 @@ type GetUserRow struct {
 	ID                      string
 	Pseudonym               string
 	Role                    string
-	RealName                sql.NullString
+	FirstName               sql.NullString
+	LastName                sql.NullString
 	Contacts                string
 	HasAvatar               int64
 	DisabledAt              sql.NullString
@@ -147,7 +148,8 @@ func (q *Queries) GetUser(ctx context.Context, id string) (GetUserRow, error) {
 		&i.ID,
 		&i.Pseudonym,
 		&i.Role,
-		&i.RealName,
+		&i.FirstName,
+		&i.LastName,
 		&i.Contacts,
 		&i.HasAvatar,
 		&i.DisabledAt,
@@ -211,7 +213,7 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) error {
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, pseudonym, role, real_name, contacts, CAST(avatar IS NOT NULL AS INTEGER) AS has_avatar,
+SELECT id, pseudonym, role, first_name, last_name, contacts, CAST(avatar IS NOT NULL AS INTEGER) AS has_avatar,
        disabled_at, is_emergency, created_at, last_login_at,
        CAST(totp_secret IS NOT NULL AS INTEGER) AS totp_enabled, CAST(email != '' AS INTEGER) AS email_set,
        version, unassigned_since, approve_supporter_invites, last_zone_id
@@ -223,7 +225,8 @@ type ListUsersRow struct {
 	ID                      string
 	Pseudonym               string
 	Role                    string
-	RealName                sql.NullString
+	FirstName               sql.NullString
+	LastName                sql.NullString
 	Contacts                string
 	HasAvatar               int64
 	DisabledAt              sql.NullString
@@ -251,7 +254,8 @@ func (q *Queries) ListUsers(ctx context.Context) ([]ListUsersRow, error) {
 			&i.ID,
 			&i.Pseudonym,
 			&i.Role,
-			&i.RealName,
+			&i.FirstName,
+			&i.LastName,
 			&i.Contacts,
 			&i.HasAvatar,
 			&i.DisabledAt,
@@ -423,18 +427,24 @@ func (q *Queries) SetUserEmailByAdmin(ctx context.Context, arg SetUserEmailByAdm
 	return err
 }
 
-const setUserRealName = `-- name: SetUserRealName :exec
-UPDATE users SET real_name = ?, updated_at = ? WHERE id = ?
+const setUserNames = `-- name: SetUserNames :exec
+UPDATE users SET first_name = ?, last_name = ?, updated_at = ? WHERE id = ?
 `
 
-type SetUserRealNameParams struct {
-	RealName  sql.NullString
+type SetUserNamesParams struct {
+	FirstName sql.NullString
+	LastName  sql.NullString
 	UpdatedAt string
 	ID        string
 }
 
-func (q *Queries) SetUserRealName(ctx context.Context, arg SetUserRealNameParams) error {
-	_, err := q.db.ExecContext(ctx, setUserRealName, arg.RealName, arg.UpdatedAt, arg.ID)
+func (q *Queries) SetUserNames(ctx context.Context, arg SetUserNamesParams) error {
+	_, err := q.db.ExecContext(ctx, setUserNames,
+		arg.FirstName,
+		arg.LastName,
+		arg.UpdatedAt,
+		arg.ID,
+	)
 	return err
 }
 
@@ -472,12 +482,13 @@ func (q *Queries) SoftDeleteUser(ctx context.Context, arg SoftDeleteUserParams) 
 }
 
 const updateProfile = `-- name: UpdateProfile :exec
-UPDATE users SET pseudonym = ?, real_name = ?, contacts = ?, updated_at = ? WHERE id = ?
+UPDATE users SET pseudonym = ?, first_name = ?, last_name = ?, contacts = ?, updated_at = ? WHERE id = ?
 `
 
 type UpdateProfileParams struct {
 	Pseudonym string
-	RealName  sql.NullString
+	FirstName sql.NullString
+	LastName  sql.NullString
 	Contacts  string
 	UpdatedAt string
 	ID        string
@@ -486,7 +497,8 @@ type UpdateProfileParams struct {
 func (q *Queries) UpdateProfile(ctx context.Context, arg UpdateProfileParams) error {
 	_, err := q.db.ExecContext(ctx, updateProfile,
 		arg.Pseudonym,
-		arg.RealName,
+		arg.FirstName,
+		arg.LastName,
 		arg.Contacts,
 		arg.UpdatedAt,
 		arg.ID,

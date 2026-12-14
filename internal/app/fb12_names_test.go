@@ -71,6 +71,8 @@ func TestFB12NamesByRole(t *testing.T) {
 				t.Errorf("%s reads: %d %s", role, status, body)
 			}
 		}
+	}
+	for _, role := range []string{rA, rSI, rSO, rMR, rMN, rSU} {
 		want := map[string]int{rA: http.StatusOK, rSI: http.StatusForbidden, rSO: http.StatusNotFound,
 			rMR: http.StatusForbidden, rMN: http.StatusNotFound, rSU: http.StatusForbidden}[role]
 		if status, body := f.rawBody(role, http.MethodPatch, path, map[string]string{"last_name": "By " + role}); status != want {

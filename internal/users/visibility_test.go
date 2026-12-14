@@ -61,7 +61,7 @@ func TestVisibilityModelV2(t *testing.T) {
 		want   error
 	}{
 		{"lock the moderator", f.ids["zm"], Update{Disabled: &locked}, ErrForbidden},
-		{"rename the co-admin", co, Update{RealName: &name}, ErrForbidden},
+		{"rename the co-admin", co, Update{FirstName: &name}, ErrForbidden},
 		{"lock a foreign user", f.ids["u1"], Update{Disabled: &locked}, ErrNotFound},
 	} {
 		c.up.Version = f.version("users", c.target)

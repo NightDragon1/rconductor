@@ -97,7 +97,8 @@ type User struct {
 	ID                string
 	Pseudonym         string
 	Role              perm.Role
-	RealName          string
+	FirstName         string
+	LastName          string
 	Contacts          map[string]string
 	HasAvatar         bool
 	Disabled          bool
@@ -122,7 +123,7 @@ type User struct {
 
 func toUser(r sqlitedb.ListUsersRow) User {
 	u := User{
-		ID: r.ID, Pseudonym: r.Pseudonym, Role: perm.Role(r.Role), RealName: r.RealName.String,
+		ID: r.ID, Pseudonym: r.Pseudonym, Role: perm.Role(r.Role), FirstName: r.FirstName.String, LastName: r.LastName.String,
 		Contacts: map[string]string{}, HasAvatar: r.HasAvatar == 1, Disabled: r.DisabledAt.Valid,
 		IsEmergency: r.IsEmergency == 1,
 		TOTPEnabled: r.TotpEnabled == 1, EmailSet: r.EmailSet == 1,
@@ -146,7 +147,7 @@ func toUser(r sqlitedb.ListUsersRow) User {
 // Filter narrows List.
 type Filter struct {
 	Role  perm.Role // empty: all
-	Query string    // part of pseudonym or real name, ignoring case
+	Query string    // part of pseudonym, first or last name, ignoring case
 }
 
 // List returns the users the caller manages.
@@ -177,7 +178,8 @@ func (s *Service) List(ctx context.Context, req Request, f Filter) ([]User, erro
 		if !managed[r.ID] || !hasRole(r) {
 			continue
 		}
-		if q != "" && !strings.Contains(strings.ToLower(r.Pseudonym), q) && !strings.Contains(strings.ToLower(r.RealName.String), q) {
+		if q != "" && !strings.Contains(strings.ToLower(r.Pseudonym), q) &&
+			!strings.Contains(strings.ToLower(r.FirstName.String), q) && !strings.Contains(strings.ToLower(r.LastName.String), q) {
 			continue
 		}
 		out = append(out, s.present(toUser(r)))
@@ -250,10 +252,11 @@ type Update struct {
 	// SupportersAllowed is refused: the supporter release is set at the
 	// assignment (D-130).
 	SupportersAllowed *bool
-	// RealName and Email are account fields only the RCON admin sets
-	// (D-141); an empty value removes them.
-	RealName *string
-	Email    *string
+	// FirstName, LastName and Email are account fields only the RCON
+	// admin sets (D-141, FB-12); an empty value removes them.
+	FirstName *string
+	LastName  *string
+	Email     *string
 	// Version is the version read before, from If-Match (ROLE-019); a
 	// write without it is refused (428), a stale one too (409).
 	Version *int64
@@ -491,7 +494,7 @@ func (s *Service) rightsChanged(ctx context.Context, req Request, cause string, 
 // (D-141); under the model 1.4 the role is rcon_admin or member, and the
 // supporter release lives at the assignment (D-130).
 func (s *Service) checkUpdate(ctx context.Context, req Request, id string, u *Update) error {
-	if (u.RealName != nil || u.Email != nil) && req.Actor.Role != perm.RCONAdmin {
+	if (u.FirstName != nil || u.LastName != nil || u.Email != nil) && req.Actor.Role != perm.RCONAdmin {
 		s.denied(ctx, req, "user.update", id, "forbidden", map[string]bool{"account_fields": true})
 		return ErrForbidden
 	}
@@ -527,12 +530,18 @@ func checkValues(u *Update) error {
 	if u.Version == nil {
 		return ErrPreconditionRequired
 	}
-	if u.RealName != nil {
-		v, err := plainText(*u.RealName, maxRealName, "the real name")
+	for _, f := range []struct {
+		v    **string
+		what string
+	}{{&u.FirstName, "the first name"}, {&u.LastName, "the last name"}} {
+		if *f.v == nil {
+			continue
+		}
+		v, err := plainText(**f.v, maxName, f.what)
 		if err != nil {
 			return err
 		}
-		u.RealName = &v
+		*f.v = &v
 	}
 	if u.Email != nil {
 		v := strings.TrimSpace(*u.Email)
@@ -547,15 +556,27 @@ func checkValues(u *Update) error {
 	return nil
 }
 
-// updateAccountFields writes real name and mail address of a user in the
+// updateAccountFields writes first and last name and mail address of a user in the
 // transaction of Update and notes them in changes; the address itself
 // stays out of the audit (AUTH-008).
 func (s *Service) updateAccountFields(ctx context.Context, q *sqlitedb.Queries, id string, cur User, u Update, now string, changes map[string]any) error {
-	if u.RealName != nil && *u.RealName != cur.RealName {
-		if err := q.SetUserRealName(ctx, sqlitedb.SetUserRealNameParams{RealName: sql.NullString{String: *u.RealName, Valid: *u.RealName != ""}, UpdatedAt: now, ID: id}); err != nil {
+	first, last := cur.FirstName, cur.LastName
+	if u.FirstName != nil {
+		first = *u.FirstName
+	}
+	if u.LastName != nil {
+		last = *u.LastName
+	}
+	if first != cur.FirstName || last != cur.LastName {
+		if err := q.SetUserNames(ctx, sqlitedb.SetUserNamesParams{FirstName: nullable(first), LastName: nullable(last), UpdatedAt: now, ID: id}); err != nil {
 			return err
 		}
-		changes["real_name"] = true
+		if first != cur.FirstName {
+			changes["first_name"] = true
+		}
+		if last != cur.LastName {
+			changes["last_name"] = true
+		}
 	}
 	if u.Email != nil {
 		if err := q.SetUserEmailByAdmin(ctx, sqlitedb.SetUserEmailByAdminParams{Email: *u.Email, UpdatedAt: now, ID: id}); err != nil {
