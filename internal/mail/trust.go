@@ -118,7 +118,8 @@ func parseCA(data []byte, der bool) (*x509.Certificate, string, error) {
 		return nil, "", errors.New("the certificate cannot be read")
 	}
 	if !c.BasicConstraintsValid || !c.IsCA {
-		return nil, "", errors.New("the certificate is not a CA certificate")
+		// The certificate comes along for the audit of the refusal (F-177).
+		return c, "", errors.New("the certificate is not a CA certificate")
 	}
 	return c, string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: c.Raw})), nil
 }
@@ -242,12 +243,38 @@ func (s *Service) FetchCA(ctx context.Context, req users.Request, raw string) (F
 	if req.Actor.Role != perm.RCONAdmin {
 		return Fetched{}, s.denied(ctx, req, "settings.smtp.ca_fetch")
 	}
+	host := ""
+	if u, err := url.Parse(raw); err == nil {
+		host = u.Hostname()
+	}
+	got, seen, err := s.fetchCA(ctx, req, raw)
+	var inv *users.InvalidError
+	if errors.As(err, &inv) {
+		// A refusal is audited like a success, with what was read (D-226).
+		payload := map[string]string{"host": host}
+		if seen != nil {
+			payload["subject"], payload["sha256"] = seen.Subject.String(), Fingerprint(seen.Raw)
+		}
+		if _, aerr := audit.Write(ctx, s.st.DB, audit.Entry{
+			Kind: audit.KindAdmin, ActorID: req.Actor.ID, ActorRole: string(req.Actor.Role), SessionID: req.SessionID,
+			TargetType: "settings", Action: "settings.smtp.ca_fetch", Result: audit.ResultDenied, Reason: "invalid",
+			Payload: payload,
+		}); aerr != nil {
+			return Fetched{}, aerr
+		}
+	}
+	return got, err
+}
+
+// fetchCA downloads and checks the CA; seen is a certificate read before
+// a refusal, for the audit.
+func (s *Service) fetchCA(ctx context.Context, req users.Request, raw string) (_ Fetched, seen *x509.Certificate, _ error) {
 	u, err := url.Parse(raw)
 	if err != nil || len(raw) > 2048 || u.Scheme != "https" || u.Host == "" || u.User != nil || hasControl(raw) {
-		return Fetched{}, &users.InvalidError{Detail: "give an https URL without user or password"}
+		return Fetched{}, nil, &users.InvalidError{Detail: "give an https URL without user or password"}
 	}
 	if !s.take(ctx, req.Actor.ID) {
-		return Fetched{}, ErrRateLimited
+		return Fetched{}, nil, ErrRateLimited
 	}
 	client := &http.Client{
 		Timeout: s.duration(ctx),
@@ -264,32 +291,32 @@ func (s *Service) FetchCA(ctx context.Context, req users.Request, raw string) (F
 	defer client.CloseIdleConnections()
 	hreq, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
-		return Fetched{}, &users.InvalidError{Detail: "give an https URL"}
+		return Fetched{}, nil, &users.InvalidError{Detail: "give an https URL"}
 	}
 	resp, err := client.Do(hreq)
 	if err != nil {
-		return Fetched{}, &users.InvalidError{Detail: fetchProblem(err)}
+		return Fetched{}, nil, &users.InvalidError{Detail: fetchProblem(err)}
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return Fetched{}, &users.InvalidError{Detail: fmt.Sprintf("the URL answered with HTTP %d", resp.StatusCode)}
+		return Fetched{}, nil, &users.InvalidError{Detail: fmt.Sprintf("the URL answered with HTTP %d", resp.StatusCode)}
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxCA+1))
 	if err != nil {
-		return Fetched{}, &users.InvalidError{Detail: fetchProblem(err)}
+		return Fetched{}, nil, &users.InvalidError{Detail: fetchProblem(err)}
 	}
 	c, normal, err := parseCA(body, true)
 	if err != nil {
-		return Fetched{}, &users.InvalidError{Detail: err.Error()}
+		return Fetched{}, c, &users.InvalidError{Detail: err.Error()}
 	}
 	if _, err := audit.Write(ctx, s.st.DB, audit.Entry{
 		Kind: audit.KindAdmin, ActorID: req.Actor.ID, ActorRole: string(req.Actor.Role), SessionID: req.SessionID,
 		TargetType: "settings", Action: "settings.smtp.ca_fetch", Result: audit.ResultOK,
 		Payload: map[string]string{"host": u.Hostname(), "subject": c.Subject.String(), "sha256": Fingerprint(c.Raw)},
 	}); err != nil {
-		return Fetched{}, err
+		return Fetched{}, nil, err
 	}
-	return Fetched{PEM: normal, Cert: *certInfo(c)}, nil
+	return Fetched{PEM: normal, Cert: *certInfo(c)}, nil, nil
 }
 
 // fetchProblem names why a download failed, without the server's words.

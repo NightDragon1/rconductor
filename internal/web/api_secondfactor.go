@@ -58,6 +58,9 @@ func readPendingCookie(r *http.Request) string {
 var whileTOTPSetup = map[string]bool{
 	"GetSession": true, "Logout": true, "GetSecondFactor": true, "SetupSecondFactor": true, "ConfirmSecondFactor": true,
 	"GetAbout": true,
+	// The mail link is public; a session in the same browser must not
+	// block it (D-211, F-178).
+	"LookupEmailConfirmation": true, "ConfirmEmail": true,
 }
 
 func (s *apiServer) authClient(ctx context.Context) auth.Client {

@@ -456,9 +456,18 @@ func (s *Service) SecondFactorOf(ctx context.Context, p Principal) (SecondFactor
 // the caller: a session alone must not lock its owner out (AUTH-008).
 // Wrong input counts to the login protection.
 func (s *Service) confirmSelf(ctx context.Context, p Principal, c Client, pw, code string) (sqlitedb.GetSecondFactorRow, error) {
+	r, _, err := s.confirmSelfStep(ctx, p, c, pw, code, true)
+	return r, err
+}
+
+// confirmSelfStep is confirmSelf; without spend the step of a right code
+// is only checked against the last one used and given back, for the
+// caller to spend in its own transaction (F-179).
+func (s *Service) confirmSelfStep(ctx context.Context, p Principal, c Client, pw, code string, spend bool) (sqlitedb.GetSecondFactorRow, int64, error) {
+	var used int64
 	r, err := s.st.Queries.GetSecondFactor(ctx, p.UserID)
 	if err != nil {
-		return r, err
+		return r, 0, err
 	}
 	why := ErrPasswordWrong
 	err = s.guarded(ctx, p.UserID, p.Pseudonym, c, "wrong_confirmation", func() (bool, error) {
@@ -482,6 +491,10 @@ func (s *Service) confirmSelf(ctx context.Context, p Principal, c Client, pw, co
 			return false, nil
 		}
 		why = ErrCodeUsed
+		if !spend {
+			used = step
+			return step > r.TotpLastStep, nil
+		}
 		n, err := s.st.Queries.UseTOTPStep(ctx, sqlitedb.UseTOTPStepParams{Step: step, ID: p.UserID})
 		return n == 1, err
 	})
@@ -490,7 +503,7 @@ func (s *Service) confirmSelf(ctx context.Context, p Principal, c Client, pw, co
 		// protection all the same.
 		err = why
 	}
-	return r, err
+	return r, used, err
 }
 
 // Setup is a new secret before its first code.

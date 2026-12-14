@@ -76,6 +76,8 @@ type EmailChange struct {
 	expires time.Time
 	// prev is the pending change before, restored if the mail fails.
 	prev *sqlitedb.GetEmailChangeOfUserRow
+	// step is the code step to spend in Write (F-179); 0 without a code.
+	step int64
 	// Account is the username the mail names; the caller sets the new
 	// one if the same save changes it.
 	Account string
@@ -95,10 +97,13 @@ func (s *Service) CheckEmail(ctx context.Context, p Principal, c Client, email, 
 			return nil, ErrInvalidEmail
 		}
 	}
-	if _, err := s.confirmSelf(ctx, p, c, pw, code); err != nil {
+	// The code is spent in Write, inside the save: a save refused for
+	// another field keeps it (D-231, F-179).
+	_, step, err := s.confirmSelfStep(ctx, p, c, pw, code, false)
+	if err != nil {
 		return nil, err
 	}
-	e := &EmailChange{s: s, p: p, email: email, Account: p.Pseudonym}
+	e := &EmailChange{s: s, p: p, email: email, Account: p.Pseudonym, step: step}
 	ec := s.sf.cfg.EmailConfirm
 	if ec == nil || email == "" || !ec.Configured(ctx) {
 		return e, nil
@@ -124,6 +129,16 @@ func newConfirmToken() (string, error) {
 // replaces the link before; a direct one ends a pending change.
 func (e *EmailChange) Write(ctx context.Context, tx *sql.Tx) error {
 	q := sqlitedb.New(tx)
+	if e.step > 0 {
+		n, err := q.UseTOTPStep(ctx, sqlitedb.UseTOTPStepParams{Step: e.step, ID: e.p.UserID})
+		if err != nil {
+			return err
+		}
+		if n != 1 {
+			// Spent by a parallel save meanwhile.
+			return ErrCodeUsed
+		}
+	}
 	action, payload := "profile.email", any(map[string]bool{"set": e.email != ""})
 	if e.pending {
 		if prev, err := q.GetEmailChangeOfUser(ctx, e.p.UserID); err == nil {
