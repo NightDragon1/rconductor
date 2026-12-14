@@ -17,6 +17,7 @@ import { useShortcuts } from '@/lib/shortcuts';
 import { useUndo, useUnsaved } from '@/lib/undo';
 import { cn } from '@/lib/utils';
 import { lockedOk, reasonText } from '@/lib/admin';
+import { plainText } from '@/lib/foreign';
 import { areaTitle } from '@/lib/zones';
 import { Card, Cards } from './Cards';
 import { PhoneNote } from './PhoneNote';
@@ -356,7 +357,7 @@ export function CommandListsPage() {
                   <option value="">{t('lists.areaChoose')}</option>
                   {choices.map((a) => (
                     <option key={a.key} value={a.key}>
-                      {areaOf(a.key)}
+                      {plainText(areaOf(a.key))}
                     </option>
                   ))}
                 </select>
