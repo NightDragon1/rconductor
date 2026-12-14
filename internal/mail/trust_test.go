@@ -355,3 +355,40 @@ func TestFetchCA(t *testing.T) {
 		t.Errorf("confirm = %+v %v", v, err)
 	}
 }
+
+// TestF177RefusedFetchIsAudited: a refused download of a CA leaves an
+// audit entry with the host, and subject and fingerprint once a
+// certificate was read (D-226); a malformed URL is refused before any
+// download and counts as well.
+func TestF177RefusedFetchIsAudited(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	ca := newPrivateCA(t, "Refused Root CA")
+	mux := http.NewServeMux()
+	mux.HandleFunc("/leaf.pem", func(w http.ResponseWriter, _ *http.Request) { _, _ = fmt.Fprint(w, ca.leafPEM) })
+	mux.HandleFunc("/missing", http.NotFound)
+	srv := httptest.NewUnstartedServer(mux)
+	srv.TLS = &tls.Config{Certificates: []tls.Certificate{f.cert}}
+	srv.StartTLS()
+	t.Cleanup(srv.Close)
+	port := srv.Listener.Addr().(*net.TCPAddr).Port
+	mux.HandleFunc("/away", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, fmt.Sprintf("https://localhost:%d/x", port), http.StatusFound)
+	})
+	base := fmt.Sprintf("https://127.0.0.1:%d", port)
+	for _, path := range []string{"/missing", "/away", "/leaf.pem"} {
+		if _, err := f.svc.FetchCA(ctx, f.admin, base+path); err == nil {
+			t.Fatalf("%s accepted", path)
+		}
+	}
+	if _, err := f.svc.FetchCA(ctx, f.admin, "http://127.0.0.1/ca.pem"); err == nil {
+		t.Fatal("http accepted")
+	}
+	if n := f.count(t, `SELECT count(*) FROM audit_log WHERE action = 'settings.smtp.ca_fetch' AND result = 'denied' AND payload LIKE '%127.0.0.1%'`); n != 4 {
+		t.Errorf("audited refusals = %d, want 4", n)
+	}
+	leaf, _ := pem.Decode([]byte(ca.leafPEM))
+	if n := f.count(t, `SELECT count(*) FROM audit_log WHERE action = 'settings.smtp.ca_fetch' AND result = 'denied' AND payload LIKE ?`, "%"+Fingerprint(leaf.Bytes)+"%"); n != 1 {
+		t.Errorf("refused certificate without its fingerprint: %d", n)
+	}
+}

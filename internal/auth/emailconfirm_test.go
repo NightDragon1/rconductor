@@ -329,8 +329,32 @@ func TestCheckEmailCauses(t *testing.T) {
 		t.Fatalf("wrong code: %v", err)
 	}
 	code := f.code(key)
-	if _, err := f.svc.CheckEmail(ctx, p, client, "a@example.org", testPassword, code); err != nil {
+	first, err := f.svc.CheckEmail(ctx, p, client, "a@example.org", testPassword, code)
+	if err != nil {
 		t.Fatal(err)
+	}
+	// The code is spent with the save (F-179): a second check of the same
+	// code passes, but only one of the two writes.
+	second, err := f.svc.CheckEmail(ctx, p, client, "a@example.org", testPassword, code)
+	if err != nil {
+		t.Fatalf("check before the save: %v", err)
+	}
+	write := func(e *EmailChange) error {
+		tx, err := f.st.DB.BeginTx(ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = tx.Rollback() }()
+		if err := e.Write(ctx, tx); err != nil {
+			return err
+		}
+		return tx.Commit()
+	}
+	if err := write(first); err != nil {
+		t.Fatal(err)
+	}
+	if err := write(second); !errors.Is(err, ErrCodeUsed) {
+		t.Fatalf("second save with the same code: %v", err)
 	}
 	if _, err := f.svc.CheckEmail(ctx, p, client, "a@example.org", testPassword, code); !errors.Is(err, ErrCodeUsed) {
 		t.Fatalf("used code: %v", err)
