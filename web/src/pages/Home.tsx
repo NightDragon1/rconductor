@@ -160,7 +160,7 @@ export function HomePage() {
     ...(rconAdmin ? gone : []).map((a) => ({
       key: `agent-${a.id}`,
       tone: 'danger' as const,
-      name: <bdi>{a.name}</bdi>,
+      name: <ForeignText text={a.name} />,
       text: t('health.agentGone'),
       time: a.last_seen_at ? t('health.since', { time: clock(lng, a.last_seen_at) }) : undefined,
       link: (
