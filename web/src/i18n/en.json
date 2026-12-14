@@ -1058,6 +1058,10 @@
       "email_confirm_lifetime": {
         "label": "Email confirmation lifetime",
         "help": "How long the link that confirms a new email address can be used."
+      },
+      "accounts_username_change_interval": {
+        "label": "Own username change interval",
+        "help": "After users change their own username, how long until they can change it again."
       }
     },
     "badDuration": "Use a number and h, min or s, e.g. 72 h."

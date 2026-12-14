@@ -45,6 +45,7 @@ function storeHelp(on: boolean) {
 const keyTexts = [
   'accounts_unassigned_retention',
   'email_confirm_lifetime',
+  'accounts_username_change_interval',
   'auth_recovery_lifetime',
   'auth_recovery_per_hour',
   'auth_recovery_queue',
