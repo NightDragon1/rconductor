@@ -321,12 +321,14 @@
     "notNumber": "The limits must be whole numbers."
   },
   "topology": {
-    "explain": "The panel, its hosts with their agent and the servers you may see on each, as a live tree.",
+    "explain": "The panel, its hosts with their agent and the servers you may see on each, as a live picture.",
     "panel": "Panel",
     "panelInfo": "{{version}} · {{web}} web · {{agents}} agents",
     "hosts": "Hosts",
     "sep": "·",
-    "majorDiffers": "Major version differs from the panel ({{major}})",
+    "agentOlder": "Agent older than panel",
+    "servers_one": "{{count}} server",
+    "servers_other": "{{count}} servers",
     "agent": "Agent",
     "noAgent": "Without agent",
     "state": {

@@ -4,6 +4,7 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { agentsKey, serversKey, type Server } from '@/api/servers';
 import { sessionKey } from '@/api/session';
+import { layoutTopology } from '@/lib/topology';
 import { renderPage, setLanguage, unmarked } from '@/test/render';
 import { TopologyPage } from './Topology';
 
@@ -78,7 +79,7 @@ const agents = [
     name: 'host-2',
     remote: '10.0.0.9',
     status: 'active',
-    version: '2.0.0',
+    version: '1.1.0',
     connected: false,
     docker_host: { name: 'box' },
   },
@@ -126,12 +127,12 @@ describe('topology (UI-010)', () => {
     await renderPage(TopologyPage, data('rcon_admin'));
     const one = agentLink('a1');
     // The display name as text (SEC-006, D-089), then agent version and state.
-    expect(one.textContent).toBe('Rack <i>A</i>Agent 1.2.3 · connected');
+    expect(one.textContent).toBe('Rack <i>A</i>Agent 1.2.3 · connected1 server');
     expect(one.querySelector('i')).toBeNull();
     expect(within(one).getByText('connected').className).toContain('text-ok');
     const two = agentLink('a2');
     expect(two.textContent).toContain('Host 1');
-    expect(two.textContent).toContain('Agent 2.0.0 · disconnected');
+    expect(two.textContent).toContain('Agent 1.1.0 · disconnected');
     expect(within(two).getByText('disconnected').className).toContain('text-danger');
     // Neither agent ID nor host name nor address in the node.
     for (const [node, name, addr] of [
@@ -191,12 +192,48 @@ describe('topology (UI-010)', () => {
     }
   });
 
-  it('marks an agent whose major version differs from the panel', async () => {
+  it('warns of an agent older than the panel with a status edge, no load of the host (FB-15)', async () => {
     setLanguage('en');
     await renderPage(TopologyPage, data('rcon_admin'));
-    expect(agentLink('a2').textContent).toContain('Major version differs from the panel (1)');
-    expect(agentLink('a1').textContent).not.toContain('Major version');
-    expect(screen.getAllByText(/Major version differs/)).toHaveLength(1);
+    const old = agentLink('a2');
+    expect(old.textContent).toContain('Agent older than panel');
+    expect(old.className).toContain('border-l-warn');
+    expect(agentLink('a1').textContent).not.toContain('older');
+    expect(agentLink('a1').className).toContain('border-l-ok');
+    expect(screen.getAllByText('Agent older than panel')).toHaveLength(1);
+    expect(document.body.textContent).not.toMatch(/CPU|RAM|Major version/);
+  });
+
+  it('counts the servers of each host in its card (FB-15)', async () => {
+    setLanguage('en');
+    const two = { ...(servers[0] as Server), id: 's4', name: 'delta' };
+    await renderPage(TopologyPage, [
+      [sessionKey, session('rcon_admin')],
+      [serversKey, [...servers, two]],
+      [agentsKey, agents],
+    ]);
+    expect(agentLink('a1').textContent).toContain('2 servers');
+    expect(agentLink('a2').textContent).toContain('1 server');
+    expect(branches()[2].textContent).toContain('Without agent1 server');
+  });
+
+  it('places panel, hosts and servers by the layout function (FB-15)', async () => {
+    setLanguage('en');
+    await renderPage(TopologyPage, data('rcon_admin'));
+    // jsdom has no width: the layout of the bare row, hosts in their order.
+    const l = layoutTopology([1, 1, 1], 0);
+    const at = (el: Element) => {
+      const st = (el as HTMLElement).style;
+      return [st.left, st.top];
+    };
+    const px = (x: number) => `${x}px`;
+    expect(at(document.querySelector('[data-node="panel"]') as Element)).toEqual([
+      px(l.panel.x),
+      px(l.panel.y),
+    ]);
+    expect(branches().map(at)).toEqual(l.hosts.map((h) => [px(h.box.x), px(h.box.y)]));
+    // Nothing to drag, nothing kept: the order comes from the data alone.
+    expect(document.querySelector('[draggable="true"]')).toBeNull();
   });
 
   it('gives the server admin name and state, no agent version and no link (F10, D-089)', async () => {
@@ -207,9 +244,9 @@ describe('topology (UI-010)', () => {
     expect(page).not.toContain('host-1');
     expect(page).not.toContain('10.0.0.5');
     expect(page).not.toContain('1.2.3');
-    expect(page).not.toContain('Major version');
+    expect(page).not.toContain('older than panel');
     const bs = branches();
-    expect(bs[0].textContent).toContain('Rack <i>A</i>Agent · connected');
+    expect(bs[0].textContent).toContain('Rack <i>A</i>Agent · connected1 server');
     expect(bs[1].textContent).toContain('Host 1Agent · disconnected');
     expect(document.querySelector('a[href^="/admin/agents"]')).toBeNull();
     expect(
@@ -235,7 +272,7 @@ describe('topology (UI-010)', () => {
   it('has no text outside the language files (NFR-007)', async () => {
     setLanguage('xx');
     const { container: el } = await renderPage(TopologyPage, data('rcon_admin'));
-    const names = /^(Rack <i>A<\/i>|1\.2\.3|2\.0\.0|alpha|beta|gamma)$/;
+    const names = /^(Rack <i>A<\/i>|1\.2\.3|1\.1\.0|alpha|beta|gamma)$/;
     expect(unmarked(el).filter((s) => !names.test(s.trim()))).toEqual([]);
   });
 });
