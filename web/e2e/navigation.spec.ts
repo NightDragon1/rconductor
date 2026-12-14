@@ -10,14 +10,14 @@ import { expect, login, secret, test, rcd } from './fixtures';
 const design62: Record<string, { main: string[]; admin: string[] }> = {
   // RCON admin: everything.
   admin: {
-    main: ['Overview', 'Servers', 'Topology', 'Audit', 'Game profiles', 'Messages'],
+    main: ['Overview', 'Servers', 'Audit', 'Game profiles', 'Messages'],
     admin: ['Users', 'Zones', 'Command lists', 'Agents', 'Settings', 'System log'],
   },
   // Server admin: users (his moderators and supporters), the zones of
   // his areas, own lists; servers read-only in scope (a tab of Servers); no
   // agents, no settings.
   sadmin: {
-    main: ['Overview', 'Servers', 'Topology', 'Audit', 'Game profiles', 'Messages'],
+    main: ['Overview', 'Servers', 'Audit', 'Game profiles', 'Messages'],
     admin: ['Users', 'Zones', 'Command lists'],
   },
   // Moderator with supporters on (global and for him): his supporters.
@@ -98,8 +98,8 @@ test('pages outside the role do not exist', async ({ page, state }) => {
   await expect(page.getByRole('heading', { name: 'Users' })).toBeVisible();
 });
 
-// Servers has two tabs: the cards for every role, the management of
-// servers for the admins only; the old address leads to
+// Servers has three tabs: the cards for every role, the topology and the
+// management of servers for the admins only (D-222); the old addresses lead to
 // the tab (Design 6.2). Moderator and supporter see no tabs and the tab's
 // address does not exist for them.
 const manage = 'Manage servers';
@@ -108,7 +108,7 @@ for (const user of ['admin', 'sadmin']) {
     await login(page, user, secret(state, user));
     await page.getByRole('navigation').getByRole('link', { name: 'Servers', exact: true }).click();
     const tabs = page.getByRole('navigation', { name: 'Server views' });
-    await expect(tabs.getByRole('link')).toHaveText(['Cards', manage]);
+    await expect(tabs.getByRole('link')).toHaveText(['Cards', 'Topology', manage]);
     await expect(tabs.getByRole('link', { name: 'Cards' })).toHaveAttribute('aria-current', 'page');
     await tabs.getByRole('link', { name: manage }).click();
     await expect(page).toHaveURL(/servers\/manage$/);
@@ -122,6 +122,8 @@ for (const user of ['admin', 'sadmin']) {
     await expect(page.getByRole('button', { name: 'New server' })).toHaveCount(
       user === 'admin' ? 1 : 0,
     );
+    await page.goto('topology');
+    await expect(page).toHaveURL(/servers\/topology$/);
     await page.goto('admin/servers');
     await expect(page).toHaveURL(/servers\/manage$/);
     await expect(page.getByRole('heading', { name: 'Manage servers', level: 1 })).toBeVisible();
