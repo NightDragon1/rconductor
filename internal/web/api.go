@@ -39,7 +39,8 @@ var publicOperations = map[string]bool{"Login": true, "RedeemInvite": true, "Log
 
 // whileMustChange are the only operations a user with a forced password
 // change may call (AUTH-010).
-var whileMustChange = map[string]bool{"ChangePassword": true, "Logout": true, "GetSession": true, "GetAbout": true}
+var whileMustChange = map[string]bool{"ChangePassword": true, "Logout": true, "GetSession": true, "GetAbout": true,
+	"LookupEmailConfirmation": true, "ConfirmEmail": true}
 
 // apiServer implements the generated strict server interface.
 type apiServer struct {

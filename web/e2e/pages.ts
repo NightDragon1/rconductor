@@ -7,7 +7,7 @@ export const pages: Record<string, string[]> = {
   admin: [
     '',
     'servers',
-    'topology',
+    'servers/topology',
     'audit',
     'profile',
     'admin/users',
@@ -17,7 +17,14 @@ export const pages: Record<string, string[]> = {
     'admin/agents',
     'admin/settings',
   ],
-  sadmin: ['', 'topology', 'admin/users', 'admin/zones', 'admin/command-lists', 'servers/manage'],
+  sadmin: [
+    '',
+    'servers/topology',
+    'admin/users',
+    'admin/zones',
+    'admin/command-lists',
+    'servers/manage',
+  ],
   mod: ['', 'servers', 'admin/users'],
   sup: ['', 'servers'],
 };

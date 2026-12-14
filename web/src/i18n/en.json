@@ -714,6 +714,7 @@
     "tabs": "Server views",
     "tab": {
       "cards": "Cards",
+      "topology": "Topology",
       "manage": "Manage servers"
     },
     "id": "ID",
