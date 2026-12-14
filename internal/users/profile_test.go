@@ -56,11 +56,18 @@ func TestProfileUpdate(t *testing.T) {
 		t.Errorf("profile = %+v", u)
 	}
 	var inv *InvalidError
-	taken := "sa"
+	// Taken: sa may change his name, but not to the one of m.
+	if _, err := f.p.Update(ctx, f.as("sa"), ProfileUpdate{Pseudonym: &name}); !errors.As(err, &inv) {
+		t.Errorf("taken pseudonym: %v", err)
+	}
+	// m changed his name just now: the next change waits (D-214).
+	again := "Moddy2"
+	if _, err := f.p.Update(ctx, f.as("m"), ProfileUpdate{Pseudonym: &again}); !errors.Is(err, ErrPseudonymLocked) {
+		t.Errorf("within the interval: %v", err)
+	}
 	bad := map[string]string{"Tele Gram": "x"}
 	ctl := "a\x07b"
 	for name, up := range map[string]ProfileUpdate{
-		"taken pseudonym": {Pseudonym: &taken},
 		"bad contact key": {Contacts: &bad},
 		"control in name": {RealName: &ctl},
 	} {

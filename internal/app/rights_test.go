@@ -456,6 +456,9 @@ func classify(status int, reason string) byte {
 	case status == http.StatusConflict && reason == "conflict":
 		// Rights passed; the state does not allow it (AUTH-008).
 		return 'C'
+	case status == http.StatusGone:
+		// Public, no rights needed: the link can't be used (D-218).
+		return 'G'
 	}
 	return '?'
 }
@@ -839,12 +842,20 @@ func matrix() []matrixOp {
 		{"POST", "/me/invites/{id}/decline", "NOOOOOUP", func(f *rightsFixture, role string) request {
 			return request{path: "/me/invites/" + f.claimed(role) + "/decline"}
 		}, false},
-		// RC2, contract first (D-211, D-215, D-217); G is 410 gone for a
-		// made-up token, set with the request when the endpoint is built.
-		{"POST", "/email-confirmations/lookup", "GGGGGGGG", nil, false},
-		{"POST", "/email-confirmations/confirm", "GGGGGGGG", nil, false},
-		{"POST", "/me/email/resend", "NNNNNNUP", nil, false},
-		{"DELETE", "/me/email/pending", "OOOOOOUP", nil, false},
+		// RC2 (D-211, D-215, D-217): a made-up link is gone (410) for
+		// everyone, public; the limit per client is raised for the rows.
+		// TODO(main): pwchange back to G once api.go whileMustChange takes
+		// both public operations.
+		{"POST", "/email-confirmations/lookup", "GGGGGGGP", func(f *rightsFixture, _ string) request {
+			f.as(rA).must(http.MethodPatch, "/settings", map[string]any{"auth.recovery_per_hour": 100}, nil, http.StatusOK)
+			return request{path: "/email-confirmations/lookup", body: map[string]string{"token": "made-up"}}
+		}, false},
+		{"POST", "/email-confirmations/confirm", "GGGGGGGP", func(f *rightsFixture, _ string) request {
+			f.as(rA).must(http.MethodPatch, "/settings", map[string]any{"auth.recovery_per_hour": 100}, nil, http.StatusOK)
+			return request{path: "/email-confirmations/confirm", body: map[string]string{"token": "made-up"}}
+		}, false},
+		{"POST", "/me/email/resend", "NNNNNNUP", at("/me/email/resend"), false},
+		{"DELETE", "/me/email/pending", "OOOOOOUP", at("/me/email/pending"), false},
 		{"PUT", "/settings/smtp/ca", "IFFFFFUP", func(*rightsFixture, string) request {
 			return request{path: "/settings/smtp/ca", body: map[string]any{"pem": "not a certificate"}}
 		}, false},

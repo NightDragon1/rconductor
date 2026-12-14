@@ -106,6 +106,63 @@ type ProfileUpdate struct {
 	// ApproveSupporterInvites is the R2 switch; it acts only for a server
 	// admin, under the rights model 1.4.
 	ApproveSupporterInvites *bool
+	// Email checks a change of the own address with password and code and
+	// returns what writes it (D-219); nil leaves the address. It runs after
+	// the other checks, and the write joins the one transaction.
+	Email func() (EmailWriter, error)
+}
+
+// EmailWriter writes a checked change of the own address in tx
+// (auth.EmailChange).
+type EmailWriter interface {
+	Write(ctx context.Context, tx *sql.Tx) error
+}
+
+// ErrPseudonymLocked refuses an own change of the username within
+// accounts.username_change_interval of the last one (D-214).
+var ErrPseudonymLocked = errors.New("the username was changed lately; it can change again later")
+
+// usernameInterval is accounts.username_change_interval.
+func (p *Profiles) usernameInterval(ctx context.Context) time.Duration {
+	return settingDuration(ctx, p.users.st, p.users.log, SettingUsernameChangeInterval, DefaultUsernameChangeInterval, MinUsernameChangeInterval)
+}
+
+// PseudonymChange returns the last own change of the username and from
+// when the next one may follow; after is nil once it may (D-214).
+func (p *Profiles) PseudonymChange(ctx context.Context, userID string) (changed, after *time.Time, err error) {
+	v, err := p.users.st.Queries.GetPseudonymChange(ctx, userID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	at, perr := time.Parse(store.TimeLayout, v)
+	if perr != nil {
+		// A broken entry blocks nothing.
+		return nil, nil, nil //nolint:nilerr
+	}
+	if next := at.Add(p.usernameInterval(ctx)); p.users.Now().Before(next) {
+		after = &next
+	}
+	return &at, after, nil
+}
+
+// claimPseudonym records the own change in tx; it fails if the last one
+// is within the interval, also for a parallel save (D-220).
+func (p *Profiles) claimPseudonym(ctx context.Context, q *sqlitedb.Queries, userID string) error {
+	now := p.users.Now()
+	n, err := q.InsertPseudonymChange(ctx, sqlitedb.InsertPseudonymChangeParams{UserID: userID, ChangedAt: now.Format(store.TimeLayout)})
+	if err == nil && n == 0 {
+		n, err = q.RenewPseudonymChange(ctx, sqlitedb.RenewPseudonymChangeParams{
+			ChangedAt: now.Format(store.TimeLayout), UserID: userID,
+			ChangedAt_2: now.Add(-p.usernameInterval(ctx)).Format(store.TimeLayout),
+		})
+	}
+	if err == nil && n == 0 {
+		return ErrPseudonymLocked
+	}
+	return err
 }
 
 func plainText(s string, maxLen int, field string) (string, error) {
@@ -142,7 +199,13 @@ func (p *Profiles) Update(ctx context.Context, req Request, up ProfileUpdate) (U
 		if pseudonym, err = ValidPseudonym(*up.Pseudonym); err != nil {
 			return User{}, err
 		}
+		if _, after, err := p.PseudonymChange(ctx, me.ID); err != nil {
+			return User{}, err
+		} else if after != nil {
+			return User{}, ErrPseudonymLocked
+		}
 	}
+	renamed := pseudonym != me.Pseudonym
 	if up.RealName != nil {
 		if realName, err = plainText(*up.RealName, maxRealName, "the real name"); err != nil {
 			return User{}, err
@@ -166,11 +229,29 @@ func (p *Profiles) Update(ctx context.Context, req Request, up ProfileUpdate) (U
 	if err != nil {
 		return User{}, err
 	}
+	// The password comes last: a save refused for another field must not
+	// spend the code (D-213).
+	var email EmailWriter
+	if up.Email != nil {
+		if email, err = up.Email(); err != nil {
+			return User{}, err
+		}
+	}
 	tx, err := s.st.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return User{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if renamed {
+		if err := p.claimPseudonym(ctx, sqlitedb.New(tx), me.ID); err != nil {
+			return User{}, err
+		}
+	}
+	if email != nil {
+		if err := email.Write(ctx, tx); err != nil {
+			return User{}, err
+		}
+	}
 	if err := sqlitedb.New(tx).UpdateProfile(ctx, sqlitedb.UpdateProfileParams{
 		Pseudonym: pseudonym, RealName: sql.NullString{String: realName, Valid: realName != ""},
 		Contacts: string(b), UpdatedAt: store.Now(), ID: me.ID,
@@ -195,7 +276,11 @@ func (p *Profiles) Update(ctx context.Context, req Request, up ProfileUpdate) (U
 			fields = append(fields, name)
 		}
 	}
-	if err := s.audit(ctx, tx, req, "profile.update", me.ID, map[string]any{"fields": fields}); err != nil {
+	payload := map[string]any{"fields": fields}
+	if renamed {
+		payload["pseudonym_old"], payload["pseudonym_new"] = me.Pseudonym, pseudonym
+	}
+	if err := s.audit(ctx, tx, req, "profile.update", me.ID, payload); err != nil {
 		return User{}, err
 	}
 	if err := tx.Commit(); err != nil {

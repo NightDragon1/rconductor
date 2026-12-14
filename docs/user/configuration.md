@@ -158,6 +158,7 @@ confirmation lifetime".
 | --- | --- | --- | --- | --- |
 | `accounts.unassigned_retention` | duration | 90 days | 8 days to 10 years | how long an account without assignment lasts before it is deleted; mails go out 14, 7 and 2 days before |
 | `email.confirm_lifetime` | duration | 24h | 10m to 7 days | validity of the link that confirms a new mail address |
+| `accounts.username_change_interval` | duration | 14 days | 24h to 365 days | after a user changes his own username, how long until he can change it again (new in 1.4) |
 
 ## Mail (SMTP) (new in 1.1)
 

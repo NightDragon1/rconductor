@@ -76,6 +76,11 @@ var (
 	ErrInvalidEmail = errors.New("not a plain mail address")
 	// ErrRecoveryInvalid means the recovery link does not hold.
 	ErrRecoveryInvalid = errors.New("the recovery link is not valid")
+	// The causes of a refused confirmation with password and code
+	// (D-213); each is an ErrInvalidCredentials.
+	ErrPasswordWrong = fmt.Errorf("%w: password wrong", ErrInvalidCredentials)
+	ErrCodeWrong     = fmt.Errorf("%w: code wrong", ErrInvalidCredentials)
+	ErrCodeUsed      = fmt.Errorf("%w: code used already, wait for the next one", ErrInvalidCredentials)
 )
 
 // Mailer sends the recovery mail; it returns the category of a failure or
@@ -113,6 +118,12 @@ type secondFactorState struct {
 	// users with an address and the second factor get a window, so the
 	// users table bounds it; it is never cleared early.
 	users map[string]*recoveryWindow
+	// confirmClients count the public calls of a confirmation link per
+	// client, with confirmOverflow like overflow (D-218); resendUsers the
+	// resent links per user (D-221).
+	confirmClients  map[netip.Addr]*recoveryWindow
+	confirmOverflow recoveryWindow
+	resendUsers     map[string]*recoveryWindow
 	// overflow is the one window that all new clients share while the
 	// client table is full; it has the limit of one client (D-077).
 	overflow recoveryWindow
@@ -145,7 +156,8 @@ type recoveryJob struct {
 
 // SetSecondFactor enables the second factor (AUTH-008).
 func (s *Service) SetSecondFactor(cfg SecondFactor) {
-	s.sf = &secondFactorState{cfg: cfg, clients: map[netip.Addr]*recoveryWindow{}, users: map[string]*recoveryWindow{}}
+	s.sf = &secondFactorState{cfg: cfg, clients: map[netip.Addr]*recoveryWindow{}, users: map[string]*recoveryWindow{},
+		confirmClients: map[netip.Addr]*recoveryWindow{}, resendUsers: map[string]*recoveryWindow{}}
 	s.sf.full = newWindowReport(fullReportGap, func(n int) {
 		s.log.Warn("recovery limit table full, new clients share one limit",
 			slog.Int("limit", maxRecoveryKeys), slog.Int("count", n), slog.Duration("window", fullReportGap))
@@ -448,6 +460,7 @@ func (s *Service) confirmSelf(ctx context.Context, p Principal, c Client, pw, co
 	if err != nil {
 		return r, err
 	}
+	why := ErrPasswordWrong
 	err = s.guarded(ctx, p.UserID, p.Pseudonym, c, "wrong_confirmation", func() (bool, error) {
 		if len(pw) > 4*password.MaxLength {
 			pw = ""
@@ -463,13 +476,20 @@ func (s *Service) confirmSelf(ctx context.Context, p Principal, c Client, pw, co
 		if err != nil {
 			return false, fmt.Errorf("open second factor: %w", err)
 		}
+		why = ErrCodeWrong
 		step, ok := totp.Verify([]byte(key), code, s.now())
 		if !ok {
 			return false, nil
 		}
+		why = ErrCodeUsed
 		n, err := s.st.Queries.UseTOTPStep(ctx, sqlitedb.UseTOTPStepParams{Step: step, ID: p.UserID})
 		return n == 1, err
 	})
+	if errors.Is(err, ErrInvalidCredentials) {
+		// The cause, for the user to act on (D-213); it counts to the login
+		// protection all the same.
+		err = why
+	}
 	return r, err
 }
 
@@ -534,6 +554,9 @@ func (s *Service) ConfirmTOTP(ctx context.Context, p Principal, c Client, code s
 		step, ok = totp.Verify([]byte(key), code, s.now())
 		return ok, nil
 	})
+	if errors.Is(err, ErrInvalidCredentials) {
+		return ErrCodeWrong
+	}
 	if err != nil {
 		return err
 	}
@@ -687,42 +710,55 @@ func takeWindow(w *recoveryWindow, now time.Time, limit int) bool {
 // one overflow window with the limit of one client, while known clients
 // and all user windows keep their counts (D-076, D-077).
 func (s *Service) takeRecoveryClient(ctx context.Context, ip netip.Addr) bool {
-	limit := s.recoveryLimit(ctx)
-	key := netlimit.ClientKey(ip)
-	now := s.now()
-	s.sf.mu.Lock()
-	defer s.sf.mu.Unlock()
-	w := s.sf.clients[key]
-	if w == nil {
-		if len(s.sf.clients) >= maxRecoveryKeys {
-			for k, old := range s.sf.clients {
-				if now.Sub(old.start) >= time.Hour {
-					delete(s.sf.clients, k)
-				}
-			}
-		}
-		if len(s.sf.clients) >= maxRecoveryKeys {
-			s.sf.full.add()
-			return takeWindow(&s.sf.overflow, now, limit)
-		}
-		w = &recoveryWindow{start: now}
-		s.sf.clients[key] = w
-	}
-	return takeWindow(w, now, limit)
+	_, ok := spend(ctx, s, s.sf.clients, &s.sf.overflow, netlimit.ClientKey(ip))
+	return ok
 }
 
 // takeRecoveryUser counts a request for the user.
 func (s *Service) takeRecoveryUser(ctx context.Context, userID string) bool {
+	_, ok := spend(ctx, s, s.sf.users, nil, userID)
+	return ok
+}
+
+// takeConfirmClient counts a public call of a confirmation link (D-218).
+func (s *Service) takeConfirmClient(ctx context.Context, ip netip.Addr) (time.Duration, bool) {
+	return spend(ctx, s, s.sf.confirmClients, &s.sf.confirmOverflow, netlimit.ClientKey(ip))
+}
+
+// takeResendUser counts a resent link of the user (D-221).
+func (s *Service) takeResendUser(ctx context.Context, userID string) (time.Duration, bool) {
+	return spend(ctx, s, s.sf.resendUsers, nil, userID)
+}
+
+// spend spends one call of key in windows, within auth.recovery_per_hour;
+// refused, it returns the wait until the window ends. With an overflow
+// window the table holds at most maxRecoveryKeys keys (D-076, D-077).
+func spend[K comparable](ctx context.Context, s *Service, windows map[K]*recoveryWindow, overflow *recoveryWindow, key K) (time.Duration, bool) {
 	limit := s.recoveryLimit(ctx)
 	now := s.now()
 	s.sf.mu.Lock()
 	defer s.sf.mu.Unlock()
-	w := s.sf.users[userID]
+	w := windows[key]
 	if w == nil {
-		w = &recoveryWindow{start: now}
-		s.sf.users[userID] = w
+		if overflow != nil && len(windows) >= maxRecoveryKeys {
+			for k, old := range windows {
+				if now.Sub(old.start) >= time.Hour {
+					delete(windows, k)
+				}
+			}
+		}
+		if overflow != nil && len(windows) >= maxRecoveryKeys {
+			s.sf.full.add()
+			w = overflow
+		} else {
+			w = &recoveryWindow{start: now}
+			windows[key] = w
+		}
 	}
-	return takeWindow(w, now, limit)
+	if takeWindow(w, now, limit) {
+		return 0, true
+	}
+	return time.Hour - now.Sub(w.start), false
 }
 
 func domainOf(addr string) string {
@@ -898,109 +934,18 @@ func (s *Service) RedeemRecovery(ctx context.Context, token, pw string, c Client
 // (AUTH-012, D-134); without an SMTP setup the address changes at once as
 // before. The token is stored only as its hash and never logged.
 type EmailConfirm struct {
-	// Send mails the link; it returns the category of a failure, or "".
-	Send func(ctx context.Context, to, link string) string
+	// Send mails subject and plain text body; it returns the category of
+	// a failure, or "".
+	Send func(ctx context.Context, to, subject, body string) string
 	// Configured reports whether an SMTP server is set up.
 	Configured func(ctx context.Context) bool
 	// Lifetime is the validity of a link (email.confirm_lifetime).
 	Lifetime func(ctx context.Context) time.Duration
 	// Now is the clock of the links.
 	Now func() time.Time
+	// Zone is the time zone of the panel for the mail; nil is time.Local.
+	Zone *time.Location
 }
-
-// ErrConfirmInvalid answers every unusable link alike: unknown, expired,
-// or of another account.
-var ErrConfirmInvalid = errors.New("the link is invalid or has expired")
 
 // ErrMailFailed means the confirmation mail did not go out.
 var ErrMailFailed = errors.New("the confirmation mail could not be sent")
-
-// RequestEmail changes the own address like SetEmail, but with SMTP set up
-// a new address waits for its link to linkBase (AUTH-012): pending is then
-// true, and the old address stays. Removing the address needs no link.
-func (s *Service) RequestEmail(ctx context.Context, p Principal, c Client, email, pw, code, linkBase string) (pending bool, err error) {
-	ec := s.sf.cfg.EmailConfirm
-	email = strings.TrimSpace(email)
-	if ec == nil || email == "" || !ec.Configured(ctx) {
-		return false, s.SetEmail(ctx, p, c, email, pw, code)
-	}
-	a, err := mail.ParseAddress(email)
-	if len(email) > maxEmail || hasControl(email) || err != nil || a.Name != "" || a.Address != email {
-		return false, ErrInvalidEmail
-	}
-	if _, err := s.confirmSelf(ctx, p, c, pw, code); err != nil {
-		return false, err
-	}
-	raw := make([]byte, 32)
-	if _, err := rand.Read(raw); err != nil {
-		return false, err
-	}
-	token := base64.RawURLEncoding.EncodeToString(raw)
-	now := ec.Now().UTC()
-	tx, err := s.st.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return false, err
-	}
-	defer func() { _ = tx.Rollback() }()
-	// One open change per user: a new request replaces the link before.
-	if err := sqlitedb.New(tx).UpsertEmailChange(ctx, sqlitedb.UpsertEmailChangeParams{
-		UserID: p.UserID, NewEmail: email, TokenHash: HashToken(token),
-		CreatedAt: now.Format(store.TimeLayout), ExpiresAt: now.Add(ec.Lifetime(ctx)).Format(store.TimeLayout),
-	}); err != nil {
-		return false, err
-	}
-	if _, err := audit.Write(ctx, tx, audit.Entry{
-		Kind: audit.KindAuth, ActorID: p.UserID, ActorRole: p.Role, SessionID: p.SessionHash,
-		TargetType: "user", TargetID: p.UserID, Action: "profile.email.requested", Result: audit.ResultOK,
-	}); err != nil {
-		return false, err
-	}
-	if err := tx.Commit(); err != nil {
-		return false, err
-	}
-	link := strings.TrimRight(linkBase, "/") + "/confirm-email#" + token
-	if ec.Send(ctx, email, link) != "" {
-		return false, ErrMailFailed
-	}
-	return true, nil
-}
-
-// ConfirmEmail makes the address of the link the own one: only with the
-// session of the user who asked, before the link expires (AUTH-012).
-func (s *Service) ConfirmEmail(ctx context.Context, p Principal, token string) error {
-	ec := s.sf.cfg.EmailConfirm
-	if ec == nil {
-		return ErrConfirmInvalid
-	}
-	tx, err := s.st.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	q := sqlitedb.New(tx)
-	r, err := q.GetEmailChangeByToken(ctx, HashToken(token))
-	if errors.Is(err, sql.ErrNoRows) {
-		return ErrConfirmInvalid
-	}
-	if err != nil {
-		return err
-	}
-	expires, err := time.Parse(store.TimeLayout, r.ExpiresAt)
-	if r.UserID != p.UserID || err != nil || !ec.Now().Before(expires) {
-		return ErrConfirmInvalid
-	}
-	if err := q.SetEmail(ctx, sqlitedb.SetEmailParams{Email: r.NewEmail, UpdatedAt: store.Now(), ID: p.UserID}); err != nil {
-		return err
-	}
-	if err := q.DeleteEmailChange(ctx, p.UserID); err != nil {
-		return err
-	}
-	if _, err := audit.Write(ctx, tx, audit.Entry{
-		Kind: audit.KindAuth, ActorID: p.UserID, ActorRole: p.Role, SessionID: p.SessionHash,
-		TargetType: "user", TargetID: p.UserID, Action: "profile.email", Result: audit.ResultOK,
-		Payload: map[string]bool{"set": true, "confirmed": true},
-	}); err != nil {
-		return err
-	}
-	return tx.Commit()
-}
