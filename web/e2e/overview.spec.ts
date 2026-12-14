@@ -10,44 +10,78 @@ import { expect, login, secret, test, rcd } from './fixtures';
 // (internal/e2e/stack).
 const card = (page: Page, name: string) => page.getByRole('article', { name, exact: true });
 
-test('every role lands on its overview (UI-002)', async ({ page, state }) => {
-  const landing: Record<string, { health: boolean; cards: string[]; load: boolean }> = {
+const tiles = ['Servers', 'Agents online', 'Waiting for you', 'Unread messages'];
+
+// The overview of every role (UI-002, D-222): tiles by role, what needs
+// the user, the latest messages and his servers as links; the cards are
+// under Servers.
+test('every role lands on its overview (UI-002, FB-11)', async ({ page, state }) => {
+  const landing: Record<string, { tiles: string[]; servers: string[]; load: boolean }> = {
     admin: {
-      health: true,
-      cards: ['survival', 'creative', 'lobby', 'arena', 'outpost', 'hostile'],
+      tiles,
+      servers: ['survival', 'creative', 'lobby', 'arena', 'outpost', 'hostile'],
       load: true,
     },
-    sadmin: { health: false, cards: ['survival'], load: true },
-    mod: { health: false, cards: ['survival'], load: false },
-    sup: { health: false, cards: ['survival'], load: false },
+    sadmin: {
+      tiles: ['Servers', 'Waiting for you', 'Unread messages'],
+      servers: ['survival'],
+      load: true,
+    },
+    mod: { tiles: ['Servers', 'Unread messages'], servers: ['survival'], load: false },
+    sup: { tiles: ['Servers', 'Unread messages'], servers: ['survival'], load: false },
   };
   for (const [user, want] of Object.entries(landing)) {
     await page.context().clearCookies();
     await login(page, user, secret(state, user));
     await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
-    await expect(page.getByRole('article')).toHaveCount(want.cards.length);
-    for (const name of want.cards) await expect(card(page, name)).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Notices' })).toHaveCount(want.health ? 1 : 0);
+    await expect(
+      page.getByText('What needs you now. The full server list is under Servers.'),
+    ).toBeVisible();
+    for (const name of tiles) {
+      await expect(page.getByRole('region', { name, exact: true })).toHaveCount(
+        want.tiles.includes(name) ? 1 : 0,
+      );
+    }
+    await expect(page.getByRole('region', { name: 'Needs attention' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Latest messages' })).toBeVisible();
+    const yours = page.getByRole('region', { name: 'Your servers' });
+    await expect(yours.getByRole('link', { name: 'All servers →' })).toHaveAttribute(
+      'href',
+      /servers$/,
+    );
+    await expect(yours.getByRole('link')).toHaveCount(want.servers.length + 1);
+    for (const name of want.servers) {
+      await expect(yours.getByRole('link', { name, exact: true })).toHaveAttribute(
+        'href',
+        new RegExp(`servers/${state.servers[name]}$`),
+      );
+    }
+    await expect(page.getByRole('article')).toHaveCount(0);
+
+    // The cards with their load are under Servers.
+    await page.goto('servers');
+    await expect(page.getByRole('article')).toHaveCount(want.servers.length);
+    for (const name of want.servers) await expect(card(page, name)).toBeVisible();
     await expect(card(page, 'survival').getByRole('meter')).toHaveCount(want.load ? 2 : 0);
   }
 });
 
-test('the health overview names every problem with a link (UI-003)', async ({ page, state }) => {
+test('the overview names every problem with a link (UI-003, FB-11)', async ({ page, state }) => {
   await login(page, 'admin', secret(state, 'admin'));
   const tile = (name: string) => page.getByRole('region', { name, exact: true });
-  await expect(tile('Servers')).toContainText('3 / 6');
-  await expect(tile('Servers')).toContainText('1 stopped');
+  await expect(tile('Servers')).toContainText('6');
+  await expect(tile('Servers')).toContainText('3 running · 1 stopped · 2 error');
   // host-1 and host-legacy connected, host-2 gone.
-  await expect(tile('Agents')).toContainText('2 / 3');
-  await expect(tile('RCON errors')).toContainText('1');
-  await expect(tile('RCON errors')).toContainText('arena');
-  await expect(tile('Restart loops')).toContainText('creative');
-  // Active users first, the locked ones below.
-  await expect(tile('Users')).toHaveText(/^Users\s*[1-9]\d*\s*active · 1 locked$/);
+  await expect(tile('Agents online')).toContainText('2 / 3');
 
-  const notices = page.getByRole('region', { name: 'Notices' }).getByRole('listitem');
+  // Approvals other tests asked for may wait as well.
+  const notices = page
+    .getByRole('region', { name: 'Needs attention' })
+    .getByRole('listitem')
+    .filter({ hasNotText: 'waits for approval' });
   const row = (name: string) => notices.filter({ hasText: name });
   await expect(notices).toHaveCount(4);
+  await expect(row('creative')).toContainText('restarts again and again');
   await expect(row('creative').getByRole('link')).toHaveAttribute(
     'href',
     new RegExp(`servers/${state.servers.creative}$`),
@@ -64,8 +98,25 @@ test('the health overview names every problem with a link (UI-003)', async ({ pa
   await expect(page).toHaveURL(new RegExp(`servers/${state.servers.arena}(/console)?$`));
 });
 
+test('a supporter sees no agents and no approvals (FB-11)', async ({ page, state }) => {
+  await login(page, 'sup', secret(state, 'sup'));
+  await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Unread messages' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Agents online' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Waiting for you' })).toHaveCount(0);
+  const attention = page.getByRole('region', { name: 'Needs attention' });
+  await expect(attention).toContainText('Nothing needs you right now.');
+  await expect(attention.getByRole('link', { name: 'Review' })).toHaveCount(0);
+  await page
+    .getByRole('region', { name: 'Latest messages' })
+    .getByRole('link', { name: 'All messages' })
+    .click();
+  await expect(page).toHaveURL(/messages$/);
+});
+
 test('cards show only fields with a source (UI-004)', async ({ page, state }) => {
   await login(page, 'admin', secret(state, 'admin'));
+  await page.goto('servers');
   const survival = card(page, 'survival');
   // A bare sha256 image shows the profile instead.
   await expect(survival).toContainText('Profile: Minecraft (Java Edition)');
@@ -105,6 +156,7 @@ test('moderator cards have no agent data (UI-006)', async ({ page, state }) => {
   for (const user of ['mod', 'sup']) {
     await page.context().clearCookies();
     await login(page, user, secret(state, user));
+    await page.goto('servers');
     const survival = card(page, 'survival');
     await expect(survival).toHaveAttribute('data-status', 'online');
     await expect(survival).toContainText('online');
@@ -120,6 +172,7 @@ test('moderator cards have no agent data (UI-006)', async ({ page, state }) => {
 
 test('the search narrows the cards', async ({ page, state }) => {
   await login(page, 'admin', secret(state, 'admin'));
+  await page.goto('servers');
   await page.getByRole('searchbox', { name: 'Search servers by name' }).fill('ARE');
   await expect(page.getByRole('article')).toHaveCount(1);
   await expect(card(page, 'arena')).toBeVisible();
