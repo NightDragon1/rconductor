@@ -218,7 +218,7 @@ function Initials({ name }: { name: string }) {
   return (
     <span
       aria-hidden
-      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent/20 text-xs font-semibold text-accent"
+      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent/20 text-xs font-semibold text-text"
     >
       {name.slice(0, 2).toUpperCase()}
     </span>
