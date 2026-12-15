@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Link } from '@tanstack/react-router';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useServer } from '@/api/live-servers';
 import { useAllowedCommands, useFavorites, useServers } from '@/api/servers';
@@ -15,18 +15,19 @@ import { Input } from '@/components/ui/input';
 import {
   isRunning,
   MAX_COMMANDS,
-  missingSlash,
   ownCommands,
-  suggest,
   visible,
   type Block,
   type CmdBlock,
   type Tracks,
 } from '@/lib/console';
 import { playerRule } from '@/lib/commandform';
-import { stripCodes } from '@/lib/serverpage';
+import { isAdmin, stripCodes } from '@/lib/serverpage';
 import { type Formatting } from '@/lib/formatting';
 import { cn } from '@/lib/utils';
+import { roleOf } from '@/nav';
+import { CommandInput } from './CommandInput';
+import { MemberConsole } from './CommandsTab';
 import { MultiCommand } from './MultiCommand';
 import { TemplatesPanel } from './TemplatesPanel';
 import { useConsoleFeed } from './useConsoleFeed';
@@ -169,18 +170,6 @@ export function GapMark({ omitted }: { omitted: number }) {
   );
 }
 
-// SlashHint warns before sending when every command of the server starts
-// with "/" and the input does not (CAT-005); it never changes the input.
-export function SlashHint({ paths, input }: { paths: string[]; input: string }) {
-  const { t } = useTranslation();
-  if (!missingSlash(paths, input)) return null;
-  return (
-    <p role="status" className="mt-1 text-hint text-warn">
-      {t('console.slashHint')}
-    </p>
-  );
-}
-
 // FavoritesBar switches between the favorite servers without a reload
 // (CMD-001); each keeps its console in memory.
 function FavoritesBar({ current }: { current: string }) {
@@ -212,10 +201,20 @@ function FavoritesBar({ current }: { current: string }) {
   );
 }
 
-// ConsoleTab is the admin console (CMD-001, CMD-012 to CMD-015): blocks
+// ConsoleTab is the console of the role: the admin console, or for
+// moderator and supporter the console of their own commands (CMD-003 rev
+// 2, D-263); the backend decides on every command either way.
+export function ConsoleTab() {
+  const { data: session } = useSession();
+  const server = useServer();
+  if (!session || !server) return null;
+  return isAdmin(roleOf(session)) ? <AdminConsole /> : <MemberConsole key={server.id} />;
+}
+
+// AdminConsole is the admin console (CMD-001, CMD-012 to CMD-015): blocks
 // per command, a timeline, tracks with a filter and the input with
 // completion and the own commands on the arrow keys.
-export function ConsoleTab() {
+function AdminConsole() {
   const { t } = useTranslation();
   const { data: session } = useSession();
   const me = session?.user.id;
@@ -243,7 +242,6 @@ export function ConsoleTab() {
   const [walks, setWalks] = useState<Record<string, number>>({});
   const walk = walks[id] ?? -1;
   const setWalk = (i: number) => setWalks((w) => ({ ...w, [id]: i }));
-  const [focus, setFocus] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [older, setOlder] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
@@ -270,35 +268,13 @@ export function ConsoleTab() {
   }, [items.length, rows]);
 
   const paths = (allowed.data?.commands ?? []).map((c) => c.path);
-  const suggestions = focus ? suggest(paths, input) : [];
   const own = ownCommands(buf, me);
-  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Tab' && suggestions[0]) {
-      e.preventDefault();
-      setInput(`${suggestions[0]} `);
-    } else if (e.key === 'ArrowUp' && own.length > 0) {
-      e.preventDefault();
-      const i = Math.min(walk + 1, own.length - 1);
-      setWalk(i);
-      setInput(own[i] ?? '');
-    } else if (e.key === 'ArrowDown' && walk >= 0) {
-      e.preventDefault();
-      const i = walk - 1;
-      setWalk(i);
-      setInput(i >= 0 ? (own[i] ?? '') : '');
-    }
-  };
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const command = input.trim();
-    if (!command || send.isPending) return;
+  const onSend = (command: string) => {
     atEnd.current = true;
     // The page above the console can be taller than the window (a phone
     // with a wrapped toolbar), so the end of the console would sit below
     // it; bring the console's end into the window, above the input (C427).
     scroller.current?.scrollIntoView({ block: 'nearest' });
-    setInput('');
-    setWalk(-1);
     send.mutate(command);
   };
   const toggle = (bid: string) =>
@@ -458,60 +434,16 @@ export function ConsoleTab() {
             </div>
           </div>
         </div>
-        <form
-          onSubmit={submit}
-          className="relative border-t border-border bg-surface p-3 max-md:sticky max-md:bottom-0 max-md:z-10"
-        >
-          {suggestions.length > 0 && (
-            <ul
-              aria-label={t('console.suggestions')}
-              data-scrolls
-              className="absolute bottom-full left-3 mb-1 w-72 max-w-[calc(100%-1.5rem)] rounded-md border border-border bg-surface-raised py-1 max-md:static max-md:mb-2 max-md:flex max-md:w-full max-md:max-w-full max-md:gap-2 max-md:overflow-x-auto max-md:border-0 max-md:bg-transparent max-md:py-0"
-            >
-              {suggestions.map((s, i) => (
-                <li key={s} className="max-md:shrink-0">
-                  <button
-                    type="button"
-                    className={cn(
-                      'flex w-full justify-between px-3 py-1.5 text-left font-mono text-body max-md:min-h-11 max-md:items-center max-md:rounded-md max-md:border max-md:border-border max-md:whitespace-nowrap',
-                      i === 0 && 'bg-surface',
-                    )}
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      setInput(`${s} `);
-                    }}
-                  >
-                    {s}
-                    {i === 0 && (
-                      <span className="text-hint text-muted max-md:hidden">{t('console.tab')}</span>
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="flex gap-2">
-            <Input
-              className="flex-1 font-mono"
-              aria-label={t('console.input')}
-              autoComplete="off"
-              spellCheck={false}
-              value={input}
-              onChange={(e) => {
-                setInput(e.target.value);
-                setWalk(-1);
-              }}
-              onKeyDown={onKey}
-              onFocus={() => setFocus(true)}
-              onBlur={() => setFocus(false)}
-            />
-            <Button type="submit" disabled={!input.trim() || send.isPending}>
-              {t('console.send')}
-            </Button>
-          </div>
-          <SlashHint paths={paths} input={input} />
-          <p className="mt-1 text-hint text-muted max-md:hidden">{t('console.hint')}</p>
-        </form>
+        <CommandInput
+          value={input}
+          onChange={setInput}
+          walk={walk}
+          onWalk={setWalk}
+          paths={paths}
+          own={own}
+          busy={send.isPending}
+          onSend={onSend}
+        />
       </section>
       {multiOpen && <MultiCommand current={id} open onClose={() => setMultiOpen(false)} />}
       <TemplatesPanel

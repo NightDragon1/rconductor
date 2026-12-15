@@ -18,8 +18,8 @@ test('tabs and start tab per role (UI-011, Design 6.3)', async ({ page, state })
     ['admin', 'survival', ['Overview', 'Console', 'Logs', 'History'], 'console'],
     ['admin', 'outpost', ['Overview', 'Console', 'History'], 'console'],
     ['sadmin', 'survival', ['Overview', 'Console', 'Logs', 'History'], 'console'],
-    ['mod', 'survival', ['Overview', 'Commands', 'History'], 'commands'],
-    ['sup', 'survival', ['Overview', 'Commands', 'History'], 'commands'],
+    ['mod', 'survival', ['Overview', 'Console', 'History'], 'console'],
+    ['sup', 'survival', ['Overview', 'Console', 'History'], 'console'],
   ];
   for (const [user, server, names, start] of want) {
     await open(page, state, user, server);
@@ -31,9 +31,10 @@ test('tabs and start tab per role (UI-011, Design 6.3)', async ({ page, state })
 
 test('a tab or server outside the role does not exist', async ({ page, state }) => {
   const denied: [string, string, string][] = [
-    ['mod', 'survival', 'console'],
+    ['mod', 'survival', 'commands'],
     ['mod', 'survival', 'logs'],
-    ['sup', 'survival', 'console'],
+    ['sup', 'survival', 'commands'],
+    ['sup', 'survival', 'logs'],
     ['admin', 'survival', 'commands'],
     ['sadmin', 'survival', 'commands'],
   ];
@@ -143,7 +144,7 @@ test('server list with search (F13)', async ({ page, state }) => {
   await expect(page.getByRole('heading', { name: 'Consoles', level: 1 })).toBeVisible();
   await expect(page.getByRole('article')).toHaveCount(1);
   await page.getByRole('article', { name: 'survival' }).getByRole('link').click();
-  await expect(page).toHaveURL(new RegExp(`consoles/${state.servers.survival}/commands$`));
+  await expect(page).toHaveURL(new RegExp(`consoles/${state.servers.survival}/console$`));
 });
 
 test('an older agent hides what it cannot do (AGT-013)', async ({ browser, page, state }) => {

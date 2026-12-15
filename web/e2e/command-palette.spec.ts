@@ -70,13 +70,19 @@ test.describe('command palette on', () => {
     }
   });
 
-  test('misuse: no console for moderators, scope, odd input', async ({ page, state }) => {
-    // Moderators and supporters have no console, so no palette (F12).
-    await login(page, 'mod', secret(state, 'mod'));
-    await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
-    await page.goto(`servers/${state.server_id}/console`);
-    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
-    await expect(button(page)).toHaveCount(0);
+  test('misuse: the own list for moderators, scope, odd input', async ({ page, state }) => {
+    // Moderators and supporters find only the commands of their own list
+    // (CMD-003 rev 2); what the admins may send is not there.
+    await openConsole(page, state, 'sup');
+    await button(page).click();
+    await search(page).fill('kick');
+    await expect(page.getByRole('dialog')).toContainText('Nothing matches.');
+    await search(page).fill('stop');
+    await expect(page.getByRole('dialog')).toContainText('Nothing matches.');
+    await search(page).fill('say');
+    await expect(results(page).getByRole('option').first()).toContainText('say');
+    await page.keyboard.press('Escape');
+    await page.context().clearCookies();
     // The server admin finds no server outside his scope.
     await openConsole(page, state, 'sadmin');
     await button(page).click();

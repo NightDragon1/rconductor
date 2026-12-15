@@ -186,7 +186,7 @@ test('screenshot phone commands', async ({ page, state }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, 'mod', secret(state, 'mod'));
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
-  await page.goto(`servers/${state.servers.survival}/commands`);
+  await page.goto(`servers/${state.servers.survival}/console`);
   await page.waitForLoadState('networkidle');
   await shoot(page, 'phone-commands-moderator', false, false);
 });
@@ -211,7 +211,7 @@ test('screenshot foreign commands phone', async ({ page, state }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, 'hmod', secret(state, 'hmod'));
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
-  await page.goto(`servers/${state.servers.hostile}/commands`);
+  await page.goto(`servers/${state.servers.hostile}/console`);
   await page.waitForLoadState('networkidle');
   await shoot(page, 'foreign-commands-phone', false, false);
 });

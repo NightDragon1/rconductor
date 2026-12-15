@@ -6,13 +6,15 @@ import { expect, login, secret, test, type StackState } from './fixtures';
 const cards = (page: Page) => page.getByRole('region', { name: 'Commands' }).getByRole('form');
 const card = (page: Page, path: string) =>
   page.getByRole('region', { name: 'Commands' }).getByRole('form', { name: path, exact: true });
-const mine = (page: Page) => page.getByRole('region', { name: 'My history' });
+// The console of moderator and supporter shows the answers to the own
+// commands, newest last (CMD-003 rev 2).
+const mine = (page: Page) => page.getByRole('region', { name: 'Console' });
 
 async function open(page: Page, state: StackState, user: string) {
   await login(page, user, secret(state, user));
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
   await page.goto(`servers/${state.servers.survival}`);
-  await expect(page).toHaveURL(/\/commands$/);
+  await expect(page).toHaveURL(/\/console$/);
 }
 
 test('the moderator sees his list as cards with fields (CMD-003)', async ({ page, state }) => {
@@ -55,12 +57,12 @@ test('players come from the player list; the answer shows in the history (CMD-00
   const time = card(page, 'time set');
   await time.getByRole('radio', { name: 'night', exact: true }).click();
   await time.getByRole('button', { name: 'Run' }).click();
-  await expect(mine(page).getByRole('listitem').first()).toContainText('time set night');
+  await expect(mine(page).getByRole('listitem').last()).toContainText('time set night');
 
   const idle = card(page, 'setidletimeout');
   await idle.getByLabel('Arguments').fill('10');
   await idle.getByRole('button', { name: 'Run' }).click();
-  await expect(mine(page).getByRole('listitem').first()).toContainText('setidletimeout 10');
+  await expect(mine(page).getByRole('listitem').last()).toContainText('setidletimeout 10');
 
   await mine(page).getByRole('link', { name: 'Show all' }).click();
   await expect(page).toHaveURL(/\/history$/);
@@ -98,9 +100,7 @@ test('the supporter sees only passable commands (CMD-003, ROLE-007)', async ({ p
   await expect(card(page, 'kick')).toHaveCount(0);
   await expect(card(page, 'setidletimeout')).toHaveCount(0);
   await card(page, 'list').getByRole('button', { name: 'Run' }).click();
-  await expect(mine(page).getByRole('listitem').first()).toContainText(
-    'There are 2 of a max of 20',
-  );
+  await expect(mine(page).getByRole('listitem').last()).toContainText('There are 2 of a max of 20');
 });
 
 test('the search narrows the cards by path or description', async ({ page, state }) => {
