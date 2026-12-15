@@ -62,7 +62,9 @@ test('every role lands on its overview (UI-002, FB-11)', async ({ page, state })
     await page.goto('servers');
     await expect(page.getByRole('article')).toHaveCount(want.servers.length);
     for (const name of want.servers) await expect(card(page, name)).toBeVisible();
-    await expect(card(page, 'survival').getByRole('meter')).toHaveCount(want.load ? 2 : 0);
+    await expect(card(page, 'survival').getByText('CPU', { exact: true })).toHaveCount(
+      want.load ? 1 : 0,
+    );
   }
 });
 
@@ -122,9 +124,10 @@ test('cards show only fields with a source (UI-004)', async ({ page, state }) =>
   // A bare sha256 image shows the profile instead.
   await expect(survival).toContainText('Profile: Minecraft (Java Edition)');
   await expect(survival).not.toContainText('sha256');
-  await expect(survival.getByRole('meter', { name: 'CPU' })).toHaveAttribute('aria-valuenow', '38');
+  await expect(survival.getByText('CPU', { exact: true }).locator('..')).toHaveText('CPU38 %');
   await expect(survival).toContainText('5.0 / 8.0 GB');
-  await expect(survival).toContainText('Started 2 d ago');
+  // The status says since when, in the one date format (FB-15, FB-14).
+  await expect(survival).toContainText(/running · since \d{1,2} [A-Z][a-z]{2} \d{4}, \d\d:\d\d/);
   await expect(survival).toHaveAttribute('data-status', 'running');
   // Players come live over servers.overview.
   await expect(survival).toContainText('Players 2');
@@ -136,8 +139,8 @@ test('cards show only fields with a source (UI-004)', async ({ page, state }) =>
   await expect(card(page, 'hostile')).toContainText('healthy');
   const lobby = card(page, 'lobby');
   await expect(lobby).toHaveAttribute('data-status', 'stopped');
-  await expect(lobby.getByRole('meter')).toHaveCount(0);
-  await expect(lobby).not.toContainText('Started');
+  await expect(lobby.getByText('CPU', { exact: true }).locator('..')).toHaveText('CPU–');
+  await expect(lobby).not.toContainText('since');
   // The game version comes from the agent's version search (AGT-006);
   // cards without a match show no field.
   await expect(survival).toContainText('Version 26.3');
@@ -164,8 +167,8 @@ test('moderator cards have no agent data (UI-006)', async ({ page, state }) => {
     await expect(survival).toContainText('online');
     await expect(survival).toContainText('Profile: Minecraft (Java Edition)');
     await expect(survival).toContainText('Players 2');
-    await expect(survival.getByRole('meter')).toHaveCount(0);
-    await expect(survival).not.toContainText('Started');
+    await expect(survival.getByText('CPU', { exact: true })).toHaveCount(0);
+    await expect(survival).not.toContainText('since');
     await expect(survival).not.toContainText('GB');
     // The game version is a server datum (UI-006, AGT-006).
     await expect(survival).toContainText('Version 26.3');

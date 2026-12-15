@@ -91,3 +91,48 @@ export function shownImage(s: Server): string | undefined {
   if (!img || img.startsWith('sha256:')) return undefined;
   return img;
 }
+
+// sinceOf is the instant a card's status holds since (FB-15): a fault
+// counts from the status change, a running or starting container from its
+// start. A stopped card, an unknown state and a card without container data
+// get none: the API sends no matching instant. The one place to change
+// when it does.
+export function sinceOf(s: Server): string | undefined {
+  const c = s.runtime?.container;
+  if (!c) return undefined;
+  const st = cardStatus(s);
+  if (st === 'unknown') return undefined;
+  const part = summaryOf(st);
+  if (part === 'error') return s.status_since || undefined;
+  if (part === 'running') return c.started_at || undefined;
+  return undefined;
+}
+
+// loadWarn is the fixed warning threshold for CPU and RAM in percent
+// (D-238).
+export const loadWarn = 90;
+
+export type LoadValue = { value?: number; warn: boolean };
+export type Load = { cpu: LoadValue; ram: LoadValue & { limit?: number } };
+
+// loadOf is the load of a card (FB-15): CPU in percent and RAM in bytes,
+// each warned from loadWarn, RAM only against its limit. A stopped server
+// and stale values have no value; without a container part, which the API
+// sends only to the RCON admin and the server admin in scope (UI-006),
+// there is no load.
+export function loadOf(s: Server): Load | undefined {
+  const c = s.runtime?.container;
+  if (!c) return undefined;
+  if (c.state !== 'running' || c.stale) return { cpu: { warn: false }, ram: { warn: false } };
+  const cpu = c.cpu_percent;
+  const mem = c.mem_bytes;
+  const limit = c.mem_limit || undefined;
+  return {
+    cpu: { value: cpu, warn: cpu !== undefined && cpu >= loadWarn },
+    ram: {
+      value: mem,
+      limit,
+      warn: mem !== undefined && limit !== undefined && (mem / limit) * 100 >= loadWarn,
+    },
+  };
+}
