@@ -1081,6 +1081,10 @@
         "label": "Recovery link lifetime",
         "help": "How long a recovery link of the second factor holds; only the last one counts."
       },
+      "auth_email_confirm_failures_per_hour": {
+        "label": "Failed address confirmations per hour",
+        "help": "Unknown, expired or used confirmation links per client address (IPv6 per /64); valid links never count."
+      },
       "auth_recovery_per_hour": {
         "label": "Recovery requests per hour",
         "help": "Per user and per client address (IPv6 per /64)."

@@ -50,6 +50,7 @@ const keyTexts = [
   'email_confirm_lifetime',
   'accounts_username_change_interval',
   'auth_recovery_lifetime',
+  'auth_email_confirm_failures_per_hour',
   'auth_recovery_per_hour',
   'auth_recovery_queue',
   'auth_recovery_workers',

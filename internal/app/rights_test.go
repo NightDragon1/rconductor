@@ -850,11 +850,11 @@ func matrix() []matrixOp {
 		// RC2 (D-211, D-215, D-217): a made-up link is gone (410) for
 		// everyone, public; the limit per client is raised for the rows.
 		{"POST", "/email-confirmations/lookup", "GGGGGGGG", func(f *rightsFixture, _ string) request {
-			f.as(rA).must(http.MethodPatch, "/settings", map[string]any{"auth.recovery_per_hour": 100}, nil, http.StatusOK)
+			f.as(rA).must(http.MethodPatch, "/settings", map[string]any{"auth.email_confirm_failures_per_hour": 100}, nil, http.StatusOK)
 			return request{path: "/email-confirmations/lookup", body: map[string]string{"token": "made-up"}}
 		}, false},
 		{"POST", "/email-confirmations/confirm", "GGGGGGGG", func(f *rightsFixture, _ string) request {
-			f.as(rA).must(http.MethodPatch, "/settings", map[string]any{"auth.recovery_per_hour": 100}, nil, http.StatusOK)
+			f.as(rA).must(http.MethodPatch, "/settings", map[string]any{"auth.email_confirm_failures_per_hour": 100}, nil, http.StatusOK)
 			return request{path: "/email-confirmations/confirm", body: map[string]string{"token": "made-up"}}
 		}, false},
 		{"POST", "/me/email/resend", "NNNNNNUP", at("/me/email/resend"), false},

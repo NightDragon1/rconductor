@@ -262,16 +262,16 @@ func TestEmailResendCancel(t *testing.T) {
 	}
 }
 
-// TestEmailConfirmLimit (D-218): the public calls count per client within
-// auth.recovery_per_hour; the window ends after an hour; parallel calls
-// with one token confirm once.
+// TestEmailConfirmLimit (D-218, D-261): only failed public calls count
+// per client within auth.email_confirm_failures_per_hour; the window ends
+// after an hour; parallel calls with one token confirm once.
 func TestEmailConfirmLimit(t *testing.T) {
 	f := newConfirmFixture(t)
 	ctx := context.Background()
 	f.user(t, storetest.User{Pseudonym: "kiwi"})
 	p, _, _ := f.login(t, "kiwi", client)
 	other := Client{IP: netip.MustParseAddr("192.0.2.77")}
-	for range DefaultRecoveryPerHour {
+	for range DefaultEmailConfirmFailuresPerHour {
 		if _, err := f.svc.LookupEmail(ctx, other, "made-up"); err == nil {
 			t.Fatal("made-up token")
 		}

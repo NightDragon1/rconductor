@@ -94,7 +94,7 @@ func (s *apiServer) ConfirmEmail(ctx context.Context, req api.ConfirmEmailReques
 }
 
 // confirmToken cuts a token past its field length, so that it finds
-// nothing; the call still counts to the limit.
+// nothing; the call counts as a failure (D-261).
 func confirmToken(t string) string {
 	if len(t) > maxConfirmToken {
 		return ""
