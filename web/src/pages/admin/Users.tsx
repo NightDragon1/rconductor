@@ -126,6 +126,7 @@ export function UsersPage() {
       (!needle ||
         u.pseudonym.toLowerCase().includes(needle) ||
         (u.first_name ?? '').toLowerCase().includes(needle) ||
+        (u.last_name ?? '').toLowerCase().includes(needle) ||
         scopeText(u).toLowerCase().includes(needle)),
   );
   const openInvites = (invites.data ?? []).filter(

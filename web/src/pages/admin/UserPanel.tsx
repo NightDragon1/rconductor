@@ -102,15 +102,23 @@ export function UserPanel({
         </Button>
       </div>
 
-      {(user.first_name || Object.keys(user.contacts).length > 0) && (
-        <dl className="text-sm">
-          {user.first_name && (
-            <div className="flex justify-between gap-3">
-              <dt className="text-muted">{t('admin.realName')}</dt>
-              <dd>
-                <bdi>{user.first_name}</bdi>
-              </dd>
-            </div>
+      {(user.first_name || user.last_name || Object.keys(user.contacts).length > 0) && (
+        <dl className="text-body">
+          {(
+            [
+              ['admin.firstName', user.first_name],
+              ['admin.lastName', user.last_name],
+            ] as const
+          ).map(
+            ([label, name]) =>
+              name && (
+                <div key={label} className="flex justify-between gap-3">
+                  <dt className="text-muted">{t(label)}</dt>
+                  <dd>
+                    <bdi>{name}</bdi>
+                  </dd>
+                </div>
+              ),
           )}
           {Object.entries(user.contacts).map(([k, v]) => (
             <div key={k} className="flex justify-between gap-3">
