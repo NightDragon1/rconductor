@@ -26,7 +26,9 @@ const tabPages = (server: string) => [
 async function top(page: Page, selector: string) {
   await page.waitForLoadState('networkidle').catch(() => undefined);
   const el = page.locator(selector).first();
-  await expect(el).toBeVisible();
+  // The empty place of the tab bar has no height: attached, not visible.
+  await expect(el).toBeAttached();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   return Math.round(await el.evaluate((e) => e.getBoundingClientRect().top + window.scrollY));
 }
 

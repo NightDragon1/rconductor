@@ -226,8 +226,11 @@ export function ProfilePage() {
 
   return (
     <div className="flex max-w-2xl flex-col gap-5">
-      <PageHeader title={t('nav.profile')} description={t('profile.explain')} />
-      <ProfileTabs current="profile" />
+      <PageHeader
+        title={t('nav.profile')}
+        description={t('profile.explain')}
+        tabs={<ProfileTabs current="profile" />}
+      />
 
       <form
         onSubmit={submit}

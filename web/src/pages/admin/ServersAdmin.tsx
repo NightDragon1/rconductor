@@ -654,8 +654,8 @@ export function ServersAdminPage({ tabs }: { tabs?: ReactNode } = {}) {
                 ? 'servers.explainProfiles'
                 : 'servers.explainRead',
           )}
+          tabs={tabs}
         />
-        {tabs}
 
         <PhoneNote />
 

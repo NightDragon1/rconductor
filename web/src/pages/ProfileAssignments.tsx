@@ -57,8 +57,11 @@ export function ProfileAssignmentsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title={t('nav.profile')} description={t('assignments.description')} />
-      <ProfileTabs current="assignments" />
+      <PageHeader
+        title={t('nav.profile')}
+        description={t('assignments.description')}
+        tabs={<ProfileTabs current="assignments" />}
+      />
       {error && (
         <p role="alert" className="text-sm text-danger">
           {error}

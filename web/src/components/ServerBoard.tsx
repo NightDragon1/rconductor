@@ -113,10 +113,9 @@ export function ServerBoard({
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={title} description={description}>
+      <PageHeader title={title} description={description} tabs={tabs}>
         <p className="text-sm text-muted">{line.join(' · ')}</p>
       </PageHeader>
-      {tabs}
       <Input
         type="search"
         className="w-full sm:w-64"
