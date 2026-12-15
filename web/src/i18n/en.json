@@ -147,14 +147,16 @@
   },
   "card": {
     "profile": "Profile: {{name}}",
+    "statusSince": "{{status}} · since {{date}}",
     "cpu": "CPU",
     "ram": "RAM",
     "percent": "{{value}} %",
     "memory": "{{used}} / {{limit}} GB",
+    "gb": "{{value}} GB",
+    "none": "–",
     "players": "Players",
     "playersValue": "{{count}}",
     "version": "Version",
-    "started": "Started {{ago}}",
     "stale": "Values stale · {{age}}",
     "playersStale": "Players stale",
     "open": "Open {{name}}"

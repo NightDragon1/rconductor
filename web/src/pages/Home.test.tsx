@@ -351,7 +351,9 @@ describe('overview', () => {
     const alpha = screen.getByRole('article', { name: 'alpha' });
     // A bare digest shows the profile instead.
     expect(within(alpha).getByText('Profile: Minecraft Java')).toBeTruthy();
-    expect(within(alpha).getAllByRole('meter')).toHaveLength(2);
+    // Stale load values show a dash (FB-15).
+    expect(within(alpha).getByText('CPU').parentElement?.textContent).toBe('CPU–');
+    expect(within(alpha).getByText('RAM').parentElement?.textContent).toBe('RAM–');
     expect(within(alpha).getByText(/Values stale/)).toBeTruthy();
     const beta = screen.getByRole('article', { name: 'beta' });
     expect(beta.dataset.status).toBe('restartLoop');
@@ -366,7 +368,7 @@ describe('overview', () => {
       [serversKey, reduced],
       [profilesKey, profiles],
     ]);
-    expect(screen.queryAllByRole('meter')).toHaveLength(0);
+    expect(screen.queryByText('CPU')).toBeNull();
     const beta = screen.getByRole('article', { name: 'beta' });
     expect(beta.dataset.status).toBe('authFailed');
     expect(within(beta).getByText('Profile: Minecraft Java')).toBeTruthy();
