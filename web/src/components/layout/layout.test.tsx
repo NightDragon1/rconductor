@@ -159,6 +159,25 @@ describe('DataTable', () => {
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.getByText('None')).toBeTruthy();
   });
+
+  it('marks rows and shows a detail line below a row', () => {
+    render(
+      <DataTable
+        label="Users"
+        columns={[...columns, { key: 'x', header: '', cell: () => 'x' }]}
+        rows={rows}
+        rowKey={(r) => r.id}
+        rowProps={(r) => ({ 'aria-selected': r.id === 'b', className: 'mark' })}
+        detail={(r) => r.id === 'a' && 'more of alpha'}
+      />,
+    );
+    const all = screen.getAllByRole('row');
+    expect(all.map((r) => r.textContent)).toEqual(['Name', 'alphax', 'more of alpha', 'betax']);
+    expect(all[3]?.getAttribute('aria-selected')).toBe('true');
+    expect(all[3]?.className).toContain('mark');
+    expect(all[3]?.className).toContain('border-t');
+    expect(all[2]?.querySelector('td')?.getAttribute('colspan')).toBe('2');
+  });
 });
 
 // NFR-007: the texts of the blocks come from the language file.
