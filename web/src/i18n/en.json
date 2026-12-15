@@ -1436,7 +1436,6 @@
       "link": "Invitation link"
     },
     "user": "User",
-    "chooseUser": "Choose a user",
     "member": "Account without role",
     "memberHint": "An account without role has no rights until it becomes a server admin or gets an assignment.",
     "zonesOf": "Zones of area {{area}}",
@@ -1447,7 +1446,16 @@
     "mayManage": "May manage supporters",
     "assign": "Assign",
     "assigned": "Assigned.",
-    "duplicate": "The user already has an assignment in one of these zones."
+    "duplicate": "The user already has an assignment in one of these zones.",
+    "alreadyAssigned": "already assigned",
+    "serverAdminOfArea": "The user is server admin of this area and cannot be moderator or supporter here."
+  },
+  "userCombobox": {
+    "placeholder": "Type at least 2 characters of the username",
+    "results": "Matching users",
+    "searching": "Searching …",
+    "none": "No matching user",
+    "failed": "The search failed"
   },
   "assignments": {
     "description": "Your assignments, server admin roles and open invitations.",
