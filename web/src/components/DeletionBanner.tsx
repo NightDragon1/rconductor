@@ -14,7 +14,10 @@ export function DeletionBanner() {
   if (!at) return null;
   const date = formatDateTime(at);
   return (
-    <div role="alert" className="mb-4 rounded-lg border border-warn bg-surface-raised p-3 text-sm">
+    <div
+      role="alert"
+      className="mb-4 rounded-lg border border-warn bg-surface-raised p-3 text-body"
+    >
       {t('assignments.banner', { date })}{' '}
       <Link to="/profile/assignments" className="tap text-accent underline">
         {t('assignments.tab.assignments')}

@@ -62,7 +62,7 @@ export function Card({
       ) : (
         <p className={heading}>{title}</p>
       )}
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-body">
         {facts.map((f) => (
           <div key={f.label} className="contents">
             <dt className="text-muted">{f.label}</dt>
