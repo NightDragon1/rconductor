@@ -3,7 +3,7 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { ArrowLeft, Plus } from 'lucide-react';
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError, must } from '@/api/client';
 import {
@@ -17,6 +17,9 @@ import { useSession } from '@/api/session';
 import { useManagedUsers } from '@/api/users';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ForeignText } from '@/components/ForeignText';
+import { ActionBar } from '@/components/layout/ActionBar';
+import { Field } from '@/components/layout/Field';
+import { RequiredLegend } from '@/components/layout/RequiredLegend';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
@@ -96,12 +99,16 @@ export function MessagesPage() {
             className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
           >
             <DialogTitle>{t('messages.new')}</DialogTitle>
-            <SendForm choices={choices} />
-            <div className="flex justify-end">
-              <DialogClose asChild>
-                <Button variant="ghost">{t('messages.close')}</Button>
-              </DialogClose>
-            </div>
+            <SendForm
+              choices={choices}
+              actions={
+                <DialogClose asChild>
+                  <Button type="button" variant="ghost">
+                    {t('messages.close')}
+                  </Button>
+                </DialogClose>
+              }
+            />
           </DialogContent>
         </Dialog>
       )}
@@ -150,7 +157,7 @@ export function MessagesPage() {
           ) : (
             <div className="flex min-h-48 flex-col items-center justify-center gap-1 rounded-lg border border-border bg-surface p-6 text-center">
               <p className="text-muted">{t('messages.noneSelected')}</p>
-              <p className="text-sm text-muted">{t('messages.pick')}</p>
+              <p className="text-body text-muted">{t('messages.pick')}</p>
             </div>
           )}
         </div>
@@ -161,7 +168,7 @@ export function MessagesPage() {
 
 // SendForm is for the RCON admin and the server admin (MSG-001, MSG-002);
 // moderators and supporters do not send.
-function SendForm({ choices }: { choices: MessageAudience[] }) {
+function SendForm({ choices, actions }: { choices: MessageAudience[]; actions?: ReactNode }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [audience, setAudience] = useState<MessageAudience>(choices[0] ?? 'all');
@@ -169,7 +176,7 @@ function SendForm({ choices }: { choices: MessageAudience[] }) {
   const [picked, setPicked] = useState<string[]>([]);
   const [note, setNote] = useState<Note>(null);
   const [busy, setBusy] = useState(false);
-  const ids = { audience: useId(), text: useId(), users: useId() };
+  const ids = { users: useId() };
 
   const send = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -204,43 +211,49 @@ function SendForm({ choices }: { choices: MessageAudience[] }) {
       onSubmit={(e) => void send(e)}
       className="flex flex-col gap-3"
     >
-      <label htmlFor={ids.audience} className="text-sm text-muted">
-        {t('messages.to')}
-      </label>
-      <select
-        id={ids.audience}
-        className="h-11 rounded-md border border-control bg-surface px-2 text-base"
-        value={audience}
-        onChange={(e) => setAudience(e.target.value as MessageAudience)}
-      >
-        {choices.map((a) => (
-          <option key={a} value={a}>
-            {t(`messages.audience.${a}`)}
-          </option>
-        ))}
-      </select>
+      <Field label={t('messages.to')} required>
+        {(c) => (
+          <select
+            {...c}
+            className="h-11 rounded-md border border-control bg-surface px-2 text-base"
+            value={audience}
+            onChange={(e) => setAudience(e.target.value as MessageAudience)}
+          >
+            {choices.map((a) => (
+              <option key={a} value={a}>
+                {t(`messages.audience.${a}`)}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
       {audience === 'users' && <UserPicker id={ids.users} picked={picked} onChange={setPicked} />}
-      <label htmlFor={ids.text} className="text-sm text-muted">
-        {t('messages.text')}
-      </label>
-      <textarea
-        id={ids.text}
-        rows={4}
-        className={area}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-      />
+      <Field label={t('messages.text')} required>
+        {(c) => (
+          <textarea
+            {...c}
+            rows={4}
+            className={area}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        )}
+      </Field>
+      <RequiredLegend />
       {note && (
         <p
           role={note.ok ? 'status' : 'alert'}
-          className={cn('text-sm wrap-anywhere', note.ok ? 'text-ok' : 'text-danger')}
+          className={cn('text-body wrap-anywhere', note.ok ? 'text-ok' : 'text-danger')}
         >
           {note.text}
         </p>
       )}
-      <Button type="submit" className="self-start" disabled={busy || text.trim() === ''}>
-        {t('messages.send')}
-      </Button>
+      <ActionBar>
+        {actions}
+        <Button type="submit" disabled={busy || text.trim() === ''}>
+          {t('messages.send')}
+        </Button>
+      </ActionBar>
     </form>
   );
 }
@@ -259,8 +272,11 @@ function UserPicker({
   const users = useManagedUsers();
   return (
     <fieldset aria-labelledby={id} className="flex flex-col gap-1">
-      <legend id={id} className="text-sm text-muted">
+      <legend id={id} className="text-body font-medium">
         {t('messages.users')}
+        <span aria-hidden className="ml-0.5 text-danger">
+          *
+        </span>
       </legend>
       <ul className="max-h-48 overflow-y-auto rounded-md border border-control">
         {(users.data ?? []).map((u) => (
@@ -275,12 +291,12 @@ function UserPicker({
                 }
               />
               <bdi className="wrap-anywhere">{u.pseudonym}</bdi>
-              <span className="text-xs text-muted">{t(`role.${u.role}`)}</span>
+              <span className="text-hint text-muted">{t(`role.${u.role}`)}</span>
             </label>
           </li>
         ))}
         {users.isSuccess && users.data.length === 0 && (
-          <li className="p-3 text-sm text-muted">{t('messages.noUsers')}</li>
+          <li className="p-3 text-body text-muted">{t('messages.noUsers')}</li>
         )}
       </ul>
     </fieldset>
@@ -306,7 +322,7 @@ function MessageItem({
         aria-current={active || undefined}
         onClick={onOpen}
         className={cn(
-          'flex min-h-11 w-full flex-col gap-1 px-4 py-3 text-left text-sm hover:bg-surface-raised',
+          'flex min-h-11 w-full flex-col gap-1 px-4 py-3 text-left text-body hover:bg-surface-raised',
           active && 'bg-surface-raised',
           !m.read && 'font-semibold',
         )}
@@ -314,7 +330,7 @@ function MessageItem({
         <span className="truncate">
           <ForeignText text={messageTitle(m.text)} />
         </span>
-        <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs">
+        <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-hint">
           {!m.read && (
             <span className="rounded bg-accent px-1.5 text-accent-text">
               {t('messages.unreadMark')}
@@ -371,7 +387,7 @@ function MessageView({ message: m, onBack }: { message: Message; onBack: () => v
   return (
     <article
       aria-label={t('messages.message')}
-      className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4 text-sm"
+      className="flex flex-col gap-stack rounded-lg border border-border bg-surface p-card text-body"
     >
       <Button variant="ghost" className="self-start md:hidden" onClick={onBack}>
         <ArrowLeft aria-hidden />
@@ -379,15 +395,15 @@ function MessageView({ message: m, onBack }: { message: Message; onBack: () => v
       </Button>
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <bdi className="font-semibold wrap-anywhere">{m.sender.pseudonym}</bdi>
-        {mine && <span className="text-xs text-muted">{t('messages.mine')}</span>}
+        {mine && <span className="text-hint text-muted">{t('messages.mine')}</span>}
         <time dateTime={m.created_at} className="font-mono text-muted">
           {formatDateTime(m.created_at)}
         </time>
-        <span className="rounded border border-border px-1.5 text-xs">
+        <span className="rounded border border-border px-1.5 text-hint">
           {t(`messages.audience.${m.audience}`)}
         </span>
         {m.recipient_count !== undefined && (
-          <span className="text-xs text-muted">
+          <span className="text-hint text-muted">
             {t('messages.recipients', { count: m.recipient_count })}
           </span>
         )}
@@ -442,7 +458,6 @@ function Comments({ message: m, mine }: { message: Message; mine: boolean }) {
   const [text, setText] = useState('');
   const [note, setNote] = useState<Note>(null);
   const [busy, setBusy] = useState(false);
-  const textId = useId();
   const me = session?.user.id;
   const admin = session?.user.role === 'rcon_admin';
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
@@ -492,7 +507,7 @@ function Comments({ message: m, mine }: { message: Message; mine: boolean }) {
       aria-label={t('messages.commentsLabel')}
       className="flex flex-col gap-2 border-t border-border pt-3"
     >
-      <h2 className="font-semibold">{t('messages.commentsLabel')}</h2>
+      <h2 className="text-section-title font-semibold">{t('messages.commentsLabel')}</h2>
       {list.isError && (
         <p role="alert" className="text-danger wrap-anywhere">
           {failText(t, list.error)}
@@ -544,24 +559,28 @@ function Comments({ message: m, mine }: { message: Message; mine: boolean }) {
       )}
       {mayComment && (
         <form onSubmit={(e) => void send(e)} className="flex flex-col gap-2">
-          <label htmlFor={textId} className="text-muted">
-            {t('messages.comment')}
-          </label>
-          <textarea
-            id={textId}
-            rows={2}
-            className={area}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
+          <Field label={t('messages.comment')} required>
+            {(c) => (
+              <textarea
+                {...c}
+                rows={2}
+                className={area}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+              />
+            )}
+          </Field>
+          <RequiredLegend />
           {note && (
             <p role="alert" className="text-danger wrap-anywhere">
               {note.text}
             </p>
           )}
-          <Button type="submit" className="self-start" disabled={busy || text.trim() === ''}>
-            {t('messages.sendComment')}
-          </Button>
+          <ActionBar>
+            <Button type="submit" disabled={busy || text.trim() === ''}>
+              {t('messages.sendComment')}
+            </Button>
+          </ActionBar>
         </form>
       )}
     </section>

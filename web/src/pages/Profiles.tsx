@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useDeferredValue, useId, useState } from 'react';
+import { useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { components } from '@/api/schema';
 import { ApiError } from '@/api/client';
@@ -11,7 +11,9 @@ import {
   type EffectiveProfile,
   type GameProfile,
 } from '@/api/servers';
-import { useWide } from '@/components/DenseTable';
+import { Field as FormField } from '@/components/layout/Field';
+import { Section } from '@/components/layout/Section';
+import { useWide } from '@/lib/wide';
 import { ForeignText } from '@/components/ForeignText';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -25,7 +27,7 @@ type Command = { path: string; description: string; params: Param[] };
 // it goes through ForeignText, never as markup.
 function Foreign({ text }: { text: string }) {
   return (
-    <code className="rounded border border-border px-1 font-mono text-xs whitespace-pre">
+    <code className="rounded border border-border px-1 font-mono text-hint whitespace-pre">
       <ForeignText text={text} />
     </code>
   );
@@ -83,19 +85,19 @@ function Catalog({
 }) {
   const { t } = useTranslation();
   if (commands.length === 0)
-    return <p className="text-sm text-muted">{t('profiles.noCommands')}</p>;
+    return <p className="text-body text-muted">{t('profiles.noCommands')}</p>;
   return (
     <ul aria-label={label} className="flex flex-col gap-2">
       {commands.map((c, i) => (
         <li
           key={`${c.path}-${i}`}
           data-testid="catalog-entry"
-          className="flex flex-col gap-1 rounded-md border border-border p-2 text-sm"
+          className="flex flex-col gap-1 rounded-md border border-border p-2 text-body"
         >
           <div className="flex flex-wrap items-center gap-2">
             <Foreign text={c.path} />
             {source && (
-              <span className="text-xs text-muted">
+              <span className="text-hint text-muted">
                 {t('profiles.from')} {source(i)}
               </span>
             )}
@@ -106,7 +108,7 @@ function Catalog({
             </p>
           )}
           {c.params.length > 0 && (
-            <ul aria-label={t('profiles.params')} className="flex flex-col gap-1 pl-3 text-xs">
+            <ul aria-label={t('profiles.params')} className="flex flex-col gap-1 pl-3 text-hint">
               {c.params.map((p, j) => (
                 <ParamLine key={j} p={p} />
               ))}
@@ -131,7 +133,7 @@ function Ports({ ports }: { ports?: Port[] }) {
           {ports.map((p, i) => (
             <li
               key={i}
-              className="flex items-center gap-1.5 rounded-md border border-border px-2 py-0.5 font-mono text-xs"
+              className="flex items-center gap-1.5 rounded-md border border-border px-2 py-0.5 font-mono text-hint"
             >
               <span className="text-muted">
                 <ForeignText text={p.name} />
@@ -193,7 +195,7 @@ function ProfileDetails({ p, q }: { p: GameProfile; q: string }) {
     !q || matches(p.name, q) ? p.catalog : p.catalog.filter((c) => commandMatches(c, q));
   return (
     <>
-      <dl className="flex flex-col gap-1 text-sm">
+      <dl className="flex flex-col gap-1 text-body">
         <Syntax p={p} />
         {p.default_port !== undefined && (
           <Field label={t('profiles.defaultPort')}>{p.default_port}</Field>
@@ -212,8 +214,8 @@ function ProfileHead({ p }: { p: GameProfile }) {
       <span className="font-semibold">
         <ForeignText text={p.name} />
       </span>
-      <span className="text-sm text-muted">{t(`profiles.kind.${p.kind}`)}</span>
-      <span className="text-sm text-muted">
+      <span className="text-body text-muted">{t(`profiles.kind.${p.kind}`)}</span>
+      <span className="text-body text-muted">
         {t('profiles.commandCount', { count: p.catalog.length })}
       </span>
     </>
@@ -242,11 +244,11 @@ function Effective({ id, profiles }: { id: string; profiles: GameProfile[] }) {
   const { t } = useTranslation();
   const q = useServerProfile(id);
   const nameOf = (pid: string) => profiles.find((p) => p.id === pid)?.name ?? pid;
-  if (q.isPending) return <p className="text-sm text-muted">{t('app.loading')}</p>;
+  if (q.isPending) return <p className="text-body text-muted">{t('app.loading')}</p>;
   if (q.isError) {
     const gone = q.error instanceof ApiError && q.error.status === 404;
     return (
-      <p role="status" className="text-sm text-muted">
+      <p role="status" className="text-body text-muted">
         {t(gone ? 'profiles.effectiveMissing' : 'profiles.effectiveFailed')}
       </p>
     );
@@ -254,7 +256,7 @@ function Effective({ id, profiles }: { id: string; profiles: GameProfile[] }) {
   const e = q.data;
   return (
     <div data-testid="effective" className="flex flex-col gap-3">
-      <dl className="flex flex-col gap-1 text-sm">
+      <dl className="flex flex-col gap-1 text-body">
         <Field label={t('profiles.order')}>
           {e.profile_ids.length === 0 ? (
             <span className="text-muted">{t('profiles.none')}</span>
@@ -291,7 +293,6 @@ export function ProfilesPage() {
   const servers = useServers();
   const [query, setQuery] = useState('');
   const [server, setServer] = useState('');
-  const pickId = useId();
   const q = useDeferredValue(query).toLowerCase();
   const all = profiles.data ?? [];
   const list = q
@@ -303,41 +304,38 @@ export function ProfilesPage() {
   const current = list.find((p) => p.id === picked) ?? list[0];
 
   const effective = (
-    <section
-      aria-label={t('profiles.effective')}
-      className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4"
-    >
-      <h2 className="text-lg font-semibold">{t('profiles.effective')}</h2>
+    <Section title={t('profiles.effective')}>
       {servers.isPending ? (
-        <p className="text-sm text-muted">{t('app.loading')}</p>
+        <p className="text-body text-muted">{t('app.loading')}</p>
       ) : inScope.length === 0 ? (
-        <p className="text-sm text-muted">{t('home.empty')}</p>
+        <p className="text-body text-muted">{t('home.empty')}</p>
       ) : (
         <>
-          <label htmlFor={pickId} className="text-sm text-muted">
-            {t('profiles.pickServer')}
-          </label>
-          <select
-            id={pickId}
-            className="h-11 self-start rounded-md border border-control bg-surface px-3 text-sm"
-            value={server}
-            onChange={(e) => setServer(e.target.value)}
-          >
-            <option value="">{t('profiles.pickServerOption')}</option>
-            {inScope.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
+          <FormField label={t('profiles.pickServer')} width="short">
+            {(c) => (
+              <select
+                {...c}
+                className="h-11 rounded-md border border-control bg-surface px-3 text-body"
+                value={server}
+                onChange={(e) => setServer(e.target.value)}
+              >
+                <option value="">{t('profiles.pickServerOption')}</option>
+                {inScope.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </FormField>
           {server && <Effective id={server} profiles={all} />}
         </>
       )}
-    </section>
+    </Section>
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-section">
       <PageHeader title={t('nav.profiles')} description={t('profiles.explain')} />
       {/* Below 1024 px the merged view of a server comes first, as before;
           from 1024 px the list with its details leads and it follows. */}
@@ -345,7 +343,7 @@ export function ProfilesPage() {
 
       <section aria-label={t('profiles.all')} className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 className="text-lg font-semibold">{t('profiles.all')}</h2>
+          <h2 className="text-section-title font-semibold">{t('profiles.all')}</h2>
           <Input
             type="search"
             className="w-full sm:w-64"
@@ -397,9 +395,9 @@ export function ProfilesPage() {
             <div
               role="region"
               aria-label={t('profiles.details')}
-              className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-4"
+              className="flex min-w-0 flex-col gap-stack rounded-lg border border-border bg-surface p-card"
             >
-              <h3 className="text-lg font-semibold">
+              <h3 className="text-section-title font-semibold">
                 <ForeignText text={current.name} />
               </h3>
               <ProfileDetails p={current} q={q} />
