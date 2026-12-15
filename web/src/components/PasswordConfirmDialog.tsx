@@ -1,7 +1,10 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useId, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FormError } from '@/components/AuthFrame';
+import { Field } from '@/components/layout/Field';
+import { RequiredLegend } from '@/components/layout/RequiredLegend';
 import { PasswordInput } from '@/components/PasswordInput';
 import { Button } from '@/components/ui/button';
 import {
@@ -33,7 +36,6 @@ export function PasswordConfirmDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const ids = { pw: useId(), code: useId() };
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -60,37 +62,34 @@ export function PasswordConfirmDialog({
       <DialogContent>
         <DialogTitle>{t('passwordConfirm.title')}</DialogTitle>
         <DialogDescription>{t('passwordConfirm.explain')}</DialogDescription>
-        <ul className="list-disc pl-5 text-sm">
+        <ul className="list-disc pl-5 text-body">
           {items.map((i) => (
             <li key={i}>{i}</li>
           ))}
         </ul>
-        {others && <p className="text-sm text-muted">{t('passwordConfirm.others')}</p>}
-        <form className="flex flex-col gap-3" onSubmit={(e) => void submit(e)}>
-          <label htmlFor={ids.pw} className="text-sm">
-            {t('passwordConfirm.password')}
-          </label>
-          <PasswordInput id={ids.pw} name="password" autoComplete="current-password" required />
+        {others && <p className="text-body text-muted">{t('passwordConfirm.others')}</p>}
+        <form className="flex flex-col gap-stack" onSubmit={(e) => void submit(e)}>
+          <Field label={t('passwordConfirm.password')} required>
+            {(c) => (
+              <PasswordInput {...c} name="password" autoComplete="current-password" required />
+            )}
+          </Field>
           {code && (
-            <>
-              <label htmlFor={ids.code} className="text-sm">
-                {t('passwordConfirm.code')}
-              </label>
-              <Input
-                id={ids.code}
-                name="code"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={16}
-                required
-              />
-            </>
+            <Field label={t('passwordConfirm.code')} required>
+              {(c) => (
+                <Input
+                  {...c}
+                  name="code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={16}
+                  required
+                />
+              )}
+            </Field>
           )}
-          {error && (
-            <p role="alert" className="text-sm text-danger">
-              {error}
-            </p>
-          )}
+          <RequiredLegend />
+          <FormError text={error} />
           <div className="flex justify-end gap-2">
             <DialogClose asChild>
               <Button type="button" variant="ghost">

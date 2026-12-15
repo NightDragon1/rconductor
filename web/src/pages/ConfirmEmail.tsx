@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import type { components } from '@/api/schema';
+import { AuthFrame, FormError } from '@/components/AuthFrame';
 import { Button } from '@/components/ui/button';
 import { formatDateTime } from '@/lib/datetime';
 
@@ -82,16 +83,22 @@ export function ConfirmEmailPage() {
         (lookup.isError
           ? { kind: 'error', text: t('confirmEmail.failed') }
           : { kind: 'loading' })));
+  const title = {
+    loading: 'confirmEmail.title',
+    ask: 'confirmEmail.title',
+    error: 'confirmEmail.title',
+    done: 'confirmEmail.doneTitle',
+    gone: 'confirmEmail.goneTitle',
+  }[state.kind];
   return (
-    <main className="mx-auto flex max-w-lg flex-col gap-4 p-6">
+    <AuthFrame title={t(title)} wide>
       {state.kind === 'loading' && (
-        <p className="text-sm text-muted">{t('confirmEmail.loading')}</p>
+        <p className="text-body text-muted">{t('confirmEmail.loading')}</p>
       )}
       {state.kind === 'ask' && (
         <>
-          <h1 className="text-xl font-semibold">{t('confirmEmail.title')}</h1>
-          <p className="text-2xl font-semibold break-all">{state.c.email}</p>
-          <p className="text-sm">
+          <p className="text-section-title font-semibold break-all">{state.c.email}</p>
+          <p className="text-body">
             {t('confirmEmail.forAccount', {
               username: state.c.pseudonym,
               until: formatDateTime(state.c.expires_at),
@@ -100,37 +107,31 @@ export function ConfirmEmailPage() {
           <Button className="self-start" onClick={() => void confirm()}>
             {t('confirmEmail.confirm')}
           </Button>
-          <p className="text-sm text-muted">{t('confirmEmail.notYou')}</p>
+          <p className="text-body text-muted">{t('confirmEmail.notYou')}</p>
         </>
       )}
       {state.kind === 'done' && (
         <>
-          <h1 className="text-xl font-semibold">{t('confirmEmail.doneTitle')}</h1>
-          <p className="text-sm">{t('confirmEmail.done', { email: state.c.email })}</p>
-          <Link to="/" className="text-sm underline">
+          <p className="text-body">{t('confirmEmail.done', { email: state.c.email })}</p>
+          <Link to="/" className="tap self-start text-body underline">
             {t('confirmEmail.toPanel')}
           </Link>
         </>
       )}
       {state.kind === 'gone' && (
         <>
-          <h1 className="text-xl font-semibold">{t('confirmEmail.goneTitle')}</h1>
-          <p className="text-sm">
+          <p className="text-body">
             {state.expiredAt
               ? t('confirmEmail.goneAt', { at: formatDateTime(state.expiredAt) })
               : t('confirmEmail.gone')}
           </p>
-          <p className="text-sm text-muted">{t('confirmEmail.newLink')}</p>
-          <Link to="/login" className="text-sm underline">
+          <p className="text-body text-muted">{t('confirmEmail.newLink')}</p>
+          <Link to="/login" className="tap self-start text-body underline">
             {t('confirmEmail.signIn')}
           </Link>
         </>
       )}
-      {state.kind === 'error' && (
-        <p role="alert" className="text-sm text-danger">
-          {state.text}
-        </p>
-      )}
-    </main>
+      {state.kind === 'error' && <FormError text={state.text} />}
+    </AuthFrame>
   );
 }

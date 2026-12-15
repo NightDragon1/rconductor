@@ -303,7 +303,7 @@ test('a password can be shown at sign-in and hides for sending (UI-013)', async 
   state,
 }) => {
   await page.goto('login');
-  const field = page.getByLabel('Password', { exact: true });
+  const field = page.getByLabel(/^Password\*?$/);
   await field.fill('some password');
   await page.getByRole('button', { name: 'Show password' }).click();
   await expect(field).toHaveAttribute('type', 'text');

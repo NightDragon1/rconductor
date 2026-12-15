@@ -38,7 +38,7 @@ test('an invitation link keeps its token out of paths and logs (UI-008)', async 
   // The address bar loses the token at once.
   expect(new URL(invitee.url()).hash).toBe('');
   await invitee.getByLabel('Username').fill(`invited-${Date.now() % 100000}`);
-  await invitee.getByLabel('Password', { exact: true }).fill('a fine invited password');
+  await invitee.getByLabel(/^Password\*?$/).fill('a fine invited password');
   await invitee.getByLabel('Repeat the new password').fill('a fine invited password');
   await invitee.getByRole('button', { name: 'Create my account' }).click();
   await expect(invitee.getByRole('status')).toContainText('Your account is ready');
@@ -66,7 +66,7 @@ test('the pseudonym is required and unique (AUTH-009)', async ({ page, browser, 
   const guest = await browser.newContext();
   const invitee = await guest.newPage();
   await invitee.goto(url);
-  await invitee.getByLabel('Password', { exact: true }).fill('a fine invited password');
+  await invitee.getByLabel(/^Password\*?$/).fill('a fine invited password');
   await invitee.getByLabel('Repeat the new password').fill('a fine invited password');
   const create = invitee.getByRole('button', { name: 'Create my account' });
 
@@ -96,7 +96,7 @@ test('the pseudonym is required and unique (AUTH-009)', async ({ page, browser, 
 test('an expired invitation says so (UI-008)', async ({ page, state }) => {
   await page.goto(`invite#${state.expired_invite}`);
   await page.getByLabel('Username').fill('too-late');
-  await page.getByLabel('Password', { exact: true }).fill('a fine invited password');
+  await page.getByLabel(/^Password\*?$/).fill('a fine invited password');
   await page.getByLabel('Repeat the new password').fill('a fine invited password');
   await page.getByRole('button', { name: 'Create my account' }).click();
   await expect(page.getByRole('alert')).toHaveText(

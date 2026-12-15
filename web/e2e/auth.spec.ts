@@ -38,7 +38,7 @@ test('a temporary password forces a new one', async ({ page, state }) => {
   await page.goto('./');
   await expect(page.getByRole('heading', { name: 'Choose a new password' })).toBeVisible();
   await page.getByLabel('Current password').fill(state.reset_password);
-  await page.getByLabel('New password', { exact: true }).fill('a brand new e2e password');
+  await page.getByLabel(/^New password\*?$/).fill('a brand new e2e password');
   await page.getByLabel('Repeat the new password').fill('a brand new e2e password');
   await page.getByRole('button', { name: 'Change password' }).click();
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();

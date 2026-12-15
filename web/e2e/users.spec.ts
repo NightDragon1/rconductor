@@ -179,7 +179,7 @@ test('the server admin sees his invitation open, then the new user (UI-008)', as
   const invitee = await guest.newPage();
   await invitee.goto(url);
   await invitee.getByLabel('Username').fill(name);
-  await invitee.getByLabel('Password', { exact: true }).fill('a fine invited password');
+  await invitee.getByLabel(/^Password\*?$/).fill('a fine invited password');
   await invitee.getByLabel('Repeat the new password').fill('a fine invited password');
   await invitee.getByRole('button', { name: 'Create my account' }).click();
   await expect(invitee.getByRole('status')).toContainText('Your account is ready');
@@ -333,7 +333,7 @@ test('O1: the server scope shows the stored assignments (ROLE-003)', async ({
   const invitee = await guest.newPage();
   await invitee.goto(url);
   await invitee.getByLabel('Username').fill(name);
-  await invitee.getByLabel('Password', { exact: true }).fill('a fine invited password');
+  await invitee.getByLabel(/^Password\*?$/).fill('a fine invited password');
   await invitee.getByLabel('Repeat the new password').fill('a fine invited password');
   await invitee.getByRole('button', { name: 'Create my account' }).click();
   await expect(invitee.getByRole('status')).toContainText('Your account is ready');

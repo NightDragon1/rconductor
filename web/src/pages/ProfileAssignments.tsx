@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, LogOut, X } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError, must } from '@/api/client';
 import { meKey, useMe } from '@/api/me';
@@ -10,12 +10,20 @@ import { useServers } from '@/api/servers';
 import { sessionKey } from '@/api/session';
 import { ownAssignmentsKey, useOwnAssignments } from '@/api/zones';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { DataTable, type Column } from '@/components/layout/DataTable';
 import { PageHeader } from '@/components/PageHeader';
 import { TabBar } from '@/components/TabBar';
 import { Button } from '@/components/ui/button';
 import { reasonText } from '@/lib/admin';
 
 type Leave = { id: string; title: string; text: string };
+type Row = {
+  id: string;
+  role: ReactNode;
+  where: ReactNode;
+  servers: ReactNode;
+  actions: ReactNode;
+};
 
 // ProfileAssignmentsPage lists the own assignments, server admin roles
 // and open invitations (UI-027, D-126): leave with a confirmation, accept
@@ -55,136 +63,123 @@ export function ProfileAssignmentsPage() {
   const rows = data ? data.assignments.length + data.admin_areas.length + data.invites.length : 0;
   const last = rows === 1;
 
+  const leaveButton = (label: string, l: Leave) => (
+    <Button variant="ghost" size="icon" aria-label={label} onClick={() => setLeave(l)}>
+      <LogOut aria-hidden className="size-4" />
+    </Button>
+  );
+  const answer = (id: string, verb: 'accept' | 'decline') => {
+    const path = verb === 'accept' ? '/me/invites/{id}/accept' : '/me/invites/{id}/decline';
+    void run(() => api.POST(path, { params: { path: { id } } }));
+  };
+  // One row per server admin role, assignment and open invitation.
+  const table: Row[] = data
+    ? [
+        ...data.admin_areas.map((a) => {
+          const names = serverNames(a.server_ids);
+          return {
+            id: a.id,
+            role: t('role.server_admin'),
+            where: t('assignments.area'),
+            servers: <span className="font-mono">{names}</span>,
+            actions: leaveButton(t('assignments.leaveAdmin', { servers: names }), {
+              id: a.id,
+              title: t('assignments.leaveAdminTitle'),
+              text: t('assignments.leaveAdminText', { servers: names }),
+            }),
+          };
+        }),
+        ...data.assignments.map((a) => {
+          const zone = a.zone_name ?? a.zone_id;
+          return {
+            id: a.id,
+            role: (
+              <>
+                {t(`role.${a.role}`)}
+                {a.status === 'pending_approval' && (
+                  <span className="ml-2 text-hint text-warn">{t('zones.awaitingApproval')}</span>
+                )}
+              </>
+            ),
+            where: t('assignments.zone', { zone }),
+            servers: <span className="text-muted">–</span>,
+            actions: leaveButton(t('assignments.leaveZone', { zone }), {
+              id: a.id,
+              title: t('assignments.leaveZoneTitle', { zone }),
+              text: t('assignments.leaveZoneText'),
+            }),
+          };
+        }),
+        ...data.invites.map((i) => ({
+          id: i.id,
+          role: (
+            <>
+              {i.role === 'member' ? t('invite14.member') : t(`role.${i.role}`)}
+              <span className="ml-2 rounded-full border border-accent px-2 text-hint text-accent">
+                {t('assignments.invitationOpen')}
+              </span>
+            </>
+          ),
+          where: t('assignments.zones', { count: i.zone_ids?.length ?? 0 }),
+          servers: <span className="text-muted">–</span>,
+          actions: (
+            <span className="whitespace-nowrap">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={t('assignments.accept')}
+                onClick={() => answer(i.id, 'accept')}
+              >
+                <Check aria-hidden className="size-4 text-ok" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={t('assignments.decline')}
+                onClick={() => answer(i.id, 'decline')}
+              >
+                <X aria-hidden className="size-4 text-danger" />
+              </Button>
+            </span>
+          ),
+        })),
+      ]
+    : [];
+  const columns: Column<Row>[] = [
+    { key: 'role', header: t('assignments.role'), cell: (r) => r.role },
+    { key: 'where', header: t('assignments.where'), cell: (r) => r.where },
+    { key: 'servers', header: t('assignments.servers'), cell: (r) => r.servers },
+    {
+      key: 'actions',
+      header: t('assignments.actions'),
+      cell: (r) => r.actions,
+      className: 'text-right',
+    },
+  ];
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-section">
       <PageHeader
         title={t('nav.profile')}
         description={t('assignments.description')}
         tabs={<ProfileTabs current="assignments" />}
       />
       {error && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-body text-danger">
           {error}
         </p>
       )}
-      {data && rows === 0 && <p className="text-sm text-muted">{t('assignments.none')}</p>}
-      {data && rows > 0 && (
-        <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-xs text-muted">
-                <th className="p-2">{t('assignments.role')}</th>
-                <th className="p-2">{t('assignments.where')}</th>
-                <th className="p-2">{t('assignments.servers')}</th>
-                <th className="p-2 text-right">{t('assignments.actions')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.admin_areas.map((a) => {
-                const names = serverNames(a.server_ids);
-                return (
-                  <tr key={a.id} className="border-t border-border">
-                    <td className="p-2">{t('role.server_admin')}</td>
-                    <td className="p-2">{t('assignments.area')}</td>
-                    <td className="p-2 font-mono">{names}</td>
-                    <td className="p-2 text-right">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={t('assignments.leaveAdmin', { servers: names })}
-                        onClick={() =>
-                          setLeave({
-                            id: a.id,
-                            title: t('assignments.leaveAdminTitle'),
-                            text: t('assignments.leaveAdminText', { servers: names }),
-                          })
-                        }
-                      >
-                        <LogOut aria-hidden className="size-4" />
-                      </Button>
-                    </td>
-                  </tr>
-                );
-              })}
-              {data.assignments.map((a) => {
-                const zone = a.zone_name ?? a.zone_id;
-                return (
-                  <tr key={a.id} className="border-t border-border">
-                    <td className="p-2">
-                      {t(`role.${a.role}`)}
-                      {a.status === 'pending_approval' && (
-                        <span className="ml-2 text-xs text-warn">
-                          {t('zones.awaitingApproval')}
-                        </span>
-                      )}
-                    </td>
-                    <td className="p-2">{t('assignments.zone', { zone })}</td>
-                    <td className="p-2 text-muted">–</td>
-                    <td className="p-2 text-right">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={t('assignments.leaveZone', { zone })}
-                        onClick={() =>
-                          setLeave({
-                            id: a.id,
-                            title: t('assignments.leaveZoneTitle', { zone }),
-                            text: t('assignments.leaveZoneText'),
-                          })
-                        }
-                      >
-                        <LogOut aria-hidden className="size-4" />
-                      </Button>
-                    </td>
-                  </tr>
-                );
-              })}
-              {data.invites.map((i) => (
-                <tr key={i.id} className="border-t border-border bg-surface-raised">
-                  <td className="p-2">
-                    {i.role === 'member' ? t('invite14.member') : t(`role.${i.role}`)}
-                    <span className="ml-2 rounded-full border border-accent px-2 text-xs text-accent">
-                      {t('assignments.invitationOpen')}
-                    </span>
-                  </td>
-                  <td className="p-2">
-                    {t('assignments.zones', { count: i.zone_ids?.length ?? 0 })}
-                  </td>
-                  <td className="p-2 text-muted">–</td>
-                  <td className="p-2 text-right whitespace-nowrap">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={t('assignments.accept')}
-                      onClick={() =>
-                        void run(() =>
-                          api.POST('/me/invites/{id}/accept', { params: { path: { id: i.id } } }),
-                        )
-                      }
-                    >
-                      <Check aria-hidden className="size-4 text-ok" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={t('assignments.decline')}
-                      onClick={() =>
-                        void run(() =>
-                          api.POST('/me/invites/{id}/decline', { params: { path: { id: i.id } } }),
-                        )
-                      }
-                    >
-                      <X aria-hidden className="size-4 text-danger" />
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {data && (
+        <DataTable
+          label={t('assignments.tab.assignments')}
+          columns={columns}
+          rows={table}
+          rowKey={(r) => r.id}
+          empty={t('assignments.none')}
+        />
       )}
       {data && data.admin_areas.length > 0 && me.data && (
-        <label className="flex items-start gap-2 text-sm">
+        <label className="flex items-start gap-2 text-body">
           <input
             type="checkbox"
             className="mt-1"
@@ -196,7 +191,7 @@ export function ProfileAssignmentsPage() {
           />
           <span>
             {t('assignments.approveSupporters')}
-            <span className="block text-xs text-muted">
+            <span className="block text-hint text-muted">
               {t('assignments.approveSupportersHint')}
             </span>
           </span>
@@ -211,7 +206,7 @@ export function ProfileAssignmentsPage() {
           onConfirm={() => doLeave(leave.id)}
           onClose={() => setLeave(null)}
         >
-          {last && <p className="text-sm text-warn">{t('assignments.lastOne')}</p>}
+          {last && <p className="text-body text-warn">{t('assignments.lastOne')}</p>}
         </ConfirmDialog>
       )}
     </div>

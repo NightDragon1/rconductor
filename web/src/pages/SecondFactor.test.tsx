@@ -25,8 +25,8 @@ describe('second factor (AUTH-008)', () => {
         reply(202, { second_factor: 'totp', expires_at: new Date().toISOString() }),
       );
     await renderPage(LoginPage);
-    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'kiwi' } });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret secret' } });
+    fireEvent.change(screen.getByLabelText('Username*'), { target: { value: 'kiwi' } });
+    fireEvent.change(screen.getByLabelText('Password*'), { target: { value: 'secret secret' } });
     fireEvent.submit(screen.getByRole('button', { name: 'Sign in' }));
     await screen.findByRole('heading', { name: 'Enter the code' });
     expect(
@@ -35,7 +35,7 @@ describe('second factor (AUTH-008)', () => {
     post.mockResolvedValueOnce(
       reply(401, undefined, { reason: 'unauthenticated', detail: 'code wrong' }),
     );
-    fireEvent.change(screen.getByLabelText('Code from the app'), { target: { value: '000000' } });
+    fireEvent.change(screen.getByLabelText('Code from the app*'), { target: { value: '000000' } });
     fireEvent.submit(screen.getByRole('button', { name: 'Sign in' }));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('The code is wrong.'));
     expect(post).toHaveBeenLastCalledWith('/auth/login/totp', { body: { code: '000000' } });
@@ -47,14 +47,14 @@ describe('second factor (AUTH-008)', () => {
       }),
     );
     fireEvent.submit(screen.getByRole('button', { name: 'Sign in' }));
-    await screen.findByLabelText('Username');
+    await screen.findByLabelText('Username*');
   });
 
   it('answers a recovery request alike and redeems a link with the password', async () => {
     setLanguage('en');
     const post = vi.spyOn(api, 'POST').mockResolvedValue(reply(202));
     await renderPage(RecoverPage);
-    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'nobody' } });
+    fireEvent.change(screen.getByLabelText('Username*'), { target: { value: 'nobody' } });
     fireEvent.submit(screen.getByRole('button', { name: 'Send link' }));
     await screen.findByText(
       'If an account fits, a link is on its way. It is valid for a short time.',
@@ -67,7 +67,7 @@ describe('second factor (AUTH-008)', () => {
     window.location.hash = '#tok-123';
     const post = vi.spyOn(api, 'POST').mockResolvedValue(reply(204));
     await renderPage(RecoverPage);
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret secret' } });
+    fireEvent.change(screen.getByLabelText('Password*'), { target: { value: 'secret secret' } });
     fireEvent.submit(screen.getByRole('button', { name: 'Reset' }));
     await screen.findByText(
       'Two-factor sign-in is reset; all sessions ended. Sign in with your password.',
@@ -87,7 +87,7 @@ describe('second factor (AUTH-008)', () => {
       }),
     );
     await renderPage(() => <TwoFactorSetup onDone={() => undefined} />);
-    fireEvent.change(screen.getByLabelText('Your password'), {
+    fireEvent.change(screen.getByLabelText('Your password*'), {
       target: { value: 'secret secret' },
     });
     fireEvent.submit(screen.getByRole('button', { name: 'Set up' }));
@@ -104,7 +104,7 @@ describe('second factor (AUTH-008)', () => {
       () => <TwoFactorSetup onDone={() => undefined} />,
     ]) {
       const { container, unmount } = await renderPage(Page);
-      expect(unmarked(container)).toEqual([]);
+      expect(unmarked(container).filter((s) => s !== '*')).toEqual([]);
       unmount();
     }
   });

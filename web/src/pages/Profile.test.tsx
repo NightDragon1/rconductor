@@ -112,8 +112,8 @@ describe('account details card (FB-12, FB-14; D-212, D-213)', () => {
     expect(
       within(dialog).getByText('Your other changes are saved together with these.'),
     ).toBeTruthy();
-    fireEvent.change(within(dialog).getByLabelText('Password'), { target: { value: 'pw' } });
-    fireEvent.change(within(dialog).getByLabelText('Code from your authenticator app'), {
+    fireEvent.change(within(dialog).getByLabelText('Password*'), { target: { value: 'pw' } });
+    fireEvent.change(within(dialog).getByLabelText('Code from your authenticator app*'), {
       target: { value: '123456' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Apply changes' }));
@@ -211,7 +211,7 @@ describe('account details card (FB-12, FB-14; D-212, D-213)', () => {
     fireEvent.change(field('Email address'), { target: { value: 'new@example.org' } });
     fireEvent.click(within(card()).getByRole('button', { name: 'Save changes' }));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.change(within(dialog).getByLabelText('Password'), { target: { value: 'pw' } });
+    fireEvent.change(within(dialog).getByLabelText('Password*'), { target: { value: 'pw' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Apply changes' }));
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Your other changes are saved. The mail to new@example.org could not be sent, so the address did not change. Try again later.',
