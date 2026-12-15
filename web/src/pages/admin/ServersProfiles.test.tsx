@@ -218,8 +218,8 @@ describe('server admin and the profile list (SRV-008)', () => {
     } as never);
     await open(['mc'], 'server_admin');
     const p = panel();
-    expect(within(p).getByLabelText('Name')).toHaveProperty('disabled', true);
-    expect(within(p).getByLabelText('Host')).toHaveProperty('disabled', true);
+    expect(within(p).getByRole('textbox', { name: 'Name' })).toHaveProperty('disabled', true);
+    expect(within(p).getByRole('textbox', { name: 'Host' })).toHaveProperty('disabled', true);
     expect(within(p).getByLabelText('RCON port')).toHaveProperty('disabled', true);
     expect(within(p).getByLabelText('Agent')).toHaveProperty('disabled', true);
     expect(within(p).queryByRole('button', { name: 'Test connection' })).toBeNull();
