@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useQueryClient } from '@tanstack/react-query';
 import { MoreHorizontal } from 'lucide-react';
-import { useId, useState, type DragEvent } from 'react';
+import { useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError, must, patchVersioned } from '@/api/client';
 import type { Server } from '@/api/servers';
@@ -17,6 +17,9 @@ import {
   type Zone,
 } from '@/api/zones';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { ActionBar } from '@/components/layout/ActionBar';
+import { Field } from '@/components/layout/Field';
+import { RequiredLegend } from '@/components/layout/RequiredLegend';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -126,13 +129,13 @@ export function AreaZones({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="flex-1 text-sm text-muted">
+        <p className="flex-1 text-body text-muted">
           {t(phone ? 'zones.areaHintPhone' : 'zones.areaHint')}
         </p>
         {!phone && <Button onClick={() => setEdit('new')}>{t('zones.newZone')}</Button>}
       </div>
       {error && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-body text-danger">
           {error}
         </p>
       )}
@@ -146,12 +149,12 @@ export function AreaZones({
               aria-label={t('zones.preview.zone', { name: label })}
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => drop(e, z)}
-              className={`flex w-72 shrink-0 flex-col gap-2 rounded-lg border bg-surface p-3 ${
+              className={`flex w-72 shrink-0 flex-col gap-2 rounded-lg border bg-surface p-card ${
                 z.is_unassigned ? 'border-dashed border-control' : 'border-border'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold">
+                <h2 className="text-body font-semibold">
                   {z.is_unassigned ? label : <bdi>{label}</bdi>}
                 </h2>
                 {!z.is_unassigned && !phone && (
@@ -180,7 +183,7 @@ export function AreaZones({
                 )}
               </div>
               {!z.is_unassigned && (
-                <p className="text-xs text-muted">
+                <p className="text-hint text-muted">
                   {z.say_prefix ? t('zones.prefix', { prefix: z.say_prefix }) : t('zones.noPrefix')}
                 </p>
               )}
@@ -194,7 +197,7 @@ export function AreaZones({
                   onDragStart={(e) => e.dataTransfer.setData('text/x-rcd-server', id)}
                   className="flex min-h-11 items-center gap-2 rounded-md border border-border bg-surface-raised px-3 py-1"
                 >
-                  <span className="flex-1 truncate font-mono text-sm">{serverName(id)}</span>
+                  <span className="flex-1 truncate font-mono text-body">{serverName(id)}</span>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
@@ -223,7 +226,7 @@ export function AreaZones({
                 </article>
               ))}
               {people.length > 0 && (
-                <ul className="flex flex-col gap-1 border-t border-border pt-2 text-sm">
+                <ul className="flex flex-col gap-1 border-t border-border pt-2 text-body">
                   {people.map((a) => (
                     <li key={a.id} className="flex justify-between gap-2">
                       <bdi>{userName(a.user_id)}</bdi>
@@ -236,7 +239,7 @@ export function AreaZones({
                 </ul>
               )}
               {!z.is_unassigned && z.server_ids.length === 0 && people.length > 0 && (
-                <p className="text-xs text-warn">{t('zones.noServersYet')}</p>
+                <p className="text-hint text-warn">{t('zones.noServersYet')}</p>
               )}
             </section>
           );
@@ -255,7 +258,7 @@ export function AreaZones({
           onClose={() => setMove(null)}
         >
           {move.effects.length > 0 && (
-            <ul className="list-disc pl-5 text-sm">
+            <ul className="list-disc pl-5 text-body">
               {move.effects.map((e, i) => (
                 <li key={i}>{e.text}</li>
               ))}
@@ -305,7 +308,6 @@ function ZoneDialog({
   const [name, setName] = useState(zone?.name ?? '');
   const [prefix, setPrefix] = useState(zone?.say_prefix ?? '');
   const [error, setError] = useState('');
-  const ids = { name: useId(), prefix: useId() };
   const save = async () => {
     setError('');
     try {
@@ -334,31 +336,28 @@ function ZoneDialog({
       <DialogContent>
         <DialogTitle>{zone ? t('zones.edit') : t('zones.newZone')}</DialogTitle>
         <DialogDescription>{t('zones.zoneExplain')}</DialogDescription>
-        <label htmlFor={ids.name} className="text-sm text-muted">
-          {t('zones.name')}
-        </label>
-        <Input id={ids.name} value={name} onChange={(e) => setName(e.target.value)} />
+        <Field label={t('zones.name')} required>
+          {(c) => <Input {...c} value={name} onChange={(e) => setName(e.target.value)} />}
+        </Field>
         {zone && (
-          <>
-            <label htmlFor={ids.prefix} className="text-sm text-muted">
-              {t('zones.sayPrefix')}
-            </label>
-            <Input id={ids.prefix} value={prefix} onChange={(e) => setPrefix(e.target.value)} />
-          </>
+          <Field label={t('zones.sayPrefix')}>
+            {(c) => <Input {...c} value={prefix} onChange={(e) => setPrefix(e.target.value)} />}
+          </Field>
         )}
+        <RequiredLegend />
         {error && (
-          <p role="alert" className="text-sm text-danger">
+          <p role="alert" className="text-body text-danger">
             {error}
           </p>
         )}
-        <div className="flex justify-end gap-2">
+        <ActionBar>
           <Button variant="ghost" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button disabled={!name.trim()} onClick={() => void save()}>
             {t('admin.save')}
           </Button>
-        </div>
+        </ActionBar>
       </DialogContent>
     </Dialog>
   );

@@ -3,6 +3,8 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Preview, PreviewEffect, ZoneDecision } from '@/api/zones';
+import { ActionBar } from '@/components/layout/ActionBar';
+import { Section } from '@/components/layout/Section';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 
@@ -58,12 +60,7 @@ export function PreviewDialog({
           const label = z ? t('zones.preview.zone', { name }) : name;
           const d = preview.decisions.find((x) => x.zone_id === z);
           return (
-            <section
-              key={z || 'general'}
-              aria-label={label}
-              className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3"
-            >
-              <h2 className="text-base font-semibold">{label}</h2>
+            <Section key={z || 'general'} title={label}>
               <Effects effects={effectsOf(z)} />
               {d && (
                 <Decision
@@ -74,22 +71,22 @@ export function PreviewDialog({
                   onChange={(c) => setChoice((m) => ({ ...m, [z]: c }))}
                 />
               )}
-            </section>
+            </Section>
           );
         })}
         {error && (
-          <p role="alert" className="text-sm text-danger">
+          <p role="alert" className="text-body text-danger">
             {error}
           </p>
         )}
-        <div className="flex justify-end gap-2">
+        <ActionBar>
           <Button variant="ghost" onClick={onBack}>
             {t('zones.preview.back')}
           </Button>
           <Button disabled={busy} onClick={() => onSave(decisions)}>
             {t('zones.save')}
           </Button>
-        </div>
+        </ActionBar>
       </DialogContent>
     </Dialog>
   );
@@ -98,7 +95,7 @@ export function PreviewDialog({
 function Effects({ effects }: { effects: PreviewEffect[] }) {
   if (effects.length === 0) return null;
   return (
-    <ul className="list-disc pl-5 text-sm">
+    <ul className="list-disc pl-5 text-body">
       {effects.map((e, i) => (
         <li
           key={i}
@@ -130,13 +127,13 @@ function Decision({
   const name = useId();
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="mb-1 text-sm text-muted">
+      <legend className="mb-1 text-body text-muted">
         {t(kind === 'partial' ? 'zones.preview.askPartial' : 'zones.preview.askLast', { zone })}
       </legend>
       {options.map((o) => (
         <label
           key={o}
-          className="flex min-h-11 items-start gap-2 rounded-md border border-border p-2 text-sm has-[:checked]:border-accent"
+          className="flex min-h-11 items-start gap-2 rounded-md border border-border p-2 text-body has-[:checked]:border-accent"
         >
           <input
             type="radio"

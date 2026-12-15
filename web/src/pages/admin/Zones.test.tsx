@@ -243,6 +243,24 @@ describe('zones of an area (UI-026)', () => {
   });
 });
 
+// The name of a zone is required: a red * and aria-required, the form
+// explains the * (FB-14).
+describe('zone form (FB-14)', () => {
+  it('marks the name as required', async () => {
+    setLanguage('en');
+    await renderPage(ZonesPage, data());
+    fireEvent.click(screen.getByRole('tab', { name: 'Zones by area' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'New zone' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New zone' });
+    const name = within(dialog).getByRole('textbox', { name: 'Name' });
+    expect(name.getAttribute('aria-required')).toBe('true');
+    expect(within(name.parentElement as HTMLElement).getByText('*').className).toContain(
+      'text-danger',
+    );
+    expect(dialog.textContent).toContain('*required');
+  });
+});
+
 describe('the old model is gone (UI-028)', () => {
   it('no page of the groups is left, the zones page is in the navigation', () => {
     expect(entryFor('/admin/groups')).toBeUndefined();
