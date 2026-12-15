@@ -8,7 +8,9 @@ import { agentsKey, serversKey, useAgents, type Agent } from '@/api/servers';
 import { outcome } from '@/api/users';
 import type { components } from '@/api/schema';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { cell, headCell, rowButton } from '@/components/DenseTable';
+import { ActionBar } from '@/components/layout/ActionBar';
+import { DataTable, rowButton, type Column } from '@/components/layout/DataTable';
+import { Field } from '@/components/layout/Field';
 import { CopyButton } from '@/components/CopyButton';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -54,33 +56,33 @@ function PairDialog({ onClose }: { onClose: () => void }) {
         <DialogDescription>{t('agents.pairExplain')}</DialogDescription>
         {token ? (
           <div className="flex flex-col gap-2">
-            <p className="text-sm">
+            <p className="text-body">
               {t('agents.fingerprint')}:{' '}
               <span className="font-mono">{token.panel_fingerprint}</span>
             </p>
             <pre
               ref={compose}
               aria-label={t('agents.compose')}
-              className="max-h-72 overflow-auto rounded bg-surface-raised p-3 font-mono text-xs whitespace-pre"
+              className="max-h-72 overflow-auto rounded bg-surface-raised p-3 font-mono text-hint whitespace-pre"
             >
               {token.compose}
             </pre>
-            <p className="text-sm text-warn">{t('agents.once')}</p>
+            <p className="text-body text-warn">{t('agents.once')}</p>
             <CopyButton text={token.compose} target={compose} label={t('agents.copyCompose')} />
           </div>
         ) : (
           error && (
-            <p role="alert" className="text-sm text-danger">
+            <p role="alert" className="text-body text-danger">
               {error}
             </p>
           )
         )}
-        <div className="flex justify-end gap-2">
+        <ActionBar>
           <DialogClose asChild>
             <Button variant="ghost">{t('admin.close')}</Button>
           </DialogClose>
           {!token && <Button onClick={() => void create()}>{t('agents.makeToken')}</Button>}
-        </div>
+        </ActionBar>
       </DialogContent>
     </Dialog>
   );
@@ -123,24 +125,22 @@ function NameDialog({ agent, onClose }: { agent: Agent; onClose: () => void }) {
             void save();
           }}
         >
-          <Input
-            aria-label={t('agents.displayName')}
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-          />
+          <Field label={t('agents.displayName')} width="long">
+            {(c) => <Input {...c} value={value} onChange={(e) => setValue(e.target.value)} />}
+          </Field>
           {error && (
-            <p role="alert" className="text-sm text-danger">
+            <p role="alert" className="text-body text-danger">
               {error}
             </p>
           )}
-          <div className="flex justify-end gap-2">
+          <ActionBar>
             <DialogClose asChild>
               <Button type="button" variant="ghost">
                 {t('admin.close')}
               </Button>
             </DialogClose>
             <Button type="submit">{t('agents.displayNameSave')}</Button>
-          </div>
+          </ActionBar>
         </form>
       </DialogContent>
     </Dialog>
@@ -195,6 +195,105 @@ export function AgentsPage() {
   const all = agents.data ?? [];
   const needle = q.trim().toLowerCase();
   const shown = all.filter((a) => !needle || a.name.toLowerCase().includes(needle));
+  const statusTone = (a: Agent) =>
+    a.status === 'pending'
+      ? 'text-warn'
+      : a.connected
+        ? 'text-ok'
+        : a.status === 'active'
+          ? 'text-danger'
+          : 'text-muted';
+  const columns: Column<Agent>[] = [
+    {
+      key: 'name',
+      header: t('agents.name'),
+      className: 'font-mono',
+      cell: (a) => <ForeignText text={a.name} />,
+    },
+    {
+      key: 'status',
+      header: t('admin.statusLabel'),
+      cell: (a) => (
+        <span className={statusTone(a)}>
+          {a.status === 'active'
+            ? t(a.connected ? 'agents.connected' : 'agents.disconnected')
+            : t(`agents.status.${a.status}`)}
+        </span>
+      ),
+    },
+    {
+      key: 'version',
+      header: t('agents.version'),
+      className: 'font-mono',
+      cell: (a) => <bdi>{a.version}</bdi>,
+    },
+    { key: 'host', header: t('agents.dockerHost'), cell: (a) => <DockerHost agent={a} /> },
+    {
+      key: 'display',
+      header: t('agents.displayName'),
+      cell: (a) => a.display_name && <ForeignText text={a.display_name} />,
+    },
+    {
+      key: 'fingerprint',
+      header: t('agents.fingerprint'),
+      cell: (a) => (
+        <span
+          className="block max-w-56 font-mono text-hint wrap-anywhere md:truncate"
+          title={a.fingerprint}
+        >
+          {a.fingerprint}
+        </span>
+      ),
+    },
+    {
+      key: 'seen',
+      header: t('agents.lastSeen'),
+      className: 'text-muted',
+      cell: (a) => (a.last_seen_at ? ago(t, a.last_seen_at, now) : ''),
+    },
+    {
+      key: 'actions',
+      header: '',
+      className: 'text-right',
+      cell: (a) => (
+        <>
+          {a.status !== 'revoked' && (
+            <Button variant="ghost" size="sm" className={rowButton} onClick={() => setNaming(a)}>
+              {t('agents.displayNameEdit')}
+            </Button>
+          )}
+          {a.status === 'pending' && (
+            <Button
+              size="sm"
+              className={rowButton}
+              onClick={() =>
+                void act(
+                  a.id,
+                  async () =>
+                    must(
+                      await api.POST('/agents/{id}/approve', { params: { path: { id: a.id } } }),
+                    ),
+                  t('agents.approved', { name: a.name }),
+                )
+              }
+            >
+              {t('agents.approve')}
+            </Button>
+          )}
+          {a.status !== 'revoked' && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className={cn('ml-2 text-danger', rowButton)}
+              onClick={() => setRevoke(a)}
+            >
+              {t(a.status === 'pending' ? 'agents.reject' : 'agents.revoke')}
+            </Button>
+          )}
+        </>
+      ),
+    },
+  ];
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
@@ -202,7 +301,7 @@ export function AgentsPage() {
         description={t('agents.explain')}
         actions={!phone && <Button onClick={() => setPairing(true)}>{t('agents.pair')}</Button>}
       >
-        <p className="text-sm text-muted">
+        <p className="text-body text-muted">
           {t('agents.summary', {
             count: all.filter((a) => a.status === 'active').length,
             connected: all.filter((a) => a.connected).length,
@@ -218,10 +317,10 @@ export function AgentsPage() {
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
-      <label className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface p-3 text-sm">
+      <label className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface p-3 text-body">
         <span>
           <span className="block font-medium">{t('agents.fingerprintPairing')}</span>
-          <span className="text-xs text-muted">{t('agents.fingerprintHint')}</span>
+          <span className="text-hint text-muted">{t('agents.fingerprintHint')}</span>
         </span>
         <input
           type="checkbox"
@@ -234,7 +333,7 @@ export function AgentsPage() {
       {message && (
         <p
           role={message.ok ? 'status' : 'alert'}
-          className={message.ok ? 'text-sm text-ok' : 'text-sm text-danger'}
+          className={message.ok ? 'text-body text-ok' : 'text-body text-danger'}
         >
           {message.text}
         </p>
@@ -265,7 +364,7 @@ export function AgentsPage() {
                 },
                 {
                   label: t('agents.fingerprint'),
-                  value: <span className="font-mono text-xs">{a.fingerprint}</span>,
+                  value: <span className="font-mono text-hint">{a.fingerprint}</span>,
                 },
                 {
                   label: t('agents.lastSeen'),
@@ -276,114 +375,14 @@ export function AgentsPage() {
           ))}
         </Cards>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-          <table className="w-full text-sm">
-            <thead className="text-left text-muted">
-              <tr>
-                <th className={headCell}>{t('agents.name')}</th>
-                <th className={headCell}>{t('admin.statusLabel')}</th>
-                <th className={headCell}>{t('agents.version')}</th>
-                <th className={headCell}>{t('agents.dockerHost')}</th>
-                <th className={headCell}>{t('agents.displayName')}</th>
-                <th className={headCell}>{t('agents.fingerprint')}</th>
-                <th className={headCell}>{t('agents.lastSeen')}</th>
-                <th className={cell} />
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((a) => (
-                <tr key={a.id} id={a.id} className="border-t border-border">
-                  <td className={`${cell} font-mono`}>
-                    <ForeignText text={a.name} />
-                  </td>
-                  <td
-                    className={cn(
-                      cell,
-                      a.status === 'pending'
-                        ? 'text-warn'
-                        : a.connected
-                          ? 'text-ok'
-                          : a.status === 'active'
-                            ? 'text-danger'
-                            : 'text-muted',
-                    )}
-                  >
-                    {a.status === 'active'
-                      ? t(a.connected ? 'agents.connected' : 'agents.disconnected')
-                      : t(`agents.status.${a.status}`)}
-                  </td>
-                  <td className={`${cell} font-mono`}>
-                    <bdi>{a.version}</bdi>
-                  </td>
-                  <td className={cell}>
-                    <DockerHost agent={a} />
-                  </td>
-                  <td className={cell}>
-                    {a.display_name && <ForeignText text={a.display_name} />}
-                  </td>
-                  <td
-                    className={`max-w-56 wrap-anywhere md:truncate ${cell} font-mono text-xs`}
-                    title={a.fingerprint}
-                  >
-                    {a.fingerprint}
-                  </td>
-                  <td className={`${cell} text-muted`}>
-                    {a.last_seen_at ? ago(t, a.last_seen_at, now) : ''}
-                  </td>
-                  <td className={`${cell} text-right`}>
-                    {a.status !== 'revoked' && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className={rowButton}
-                        onClick={() => setNaming(a)}
-                      >
-                        {t('agents.displayNameEdit')}
-                      </Button>
-                    )}
-                    {a.status === 'pending' && (
-                      <Button
-                        size="sm"
-                        className={rowButton}
-                        onClick={() =>
-                          void act(
-                            a.id,
-                            async () =>
-                              must(
-                                await api.POST('/agents/{id}/approve', {
-                                  params: { path: { id: a.id } },
-                                }),
-                              ),
-                            t('agents.approved', { name: a.name }),
-                          )
-                        }
-                      >
-                        {t('agents.approve')}
-                      </Button>
-                    )}
-                    {a.status !== 'revoked' && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className={cn('ml-2 text-danger', rowButton)}
-                        onClick={() => setRevoke(a)}
-                      >
-                        {t(a.status === 'pending' ? 'agents.reject' : 'agents.revoke')}
-                      </Button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-              {all.length === 0 && (
-                <tr>
-                  <td colSpan={8} className="p-6 text-center text-muted">
-                    {t(agents.isPending ? 'app.loading' : 'agents.none')}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          label={t('nav.agents')}
+          columns={columns}
+          rows={shown}
+          rowKey={(a) => a.id}
+          rowProps={(a) => ({ id: a.id })}
+          empty={all.length === 0 ? t(agents.isPending ? 'app.loading' : 'agents.none') : undefined}
+        />
       )}
       {pairing && <PairDialog onClose={() => setPairing(false)} />}
       {naming && <NameDialog agent={naming} onClose={() => setNaming(null)} />}
