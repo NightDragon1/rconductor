@@ -70,6 +70,14 @@ People are edited only under **Users**; **Zones** shows them read only.
 assignment, or create a link. A link names a role, zones of one area, a command
 list and, for a moderator, whether he may manage supporters.
 
+- **Existing user** is a search field with a list: type at least 2 characters of the
+  username, then pick with the arrow keys and Enter, or click. The search covers all
+  active accounts and shows only username and picture. Not listed are you, RCON
+  admins, the emergency admin, locked accounts, the server admins of the area and
+  users already assigned in a chosen zone. Zones where the chosen user is already
+  assigned are greyed out ("already assigned"). So a server admin can also assign
+  moderators of other areas to his zones. A refusal says "already assigned in this
+  zone" or "is server admin of this area".
 - A link is valid for `invite.lifetime` (72 hours by default); an invitation for
   zones sits in the zone and moves with it.
 - A new person opens the link and creates an account.

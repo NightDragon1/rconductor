@@ -17,13 +17,13 @@ of an area.
 | Entry | RCON admin | Server admin | Moderator | Supporter |
 | --- | --- | --- | --- | --- |
 | Overview | yes | yes | yes | yes |
-| Servers, tab Cards | all | in scope | own | own |
-| Servers, tab Topology (new in 1.1, moved in 1.4) | yes | in scope, hosts without agent details | – | – |
-| Servers, tab Manage servers (new in 1.2) | yes | read-only, in scope; game profiles of a server | – | – |
+| Consoles, tab Cards (changed in 1.4) | all | in scope | own | own |
+| Consoles, tab Topology (new in 1.1, moved in 1.4) | yes | in scope, hosts without agent details | – | – |
 | Audit | yes | in scope | – | – |
 | Game profiles (new in 1.2) | yes | yes | yes | yes |
 | Messages (new in 1.2) | yes | yes | yes | yes |
 | Users | yes | moderators, supporters | supporters, if released | – |
+| Manage servers (new in 1.2, moved in 1.4) | yes | read-only, in scope; game profiles of a server | – | – |
 | Zones (new in 1.4) | yes, with the tab Server admins | zones of his areas | – | – |
 | Command lists | yes | of his areas | – | – |
 | Agents | yes | – | – | – |
@@ -110,12 +110,14 @@ own) and **Unread messages** your news. **Needs attention** lists server errors 
 reason and time, approvals waiting for you and your own open email confirmation, and
 for the RCON admin disconnected agents and locked users. **Latest messages** shows the
 last three. **Your servers** shows up to eight with their status and a link to all
-servers. The health overview is gone; its hints are in Needs attention.
+consoles. The health overview is gone; its hints are in Needs attention.
 
-## Servers (new in 1.2)
+## Consoles (new in 1.2, renamed in 1.4)
 
-Servers has the tabs **Cards**, **Topology** and **Manage servers**; a role that sees
-only one tab gets no bar. Cards shows every server you may see as a card, framed by
+(changed in 1.4) The menu entry Servers is now **Consoles**, at `/consoles`; it has the
+tabs **Cards** and **Topology**, and a role that sees only one tab gets no bar. A server
+page is `/consoles/<server>/<tab>`. The old addresses `/servers…` and `/topology` lead
+to the new ones. Cards shows every server you may see as a card, framed by
 host, with a search; a card has the name in monospace, the status, load and players, (new in 1.1) the game version
 and, for admins, the game ports; (new in 1.2) a container with a healthcheck shows
 healthy, starting or unhealthy instead of running, and paused, restarting and dead by
@@ -125,16 +127,20 @@ starting since the container started; a stopped server without container data sh
 "since". There is no status dot on the card; the dots in the filter buttons remain as
 the legend. CPU in % and RAM in GB show with small icons, for the RCON admin and the
 server admin only; from 90 % they turn to the warning color; a stopped or outdated
-server shows "–". Manage servers, for the RCON admin and the server admin, is where servers are
+server shows "–". 
+### Manage servers (new in 1.2, moved in 1.4)
+
+(changed in 1.4) **Manage servers** is under Administration, directly above Zones, at
+`/admin/servers`. For the RCON admin and the server admin it is where servers are
 created and edited; the server admin only reads it, apart from the game profiles of a
-server. (changed in 1.4) A new server starts in the zone Unassigned of its area; zones
+server. A new server starts in the zone Unassigned of its area; zones
 are under [Zones](#zones-new-in-14). Server groups are gone. It replaces the entry
-Servers and groups under Administration; its old address leads to the tab.
+Servers and groups under Administration; its old address leads here.
 
 ### Topology (new in 1.1)
 
 (changed in 1.4) The menu entry Topology is gone; the topology is the tab Topology of
-Servers, and the old address leads there. (changed in 1.4) The panel with its version is at the top. Below it the
+Consoles, and the old address leads there. (changed in 1.4) The panel with its version is at the top. Below it the
 hosts stand in one row, centered; with many hosts they sit closer and the row scrolls
 sideways. The servers of a host hang vertically under it. Servers without an agent form
 a column of their own at the end. The layout is fixed; nothing can be dragged. A host
@@ -164,8 +170,7 @@ restart mechanism is in place, such as Docker `restart: unless-stopped`.
 | Tab | For | Content |
 | --- | --- | --- |
 | Overview | all | status and players, for admins load; (new in 1.1) game version, for admins ports and volumes with their size and its age |
-| Console | admins | free input, one block per command, timeline, tracks for own commands, others' commands and logs; (new in 1.1) templates, one command to several servers |
-| Commands | moderators, supporters | allowed commands and (new in 1.1) templates as cards with fields; player names come from the player list |
+| Console | all | admins: free input, one block per command, timeline, tracks for own commands, others' commands and logs; (new in 1.1) templates, one command to several servers. Moderators and supporters: see [Console of moderators and supporters](#console-of-moderators-and-supporters-changed-in-14) |
 | Logs | admins | container logs over the agent, only while the view is open |
 | History | all | past commands by role (see [roles](roles.md#who-sees-what)); (new in 1.1) moderators and supporters also see those of the others on their servers, a switch shows only your own |
 
@@ -173,6 +178,18 @@ In the console, Tab takes the first suggestion and the arrow keys walk through y
 own commands. When every command of the server starts with `/`, as in Factorio, input
 without the `/` shows a hint before you send it: such games may take it as chat and
 not answer. The console leaves the text as you typed it.
+
+### Console of moderators and supporters (changed in 1.4)
+
+Moderators and supporters have the tab **Console** instead of Commands. Input is free,
+but the panel runs only commands of your own command list: path match, check of the
+parameters, and wrappers such as `execute … run` are blocked. A refused command shows
+its reason in the console, for example "Not in your command list" or a parameter
+error, and is in the audit. The quick pick and the command palette list the commands
+of your list with the fields from the game profile; player names come from the player
+list. The console shows only the answers to your own commands, no container logs and
+nothing of other users. A change of your assignment or list works from the next
+command. History stays a tab of its own.
 
 ### Several servers (new in 1.1)
 
