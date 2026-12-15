@@ -131,7 +131,7 @@ for (const theme of ['dark', 'light']) {
     test('a card is recognisable without its frame', async ({ page, state }) => {
       await login(page, 'admin', secret(state, 'admin'));
       await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
-      await page.goto('servers');
+      await page.goto('consoles');
       await expect(page.getByRole('article')).not.toHaveCount(0);
       for (const card of await page.getByRole('article').all()) {
         await expect(card.getByRole('heading', { level: 3 })).toBeVisible();

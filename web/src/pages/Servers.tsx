@@ -8,7 +8,8 @@ import { navContext, roleOf, serverViews, shown } from '@/nav';
 import { ServersAdminPage } from '@/pages/admin/ServersAdmin';
 import { TopologyPage } from '@/pages/Topology';
 
-// ServerTabs are the tabs of the main entry Servers (Design 6.2, D-222),
+// ServerTabs are the tabs of the main entry Consoles (Design 6.2, D-222,
+// FB-18),
 // below the title of each tab's page: a tab the role may not open is
 // hidden; the route and the backend check anyway. One tab alone needs no
 // bar.
@@ -34,7 +35,7 @@ export function ServersPage() {
   const { t } = useTranslation();
   return (
     <ServerBoard
-      title={t('nav.servers')}
+      title={t('nav.consoles')}
       description={t('servers.explainCards')}
       hosts
       tabs={<ServerTabs />}
@@ -42,13 +43,13 @@ export function ServersPage() {
   );
 }
 
-// ServersManagePage is the management of servers and server groups as a
-// tab of Servers; the server admin reads it only, as before.
+// ServersManagePage is the management of servers under Administration
+// (FB-18); the server admin reads it only, as before.
 export function ServersManagePage() {
-  return <ServersAdminPage tabs={<ServerTabs />} />;
+  return <ServersAdminPage />;
 }
 
-// ServersTopologyPage is the topology as a tab of Servers (D-222).
+// ServersTopologyPage is the topology as a tab of Consoles (D-222).
 export function ServersTopologyPage() {
   return <TopologyPage tabs={<ServerTabs />} />;
 }

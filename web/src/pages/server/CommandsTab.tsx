@@ -581,7 +581,7 @@ function ServerCommands() {
           )}
           <div className="border-t border-border px-4 py-2.5">
             <Link
-              to="/servers/$serverId/history"
+              to="/consoles/$serverId/history"
               params={{ serverId: id }}
               className="tap text-body text-accent underline"
             >

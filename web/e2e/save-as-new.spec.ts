@@ -14,7 +14,7 @@ async function as(page: Page, state: StackState, user: string) {
   await login(page, user, secret(state, user));
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
   await page.goto('servers/manage');
-  await expect(page.getByRole('tab', { name: 'Manage servers', selected: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Manage servers', level: 1 })).toBeVisible();
 }
 
 async function createOne(page: Page, name: string) {

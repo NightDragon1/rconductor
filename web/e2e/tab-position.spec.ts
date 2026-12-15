@@ -5,20 +5,19 @@ import { expect, login, secret, test } from './fixtures';
 
 // FB-13 (UI-001, FB-14): every page with tabs has the same page head, a
 // title, one line of description of fixed height and the tab bar. The tab
-// bar stands at the same distance from the top on every tab of Servers, My
+// bar stands at the same distance from the top on every tab of Consoles, My
 // profile and the server page; Users, a page without tabs, keeps the place
 // of the tab bar at that height too. Desktop and phone.
 
 const tabPages = (server: string) => [
-  'servers',
-  'servers/manage',
-  'servers/topology',
+  'consoles',
+  'consoles/topology',
   'profile',
   'profile/assignments',
-  `servers/${server}/overview`,
-  `servers/${server}/console`,
-  `servers/${server}/logs`,
-  `servers/${server}/history`,
+  `consoles/${server}/overview`,
+  `consoles/${server}/console`,
+  `consoles/${server}/logs`,
+  `consoles/${server}/history`,
 ];
 
 // top reads the distance of an element from the top of the page, once
@@ -56,12 +55,14 @@ for (const [view, size] of [
       bars[path] = await top(page, '[role=tablist]');
     }
     expect(bars).toEqual(same(bars));
-    // The tab bar is the one in the page head; Users has no tabs, the
-    // place of the tab bar in its head stands at the same height.
-    for (const path of [...paths, 'admin/users']) {
+    // The tab bar is the one in the page head; Users and Manage servers
+    // (FB-18) have no tabs, the place of the tab bar in their head stands
+    // at the same height.
+    const without = ['admin/users', 'admin/servers'];
+    for (const path of [...paths, ...without]) {
       await page.goto(path);
       places[path] = await top(page, '[data-page-tabs]');
-      if (path !== 'admin/users')
+      if (!without.includes(path))
         await expect(page.locator('[data-page-tabs] [role=tablist]')).toHaveCount(1);
     }
     expect(places).toEqual(same(places));
@@ -74,7 +75,7 @@ test('a long description stays one line, its full text in the title (FB-13)', as
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, 'admin', secret(state, 'admin'));
-  await page.goto('servers/manage');
+  await page.goto('admin/servers');
   const line = page.locator('[data-page-description]');
   await expect(line).toBeVisible();
   const { height, lineHeight, title, text } = await line.evaluate((e) => ({

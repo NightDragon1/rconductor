@@ -40,17 +40,17 @@ async function pagesOf(page: Page, base: string): Promise<string[]> {
       ),
     );
   const found = new Set<string>(await hrefs());
-  for (const extra of ['servers', 'profile']) {
+  for (const extra of ['consoles', 'profile']) {
     await page.goto(extra);
     await page.waitForLoadState('networkidle');
     for (const h of await hrefs()) found.add(h);
   }
-  await page.goto('servers');
+  await page.goto('consoles');
   await page.waitForLoadState('networkidle');
-  const server = page.locator('main a[href*="/servers/"]').filter({ hasNotText: /^$/ });
+  const server = page.locator('main a[href*="/consoles/"]').filter({ hasNotText: /^$/ });
   const ids = (
     await server.evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href))
-  ).filter((h) => /\/servers\/[0-9a-f-]{36}/.test(h));
+  ).filter((h) => /\/consoles\/[0-9a-f-]{36}/.test(h));
   if (ids.length) {
     await page.goto(new URL(ids[0]).pathname);
     await page.waitForLoadState('networkidle');

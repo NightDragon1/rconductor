@@ -160,7 +160,7 @@ test('a required second factor allows only its setup, after a forced password ch
   try {
     await login(page, name, password);
     await expect(page.getByRole('heading', { name: 'Set up two-factor sign-in' })).toBeVisible();
-    await page.goto('servers');
+    await page.goto('consoles');
     await expect(page.getByRole('heading', { name: 'Set up two-factor sign-in' })).toBeVisible();
     const r = await page.request.get('api/v1/servers', { headers: rcd });
     expect(r.status()).toBe(403);

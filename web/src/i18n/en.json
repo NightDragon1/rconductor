@@ -76,6 +76,7 @@
     "collapse": "Collapse",
     "expand": "Expand the navigation",
     "overview": "Overview",
+    "consoles": "Consoles",
     "servers": "Servers",
     "topology": "Topology",
     "audit": "Audit",
@@ -84,6 +85,7 @@
     "users": "Users",
     "commandLists": "Command lists",
     "serverAdmin": "Manage servers",
+    "manageServers": "Manage servers",
     "agents": "Agents",
     "settings": "Settings",
     "profile": "Your profile",
@@ -92,7 +94,7 @@
     "zones": "Zones"
   },
   "home": {
-    "explain": "What needs you now. The full server list is under Servers.",
+    "explain": "What needs you now. The full server list is under Consoles.",
     "title": "Overview",
     "summaryServers_one": "{{count}} server",
     "summaryServers_other": "{{count}} servers",
@@ -724,8 +726,7 @@
     "tabs": "Server views",
     "tab": {
       "cards": "Cards",
-      "topology": "Topology",
-      "manage": "Manage servers"
+      "topology": "Topology"
     },
     "id": "ID",
     "numberLabel": "Server number {{number}}",

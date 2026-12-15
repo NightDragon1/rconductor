@@ -199,7 +199,7 @@ describe('overview', () => {
       .getAllByRole('link')
       .map((a) => [a.textContent, a.getAttribute('href')]);
     expect(links).toEqual([
-      ['Open server', '/servers/s2'],
+      ['Open server', '/consoles/s2'],
       ['Open agents', '/admin/agents#a2'],
       ['Open user', '/admin/users#u1'],
       ['Review', '/admin/users#user-as1'],
@@ -234,9 +234,9 @@ describe('overview', () => {
         .getAllByRole('link')
         .map((a) => [a.textContent, a.getAttribute('href')]),
     ).toEqual([
-      ['All servers →', '/servers'],
-      ['alpha', '/servers/s1'],
-      ['beta', '/servers/s2'],
+      ['All servers →', '/consoles'],
+      ['alpha', '/consoles/s1'],
+      ['beta', '/consoles/s2'],
     ]);
     // No cards any more: they are under Servers.
     expect(screen.queryByRole('article')).toBeNull();

@@ -66,7 +66,7 @@ function ServerNodes({ servers, column }: { servers: Server[]; column: Column })
             )}
           >
             <Link
-              to="/servers/$serverId"
+              to="/consoles/$serverId"
               params={{ serverId: s.id }}
               className="tap truncate font-mono after:absolute after:inset-0 hover:underline"
             >
@@ -193,7 +193,7 @@ export function TopologyPage({ tabs }: { tabs?: ReactNode } = {}) {
   let unnamed = 0;
   return (
     <div className="flex flex-col gap-section">
-      <PageHeader title={t('nav.servers')} description={t('topology.explain')} tabs={tabs} />
+      <PageHeader title={t('nav.consoles')} description={t('topology.explain')} tabs={tabs} />
       {servers.isPending && <p className="text-body text-muted">{t('app.loading')}</p>}
       {!servers.isPending && all.length === 0 && (
         <p className="text-body text-muted">{t('home.empty')}</p>

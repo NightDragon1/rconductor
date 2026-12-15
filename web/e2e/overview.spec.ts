@@ -35,7 +35,7 @@ test('every role lands on its overview (UI-002, FB-11)', async ({ page, state })
     await login(page, user, secret(state, user));
     await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
     await expect(
-      page.getByText('What needs you now. The full server list is under Servers.'),
+      page.getByText('What needs you now. The full server list is under Consoles.'),
     ).toBeVisible();
     for (const name of tiles) {
       await expect(page.getByRole('region', { name, exact: true })).toHaveCount(
@@ -47,19 +47,19 @@ test('every role lands on its overview (UI-002, FB-11)', async ({ page, state })
     const yours = page.getByRole('region', { name: 'Your servers' });
     await expect(yours.getByRole('link', { name: 'All servers →' })).toHaveAttribute(
       'href',
-      /servers$/,
+      /consoles$/,
     );
     await expect(yours.getByRole('link')).toHaveCount(want.servers.length + 1);
     for (const name of want.servers) {
       await expect(yours.getByRole('link', { name, exact: true })).toHaveAttribute(
         'href',
-        new RegExp(`servers/${state.servers[name]}$`),
+        new RegExp(`consoles/${state.servers[name]}$`),
       );
     }
     await expect(page.getByRole('article')).toHaveCount(0);
 
     // The cards with their load are under Servers.
-    await page.goto('servers');
+    await page.goto('consoles');
     await expect(page.getByRole('article')).toHaveCount(want.servers.length);
     for (const name of want.servers) await expect(card(page, name)).toBeVisible();
     await expect(card(page, 'survival').getByText('CPU', { exact: true })).toHaveCount(
@@ -86,7 +86,7 @@ test('the overview names every problem with a link (UI-003, FB-11)', async ({ pa
   await expect(row('creative')).toContainText('restarts again and again');
   await expect(row('creative').getByRole('link')).toHaveAttribute(
     'href',
-    new RegExp(`servers/${state.servers.creative}$`),
+    new RegExp(`consoles/${state.servers.creative}$`),
   );
   await expect(row('arena')).toContainText('RCON password rejected · container running');
   await expect(row('host-2')).toContainText('agent disconnected');
@@ -97,7 +97,7 @@ test('the overview names every problem with a link (UI-003, FB-11)', async ({ pa
   );
   // The jump leads to the object.
   await row('arena').getByRole('link', { name: 'Open server' }).click();
-  await expect(page).toHaveURL(new RegExp(`servers/${state.servers.arena}(/console)?$`));
+  await expect(page).toHaveURL(new RegExp(`consoles/${state.servers.arena}(/console)?$`));
 });
 
 test('a supporter sees no agents and no approvals (FB-11)', async ({ page, state }) => {
@@ -119,7 +119,7 @@ test('a supporter sees no agents and no approvals (FB-11)', async ({ page, state
 test('cards show only fields with a source (UI-004)', async ({ page, state }) => {
   await login(page, 'admin', secret(state, 'admin'));
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
-  await page.goto('servers');
+  await page.goto('consoles');
   const survival = card(page, 'survival');
   // A bare sha256 image shows the profile instead.
   await expect(survival).toContainText('Profile: Minecraft (Java Edition)');
@@ -161,7 +161,7 @@ test('moderator cards have no agent data (UI-006)', async ({ page, state }) => {
     await page.context().clearCookies();
     await login(page, user, secret(state, user));
     await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
-    await page.goto('servers');
+    await page.goto('consoles');
     const survival = card(page, 'survival');
     await expect(survival).toHaveAttribute('data-status', 'online');
     await expect(survival).toContainText('online');
@@ -178,7 +178,7 @@ test('moderator cards have no agent data (UI-006)', async ({ page, state }) => {
 test('the search narrows the cards', async ({ page, state }) => {
   await login(page, 'admin', secret(state, 'admin'));
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
-  await page.goto('servers');
+  await page.goto('consoles');
   await page.getByRole('searchbox', { name: 'Search servers by name' }).fill('ARE');
   await expect(page.getByRole('article')).toHaveCount(1);
   await expect(card(page, 'arena')).toBeVisible();

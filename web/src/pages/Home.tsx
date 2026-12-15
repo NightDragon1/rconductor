@@ -139,7 +139,7 @@ export function HomePage() {
           ? t('health.at', { time: formatDateTime(s.runtime.container.started_at) })
           : t('health.since', { time: formatDateTime(s.status_since) }),
       link: (
-        <Link to="/servers/$serverId" params={{ serverId: s.id }} className={link}>
+        <Link to="/consoles/$serverId" params={{ serverId: s.id }} className={link}>
           {t('health.openServer')}
         </Link>
       ),
@@ -300,7 +300,7 @@ export function HomePage() {
         <Section
           title={t('landing.yours')}
           actions={
-            <Link to="/servers" className={link}>
+            <Link to="/consoles" className={link}>
               {t('landing.allServers')}
             </Link>
           }
@@ -314,7 +314,7 @@ export function HomePage() {
               {states.slice(0, yoursMax).map(([s, st]) => (
                 <li key={s.id} className="max-w-full min-w-0">
                   <Link
-                    to="/servers/$serverId"
+                    to="/consoles/$serverId"
                     params={{ serverId: s.id }}
                     data-status={st}
                     className="flex min-h-11 items-center gap-2 rounded-md border border-border px-3 font-mono text-body wrap-anywhere hover:bg-surface-raised md:min-h-9"
