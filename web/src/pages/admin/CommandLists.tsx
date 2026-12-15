@@ -9,7 +9,10 @@ import { useProfiles } from '@/api/servers';
 import { useAreas, useZones } from '@/api/zones';
 import { commandListsKey, outcome, useCommandLists, type CommandList } from '@/api/users';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { cell, headCell } from '@/components/DenseTable';
+import { ActionBar } from '@/components/layout/ActionBar';
+import { DataTable } from '@/components/layout/DataTable';
+import { Field } from '@/components/layout/Field';
+import { RequiredLegend } from '@/components/layout/RequiredLegend';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { usePhone, useReveal } from '@/lib/phone';
@@ -46,7 +49,6 @@ function ListPanel({
   const [base, setBase] = useState(list);
   const dirty = JSON.stringify(draft.entries) !== JSON.stringify(base.entries);
   useUnsaved(dirty);
-  const pathId = useId();
   const catalogId = useId();
   const catalog = [
     ...new Set((profiles.data ?? []).flatMap((p) => p.catalog.map((c) => c.path))),
@@ -102,17 +104,17 @@ function ListPanel({
     <aside
       ref={panel}
       aria-label={t('admin.panel', { name: draft.name })}
-      className="flex w-full flex-col gap-4 rounded-lg border border-border bg-surface p-5 xl:w-[28rem]"
+      className="flex w-full flex-col gap-stack rounded-lg border border-border bg-surface p-card xl:w-[28rem]"
     >
       <div className="flex items-start justify-between gap-3">
-        <h2 className="wrap-anywhere md:truncate text-lg font-semibold">
+        <h2 className="wrap-anywhere md:truncate text-section-title font-semibold">
           <bdi>{draft.name}</bdi>
         </h2>
         <Button variant="ghost" size="sm" aria-label={t('admin.closePanel')} onClick={onClose}>
           <X aria-hidden className="size-4" />
         </Button>
       </div>
-      <p className="text-sm text-muted">{t('lists.explain')}</p>
+      <p className="text-body text-muted">{t('lists.explain')}</p>
       {readOnly ? (
         <Cards label={t('lists.entries')}>
           {draft.entries.map((e) => (
@@ -127,69 +129,71 @@ function ListPanel({
           ))}
         </Cards>
       ) : (
-        <table className="w-full text-sm">
-          <thead className="text-left text-muted">
-            <tr>
-              <th className="py-2 font-medium">{t('lists.path')}</th>
-              <th className="py-2 font-medium">{t('lists.passable')}</th>
-              <th className="w-8" />
-            </tr>
-          </thead>
-          <tbody>
-            {draft.entries.map((e, i) => (
-              <tr key={e.path} className="border-t border-border">
-                <td className="py-2 font-mono">
-                  <bdi>{e.path}</bdi>
-                </td>
-                <td className="py-2">
-                  <input
-                    type="checkbox"
-                    aria-label={t('lists.passableFor', { path: e.path })}
-                    disabled={readOnly}
-                    checked={e.passable}
-                    onChange={(ev) =>
-                      change({
-                        ...draft,
-                        entries: draft.entries.map((x, j) =>
-                          j === i ? { ...x, passable: ev.target.checked } : x,
-                        ),
-                      })
-                    }
-                  />
-                </td>
-                <td className="py-2">
-                  {!readOnly && (
-                    <button
-                      type="button"
-                      className="text-muted hover:text-danger"
-                      aria-label={t('admin.removeItem', { name: e.path })}
-                      onClick={() =>
-                        change({ ...draft, entries: draft.entries.filter((_, j) => j !== i) })
-                      }
-                    >
-                      <X aria-hidden className="size-4" />
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable
+          label={t('lists.entries')}
+          rows={draft.entries.map((e, i) => ({ ...e, i }))}
+          rowKey={(e) => e.path}
+          columns={[
+            {
+              key: 'path',
+              header: t('lists.path'),
+              className: 'font-mono',
+              cell: (e) => <bdi>{e.path}</bdi>,
+            },
+            {
+              key: 'passable',
+              header: t('lists.passable'),
+              cell: (e) => (
+                <input
+                  type="checkbox"
+                  aria-label={t('lists.passableFor', { path: e.path })}
+                  checked={e.passable}
+                  onChange={(ev) =>
+                    change({
+                      ...draft,
+                      entries: draft.entries.map((x, j) =>
+                        j === e.i ? { ...x, passable: ev.target.checked } : x,
+                      ),
+                    })
+                  }
+                />
+              ),
+            },
+            {
+              key: 'remove',
+              header: '',
+              className: 'w-8',
+              cell: (e) => (
+                <button
+                  type="button"
+                  className="text-muted hover:text-danger"
+                  aria-label={t('admin.removeItem', { name: e.path })}
+                  onClick={() =>
+                    change({ ...draft, entries: draft.entries.filter((_, j) => j !== e.i) })
+                  }
+                >
+                  <X aria-hidden className="size-4" />
+                </button>
+              ),
+            },
+          ]}
+        />
       )}
       {!readOnly && (
-        <form onSubmit={add} className="flex gap-2">
-          <label htmlFor={pathId} className="sr-only">
-            {t('lists.addLabel')}
-          </label>
-          <Input
-            id={pathId}
-            className="font-mono"
-            list={catalogId}
-            placeholder={t('lists.addPlaceholder')}
-            autoComplete="off"
-            value={path}
-            onChange={(e) => setPath(e.target.value)}
-          />
+        <form onSubmit={add} className="flex items-end gap-2">
+          <Field label={t('lists.addLabel')}>
+            {(c) => (
+              <Input
+                {...c}
+                className="font-mono"
+                list={catalogId}
+                placeholder={t('lists.addPlaceholder')}
+                autoComplete="off"
+                value={path}
+                onChange={(e) => setPath(e.target.value)}
+              />
+            )}
+          </Field>
           <datalist id={catalogId}>
             {catalog.map((c) => (
               <option key={c} value={c} />
@@ -203,46 +207,43 @@ function ListPanel({
       {message && (
         <p
           role={message.ok ? 'status' : 'alert'}
-          className={message.ok ? 'text-sm text-ok' : 'text-sm text-danger'}
+          className={message.ok ? 'text-body text-ok' : 'text-body text-danger'}
         >
           {message.text}
         </p>
       )}
-      {!readOnly && !conflict && (
-        <Button
-          className="self-start"
-          disabled={!dirty || !lockedOk(draft.entries)}
-          onClick={() => void save()}
-        >
-          {t('admin.save')}
-        </Button>
-      )}
-      {conflict && (
-        <Button
-          variant="outline"
-          className="self-start"
-          onClick={async () => {
-            const fresh = (await lists.refetch()).data?.find((x) => x.id === list.id);
-            if (fresh) {
-              setBase(fresh);
-              setDraft(fresh);
-            }
-            setConflict(false);
-            setMessage(null);
-          }}
-        >
-          {t('admin.reload')}
-        </Button>
-      )}
-      {!readOnly && (
-        <Button
-          variant="outline"
-          className="self-start border-danger text-danger"
-          onClick={() => setRemoving(true)}
-        >
-          {t('lists.delete')}
-        </Button>
-      )}
+      <ActionBar>
+        {!readOnly && (
+          <Button
+            variant="outline"
+            className="mr-auto border-danger text-danger"
+            onClick={() => setRemoving(true)}
+          >
+            {t('lists.delete')}
+          </Button>
+        )}
+        {conflict && (
+          <Button
+            variant="outline"
+            onClick={async () => {
+              const fresh = (await lists.refetch()).data?.find((x) => x.id === list.id);
+              if (fresh) {
+                setBase(fresh);
+                setDraft(fresh);
+              }
+              setConflict(false);
+              setMessage(null);
+            }}
+          >
+            {t('admin.reload')}
+          </Button>
+        )}
+        {!readOnly && !conflict && (
+          <Button disabled={!dirty || !lockedOk(draft.entries)} onClick={() => void save()}>
+            {t('admin.save')}
+          </Button>
+        )}
+      </ActionBar>
       <ConfirmDialog
         open={removing}
         title={t('lists.deleteTitle', { name: draft.name })}
@@ -278,7 +279,6 @@ export function CommandListsPage() {
   const { guard } = useUndo();
   const [name, setName] = useState('');
   const [error, setError] = useState('');
-  const nameId = useId();
   const areas = useAreas();
   const zones = useZones();
   const choices = (areas.data ?? []).filter((a) => a.key !== '');
@@ -324,10 +324,10 @@ export function CommandListsPage() {
     <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         <PageHeader title={t('nav.commandLists')} description={t('lists.intro')}>
-          <p className="text-sm text-muted">{t('lists.summary', { count: all.length })}</p>
+          <p className="text-body text-muted">{t('lists.summary', { count: all.length })}</p>
         </PageHeader>
         <PhoneNote />
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-col gap-stack">
           <Input
             type="search"
             className="w-full sm:w-72"
@@ -337,39 +337,40 @@ export function CommandListsPage() {
             onChange={(e) => setQ(e.target.value)}
           />
           {!phone && (
-            <form onSubmit={create} className="flex gap-2">
-              <label htmlFor={nameId} className="sr-only">
-                {t('lists.newName')}
-              </label>
-              <Input
-                id={nameId}
-                placeholder={t('lists.newName')}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-              {choices.length > 1 && (
-                <select
-                  aria-label={t('lists.areaOfNew')}
-                  className="h-10 rounded-md border border-control bg-surface px-2 text-sm"
-                  value={picked}
-                  onChange={(e) => setPicked(e.target.value)}
-                >
-                  <option value="">{t('lists.areaChoose')}</option>
-                  {choices.map((a) => (
-                    <option key={a.key} value={a.key}>
-                      {plainText(areaOf(a.key))}
-                    </option>
-                  ))}
-                </select>
-              )}
-              <Button type="submit" disabled={!name.trim() || !areaKey}>
-                {t('lists.create')}
-              </Button>
+            <form onSubmit={create} className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-end gap-2">
+                <Field label={t('lists.newName')} required width="short">
+                  {(c) => <Input {...c} value={name} onChange={(e) => setName(e.target.value)} />}
+                </Field>
+                {choices.length > 1 && (
+                  <Field label={t('lists.areaOfNew')} required width="short">
+                    {(c) => (
+                      <select
+                        {...c}
+                        className="h-10 rounded-md border border-control bg-surface px-2 text-body"
+                        value={picked}
+                        onChange={(e) => setPicked(e.target.value)}
+                      >
+                        <option value="">{t('lists.areaChoose')}</option>
+                        {choices.map((a) => (
+                          <option key={a.key} value={a.key}>
+                            {plainText(areaOf(a.key))}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </Field>
+                )}
+                <Button type="submit" disabled={!name.trim() || !areaKey}>
+                  {t('lists.create')}
+                </Button>
+              </div>
+              <RequiredLegend />
             </form>
           )}
         </div>
         {error && (
-          <p role="alert" className="text-sm text-danger">
+          <p role="alert" className="text-body text-danger">
             {error}
           </p>
         )}
@@ -405,54 +406,48 @@ export function CommandListsPage() {
             ))}
           </Cards>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-            <table className="w-full text-sm">
-              <thead className="text-left text-muted">
-                <tr>
-                  <th className={headCell}>{t('lists.name')}</th>
-                  <th className={headCell}>{t('lists.area')}</th>
-                  <th className={headCell}>{t('lists.entries')}</th>
-                  <th className={headCell}>{t('lists.passable')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((l) => (
-                  <tr
-                    key={l.id}
-                    className={cn('border-t border-border', open === l.id && 'bg-surface-raised')}
+          <DataTable
+            label={t('nav.commandLists')}
+            rows={shown}
+            rowKey={(l) => l.id}
+            rowProps={(l) => ({ className: cn(open === l.id && 'bg-surface-raised') })}
+            empty={t(lists.isPending ? 'app.loading' : 'lists.none')}
+            columns={[
+              {
+                key: 'name',
+                header: t('lists.name'),
+                cell: (l) => (
+                  <button
+                    type="button"
+                    className="hover:underline"
+                    onClick={() => guard(() => setOpen(l.id))}
                   >
-                    <td className={cell}>
-                      <button
-                        type="button"
-                        className="hover:underline"
-                        onClick={() => guard(() => setOpen(l.id))}
-                      >
-                        <bdi>{l.name}</bdi>
-                      </button>
-                    </td>
-                    <td className={cell}>
-                      <bdi>{areaOf(l.area_key)}</bdi>
-                    </td>
-                    <td className={`max-w-80 wrap-anywhere md:truncate ${cell} font-mono`}>
-                      <bdi>{l.entries.map((e) => e.path).join(', ')}</bdi>
-                    </td>
-                    <td className={cell}>
-                      {t('lists.passableCount', {
-                        count: l.entries.filter((e) => e.passable).length,
-                      })}
-                    </td>
-                  </tr>
-                ))}
-                {shown.length === 0 && (
-                  <tr>
-                    <td colSpan={4} className="p-6 text-center text-muted">
-                      {t(lists.isPending ? 'app.loading' : 'lists.none')}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                    <bdi>{l.name}</bdi>
+                  </button>
+                ),
+              },
+              {
+                key: 'area',
+                header: t('lists.area'),
+                cell: (l) => <bdi>{areaOf(l.area_key)}</bdi>,
+              },
+              {
+                key: 'entries',
+                header: t('lists.entries'),
+                cell: (l) => (
+                  <bdi className="block max-w-80 font-mono wrap-anywhere md:truncate">
+                    {l.entries.map((e) => e.path).join(', ')}
+                  </bdi>
+                ),
+              },
+              {
+                key: 'passable',
+                header: t('lists.passable'),
+                cell: (l) =>
+                  t('lists.passableCount', { count: l.entries.filter((e) => e.passable).length }),
+              },
+            ]}
+          />
         )}
       </div>
       {current && (

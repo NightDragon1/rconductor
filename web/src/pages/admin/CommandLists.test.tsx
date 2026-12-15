@@ -55,7 +55,7 @@ function created() {
   } as never);
 }
 
-const name = () => screen.getByPlaceholderText('Name of a new list');
+const name = () => screen.getByRole('textbox', { name: 'Name of a new list' });
 const create = () => screen.getByRole('button', { name: 'Create list' });
 
 // A command list belongs to an area (M-9); creating one without failed
@@ -91,6 +91,20 @@ describe('command lists and their area (FB-1)', () => {
         body: { name: 'New', area_key: 'carl', entries: [] },
       }),
     );
+  });
+
+  // Name and area of a new list are required: a red * and aria-required,
+  // the form explains the * (FB-14).
+  it('marks name and area as required', async () => {
+    setLanguage('en');
+    await page([annaBen, carl]);
+    for (const field of [name(), screen.getByRole('combobox', { name: 'Area of the new list' })]) {
+      expect(field.getAttribute('aria-required')).toBe('true');
+      expect(within(field.parentElement as HTMLElement).getByText('*').className).toContain(
+        'text-danger',
+      );
+    }
+    expect(create().closest('form')?.textContent).toContain('*required');
   });
 
   it('sends the one area without a choice', async () => {
