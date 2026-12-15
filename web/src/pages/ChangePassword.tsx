@@ -7,9 +7,10 @@ import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import { sessionKey } from '@/api/session';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { AuthFrame, FormError } from '@/components/AuthFrame';
+import { Field } from '@/components/layout/Field';
+import { RequiredLegend } from '@/components/layout/RequiredLegend';
 import { PasswordInput } from '@/components/PasswordInput';
-import { Label } from '@/components/ui/label';
 
 // ChangePasswordPage is the only page while a password change is forced
 // (AUTH-010); it also serves the voluntary change.
@@ -34,32 +35,26 @@ export function ChangePasswordPage() {
   }
 
   return (
-    <main className="flex min-h-full items-center justify-center p-4">
-      <Card className="w-full max-w-sm">
-        <h1 className="mb-2 text-xl font-semibold">{t('password.title')}</h1>
-        <p className="mb-6 text-sm text-muted">{t('password.explain')}</p>
-        <form className="space-y-4" onSubmit={submit}>
-          {(['current', 'new', 'repeat'] as const).map((name) => (
-            <div key={name} className="space-y-1">
-              <Label htmlFor={name}>{t(`password.${name}`)}</Label>
+    <AuthFrame title={t('password.title')} description={t('password.explain')}>
+      <form className="flex flex-col gap-stack" onSubmit={submit}>
+        {(['current', 'new', 'repeat'] as const).map((name) => (
+          <Field key={name} label={t(`password.${name}`)} required>
+            {(c) => (
               <PasswordInput
-                id={name}
+                {...c}
                 name={name}
                 required
                 autoComplete={name === 'current' ? 'current-password' : 'new-password'}
               />
-            </div>
-          ))}
-          {error && (
-            <p role="alert" className="text-sm text-danger">
-              {error}
-            </p>
-          )}
-          <Button type="submit" className="w-full">
-            {t('password.submit')}
-          </Button>
-        </form>
-      </Card>
-    </main>
+            )}
+          </Field>
+        ))}
+        <RequiredLegend />
+        <FormError text={error} />
+        <Button type="submit" className="w-full">
+          {t('password.submit')}
+        </Button>
+      </form>
+    </AuthFrame>
   );
 }

@@ -16,7 +16,8 @@ describe('language files', () => {
     it(`${name} has no text outside the language files`, async () => {
       setLanguage('xx');
       const { container } = await renderPage(Page);
-      expect(unmarked(container)).toEqual([]);
+      // The * of a required field is a mark, not a text (FB-14).
+      expect(unmarked(container).filter((s) => s !== '*')).toEqual([]);
     });
   }
 

@@ -159,7 +159,7 @@ test('own profile: account details saved together, picture after the save; a wro
   await again.getByRole('button', { name: 'Save changes' }).click();
   const dialog = page.getByRole('dialog', { name: 'Confirm with your password' });
   await expect(dialog).toContainText('New email address');
-  await dialog.getByLabel('Password', { exact: true }).fill('not my password at all');
+  await dialog.getByLabel(/^Password\*?$/).fill('not my password at all');
   await dialog.getByRole('button', { name: 'Apply changes' }).click();
   await expect(dialog.getByRole('alert')).toHaveText('Password wrong.');
   await dialog.getByRole('button', { name: 'Cancel' }).click();

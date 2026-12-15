@@ -8,6 +8,7 @@ import { meKey } from '@/api/me';
 import { PasswordConfirmDialog } from '@/components/PasswordConfirmDialog';
 import { confirmProblem } from '@/lib/confirmProblem';
 import { TwoFactorSetup, type Setup } from '@/components/TwoFactorSetup';
+import { Section } from '@/components/layout/Section';
 import { Button } from '@/components/ui/button';
 
 const key = ['me', 'second-factor'] as const;
@@ -53,14 +54,10 @@ export function ProfileSecondFactor() {
   };
 
   return (
-    <section
-      aria-label={t('twofactor.title')}
-      className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4"
-    >
-      <h2 className="font-semibold">{t('twofactor.title')}</h2>
-      <p className="text-sm">{t(on ? 'twofactor.isOn' : 'twofactor.isOff')}</p>
+    <Section title={t('twofactor.title')}>
+      <p className="text-body">{t(on ? 'twofactor.isOn' : 'twofactor.isOff')}</p>
       {done && (
-        <p role="status" className="text-sm text-ok">
+        <p role="status" className="text-body text-ok">
           {done}
         </p>
       )}
@@ -80,7 +77,9 @@ export function ProfileSecondFactor() {
           }}
         />
       )}
-      {on && sf.data.required && <p className="text-sm text-muted">{t('twofactor.requiredOn')}</p>}
+      {on && sf.data.required && (
+        <p className="text-body text-muted">{t('twofactor.requiredOn')}</p>
+      )}
       {on && !sf.data.required && (
         <Button
           variant="outline"
@@ -97,6 +96,6 @@ export function ProfileSecondFactor() {
         onApply={apply}
         onClose={() => setAsking(null)}
       />
-    </section>
+    </Section>
   );
 }

@@ -70,7 +70,7 @@ test('two-factor sign-in: set up, sign in with the code, reset by the admin (AUT
   await expect(section).toContainText('Off');
   await section.getByRole('button', { name: 'Set up' }).click();
   const dialog = page.getByRole('dialog', { name: 'Confirm with your password' });
-  await dialog.getByLabel('Password', { exact: true }).fill(password);
+  await dialog.getByLabel(/^Password\*?$/).fill(password);
   await dialog.getByRole('button', { name: 'Apply changes' }).click();
   await expect(
     section.getByRole('img', { name: 'QR code for the authenticator app' }),
@@ -180,9 +180,7 @@ test('a required second factor allows only its setup, after a forced password ch
     await login(p2, name, temp);
     await expect(p2.getByRole('heading', { name: 'Choose a new password' })).toBeVisible();
     await p2.getByLabel('Current password').fill(temp);
-    await p2
-      .getByLabel('New password', { exact: true })
-      .fill('the second password of the 2fa user');
+    await p2.getByLabel(/^New password\*?$/).fill('the second password of the 2fa user');
     await p2.getByLabel('Repeat the new password').fill('the second password of the 2fa user');
     await p2.getByRole('button', { name: 'Change password' }).click();
     await expect(p2.getByRole('heading', { name: 'Set up two-factor sign-in' })).toBeVisible();
