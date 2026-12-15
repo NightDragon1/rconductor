@@ -227,24 +227,26 @@ test('commands: one card open, players in the sheet (Design 6.6)', async ({ page
   const card = (path: string) => commands.getByRole('form', { name: path, exact: true });
   await expect(card('list').getByRole('button', { name: 'Run' })).toBeVisible();
   // The first card with fields is open, the next opens in its place.
-  await expect(card('kick').getByLabel('player', { exact: true })).toBeVisible();
+  await expect(card('kick').getByLabel(/^player\*?$/)).toBeVisible();
   await expect(card('say').getByRole('button', { name: 'Run' })).toHaveCount(0);
   await card('say').getByRole('button', { expanded: false }).tap();
   await expect(card('say').getByRole('button', { name: 'Run' })).toBeVisible();
-  await expect(card('kick').getByLabel('player', { exact: true })).toHaveCount(0);
+  await expect(card('kick').getByLabel(/^player\*?$/)).toHaveCount(0);
   await card('kick').getByRole('button', { expanded: false }).tap();
   await fits(page);
   // The search opens the first match that has fields.
   const search = page.getByRole('searchbox', { name: 'Search commands' });
   await search.fill('whitelist');
-  await expect(card('whitelist add').getByLabel('player', { exact: true })).toBeVisible();
+  await expect(card('whitelist add').getByLabel(/^player\*?$/)).toBeVisible();
   await search.fill('');
 
   const sheet = page.getByRole('region', { name: 'Players online' });
   await expect(sheet).toBeInViewport();
-  await card('kick').getByLabel('player', { exact: true }).tap();
+  await card('kick')
+    .getByLabel(/^player\*?$/)
+    .tap();
   await sheet.getByRole('button', { name: 'Steve' }).tap();
-  await expect(card('kick').getByLabel('player', { exact: true })).toHaveValue('Steve');
+  await expect(card('kick').getByLabel(/^player\*?$/)).toHaveValue('Steve');
   await card('kick').getByRole('button', { name: 'Run' }).tap();
   await expect(page.getByRole('region', { name: 'My history' })).toContainText('kick Steve');
 

@@ -178,9 +178,9 @@ test('hostile names on the commands page read as plain names (SEC-006)', async (
   // A picked name goes into the field without its color code.
   const commands = page.getByRole('region', { name: 'Commands' });
   const kick = commands.getByRole('form', { name: 'kick', exact: true });
-  await kick.getByLabel('player', { exact: true }).focus();
+  await kick.getByLabel(/^player\*?$/).focus();
   await players.getByRole('button', { name: 'Steve', exact: true }).click();
-  await expect(kick.getByLabel('player', { exact: true })).toHaveValue('Steve');
+  await expect(kick.getByLabel(/^player\*?$/)).toHaveValue('Steve');
 
   // The answer in the own history keeps to the same rules.
   await commands
