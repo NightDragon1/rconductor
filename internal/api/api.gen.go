@@ -456,6 +456,7 @@ const (
 	ReasonCodeActionFailed           ReasonCode = "action_failed"
 	ReasonCodeAgentUnavailable       ReasonCode = "agent_unavailable"
 	ReasonCodeAgentUnsupported       ReasonCode = "agent_unsupported"
+	ReasonCodeAlreadyAssigned        ReasonCode = "already_assigned"
 	ReasonCodeBusy                   ReasonCode = "busy"
 	ReasonCodeCodeUsed               ReasonCode = "code_used"
 	ReasonCodeCodeWrong              ReasonCode = "code_wrong"
@@ -473,6 +474,7 @@ const (
 	ReasonCodePasswordWrong          ReasonCode = "password_wrong"
 	ReasonCodePreconditionRequired   ReasonCode = "precondition_required"
 	ReasonCodeRateLimited            ReasonCode = "rate_limited"
+	ReasonCodeServerAdminOfArea      ReasonCode = "server_admin_of_area"
 	ReasonCodeServerUnavailable      ReasonCode = "server_unavailable"
 	ReasonCodeTimeBudget             ReasonCode = "time_budget"
 	ReasonCodeTimeout                ReasonCode = "timeout"
@@ -490,6 +492,8 @@ func (e ReasonCode) Valid() bool {
 	case ReasonCodeAgentUnavailable:
 		return true
 	case ReasonCodeAgentUnsupported:
+		return true
+	case ReasonCodeAlreadyAssigned:
 		return true
 	case ReasonCodeBusy:
 		return true
@@ -524,6 +528,8 @@ func (e ReasonCode) Valid() bool {
 	case ReasonCodePreconditionRequired:
 		return true
 	case ReasonCodeRateLimited:
+		return true
+	case ReasonCodeServerAdminOfArea:
 		return true
 	case ReasonCodeServerUnavailable:
 		return true
@@ -1044,6 +1050,18 @@ type Assignment struct {
 	Version             string             `json:"version"`
 	ZoneId              openapi_types.UUID `json:"zone_id"`
 	ZoneName            *string            `json:"zone_name,omitempty"`
+}
+
+// AssignmentCandidate An account the caller may assign; nothing else of it (ROLE-016 Rev 3).
+type AssignmentCandidate struct {
+	HasAvatar bool               `json:"has_avatar"`
+	Id        openapi_types.UUID `json:"id"`
+	Pseudonym string             `json:"pseudonym"`
+}
+
+// AssignmentCandidateList defines model for AssignmentCandidateList.
+type AssignmentCandidateList struct {
+	Items []AssignmentCandidate `json:"items"`
 }
 
 // AssignmentCreate defines model for AssignmentCreate.
@@ -2560,6 +2578,14 @@ type RateLimited = Problem
 // Unauthenticated Problem Details for HTTP APIs (RFC 9457).
 type Unauthenticated = Problem
 
+// ListAssignmentCandidatesParams defines parameters for ListAssignmentCandidates.
+type ListAssignmentCandidatesParams struct {
+	Q string `form:"q" json:"q"`
+
+	// ZoneId Zones the assignment is for; at most 50.
+	ZoneId *[]openapi_types.UUID `form:"zone_id,omitempty" json:"zone_id,omitempty"`
+}
+
 // ListAssignmentsParams defines parameters for ListAssignments.
 type ListAssignmentsParams struct {
 	UserId *openapi_types.UUID `form:"user_id,omitempty" json:"user_id,omitempty"`
@@ -2870,6 +2896,9 @@ type ServerInterface interface {
 	// ListAreas Areas the caller has a role in; the RCON admin sees all (ROLE-012, Design 9.1).
 	// (GET /areas)
 	ListAreas(w http.ResponseWriter, r *http.Request)
+	// ListAssignmentCandidates Accounts the caller may assign, for the field "Existing user" (ROLE-014, ROLE-016 Rev 3).
+	// (GET /assignment-candidates)
+	ListAssignmentCandidates(w http.ResponseWriter, r *http.Request, params ListAssignmentCandidatesParams)
 	// ListAssignments Assignments the caller sees (ROLE-014, ROLE-016).
 	// (GET /assignments)
 	ListAssignments(w http.ResponseWriter, r *http.Request, params ListAssignmentsParams)
@@ -3367,6 +3396,52 @@ func (siw *ServerInterfaceWrapper) ListAreas(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAreas(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAssignmentCandidates operation middleware
+func (siw *ServerInterfaceWrapper) ListAssignmentCandidates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAssignmentCandidatesParams
+
+	// ------------- Required query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "zone_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "zone_id", r.URL.Query(), &params.ZoneId, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "zone_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "zone_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAssignmentCandidates(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6296,6 +6371,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/invites/{id}/approve", wrapper.ApproveInvite)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/invites/claim", wrapper.ClaimInvite)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/users/unassigned", wrapper.ListUnassignedUsers)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/assignment-candidates", wrapper.ListAssignmentCandidates)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/email-confirmations/lookup", wrapper.LookupEmailConfirmation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/email-confirmations/confirm", wrapper.ConfirmEmail)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/email/resend", wrapper.ResendEmailConfirmation)
@@ -6857,6 +6933,127 @@ func (response ListAreas401ApplicationProblemPlusJSONResponse) VisitListAreasRes
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssignmentCandidatesRequestObject struct {
+	Params ListAssignmentCandidatesParams
+}
+
+type ListAssignmentCandidatesResponseObject interface {
+	VisitListAssignmentCandidatesResponse(w http.ResponseWriter) error
+}
+
+type ListAssignmentCandidates200JSONResponse AssignmentCandidateList
+
+func (response ListAssignmentCandidates200JSONResponse) VisitListAssignmentCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssignmentCandidates400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListAssignmentCandidates400ApplicationProblemPlusJSONResponse) VisitListAssignmentCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssignmentCandidates401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListAssignmentCandidates401ApplicationProblemPlusJSONResponse) VisitListAssignmentCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssignmentCandidates403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListAssignmentCandidates403ApplicationProblemPlusJSONResponse) VisitListAssignmentCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssignmentCandidates404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListAssignmentCandidates404ApplicationProblemPlusJSONResponse) VisitListAssignmentCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssignmentCandidates422ApplicationProblemPlusJSONResponse struct {
+	InvalidApplicationProblemPlusJSONResponse
+}
+
+func (response ListAssignmentCandidates422ApplicationProblemPlusJSONResponse) VisitListAssignmentCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssignmentCandidates429ApplicationProblemPlusJSONResponse struct {
+	RateLimitedApplicationProblemPlusJSONResponse
+}
+
+func (response ListAssignmentCandidates429ApplicationProblemPlusJSONResponse) VisitListAssignmentCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -15205,6 +15402,9 @@ type StrictServerInterface interface {
 	// ListAreas Areas the caller has a role in; the RCON admin sees all (ROLE-012, Design 9.1).
 	// (GET /areas)
 	ListAreas(ctx context.Context, request ListAreasRequestObject) (ListAreasResponseObject, error)
+	// ListAssignmentCandidates Accounts the caller may assign, for the field "Existing user" (ROLE-014, ROLE-016 Rev 3).
+	// (GET /assignment-candidates)
+	ListAssignmentCandidates(ctx context.Context, request ListAssignmentCandidatesRequestObject) (ListAssignmentCandidatesResponseObject, error)
 	// ListAssignments Assignments the caller sees (ROLE-014, ROLE-016).
 	// (GET /assignments)
 	ListAssignments(ctx context.Context, request ListAssignmentsRequestObject) (ListAssignmentsResponseObject, error)
@@ -15781,6 +15981,32 @@ func (sh *strictHandler) ListAreas(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListAreasResponseObject); ok {
 		if err := validResponse.VisitListAreasResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAssignmentCandidates operation middleware
+func (sh *strictHandler) ListAssignmentCandidates(w http.ResponseWriter, r *http.Request, params ListAssignmentCandidatesParams) {
+	var request ListAssignmentCandidatesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAssignmentCandidates(ctx, request.(ListAssignmentCandidatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAssignmentCandidates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAssignmentCandidatesResponseObject); ok {
+		if err := validResponse.VisitListAssignmentCandidatesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -645,6 +645,9 @@ func matrix() []matrixOp {
 		// (D-125); a moderator without the supporter right does not see
 		// the list (404).
 		{"GET", "/users/unassigned", "OOOONNUP", at("/users/unassigned"), false},
+		// The search "Existing user" (ROLE-016 Rev 3): RCON admin and
+		// server admins only; built after the contract.
+		{"GET", "/assignment-candidates", "OOOFFFUP", nil, false},
 
 		// Command lists of an area (Design 9.3): admins of the area write,
 		// moderators read their own.

@@ -2111,7 +2111,9 @@ paths:
       operationId: getUserAvatar
       summary: Profile picture of a user (AUTH-009, decision W4).
       description: >-
-        For the user himself, the RCON admin and whoever manages him.
+        For the user himself, the RCON admin and whoever manages him, and
+        for a server admin of every account the search
+        /assignment-candidates may list (ROLE-016 Rev 3).
         Served with nosniff and a Content-Security-Policy that allows
         nothing.
       tags: [profile]
@@ -2765,7 +2767,11 @@ paths:
       operationId: createAssignment
       summary: Assign a user to a zone as moderator or supporter (ROLE-014, field rights Design 9.3).
       description: >-
-        One assignment per user and zone (409). Never to the Unassigned
+        One assignment per user and zone (409 already_assigned); a server
+        admin of the zone's area is never moderator or supporter there (409
+        server_admin_of_area). A server admin assigns in his own zones any
+        active account except himself, RCON admins, the emergency account
+        and locked accounts (ROLE-014 Rev 3). Never to the Unassigned
         zone (422). The list must be of the zone's area (422); a supporter
         list holds only passable commands (422). A supporter assignment by
         a moderator waits for approval when an admin of the area asks for
@@ -3015,14 +3021,66 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "404":
           $ref: "#/components/responses/NotFound"
+  /assignment-candidates:
+    get:
+      operationId: listAssignmentCandidates
+      summary: Accounts the caller may assign, for the field "Existing user" (ROLE-014, ROLE-016 Rev 3).
+      description: >-
+        RCON admin and server admin only (403). Searches all active
+        accounts by username, case ignored; never lists the caller, RCON
+        admins, the emergency account, locked accounts, the server admins
+        of the area of the given zones, or users assigned in one of them.
+        Answers only ID, username and whether a picture exists; at most 20
+        hits; at most users.candidates_per_minute calls per user (429).
+      tags: [users]
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 64
+        - name: zone_id
+          in: query
+          description: Zones the assignment is for; at most 50.
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 50
+            items:
+              type: string
+              format: uuid
+      responses:
+        "200":
+          description: The hits.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssignmentCandidateList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Invalid"
+        "429":
+          $ref: "#/components/responses/RateLimited"
   /email-confirmations/lookup:
     post:
       operationId: lookupEmailConfirmation
       summary: What a confirmation link would confirm; no session needed, nothing changes (AUTH-012, D-211).
       description: >-
         The token comes from the fragment of the link and only in the body.
-        Without a valid token no data is returned. At most
-        auth.recovery_per_hour calls per client and hour (429).
+        Without a valid token no data is returned. Only failed calls count
+        (an unknown, expired or used token, or one over 128 characters): at
+        most auth.email_confirm_failures_per_hour per client and hour, then
+        429 with Retry-After; a valid link never counts (D-261).
       tags: [email-confirmation]
       requestBody:
         required: true
@@ -3053,7 +3111,8 @@ paths:
       summary: Confirm a new mail address with the token of the link; no session needed (AUTH-012, D-211).
       description: >-
         One use, until the link expires; a newer link replaced it. Audited
-        as profile.email.confirmed. Same rate limit as the lookup.
+        as profile.email.confirmed. Same rate limit as the lookup: only
+        failed calls count (D-261).
       tags: [email-confirmation]
       requestBody:
         required: true
@@ -5518,6 +5577,31 @@ components:
         - password_wrong
         - code_wrong
         - code_used
+        - already_assigned
+        - server_admin_of_area
+
+    AssignmentCandidate:
+      type: object
+      description: An account the caller may assign; nothing else of it (ROLE-016 Rev 3).
+      required: [id, pseudonym, has_avatar]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        pseudonym:
+          type: string
+        has_avatar:
+          type: boolean
+    AssignmentCandidateList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/AssignmentCandidate"
 
     Problem:
       type: object
