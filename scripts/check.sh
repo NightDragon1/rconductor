@@ -42,6 +42,7 @@ scripts/go-test-shard-test.sh
 scripts/deny-rules-test.sh
 scripts/format-hook-test.sh
 scripts/hook-scope-test.sh
+scripts/expected-red-test.sh
 scripts/check-secrets-test.sh
 scripts/script-isolation-test.sh
 scripts/pr-size-test.sh

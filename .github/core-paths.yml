@@ -147,6 +147,9 @@ rules:
   - web/scripts/fitness-render*
   - web/scripts/testdata/**
   - scripts/pr-size*
+# which commits may skip the tests as expected red (D-269)
+  - scripts/expected-red*
+  - scripts/check-changed.sh
   - scripts/ci-scope*
   - scripts/go-test-shard*
   - .npmrc
