@@ -3,7 +3,7 @@
 import { plainText } from '@/lib/foreign';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { X } from 'lucide-react';
-import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { certNotice } from '@/lib/cert';
 import { api, must, patchVersioned } from '@/api/client';
@@ -12,6 +12,10 @@ import { useSession } from '@/api/session';
 import { outcome } from '@/api/users';
 import type { components } from '@/api/schema';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { ActionBar } from '@/components/layout/ActionBar';
+import { DataTable } from '@/components/layout/DataTable';
+import { Field } from '@/components/layout/Field';
+import { RequiredLegend } from '@/components/layout/RequiredLegend';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { reasonText } from '@/lib/admin';
@@ -35,24 +39,12 @@ type Message = { ok: boolean; text: string } | null;
 
 const field = 'h-11 rounded-md border border-control bg-surface px-3 disabled:opacity-70';
 
-function Row({ label, children }: { label: string; children: (id: string) => ReactNode }) {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm text-muted">
-        {label}
-      </label>
-      {children(id)}
-    </div>
-  );
-}
-
 function Note({ message }: { message: Message }) {
   if (!message) return null;
   return (
     <p
       role={message.ok ? 'status' : 'alert'}
-      className={message.ok ? 'text-sm text-ok' : 'text-sm text-danger'}
+      className={message.ok ? 'text-body text-ok' : 'text-body text-danger'}
     >
       {message.text}
     </p>
@@ -287,10 +279,10 @@ function ServerPanel({
     <aside
       ref={panel}
       aria-label={t('admin.panel', { name: server?.name ?? t('servers.new') })}
-      className="flex w-full flex-col gap-3 rounded-lg border border-border bg-surface p-5 xl:w-[28rem]"
+      className="flex w-full flex-col gap-stack rounded-lg border border-border bg-surface p-card xl:w-[28rem]"
     >
       <div className="flex items-start justify-between gap-3">
-        <h2 className="wrap-anywhere md:truncate text-lg font-semibold">
+        <h2 className="wrap-anywhere md:truncate text-section-title font-semibold">
           <bdi>{server?.name ?? t('servers.new')}</bdi>
         </h2>
         <Button variant="ghost" size="sm" aria-label={t('admin.closePanel')} onClick={onClose}>
@@ -298,20 +290,20 @@ function ServerPanel({
         </Button>
       </div>
       {server?.credentials && server.credentials !== 'ok' && (
-        <p className="text-sm text-warn">{t(`servers.credentials.${server.credentials}`)}</p>
+        <p className="text-body text-warn">{t(`servers.credentials.${server.credentials}`)}</p>
       )}
-      <form ref={form} onSubmit={save} className="flex flex-col gap-3">
-        <Row label={t('servers.name')}>
-          {(id) => (
+      <form ref={form} onSubmit={save} className="flex flex-col gap-stack">
+        <Field label={t('servers.name')} required>
+          {(c) => (
             <Input
-              id={id}
+              {...c}
               disabled={off}
               value={d.name}
               onChange={(e) => set({ name: e.target.value })}
               required
             />
           )}
-        </Row>
+        </Field>
         <ProfileList
           ids={d.profile_ids}
           profiles={profiles.data ?? []}
@@ -324,21 +316,21 @@ function ServerPanel({
         {/* Host and RCON port come for the RCON admin only (D-056). */}
         {(canEdit || server?.host !== undefined) && (
           <div className="grid grid-cols-[1fr_7rem] gap-2">
-            <Row label={t('servers.host')}>
-              {(id) => (
+            <Field label={t('servers.host')} required>
+              {(c) => (
                 <Input
-                  id={id}
+                  {...c}
                   disabled={off}
                   value={d.host}
                   onChange={(e) => set({ host: e.target.value })}
                   required
                 />
               )}
-            </Row>
-            <Row label={httpApi ? t('servers.apiPort') : t('servers.port')}>
-              {(id) => (
+            </Field>
+            <Field label={httpApi ? t('servers.apiPort') : t('servers.port')}>
+              {(c) => (
                 <Input
-                  id={id}
+                  {...c}
                   type="number"
                   min={1}
                   max={65535}
@@ -347,11 +339,13 @@ function ServerPanel({
                   onChange={(e) => set({ port: e.target.value })}
                 />
               )}
-            </Row>
+            </Field>
           </div>
         )}
         {canEdit && (
-          <Row
+          <Field
+            required={!server}
+            hint={httpApi && t('servers.apiTokenHint')}
             label={
               httpApi
                 ? server
@@ -362,9 +356,9 @@ function ServerPanel({
                   : t('servers.password')
             }
           >
-            {(id) => (
+            {(c) => (
               <Input
-                id={id}
+                {...c}
                 type="password"
                 autoComplete="new-password"
                 disabled={off}
@@ -374,9 +368,8 @@ function ServerPanel({
                 onChange={(e) => set({ password: e.target.value })}
               />
             )}
-          </Row>
+          </Field>
         )}
-        {httpApi && canEdit && <p className="text-xs text-muted">{t('servers.apiTokenHint')}</p>}
         {httpApi && (
           <CertificateBlock
             trusted={d.tls_fingerprint}
@@ -387,10 +380,10 @@ function ServerPanel({
             onTrust={(fp) => set({ tls_fingerprint: fp })}
           />
         )}
-        <Row label={t('servers.agent')}>
-          {(id) => (
+        <Field label={t('servers.agent')}>
+          {(c) => (
             <select
-              id={id}
+              {...c}
               className={field}
               disabled={off}
               value={d.agent_id}
@@ -409,12 +402,13 @@ function ServerPanel({
               )}
             </select>
           )}
-        </Row>
+        </Field>
         {d.agent_id && (
-          <Row label={t('servers.container')}>
-            {(id) => (
+          // One server per container (D-105); the backend refuses a second.
+          <Field label={t('servers.container')} required hint={t('servers.containerOnce')}>
+            {(c) => (
               <select
-                id={id}
+                {...c}
                 className={field}
                 disabled={off}
                 value={d.container_name}
@@ -436,16 +430,12 @@ function ServerPanel({
                   )}
               </select>
             )}
-          </Row>
-        )}
-        {d.agent_id && (
-          // One server per container (D-105); the backend refuses a second.
-          <p className="text-xs text-muted">{t('servers.containerOnce')}</p>
+          </Field>
         )}
         {containers.data && !containers.data.connected && (
-          <p className="text-sm text-warn">{t('servers.agentAway')}</p>
+          <p className="text-body text-warn">{t('servers.agentAway')}</p>
         )}
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex items-center gap-2 text-body">
           <input
             type="checkbox"
             disabled={off}
@@ -529,8 +519,19 @@ function ServerPanel({
           </div>
         )}
         <Note message={message} />
+        {canEdit && <RequiredLegend />}
         {mayProfiles && (
-          <div className="flex flex-wrap gap-2">
+          <ActionBar>
+            {canEdit && server && (
+              <Button
+                type="button"
+                variant="outline"
+                className="mr-auto border-danger text-danger"
+                onClick={() => setRemoving(true)}
+              >
+                {t('servers.delete')}
+              </Button>
+            )}
             {!conflict && (
               <Button type="submit" disabled={pending}>
                 {server ? t('servers.save') : t('servers.create')}
@@ -572,17 +573,7 @@ function ServerPanel({
                 {t('admin.reload')}
               </Button>
             )}
-            {canEdit && server && (
-              <Button
-                type="button"
-                variant="outline"
-                className="border-danger text-danger"
-                onClick={() => setRemoving(true)}
-              >
-                {t('servers.delete')}
-              </Button>
-            )}
-          </div>
+          </ActionBar>
         )}
       </form>
       {server && (
@@ -700,64 +691,64 @@ export function ServersAdminPage({ tabs }: { tabs?: ReactNode } = {}) {
             ))}
           </Cards>
         ) : (
-          <section
-            aria-label={t('nav.servers')}
-            className="overflow-x-auto rounded-lg border border-border bg-surface"
-          >
-            <table className="w-full text-sm">
-              <thead className="text-left text-muted">
-                <tr>
-                  <th className="p-3 font-medium">{t('servers.id')}</th>
-                  <th className="p-3 font-medium">{t('servers.name')}</th>
-                  <th className="p-3 font-medium">{t('servers.profile')}</th>
-                  {canSeeAgents && <th className="p-3 font-medium">{t('servers.address')}</th>}
-                  <th className="p-3 font-medium">{t('servers.container')}</th>
-                  <th className="p-3 font-medium">{t('servers.zone')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((s) => (
-                  <tr
-                    key={s.id}
-                    className={cn(
-                      'border-t border-border',
-                      open?.id === s.id && 'bg-surface-raised',
+          <DataTable
+            label={t('nav.servers')}
+            rows={shown}
+            rowKey={(s) => s.id}
+            rowProps={(s) => ({ className: cn(open?.id === s.id && 'bg-surface-raised') })}
+            columns={[
+              {
+                key: 'id',
+                header: t('servers.id'),
+                className: 'font-mono text-muted',
+                cell: (s) => s.number,
+              },
+              {
+                key: 'name',
+                header: t('servers.name'),
+                cell: (s) => (
+                  <>
+                    <button
+                      type="button"
+                      className="font-mono hover:underline"
+                      onClick={() => guard(() => setOpen({ kind: 'server', id: s.id }))}
+                    >
+                      <bdi>{s.name}</bdi>
+                    </button>
+                    {s.credentials && s.credentials !== 'ok' && (
+                      <span className="ml-2 text-hint text-warn">
+                        {t(`servers.credentialsShort.${s.credentials}`)}
+                      </span>
                     )}
-                  >
-                    <td className="p-3 font-mono text-muted">{s.number}</td>
-                    <td className="p-3">
-                      <button
-                        type="button"
-                        className="font-mono hover:underline"
-                        onClick={() => guard(() => setOpen({ kind: 'server', id: s.id }))}
-                      >
-                        <bdi>{s.name}</bdi>
-                      </button>
-                      {s.credentials && s.credentials !== 'ok' && (
-                        <span className="ml-2 text-xs text-warn">
-                          {t(`servers.credentialsShort.${s.credentials}`)}
-                        </span>
-                      )}
-                    </td>
-                    <td className="p-3">
-                      <bdi>{profileName(s.profile_ids)}</bdi>
-                    </td>
-                    {canSeeAgents && (
-                      <td className="p-3 font-mono">
+                  </>
+                ),
+              },
+              {
+                key: 'profile',
+                header: t('servers.profile'),
+                cell: (s) => <bdi>{profileName(s.profile_ids)}</bdi>,
+              },
+              ...(canSeeAgents
+                ? [
+                    {
+                      key: 'address',
+                      header: t('servers.address'),
+                      className: 'font-mono',
+                      cell: (s: (typeof shown)[number]) => (
                         <bdi>{s.host ? `${s.host}:${s.port ?? ''}` : ''}</bdi>
-                      </td>
-                    )}
-                    <td className="p-3 font-mono">
-                      <bdi>{s.container_name ?? ''}</bdi>
-                    </td>
-                    <td className="p-3">
-                      <bdi>{zoneName(s)}</bdi>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
+                      ),
+                    },
+                  ]
+                : []),
+              {
+                key: 'container',
+                header: t('servers.container'),
+                className: 'font-mono',
+                cell: (s) => <bdi>{s.container_name ?? ''}</bdi>,
+              },
+              { key: 'zone', header: t('servers.zone'), cell: (s) => <bdi>{zoneName(s)}</bdi> },
+            ]}
+          />
         )}
       </div>
       {open?.kind === 'server' && (open.id === 'new' || current) && (
@@ -796,20 +787,20 @@ function CertificateBlock({
   const { t } = useTranslation();
   const notice = certNotice(notAfter, new Date());
   return (
-    <div className="flex flex-col gap-1.5 rounded-md border border-border p-3 text-sm">
+    <div className="flex flex-col gap-1.5 rounded-md border border-border p-3 text-body">
       <p className="font-medium">{t('servers.trustedCertificate')}</p>
       {trusted ? (
-        <code className="font-mono text-xs wrap-anywhere" data-testid="trusted-fingerprint">
+        <code className="font-mono text-hint wrap-anywhere" data-testid="trusted-fingerprint">
           {groupFingerprint(trusted)}
         </code>
       ) : (
-        <p className="text-xs text-muted">–</p>
+        <p className="text-hint text-muted">–</p>
       )}
       {trusted && trusted !== stored && (
-        <p className="text-xs text-warn">{t('servers.trustPending')}</p>
+        <p className="text-hint text-warn">{t('servers.trustPending')}</p>
       )}
       {trusted && trusted === stored && (
-        <p className="text-xs text-muted">
+        <p className="text-hint text-muted">
           {notAfter
             ? t('servers.validUntil', { date: formatDateTime(notAfter) })
             : t('servers.validUnknown')}
@@ -818,7 +809,7 @@ function CertificateBlock({
       {notice && notAfter && (
         <p
           role="status"
-          className={notice === 'expired' ? 'text-xs text-danger' : 'text-xs text-warn'}
+          className={notice === 'expired' ? 'text-hint text-danger' : 'text-hint text-warn'}
         >
           {t(notice === 'expired' ? 'servers.certExpired' : 'servers.certSoon', {
             date: formatDateTime(notAfter),
@@ -828,11 +819,11 @@ function CertificateBlock({
       {seen && seen.fingerprint !== trusted && (
         <>
           <p className="mt-1 font-medium">{t('servers.shownCertificate')}</p>
-          <code className="font-mono text-xs wrap-anywhere" data-testid="seen-fingerprint">
+          <code className="font-mono text-hint wrap-anywhere" data-testid="seen-fingerprint">
             {groupFingerprint(seen.fingerprint)}
           </code>
           {seen.notAfter && (
-            <p className="text-xs text-muted">
+            <p className="text-hint text-muted">
               {t('servers.validUntil', { date: formatDateTime(seen.notAfter) })}
             </p>
           )}
