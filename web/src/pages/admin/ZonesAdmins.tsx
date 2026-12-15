@@ -18,6 +18,7 @@ import {
   type ServerAdmins,
   type ZoneDecision,
 } from '@/api/zones';
+import { ActionBar } from '@/components/layout/ActionBar';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -131,9 +132,9 @@ export function AdminColumns({
           changed ? 'border-warn' : 'border-border'
         }`}
       >
-        <span className="flex-1 truncate font-mono text-sm">{s.name}</span>
+        <span className="flex-1 truncate font-mono text-body">{s.name}</span>
         {others.map((a) => (
-          <span key={a} className="rounded-full border border-border px-2 text-xs">
+          <span key={a} className="rounded-full border border-border px-2 text-hint">
             +<bdi>{name(a)}</bdi>
           </span>
         ))}
@@ -207,13 +208,13 @@ export function AdminColumns({
         aria-label={title}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => drop(e, admin)}
-        className={`flex w-64 shrink-0 flex-col gap-2 rounded-lg border bg-surface p-3 ${
+        className={`flex w-64 shrink-0 flex-col gap-2 rounded-lg border bg-surface p-card ${
           admin === null ? 'border-dashed border-control' : 'border-border'
         }`}
       >
         <div className="flex items-baseline justify-between">
-          <h2 className="text-sm font-semibold">{admin === null ? title : <bdi>{title}</bdi>}</h2>
-          <span className="text-xs text-muted">{t('zones.servers', { count: list.length })}</span>
+          <h2 className="text-body font-semibold">{admin === null ? title : <bdi>{title}</bdi>}</h2>
+          <span className="text-hint text-muted">{t('zones.servers', { count: list.length })}</span>
         </div>
         {list.map((s) => card(s, admin))}
       </section>
@@ -222,7 +223,7 @@ export function AdminColumns({
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted">
+      <p className="text-body text-muted">
         {t(phone ? 'zones.adminsHintPhone' : 'zones.adminsHint')}
       </p>
       <div data-scrolls className="flex items-start gap-4 overflow-x-auto pb-2">
@@ -230,25 +231,17 @@ export function AdminColumns({
         {columns.map((a) => column(a))}
       </div>
       {error && !preview && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-body text-danger">
           {error}
         </p>
       )}
       {changes.length > 0 && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface p-3"
-        >
-          <span className="text-sm">{t('zones.unsaved', { count: changes.length })}</span>
-          <div className="ml-auto flex gap-2">
-            <Button variant="ghost" onClick={() => setPending(new Map())}>
-              {t('zones.discard')}
-            </Button>
-            <Button disabled={busy} onClick={() => void ask()}>
-              {t('zones.save')}
-            </Button>
-          </div>
-        </div>
+        <ActionBar
+          changes={changes.length}
+          busy={busy}
+          onDiscard={() => setPending(new Map())}
+          onSave={() => void ask()}
+        />
       )}
       {preview && (
         <PreviewDialog

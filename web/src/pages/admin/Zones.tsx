@@ -93,7 +93,7 @@ export function ZonesPage() {
               onInvite={(zone) => setInvite({ zone, key: Date.now() })}
             />
           ) : (
-            <p className="text-sm text-muted">{t('zones.noAreas')}</p>
+            <p className="text-body text-muted">{t('zones.noAreas')}</p>
           )}
         </>
       )}
@@ -125,7 +125,7 @@ function TabButton({
       role="tab"
       aria-selected={active}
       onClick={onClick}
-      className={`min-h-11 rounded-md border px-3 text-sm ${
+      className={`min-h-11 rounded-md border px-3 text-body ${
         active ? 'border-accent bg-surface-raised font-semibold' : 'border-border text-muted'
       }`}
     >

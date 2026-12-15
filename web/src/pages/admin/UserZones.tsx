@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { api, ApiError, must, patchVersioned } from '@/api/client';
 import { managedUsersKey, type User } from '@/api/users';
 import { zoneAssignmentsKey, useZones, type Assignment } from '@/api/zones';
+import { Field } from '@/components/layout/Field';
 import { Button } from '@/components/ui/button';
 import { reasonText } from '@/lib/admin';
 import { InviteAssignDialog } from './InviteAssign';
@@ -62,12 +63,12 @@ export function UserZones({
 
   return (
     <section aria-label={t('userZones.title')} className="flex flex-col gap-2">
-      <h3 className="text-sm text-muted">{t('userZones.title')}</h3>
-      {list.data?.length === 0 && <p className="text-sm text-muted">{t('userZones.none')}</p>}
+      <h3 className="text-body font-medium">{t('userZones.title')}</h3>
+      {list.data?.length === 0 && <p className="text-body text-muted">{t('userZones.none')}</p>}
       {(list.data ?? []).map((a) => (
-        <div key={a.id} className="flex flex-col gap-2 rounded-md border border-border p-3">
+        <div key={a.id} className="flex flex-col gap-2 rounded-md border border-border p-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold">
+            <span className="text-body font-semibold">
               {t('userZones.row', { role: t(`role.${a.role}`), zone: zoneName(a) })}
             </span>
             {!readOnly && (
@@ -90,7 +91,7 @@ export function UserZones({
             onChange={(id) => void change(a, { command_list_id: id })}
           />
           {a.role === 'moderator' && (
-            <label className="flex min-h-11 items-center gap-2 text-sm">
+            <label className="flex min-h-11 items-center gap-2 text-body">
               <input
                 type="checkbox"
                 checked={a.may_manage_supporters}
@@ -101,7 +102,7 @@ export function UserZones({
             </label>
           )}
           {a.status === 'pending_approval' && (
-            <div className="flex items-center gap-2 text-sm text-warn">
+            <div className="flex items-center gap-2 text-body text-warn">
               {t('zones.awaitingApproval')}
               {!readOnly && (
                 <Button
@@ -120,7 +121,7 @@ export function UserZones({
         </div>
       ))}
       {error && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-body text-danger">
           {error}
         </p>
       )}
@@ -129,7 +130,7 @@ export function UserZones({
           {t('userZones.assign')}
         </Button>
       )}
-      {!rconAdmin && <p className="text-xs text-muted">{t('userZones.accountRcon')}</p>}
+      {!rconAdmin && <p className="text-hint text-muted">{t('userZones.accountRcon')}</p>}
       {assign > 0 && (
         <InviteAssignDialog
           key={assign}
@@ -165,23 +166,25 @@ function ListChoice({
     enabled: area !== undefined,
   });
   return (
-    <label className="flex flex-col gap-1 text-xs text-muted">
-      {t('invite14.list')}
-      <select
-        className="h-11 rounded-md border border-control bg-surface px-3 text-sm text-text"
-        value={assignment.command_list_id}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        {!(lists.data ?? []).some((l) => l.id === assignment.command_list_id) && (
-          <option value={assignment.command_list_id}>{t('userZones.currentList')}</option>
-        )}
-        {(lists.data ?? []).map((l) => (
-          <option key={l.id} value={l.id}>
-            {l.name}
-          </option>
-        ))}
-      </select>
-    </label>
+    <Field label={t('invite14.list')}>
+      {(c) => (
+        <select
+          {...c}
+          className="h-11 rounded-md border border-control bg-surface px-3 text-body text-text"
+          value={assignment.command_list_id}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.value)}
+        >
+          {!(lists.data ?? []).some((l) => l.id === assignment.command_list_id) && (
+            <option value={assignment.command_list_id}>{t('userZones.currentList')}</option>
+          )}
+          {(lists.data ?? []).map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.name}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
   );
 }
