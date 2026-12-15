@@ -338,3 +338,51 @@ describe('page description (O4)', () => {
     ).toBeTruthy();
   });
 });
+
+// First and last name stand apart in the panel and the search finds a
+// user by either (FB-12, AUTH-009, D-239).
+describe('first and last name (FB-12)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const named = [{ ...users[0], first_name: 'Ada', last_name: 'Lovelace' }, users[1]];
+  const render = async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    setLanguage('en');
+    await renderPage(UsersPage, [
+      [sessionKey, session],
+      [managedUsersKey, named],
+      [invitesKey, []],
+      [serversKey, []],
+      [areasKey, []],
+      [zoneAssignmentsKey, []],
+    ]);
+  };
+  const search = (q: string) =>
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search users' }), {
+      target: { value: q },
+    });
+
+  it('shows first and last name apart in the panel', async () => {
+    await render();
+    fireEvent.click(screen.getByRole('button', { name: 'nyx' }));
+    const panel = screen.getByRole('complementary', { name: /nyx/ });
+    const fact = (term: string) =>
+      within(panel).getByText(term).closest('div')?.querySelector('dd')?.textContent;
+    expect(fact('First name')).toBe('Ada');
+    expect(fact('Last name')).toBe('Lovelace');
+  });
+
+  it('finds a user by first and by last name', async () => {
+    await render();
+    for (const q of ['ada', 'LOVELACE']) {
+      search(q);
+      expect(screen.getByRole('button', { name: 'nyx' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'kiwi' })).toBeNull();
+    }
+    search('nobody');
+    expect(screen.queryByRole('button', { name: 'nyx' })).toBeNull();
+  });
+});

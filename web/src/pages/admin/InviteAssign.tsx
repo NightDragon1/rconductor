@@ -1,12 +1,15 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError, must } from '@/api/client';
 import { invitesKey, managedUsersKey, useManagedUsers } from '@/api/users';
 import { zoneAssignmentsKey, useAreas, useZones } from '@/api/zones';
 import { CopyButton } from '@/components/CopyButton';
+import { ActionBar } from '@/components/layout/ActionBar';
+import { Field } from '@/components/layout/Field';
+import { RequiredLegend } from '@/components/layout/RequiredLegend';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -56,7 +59,6 @@ export function InviteAssignDialog({
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
   const link = useRef<HTMLParagraphElement>(null);
-  const ids = { role: useId(), list: useId(), user: useId() };
 
   const roles: Role[] = rconAdmin
     ? ['member', 'moderator', 'supporter']
@@ -130,14 +132,14 @@ export function InviteAssignDialog({
         </DialogDescription>
         {url ? (
           <div className="flex flex-col gap-2">
-            <p ref={link} className="rounded bg-surface-raised p-2 font-mono text-xs break-all">
+            <p ref={link} className="rounded bg-surface-raised p-2 font-mono text-hint break-all">
               {url}
             </p>
-            <p className="text-sm text-warn">{t('admin.invite.once')}</p>
+            <p className="text-body text-warn">{t('admin.invite.once')}</p>
             <CopyButton text={url} target={link} label={t('admin.invite.copy')} />
           </div>
         ) : done ? (
-          <p role="status" className="text-sm text-ok">
+          <p role="status" className="text-body text-ok">
             {t('invite14.assigned')}
           </p>
         ) : (
@@ -152,7 +154,7 @@ export function InviteAssignDialog({
                   type="button"
                   role="tab"
                   aria-selected={mode === m}
-                  className={`min-h-11 flex-1 rounded-md text-sm ${mode === m ? 'bg-surface-raised font-semibold' : 'text-muted'}`}
+                  className={`min-h-11 flex-1 rounded-md text-body ${mode === m ? 'bg-surface-raised font-semibold' : 'text-muted'}`}
                   onClick={() => setMode(m)}
                 >
                   {t(`invite14.mode.${m}`)}
@@ -160,62 +162,65 @@ export function InviteAssignDialog({
               ))}
             </div>
             {mode === 'user' && (
-              <>
-                <label htmlFor={ids.user} className="text-sm text-muted">
-                  {t('invite14.user')}
-                </label>
+              <Field label={t('invite14.user')} required>
+                {(c) => (
+                  <select
+                    {...c}
+                    className={select}
+                    value={user}
+                    onChange={(e) => setUser(e.target.value)}
+                  >
+                    <option value="">{t('invite14.chooseUser')}</option>
+                    {(users.data ?? [])
+                      .filter((u) => u.role !== 'rcon_admin' && !u.disabled)
+                      .map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.pseudonym}
+                        </option>
+                      ))}
+                  </select>
+                )}
+              </Field>
+            )}
+            <Field label={t('admin.role')} required>
+              {(c) => (
                 <select
-                  id={ids.user}
+                  {...c}
                   className={select}
-                  value={user}
-                  onChange={(e) => setUser(e.target.value)}
+                  value={role}
+                  onChange={(e) => setRole(e.target.value as Role)}
                 >
-                  <option value="">{t('invite14.chooseUser')}</option>
-                  {(users.data ?? [])
-                    .filter((u) => u.role !== 'rcon_admin' && !u.disabled)
-                    .map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.pseudonym}
+                  {roles
+                    .filter((r) => mode === 'link' || r !== 'member')
+                    .map((r) => (
+                      <option key={r} value={r}>
+                        {t(r === 'member' ? 'invite14.member' : `role.${r}`)}
                       </option>
                     ))}
                 </select>
-              </>
-            )}
-            <label htmlFor={ids.role} className="text-sm text-muted">
-              {t('admin.role')}
-            </label>
-            <select
-              id={ids.role}
-              className={select}
-              value={role}
-              onChange={(e) => setRole(e.target.value as Role)}
-            >
-              {roles
-                .filter((r) => mode === 'link' || r !== 'member')
-                .map((r) => (
-                  <option key={r} value={r}>
-                    {t(r === 'member' ? 'invite14.member' : `role.${r}`)}
-                  </option>
-                ))}
-            </select>
+              )}
+            </Field>
             {zoneless ? (
-              <p className="text-sm text-muted">{t('invite14.memberHint')}</p>
+              <p className="text-body text-muted">{t('invite14.memberHint')}</p>
             ) : (
               <>
                 {byArea.map((key) => (
                   <fieldset key={key} className="flex flex-col gap-1">
-                    <legend className="mb-1 text-sm text-muted">
+                    <legend className="mb-1 text-body font-medium">
                       {t('invite14.zonesOf', {
                         area: areaLabel(
                           t,
                           (areas.data ?? []).find((a) => a.key === key),
                         ),
                       })}
+                      <span aria-hidden className="ml-0.5 text-danger">
+                        *
+                      </span>
                     </legend>
                     {all
                       .filter((z) => z.area_key === key)
                       .map((z) => (
-                        <label key={z.id} className="flex min-h-11 items-center gap-2 text-sm">
+                        <label key={z.id} className="flex min-h-11 items-center gap-2 text-body">
                           <input
                             type="checkbox"
                             checked={chosen.includes(z.id)}
@@ -227,28 +232,32 @@ export function InviteAssignDialog({
                       ))}
                   </fieldset>
                 ))}
-                {all.length === 0 && <p className="text-sm text-muted">{t('invite14.noZones')}</p>}
-                <label htmlFor={ids.list} className="text-sm text-muted">
-                  {t('invite14.list')}
-                </label>
-                <select
-                  id={ids.list}
-                  className={select}
-                  value={list}
-                  onChange={(e) => setList(e.target.value)}
-                >
-                  <option value="">{t('invite14.chooseList')}</option>
-                  {(lists.data ?? []).map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.name}
-                    </option>
-                  ))}
-                </select>
-                {role === 'supporter' && (
-                  <p className="text-xs text-muted">{t('invite14.passableOnly')}</p>
+                {all.length === 0 && (
+                  <p className="text-body text-muted">{t('invite14.noZones')}</p>
                 )}
+                <Field
+                  label={t('invite14.list')}
+                  required
+                  hint={role === 'supporter' && t('invite14.passableOnly')}
+                >
+                  {(c) => (
+                    <select
+                      {...c}
+                      className={select}
+                      value={list}
+                      onChange={(e) => setList(e.target.value)}
+                    >
+                      <option value="">{t('invite14.chooseList')}</option>
+                      {(lists.data ?? []).map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </Field>
                 {role === 'moderator' && (
-                  <label className="flex min-h-11 items-center gap-2 text-sm">
+                  <label className="flex min-h-11 items-center gap-2 text-body">
                     <input
                       type="checkbox"
                       checked={mayManage}
@@ -259,14 +268,15 @@ export function InviteAssignDialog({
                 )}
               </>
             )}
+            <RequiredLegend />
             {error && (
-              <p role="alert" className="text-sm text-danger">
+              <p role="alert" className="text-body text-danger">
                 {error}
               </p>
             )}
           </div>
         )}
-        <div className="flex justify-end gap-2">
+        <ActionBar>
           <DialogClose asChild>
             <Button variant="ghost">{t('admin.close')}</Button>
           </DialogClose>
@@ -275,7 +285,7 @@ export function InviteAssignDialog({
               {t(mode === 'link' ? 'admin.invite.create' : 'invite14.assign')}
             </Button>
           )}
-        </div>
+        </ActionBar>
       </DialogContent>
     </Dialog>
   );
