@@ -32,7 +32,9 @@ func TestC245SettingReadsLogged(t *testing.T) {
 			t.Errorf("no setting.read_failed for %s", key)
 		}
 	}
-	if strings.Contains(logged, "4711") {
+	// The stored value, not its number alone: a temporary path may hold
+	// the digits by chance.
+	if strings.Contains(logged, "broken") {
 		t.Error("the broken value is in the log")
 	}
 }
