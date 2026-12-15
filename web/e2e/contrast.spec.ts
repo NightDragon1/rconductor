@@ -135,7 +135,8 @@ for (const theme of ['dark', 'light']) {
       await expect(page.getByRole('article')).not.toHaveCount(0);
       for (const card of await page.getByRole('article').all()) {
         await expect(card.getByRole('heading', { level: 3 })).toBeVisible();
-        await expect(card.locator('span.shrink-0').first()).not.toBeEmpty();
+        // The status line below the title (FB-15).
+        await expect(card.locator('h3 + p')).not.toBeEmpty();
       }
       for (const name of ['survival', 'lobby']) {
         const ring = await ringContrast(page, name);
