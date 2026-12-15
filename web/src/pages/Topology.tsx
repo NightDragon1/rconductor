@@ -193,8 +193,7 @@ export function TopologyPage({ tabs }: { tabs?: ReactNode } = {}) {
   let unnamed = 0;
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader title={t('nav.servers')} description={t('topology.explain')} />
-      {tabs}
+      <PageHeader title={t('nav.servers')} description={t('topology.explain')} tabs={tabs} />
       {servers.isPending && <p className="text-muted">{t('app.loading')}</p>}
       {!servers.isPending && all.length === 0 && <p className="text-muted">{t('home.empty')}</p>}
       <div ref={ref} className="overflow-x-auto">

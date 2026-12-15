@@ -40,6 +40,8 @@ const measure = (page: Page) =>
       // Screen reader text is 1 px wide; form controls scroll by themselves.
       if (e.clientWidth <= 1 || e.matches('input,select,textarea,option')) continue;
       if (e.closest('[data-scrolls]')) continue;
+      // A line cut on purpose keeps its full text in the title (FB-13).
+      if (e.hasAttribute('title')) continue;
       const css = getComputedStyle(e);
       const clips = css.textOverflow === 'ellipsis' || css.overflowX !== 'visible';
       if (clips && e.scrollWidth > e.clientWidth + 1) {

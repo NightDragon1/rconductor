@@ -1507,5 +1507,12 @@
     "allMessages": "All messages",
     "yours": "Your servers",
     "allServers": "All servers →"
+  },
+  "layout": {
+    "required": "required",
+    "unsaved_one": "{{count}} unsaved change",
+    "unsaved_other": "{{count}} unsaved changes",
+    "discard": "Discard",
+    "save": "Save changes"
   }
 }

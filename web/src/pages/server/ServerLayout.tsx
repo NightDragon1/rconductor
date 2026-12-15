@@ -13,6 +13,7 @@ import {
 } from '@/api/servers';
 import { useSession } from '@/api/session';
 import { DockerHost, dockerHostParts } from '@/components/DockerHost';
+import { PageHeader } from '@/components/PageHeader';
 import { ServerNumber } from '@/components/ServerNumber';
 import { TabBar } from '@/components/TabBar';
 import { useServer } from '@/api/live-servers';
@@ -117,10 +118,6 @@ function Head({ server, role }: { server: Server; role?: string }) {
       )}
       <div className="flex min-w-0 flex-col gap-2 max-md:flex-1">
         <div className="flex flex-wrap items-center gap-3 max-md:gap-x-2 max-md:gap-y-0">
-          <h1 className="max-w-full wrap-anywhere md:truncate font-mono text-2xl font-semibold max-md:text-lg">
-            <ServerNumber number={server.number} />
-            <bdi>{server.name}</bdi>
-          </h1>
           {admin && <FavoriteStar id={server.id} />}
           <span className={cn('flex items-center gap-1.5 text-sm', text[tone])}>
             <span className={cn('size-2 rounded-full', dot[tone])} aria-hidden />
@@ -202,31 +199,51 @@ export function ServerLayout() {
   // The zone of the server, not the Unassigned one (Design 9.6).
   const group = zones.data?.find((z) => !z.is_unassigned && z.server_ids.includes(server.id));
   const tabs = tabsFor(role, !!server.agent_id, agentCan(server, 'logs'));
+  // The head of every page (FB-13): the name, the breadcrumb as its line
+  // and the tabs; status, facts and actions follow below the tabs.
   return (
     <div className="flex flex-col gap-5">
-      <nav aria-label={t('server.breadcrumb')} className="text-sm text-muted max-md:hidden">
-        <Link to="/servers" className="tap underline">
-          {t('nav.servers')}
-        </Link>
-        {group && (
-          <>
+      <PageHeader
+        title={
+          <span className="font-mono">
+            <ServerNumber number={server.number} />
+            <bdi>{server.name}</bdi>
+          </span>
+        }
+        titleText={server.name}
+        description={
+          <nav aria-label={t('server.breadcrumb')}>
+            {/* On a phone the back arrow of the head links to Servers. */}
+            <Link to="/servers" className="underline max-md:hidden">
+              {t('nav.servers')}
+            </Link>
+            <span className="md:hidden">{t('nav.servers')}</span>
+            {group && (
+              <>
+                {' / '}
+                <bdi className="uppercase">{group.name}</bdi>
+              </>
+            )}
             {' / '}
-            <bdi className="uppercase">{group.name}</bdi>
-          </>
-        )}
-        {' / '}
-        <bdi className="text-text">{server.name}</bdi>
-      </nav>
-      <Head server={server} role={role} />
-      <TabBar
-        label={t('server.tabs')}
-        exact={false}
-        tabs={tabs.map((tab) => ({
-          to: `/servers/$serverId/${tab}`,
-          params: { serverId: server.id },
-          label: t(`server.tab.${tab}`),
-        }))}
+            <bdi className="text-text">{server.name}</bdi>
+          </nav>
+        }
+        descriptionText={[t('nav.servers'), group?.name.toUpperCase(), server.name]
+          .filter(Boolean)
+          .join(' / ')}
+        tabs={
+          <TabBar
+            label={t('server.tabs')}
+            exact={false}
+            tabs={tabs.map((tab) => ({
+              to: `/servers/$serverId/${tab}`,
+              params: { serverId: server.id },
+              label: t(`server.tab.${tab}`),
+            }))}
+          />
+        }
       />
+      <Head server={server} role={role} />
       <Outlet />
     </div>
   );
