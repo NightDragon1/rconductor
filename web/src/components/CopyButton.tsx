@@ -30,7 +30,7 @@ export function CopyButton({
       >
         {state === 'copied' ? t('copy.copied') : t('copy.copy')}
       </Button>
-      <span role="status" className="ml-2 text-xs text-muted empty:ml-0">
+      <span role="status" className="ml-2 text-hint text-muted empty:ml-0">
         {state === 'selected' ? t('copy.pressCtrlC') : ''}
       </span>
     </span>

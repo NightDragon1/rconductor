@@ -76,7 +76,7 @@ export function ServerCard({
       aria-label={server.name}
       data-status={status}
       className={cn(
-        'relative flex min-w-0 flex-col gap-3 rounded-lg border border-l-4 border-border bg-surface p-4',
+        'relative flex min-w-0 flex-col gap-3 rounded-lg border border-l-4 border-border bg-surface p-card',
         'hover:border-control hover:bg-surface-raised has-[a:focus-visible]:bg-surface-raised',
         edge[tone],
         status === 'stopped' && 'opacity-90',
@@ -94,7 +94,7 @@ export function ServerCard({
             <bdi>{server.name}</bdi>
           </Link>
         </h3>
-        <p className={cn('text-sm', text[tone])}>
+        <p className={cn('text-body', text[tone])}>
           {since
             ? t('card.statusSince', {
                 status: t(`status.${status}`),
@@ -103,7 +103,7 @@ export function ServerCard({
             : t(`status.${status}`)}
         </p>
         {(image ?? profile) && (
-          <p className="wrap-anywhere md:truncate font-mono text-sm text-muted">
+          <p className="wrap-anywhere md:truncate font-mono text-body text-muted">
             {image ? (
               <ForeignText text={stripCodes(image)} />
             ) : (
@@ -113,7 +113,7 @@ export function ServerCard({
         )}
       </div>
       {load && (
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-body">
           <LoadFact
             icon={Cpu}
             label={t('card.cpu')}
@@ -141,7 +141,7 @@ export function ServerCard({
           />
         </div>
       )}
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-body">
         {rt?.players !== undefined && (
           <span>
             <span className="text-muted">{t('card.players')}</span>{' '}
@@ -164,12 +164,12 @@ export function ServerCard({
       {((c?.stale && c.metrics_at) || rt?.players_stale) && (
         <div className="flex flex-wrap gap-2">
           {c?.stale && c.metrics_at && (
-            <span className="rounded border border-warn px-1.5 text-xs text-warn">
+            <span className="rounded border border-warn px-1.5 text-hint text-warn">
               {t('card.stale', { age: span(t, now - Date.parse(c.metrics_at)) })}
             </span>
           )}
           {rt?.players_stale && (
-            <span className="rounded border border-warn px-1.5 text-xs text-warn">
+            <span className="rounded border border-warn px-1.5 text-hint text-warn">
               {t('card.playersStale')}
             </span>
           )}

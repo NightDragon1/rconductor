@@ -14,6 +14,7 @@ import { useInvites } from '@/api/users';
 import { useZoneAssignments } from '@/api/zones';
 import { ForeignText } from '@/components/ForeignText';
 import { PageHeader } from '@/components/PageHeader';
+import { Section } from '@/components/layout/Section';
 import { ago, useNow } from '@/lib/format';
 import { cardStatus, summaryOf, toneOf, type CardStatus } from '@/lib/status';
 import { cn } from '@/lib/utils';
@@ -43,34 +44,20 @@ function Tile({
   return (
     <section
       aria-label={label}
-      className={cn('rounded-lg border bg-surface p-4', alert ? 'border-danger' : 'border-border')}
+      className={cn(
+        'rounded-lg border bg-surface p-card',
+        alert ? 'border-danger' : 'border-border',
+      )}
     >
-      <h2 className="text-sm text-muted">{label}</h2>
+      <h2 className="text-body text-muted">{label}</h2>
       <p className={cn('font-mono text-2xl font-semibold', alert && 'text-danger')}>{value}</p>
-      {sub && <p className="text-sm text-muted">{sub}</p>}
+      {sub && <p className="text-body text-muted">{sub}</p>}
     </section>
   );
 }
 
-function Panel({
-  title,
-  link,
-  children,
-}: {
-  title: string;
-  link?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section aria-label={title} className="rounded-lg border border-border bg-surface">
-      <div className="flex items-baseline justify-between gap-3 px-4 pt-3 pb-2">
-        <h2 className="text-sm font-semibold">{title}</h2>
-        {link}
-      </div>
-      {children}
-    </section>
-  );
-}
+// Rows are the lines of a list in a Section, a line between them.
+const row = 'border-t border-border py-2.5 text-body';
 
 interface Notice {
   key: string;
@@ -216,9 +203,9 @@ export function HomePage() {
   const latest = (messages.data?.items ?? []).slice(0, latestMax);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-section">
       <PageHeader title={t('home.title')} description={t('home.explain')} />
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-stack xl:grid-cols-4">
         <Tile
           label={t('health.servers')}
           value={String(all.length)}
@@ -255,16 +242,13 @@ export function HomePage() {
         />
       </div>
 
-      <Panel title={t('landing.attention')}>
+      <Section title={t('landing.attention')}>
         {notices.length === 0 ? (
-          <p className="px-4 pb-3 text-sm text-muted">{t('landing.nothing')}</p>
+          <p className="text-body text-muted">{t('landing.nothing')}</p>
         ) : (
           <ul>
             {notices.map((n) => (
-              <li
-                key={n.key}
-                className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-border px-4 py-2.5 text-sm"
-              >
+              <li key={n.key} className={cn('flex flex-wrap items-baseline gap-x-3 gap-y-1', row)}>
                 {/* On a phone the time and the link wrap below the text. */}
                 <div className="flex min-w-0 flex-1 basis-64 items-baseline gap-x-3">
                   <span
@@ -284,23 +268,23 @@ export function HomePage() {
             ))}
           </ul>
         )}
-      </Panel>
+      </Section>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Panel
+      <div className="grid grid-cols-1 gap-section lg:grid-cols-2">
+        <Section
           title={t('landing.latest')}
-          link={
+          actions={
             <Link to={messagesPage} className={link}>
               {t('landing.allMessages')}
             </Link>
           }
         >
           {latest.length === 0 ? (
-            <p className="px-4 pb-3 text-sm text-muted">{t('landing.noMessages')}</p>
+            <p className="text-body text-muted">{t('landing.noMessages')}</p>
           ) : (
             <ul>
               {latest.map((m) => (
-                <li key={m.id} className="border-t border-border px-4 py-2.5 text-sm">
+                <li key={m.id} className={row}>
                   <p className={cn('wrap-anywhere', !m.read && 'font-semibold')}>
                     <ForeignText text={messageTitle(m.text)} />
                   </p>
@@ -311,29 +295,29 @@ export function HomePage() {
               ))}
             </ul>
           )}
-        </Panel>
+        </Section>
 
-        <Panel
+        <Section
           title={t('landing.yours')}
-          link={
+          actions={
             <Link to="/servers" className={link}>
               {t('landing.allServers')}
             </Link>
           }
         >
           {all.length === 0 ? (
-            <p className="px-4 pb-3 text-sm text-muted">
+            <p className="text-body text-muted">
               {t(servers.isPending ? 'app.loading' : 'home.empty')}
             </p>
           ) : (
-            <ul className="flex flex-wrap gap-2 px-4 pb-3">
+            <ul className="flex flex-wrap gap-2">
               {states.slice(0, yoursMax).map(([s, st]) => (
                 <li key={s.id} className="max-w-full min-w-0">
                   <Link
                     to="/servers/$serverId"
                     params={{ serverId: s.id }}
                     data-status={st}
-                    className="flex min-h-11 items-center gap-2 rounded-md border border-border px-3 font-mono text-sm wrap-anywhere hover:bg-surface-raised md:min-h-9"
+                    className="flex min-h-11 items-center gap-2 rounded-md border border-border px-3 font-mono text-body wrap-anywhere hover:bg-surface-raised md:min-h-9"
                   >
                     <span
                       className={cn('size-2 shrink-0 rounded-full', dot[toneOf[st]])}
@@ -345,7 +329,7 @@ export function HomePage() {
               ))}
             </ul>
           )}
-        </Panel>
+        </Section>
       </div>
     </div>
   );
