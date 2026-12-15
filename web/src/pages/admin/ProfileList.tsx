@@ -64,11 +64,11 @@ export function ProfileList({
 
   return (
     <div className="flex flex-col gap-1">
-      <span id={headId} className="text-sm text-muted">
+      <span id={headId} className="text-body text-muted">
         {t('servers.profiles')}
       </span>
       {ids.length === 0 ? (
-        <p className="text-sm text-muted">{t('servers.noProfile')}</p>
+        <p className="text-body text-muted">{t('servers.noProfile')}</p>
       ) : (
         <ol ref={list} aria-labelledby={headId} className="flex flex-col gap-1">
           {ids.map((id, i) => {
@@ -99,7 +99,7 @@ export function ProfileList({
                 onDragEnd={end}
                 data-testid="profile-item"
                 className={cn(
-                  'flex items-center gap-1 rounded-md border border-border px-2 py-1 text-sm',
+                  'flex items-center gap-1 rounded-md border border-border px-2 py-1 text-body',
                   !disabled && 'cursor-grab',
                   drag === i && 'opacity-50',
                   over === i && drag !== i && 'border-accent',
@@ -149,7 +149,7 @@ export function ProfileList({
         </ol>
       )}
       {genericAboveSpecific(ids, profiles) && (
-        <p role="status" className="text-sm text-warn">
+        <p role="status" className="text-body text-warn">
           {t('servers.profileOrder')}
         </p>
       )}
@@ -160,7 +160,7 @@ export function ProfileList({
           </label>
           <select
             id={pickId}
-            className="h-11 self-start rounded-md border border-control bg-surface px-3 text-sm"
+            className="h-11 self-start rounded-md border border-control bg-surface px-3 text-body"
             value=""
             onChange={(e) => e.target.value && onChange(addProfile(ids, e.target.value, profiles))}
           >
@@ -174,7 +174,7 @@ export function ProfileList({
         </>
       )}
       {!disabled && ids.length > 1 && (
-        <p className="text-xs text-muted">{t('servers.profilesHint')}</p>
+        <p className="text-hint text-muted">{t('servers.profilesHint')}</p>
       )}
     </div>
   );

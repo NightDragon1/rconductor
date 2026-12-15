@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ActionBar } from '@/components/layout/ActionBar';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -38,14 +39,14 @@ export function ConfirmDialog({
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{text}</DialogDescription>
         {children}
-        <div className="flex justify-end gap-2">
+        <ActionBar>
           <DialogClose asChild>
             <Button variant="ghost">{t('actions.cancel')}</Button>
           </DialogClose>
           <Button variant={danger ? 'danger' : 'default'} onClick={onConfirm}>
             {action}
           </Button>
-        </div>
+        </ActionBar>
       </DialogContent>
     </Dialog>
   );

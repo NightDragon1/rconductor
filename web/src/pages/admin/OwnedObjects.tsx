@@ -18,7 +18,7 @@ export function OwnedObjects({ ids }: { ids: string[] }) {
   ).length;
   if (assignments.length === 0 && servers === 0) return null;
   return (
-    <div className="grid gap-2 text-sm">
+    <div className="grid gap-2 text-body">
       {assignments.length > 0 && (
         <div>
           <p className="text-muted">{t('admin.removeAssignments')}</p>

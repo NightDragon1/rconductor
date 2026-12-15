@@ -18,16 +18,16 @@ function Entry({ e }: { e: PaletteEntry }) {
   const { t } = useTranslation();
   return (
     <>
-      <span className="w-20 shrink-0 text-xs text-muted">{t(`palette.kind.${e.kind}`)}</span>
+      <span className="w-20 shrink-0 text-hint text-muted">{t(`palette.kind.${e.kind}`)}</span>
       <span className="flex min-w-0 flex-col">
         {e.kind === 'command' && (
           <>
             {/* Commands and their texts come from the game profile (SEC-006). */}
-            <code className="font-mono text-sm wrap-anywhere">
+            <code className="font-mono text-body wrap-anywhere">
               <ForeignText text={e.path} />
             </code>
             {e.description && (
-              <span className="truncate text-xs text-muted">
+              <span className="truncate text-hint text-muted">
                 <ForeignText text={e.description} />
               </span>
             )}
@@ -35,16 +35,16 @@ function Entry({ e }: { e: PaletteEntry }) {
         )}
         {e.kind === 'template' && (
           <>
-            <span className="text-sm wrap-anywhere">
+            <span className="text-body wrap-anywhere">
               <ForeignText text={e.name} />
             </span>
-            <code className="truncate font-mono text-xs text-muted">
+            <code className="truncate font-mono text-hint text-muted">
               <ForeignText text={e.text} />
             </code>
           </>
         )}
         {e.kind === 'favorite' && (
-          <span className="font-mono text-sm wrap-anywhere">
+          <span className="font-mono text-body wrap-anywhere">
             <bdi>{e.name}</bdi>
           </span>
         )}
@@ -179,10 +179,10 @@ function PaletteDialog({
           ))}
         </ul>
         {allowed.isSuccess && shown.length === 0 && (
-          <p className="text-sm text-muted">{t('palette.none')}</p>
+          <p className="text-body text-muted">{t('palette.none')}</p>
         )}
         {total > shown.length && (
-          <p role="status" className="text-xs text-muted">
+          <p role="status" className="text-hint text-muted">
             {t('palette.more', { shown: shown.length, total })}
           </p>
         )}
