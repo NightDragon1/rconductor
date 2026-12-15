@@ -69,7 +69,7 @@ below it the tab bar, always at the same height. Servers and a server use the sa
 
 **Profile** has the card **Account details**: "Others see your username and picture.
 Name, email and contacts only those who manage you." It holds the picture (**Change
-picture**), **Username**\* ("You can change it once every 14 days. Next change: <date>"),
+picture**), **Username**\* (after a change it stays locked for 14 days; meanwhile the hint "You can change it once every 14 days. Next change: <date>" names the date),
 **First name**, **Last name**, **Email address**\* ("For notifications and to recover
 your account.") and **Contacts** (**Add contact**). Required fields carry a red \*
 and the form shows "\* required" at the bottom. Nothing is saved at once. At the
