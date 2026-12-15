@@ -61,7 +61,9 @@ describe('account details card (FB-12, FB-14; D-212, D-213)', () => {
       expect(field(name).hasAttribute('aria-required')).toBe(false);
     expect((field('First name') as HTMLInputElement).value).toBe('Kim');
     expect((field('Last name') as HTMLInputElement).value).toBe('Lee');
-    expect(within(c).getByText('You can change it once every 14 days.')).toBeTruthy();
+    expect(
+      within(c).getByText(/^You can change it once every 14 days\. Next change: /),
+    ).toBeTruthy();
     expect(within(c).getByText('For notifications and to recover your account.')).toBeTruthy();
     expect(within(c).getByRole('heading', { name: 'Contacts' })).toBeTruthy();
     expect(within(c).getByRole('button', { name: 'Add contact' })).toBeTruthy();
@@ -181,6 +183,17 @@ describe('account details card (FB-12, FB-14; D-212, D-213)', () => {
     expect(
       within(card()).getByText(
         `You can change it once every 14 days. Next change: ${formatDateTime('2027-01-15T10:00:00Z')}`,
+      ),
+    ).toBeTruthy();
+  });
+
+  it('names the next change also before any change (FB-12, D-234)', async () => {
+    setLanguage('en');
+    await renderPage(ProfilePage, data({}));
+    expect((field('Username') as HTMLInputElement).disabled).toBe(false);
+    expect(
+      within(card()).getByText(
+        /^You can change it once every 14 days\. Next change: \d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2}$/,
       ),
     ).toBeTruthy();
   });

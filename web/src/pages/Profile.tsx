@@ -22,6 +22,7 @@ import { ProfileSecondFactor } from './ProfileSecondFactor';
 import { PageHeader } from '@/components/PageHeader';
 import { ProfileTabs } from './ProfileAssignments';
 import { formatDateTime } from '@/lib/datetime';
+import { useNow } from '@/lib/format';
 
 type Message = { ok: boolean; text: string } | null;
 
@@ -106,10 +107,13 @@ export function ProfilePage() {
   };
 
   // The interval of the own username comes with the profile (D-214).
+  const now = useNow(60_000);
   const after = m?.pseudonym_change_after;
   const interval = (m?.pseudonym_change_interval ?? 0) * 1000;
   const locked = !!m?.is_emergency || !!after;
-  const nextChange = after ?? (changed.username ? new Date(editedAt + interval) : null);
+  // Without a lock the date is when a change saved now would allow the
+  // next one (D-234); the owner's text names a date in every case (FB-12).
+  const nextChange = after ?? new Date((changed.username ? editedAt : now) + interval);
   const usernameHint =
     interval > 0
       ? [
