@@ -22,7 +22,6 @@ import { ProfileSecondFactor } from './ProfileSecondFactor';
 import { PageHeader } from '@/components/PageHeader';
 import { ProfileTabs } from './ProfileAssignments';
 import { formatDateTime } from '@/lib/datetime';
-import { useNow } from '@/lib/format';
 
 type Message = { ok: boolean; text: string } | null;
 
@@ -60,8 +59,6 @@ export function ProfilePage() {
   const [contacts, setContacts] = useState<[string, string][] | null>(null);
   const [picture, setPicture] = useState<Picture>(null);
   const [asking, setAsking] = useState(false);
-  // editedAt is when the username was edited, for the date of the next change.
-  const [editedAt, setEditedAt] = useState(0);
   // missing names the required fields left empty at the last save.
   const [missing, setMissing] = useState({ username: false, email: false });
   const [info, setInfo] = useState<Message>(null);
@@ -106,22 +103,17 @@ export function ProfilePage() {
     if (file.current) file.current.value = '';
   };
 
-  // The interval of the own username comes with the profile (D-214).
-  const now = useNow(60_000);
+  // The interval of the own username comes with the profile (D-214); the
+  // hint stands only during the lock (FB-12, owner 15.12.2026).
   const after = m?.pseudonym_change_after;
   const interval = (m?.pseudonym_change_interval ?? 0) * 1000;
   const locked = !!m?.is_emergency || !!after;
-  // Without a lock the date is when a change saved now would allow the
-  // next one (D-234); the owner's text names a date in every case (FB-12).
-  const nextChange = after ?? new Date((changed.username ? editedAt : now) + interval);
   const usernameHint =
-    interval > 0
-      ? [
-          t('profile.usernameEvery', { count: Math.round(interval / 86_400_000) }),
-          nextChange && t('profile.usernameNext', { next: formatDateTime(nextChange) }),
-        ]
-          .filter(Boolean)
-          .join(' ')
+    after && interval > 0
+      ? `${t('profile.usernameEvery', { count: Math.round(interval / 86_400_000) })} ${t(
+          'profile.usernameNext',
+          { next: formatDateTime(after) },
+        )}`
       : undefined;
 
   // save writes the fields in one PATCH, with the password if the address
@@ -307,10 +299,7 @@ export function ProfilePage() {
               value={username ?? m?.pseudonym ?? ''}
               maxLength={32}
               disabled={locked}
-              onChange={(e) => {
-                setUsername(e.target.value);
-                setEditedAt(Date.now());
-              }}
+              onChange={(e) => setUsername(e.target.value)}
             />
           )}
         </Field>

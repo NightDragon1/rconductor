@@ -61,9 +61,8 @@ describe('account details card (FB-12, FB-14; D-212, D-213)', () => {
       expect(field(name).hasAttribute('aria-required')).toBe(false);
     expect((field('First name') as HTMLInputElement).value).toBe('Kim');
     expect((field('Last name') as HTMLInputElement).value).toBe('Lee');
-    expect(
-      within(c).getByText(/^You can change it once every 14 days\. Next change: /),
-    ).toBeTruthy();
+    // Without a lock there is no hint (FB-12, owner 15.12.2026).
+    expect(within(c).queryByText(/once every/)).toBeNull();
     expect(within(c).getByText('For notifications and to recover your account.')).toBeTruthy();
     expect(within(c).getByRole('heading', { name: 'Contacts' })).toBeTruthy();
     expect(within(c).getByRole('button', { name: 'Add contact' })).toBeTruthy();
@@ -83,12 +82,8 @@ describe('account details card (FB-12, FB-14; D-212, D-213)', () => {
     fireEvent.change(field('Last name'), { target: { value: 'Lee' } });
     fireEvent.change(field('Username'), { target: { value: 'kiwi2' } });
     expect(within(card()).getByText('3 unsaved changes')).toBeTruthy();
-    // The date of the next change comes before saving (D-214).
-    expect(
-      within(card()).getByText(
-        /^You can change it once every 14 days\. Next change: \d+ \w{3} \d{4}/,
-      ),
-    ).toBeTruthy();
+    // Editing shows no hint either (FB-12, owner 15.12.2026).
+    expect(within(card()).queryByText(/once every/)).toBeNull();
     fireEvent.click(within(card()).getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(patch).toHaveBeenCalled());
     expect(patch.mock.calls[0]?.[1]).toEqual({
@@ -187,15 +182,13 @@ describe('account details card (FB-12, FB-14; D-212, D-213)', () => {
     ).toBeTruthy();
   });
 
-  it('names the next change also before any change (FB-12, D-234)', async () => {
+  it('shows the username hint only during the lock (FB-12, owner 15.12.2026)', async () => {
     setLanguage('en');
-    await renderPage(ProfilePage, data({}));
+    await renderPage(ProfilePage, data({ pseudonym_changed_at: '2026-11-01T10:00:00Z' }));
     expect((field('Username') as HTMLInputElement).disabled).toBe(false);
-    expect(
-      within(card()).getByText(
-        /^You can change it once every 14 days\. Next change: \d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2}$/,
-      ),
-    ).toBeTruthy();
+    expect(within(card()).queryByText(/once every|Next change/)).toBeNull();
+    fireEvent.change(field('Username'), { target: { value: 'kiwi3' } });
+    expect(within(card()).queryByText(/once every|Next change/)).toBeNull();
   });
 
   it('discards all changes', async () => {
