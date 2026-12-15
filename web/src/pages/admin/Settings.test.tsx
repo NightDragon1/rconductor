@@ -198,7 +198,8 @@ describe('settings in groups from 1024 px (O8)', () => {
     open('System');
     fireEvent.click(screen.getByRole('checkbox', { name: /ui\.shortcuts_enabled/ }));
     open('Security');
-    fireEvent.click(screen.getByRole('button', { name: 'Save 2 changes' }));
+    expect(screen.getByText('2 unsaved changes')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(patch).toHaveBeenCalledOnce());
     expect(patch.mock.calls[0]?.[1]).toMatchObject({
       params: { header: { 'If-Match': '"1"' } },

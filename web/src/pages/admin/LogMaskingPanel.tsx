@@ -5,6 +5,10 @@ import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, must } from '@/api/client';
 import type { components } from '@/api/schema';
+import { ActionBar } from '@/components/layout/ActionBar';
+import { Field } from '@/components/layout/Field';
+import { RequiredLegend } from '@/components/layout/RequiredLegend';
+import { Section } from '@/components/layout/Section';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { reasonText } from '@/lib/admin';
@@ -92,26 +96,27 @@ export function LogMaskingPanel() {
   };
 
   const number = (label: string, value: string, key: keyof Draft) => (
-    <label className="flex flex-col gap-1 text-sm">
-      {label}
-      <Input
-        inputMode="numeric"
-        value={value}
-        disabled={readOnly}
-        onChange={(e) => set({ [key]: e.target.value })}
-      />
-    </label>
+    <Field label={label} required>
+      {(c) => (
+        <Input
+          {...c}
+          inputMode="numeric"
+          value={value}
+          disabled={readOnly}
+          onChange={(e) => set({ [key]: e.target.value })}
+        />
+      )}
+    </Field>
   );
 
   return (
-    <section
-      aria-label={t('logMasking.title')}
-      className="flex max-w-3xl flex-col gap-3 rounded-lg border border-border bg-surface p-4"
+    <Section
+      title={t('logMasking.title')}
+      description={t('logMasking.explain')}
+      className="max-w-form"
     >
-      <h2 className="font-semibold">{t('logMasking.title')}</h2>
-      <p className="text-sm text-muted">{t('logMasking.explain')}</p>
-      <form onSubmit={(e) => void save(e)} className="grid gap-3 sm:grid-cols-3">
-        <label className="flex items-center gap-2 text-sm sm:col-span-3">
+      <form onSubmit={(e) => void save(e)} className="grid gap-stack sm:grid-cols-3">
+        <label className="flex items-center gap-2 text-body sm:col-span-3">
           <input
             type="checkbox"
             checked={d.enabled}
@@ -120,23 +125,28 @@ export function LogMaskingPanel() {
           />
           {t('logMasking.enabled')}
         </label>
-        {!d.enabled && <p className="text-sm text-warn sm:col-span-3">{t('logMasking.offWarn')}</p>}
-        <p className="text-sm sm:col-span-3">
+        {!d.enabled && (
+          <p className="text-body text-warn sm:col-span-3">{t('logMasking.offWarn')}</p>
+        )}
+        <p className="text-body sm:col-span-3">
           {t('logMasking.textCount', { count: masking.data.text_count })}
         </p>
-        <label className="flex flex-col gap-1 text-sm sm:col-span-3">
-          {t('logMasking.texts')}
-          <textarea
-            className="min-h-20 rounded-md border border-control bg-surface px-2 py-1 font-mono"
-            value={d.texts}
-            autoComplete="off"
-            spellCheck={false}
-            disabled={readOnly}
-            onChange={(e) => set({ texts: e.target.value })}
-          />
-          <span className="text-muted">{t('logMasking.textsHint')}</span>
-        </label>
-        <label className="flex items-center gap-2 text-sm sm:col-span-3">
+        <div className="sm:col-span-3">
+          <Field label={t('logMasking.texts')} hint={t('logMasking.textsHint')}>
+            {(c) => (
+              <textarea
+                {...c}
+                className="min-h-20 rounded-md border border-control bg-surface px-2 py-1 font-mono"
+                value={d.texts}
+                autoComplete="off"
+                spellCheck={false}
+                disabled={readOnly}
+                onChange={(e) => set({ texts: e.target.value })}
+              />
+            )}
+          </Field>
+        </div>
+        <label className="flex items-center gap-2 text-body sm:col-span-3">
           <input
             type="checkbox"
             checked={d.ignoreCase}
@@ -146,7 +156,7 @@ export function LogMaskingPanel() {
           {t('logMasking.ignoreCase')}
         </label>
         {masking.data.text_count > 0 && !readOnly && (
-          <label className="flex items-center gap-2 text-sm text-muted sm:col-span-3">
+          <label className="flex items-center gap-2 text-body text-muted sm:col-span-3">
             <input
               type="checkbox"
               checked={d.removeTexts}
@@ -158,18 +168,21 @@ export function LogMaskingPanel() {
         {number(t('logMasking.maxTexts'), d.maxTexts, 'maxTexts')}
         {number(t('logMasking.maxTextChars'), d.maxTextChars, 'maxTextChars')}
         {number(t('logMasking.budget'), d.budget, 'budget')}
-        <p className="text-sm text-muted sm:col-span-3">{t('logMasking.budgetHint')}</p>
+        <p className="text-body text-muted sm:col-span-3">{t('logMasking.budgetHint')}</p>
         {!readOnly && (
-          <div className="sm:col-span-3">
-            <Button type="submit" disabled={draft === null}>
-              {t('admin.save')}
-            </Button>
+          <div className="flex flex-col gap-stack sm:col-span-3">
+            <RequiredLegend />
+            <ActionBar>
+              <Button type="submit" disabled={draft === null}>
+                {t('admin.save')}
+              </Button>
+            </ActionBar>
           </div>
         )}
       </form>
-      <p role="status" className={message?.ok ? 'text-sm text-ok' : 'text-sm text-danger'}>
+      <p role="status" className={message?.ok ? 'text-body text-ok' : 'text-body text-danger'}>
         {message?.text}
       </p>
-    </section>
+    </Section>
   );
 }

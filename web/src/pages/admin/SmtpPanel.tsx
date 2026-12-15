@@ -6,6 +6,10 @@ import { useTranslation } from 'react-i18next';
 import { api, ApiError, must, putVersioned } from '@/api/client';
 import type { components } from '@/api/schema';
 import { PasswordInput } from '@/components/PasswordInput';
+import { ActionBar } from '@/components/layout/ActionBar';
+import { Field } from '@/components/layout/Field';
+import { RequiredLegend } from '@/components/layout/RequiredLegend';
+import { Section } from '@/components/layout/Section';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -110,90 +114,102 @@ export function SmtpPanel() {
   const saved = (s: SMTP) => qc.setQueryData(smtpKey, s);
 
   return (
-    <section
-      aria-label={t('smtp.title')}
-      className="flex max-w-3xl flex-col gap-3 rounded-lg border border-border bg-surface p-4"
-    >
-      <h2 className="font-semibold">{t('smtp.title')}</h2>
-      <p className="text-sm text-muted">{t('smtp.explain')}</p>
-      <form onSubmit={(e) => void save(e)} className="grid gap-3 sm:grid-cols-2">
-        <label className="flex flex-col gap-1 text-sm">
-          {t('smtp.host')}
-          <Input
-            value={d.host}
-            maxLength={253}
-            disabled={readOnly}
-            onChange={(e) => set({ host: e.target.value })}
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          {t('smtp.port')}
-          <Input
-            inputMode="numeric"
-            value={d.port}
-            disabled={readOnly}
-            onChange={(e) => set({ port: e.target.value })}
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          {t('smtp.encryption')}
-          <select
-            className="min-h-9 rounded-md border border-control bg-surface px-2 max-md:min-h-11"
-            value={d.encryption}
-            disabled={readOnly}
-            onChange={(e) => set({ encryption: e.target.value as Encryption })}
-          >
-            <option value="starttls">{t('smtp.mode.starttls')}</option>
-            <option value="ssl">{t('smtp.mode.ssl')}</option>
-            <option value="none">{t('smtp.mode.none')}</option>
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          {t('smtp.from')}
-          <Input
-            type="email"
-            value={d.from}
-            maxLength={254}
-            disabled={readOnly}
-            onChange={(e) => set({ from: e.target.value })}
-          />
-        </label>
+    <Section title={t('smtp.title')} description={t('smtp.explain')} className="max-w-form">
+      <form onSubmit={(e) => void save(e)} className="grid gap-stack sm:grid-cols-2">
+        <Field label={t('smtp.host')} required>
+          {(c) => (
+            <Input
+              {...c}
+              value={d.host}
+              maxLength={253}
+              disabled={readOnly}
+              onChange={(e) => set({ host: e.target.value })}
+            />
+          )}
+        </Field>
+        <Field label={t('smtp.port')} required>
+          {(c) => (
+            <Input
+              {...c}
+              inputMode="numeric"
+              value={d.port}
+              disabled={readOnly}
+              onChange={(e) => set({ port: e.target.value })}
+            />
+          )}
+        </Field>
+        <Field label={t('smtp.encryption')} required>
+          {(c) => (
+            <select
+              {...c}
+              className="min-h-9 rounded-md border border-control bg-surface px-2 max-md:min-h-11"
+              value={d.encryption}
+              disabled={readOnly}
+              onChange={(e) => set({ encryption: e.target.value as Encryption })}
+            >
+              <option value="starttls">{t('smtp.mode.starttls')}</option>
+              <option value="ssl">{t('smtp.mode.ssl')}</option>
+              <option value="none">{t('smtp.mode.none')}</option>
+            </select>
+          )}
+        </Field>
+        <Field label={t('smtp.from')}>
+          {(c) => (
+            <Input
+              {...c}
+              type="email"
+              value={d.from}
+              maxLength={254}
+              disabled={readOnly}
+              onChange={(e) => set({ from: e.target.value })}
+            />
+          )}
+        </Field>
         {tls ? (
           <>
-            <label className="flex flex-col gap-1 text-sm">
-              {t('smtp.username')}
-              <Input
-                value={d.username}
-                maxLength={256}
-                autoComplete="off"
-                disabled={readOnly}
-                onChange={(e) => set({ username: e.target.value })}
-              />
-            </label>
-            <div className="flex flex-col gap-1 text-sm">
-              <label htmlFor="smtp-password">{t('smtp.password')}</label>
-              <PasswordInput
-                id="smtp-password"
-                value={d.password}
-                maxLength={512}
-                autoComplete="new-password"
-                placeholder={
-                  smtp.data.password_state === 'unreadable'
-                    ? t('smtp.passwordUnreadable')
-                    : smtp.data.password_set
-                      ? t('smtp.passwordSet')
-                      : t('smtp.passwordNone')
-                }
-                disabled={readOnly}
-                onChange={(e) => set({ password: e.target.value })}
-              />
-              {smtp.data.password_state === 'unreadable' && (
-                <p role="status" className="text-xs text-warn">
-                  {t('smtp.passwordUnreadableHint')}
-                </p>
+            <Field label={t('smtp.username')}>
+              {(c) => (
+                <Input
+                  {...c}
+                  value={d.username}
+                  maxLength={256}
+                  autoComplete="off"
+                  disabled={readOnly}
+                  onChange={(e) => set({ username: e.target.value })}
+                />
               )}
+            </Field>
+            <div className="flex flex-col gap-field">
+              <Field
+                label={t('smtp.password')}
+                hint={
+                  smtp.data.password_state === 'unreadable' && (
+                    <span role="status" className="text-warn">
+                      {t('smtp.passwordUnreadableHint')}
+                    </span>
+                  )
+                }
+              >
+                {(c) => (
+                  <PasswordInput
+                    {...c}
+                    value={d.password}
+                    maxLength={512}
+                    autoComplete="new-password"
+                    placeholder={
+                      smtp.data.password_state === 'unreadable'
+                        ? t('smtp.passwordUnreadable')
+                        : smtp.data.password_set
+                          ? t('smtp.passwordSet')
+                          : t('smtp.passwordNone')
+                    }
+                    disabled={readOnly}
+                    onChange={(e) => set({ password: e.target.value })}
+                  />
+                )}
+              </Field>
               {smtp.data.password_set && !readOnly && (
-                <label className="flex items-center gap-2 text-muted">
+                <label className="flex items-center gap-2 text-body text-muted">
                   <input
                     type="checkbox"
                     checked={removePassword}
@@ -205,7 +221,7 @@ export function SmtpPanel() {
             </div>
           </>
         ) : (
-          <p className="text-sm text-warn sm:col-span-2">{t('smtp.noTLS')}</p>
+          <p className="text-body text-warn sm:col-span-2">{t('smtp.noTLS')}</p>
         )}
         {tls && (
           <TrustSection
@@ -219,22 +235,25 @@ export function SmtpPanel() {
           />
         )}
         {!readOnly && (
-          <div className="flex flex-wrap gap-2 sm:col-span-2">
-            <Button type="submit" disabled={draft === null && !removePassword}>
-              {t('admin.save')}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={draft !== null || !smtp.data.host || !smtp.data.from}
-              onClick={() => setTestOpen(true)}
-            >
-              {t('smtp.test')}
-            </Button>
+          <div className="flex flex-col gap-stack sm:col-span-2">
+            <RequiredLegend />
+            <ActionBar>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={draft !== null || !smtp.data.host || !smtp.data.from}
+                onClick={() => setTestOpen(true)}
+              >
+                {t('smtp.test')}
+              </Button>
+              <Button type="submit" disabled={draft === null && !removePassword}>
+                {t('admin.save')}
+              </Button>
+            </ActionBar>
           </div>
         )}
       </form>
-      <p role="status" className={message?.ok ? 'text-sm text-ok' : 'text-sm text-danger'}>
+      <p role="status" className={message?.ok ? 'text-body text-ok' : 'text-body text-danger'}>
         {message?.text}
       </p>
       <TestDialog
@@ -242,7 +261,7 @@ export function SmtpPanel() {
         onClose={() => setTestOpen(false)}
         onResult={(r) => r.cert && setSeen(r)}
       />
-    </section>
+    </Section>
   );
 }
 
@@ -288,20 +307,23 @@ function TestDialog({
         <DialogTitle>{t('smtp.testTitle')}</DialogTitle>
         <DialogDescription>{t('smtp.testText')}</DialogDescription>
         <form onSubmit={(e) => void send(e)} className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1 text-sm">
-            {t('smtp.to')}
-            <Input
-              type="email"
-              required
-              maxLength={254}
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-            />
-          </label>
-          <p role="status" className={result?.ok ? 'text-sm text-ok' : 'text-sm text-danger'}>
+          <Field label={t('smtp.to')} required>
+            {(c) => (
+              <Input
+                {...c}
+                type="email"
+                required
+                maxLength={254}
+                value={to}
+                onChange={(e) => setTo(e.target.value)}
+              />
+            )}
+          </Field>
+          <RequiredLegend />
+          <p role="status" className={result?.ok ? 'text-body text-ok' : 'text-body text-danger'}>
             {result?.text}
           </p>
-          <div className="flex justify-end gap-2">
+          <ActionBar>
             <DialogClose asChild>
               <Button type="button" variant="ghost">
                 {t('actions.cancel')}
@@ -310,7 +332,7 @@ function TestDialog({
             <Button type="submit" disabled={busy || to.trim() === ''}>
               {t('smtp.send')}
             </Button>
-          </div>
+          </ActionBar>
         </form>
       </DialogContent>
     </Dialog>
