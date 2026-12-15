@@ -15,7 +15,7 @@ import { placeholder } from '@/pages/Placeholder';
 import { ChangePasswordPage } from '@/pages/ChangePassword';
 import { ConfirmEmailPage } from '@/pages/ConfirmEmail';
 import { HomePage } from '@/pages/Home';
-import { serversQuery } from '@/api/servers';
+import { allowedCommandsQuery, roleHere, serversQuery } from '@/api/servers';
 import { defaultTab, tabsFor, type Tab } from '@/lib/serverpage';
 import { CommandsTab } from '@/pages/server/CommandsTab';
 import { ConsoleTab } from '@/pages/server/ConsoleTab';
@@ -201,13 +201,23 @@ const serverRoute = createRoute({
   component: ServerLayout,
 });
 
+// roleOnServer is the role on one server (ROLE-011): a server admin is
+// admin only where the backend gives him free input.
+async function roleOnServer(context: { queryClient: QueryClient }, serverId: string) {
+  const s = await sessionRoute(context);
+  const role = s ? roleOf(s) : undefined;
+  if (role !== 'server_admin') return role;
+  const allowed = await context.queryClient.ensureQueryData(allowedCommandsQuery(serverId));
+  return roleHere(role, allowed.free_input);
+}
+
 const serverIndexRoute = createRoute({
   getParentRoute: () => serverRoute,
   path: '/',
   beforeLoad: async ({ context, params }) => {
-    const s = await sessionRoute(context);
+    const role = await roleOnServer(context, params.serverId);
     throw redirect({
-      to: `/consoles/$serverId/${defaultTab(s ? roleOf(s) : undefined)}`,
+      to: `/consoles/$serverId/${defaultTab(role)}`,
       params: { serverId: params.serverId },
       replace: true,
     });
@@ -222,8 +232,7 @@ function serverTab(tab: Tab, component: () => React.JSX.Element | null) {
     getParentRoute: () => serverRoute,
     path: tab,
     beforeLoad: async ({ context, params }) => {
-      const s = await sessionRoute(context);
-      const role = s ? roleOf(s) : undefined;
+      const role = await roleOnServer(context, params.serverId);
       if (!tabsFor(role, true).includes(tab)) throw notFound();
       if (tab === 'logs') {
         const list = await context.queryClient.ensureQueryData(serversQuery);

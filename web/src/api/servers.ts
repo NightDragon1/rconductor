@@ -8,7 +8,9 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
+import { roleOf, type Role } from '@/nav';
 import { api, ApiError, must } from './client';
+import { useSession } from './session';
 import type { components } from './schema';
 
 export type Server = components['schemas']['Server'];
@@ -46,13 +48,34 @@ export function usePlayers(id: string) {
   });
 }
 
-export function useAllowedCommands(id: string, enabled: boolean) {
-  return useQuery({
+export const allowedCommandsQuery = (id: string) =>
+  queryOptions({
     queryKey: ['allowed-commands', id],
     queryFn: async () =>
       must(await api.GET('/servers/{id}/commands', { params: { path: { id } } })),
-    enabled,
   });
+
+export function useAllowedCommands(id: string, enabled: boolean) {
+  return useQuery({ ...allowedCommandsQuery(id), enabled });
+}
+
+// roleHere is the role the server page shows and hides by on one server
+// (ROLE-011): a server admin is admin only where the backend gives him
+// free input, elsewhere he is a member of his assignment there. Display
+// only; the backend checks every request.
+export function roleHere(role: Role | undefined, freeInput: boolean | undefined): Role | undefined {
+  if (role !== 'server_admin') return role;
+  if (freeInput === undefined) return undefined;
+  return freeInput ? 'server_admin' : 'member';
+}
+
+// useRoleHere is roleHere for the server of the page; undefined while
+// it loads.
+export function useRoleHere(serverId: string | undefined): Role | undefined {
+  const { data: session } = useSession();
+  const role = session ? roleOf(session) : undefined;
+  const allowed = useAllowedCommands(serverId ?? '', role === 'server_admin' && !!serverId);
+  return roleHere(role, allowed.data?.free_input);
 }
 
 // useHistory pages through the command history, newest first; own keeps
