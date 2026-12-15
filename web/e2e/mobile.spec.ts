@@ -98,8 +98,8 @@ test('login fits a phone (UI-012)', async ({ page }) => {
 for (const [user, tabs] of [
   ['admin', ['overview', 'console', 'logs', 'history']],
   ['sadmin', ['overview', 'console', 'logs', 'history']],
-  ['mod', ['overview', 'commands', 'history']],
-  ['sup', ['overview', 'commands', 'history']],
+  ['mod', ['overview', 'console', 'history']],
+  ['sup', ['overview', 'console', 'history']],
 ] as const) {
   test(`pages of ${user} fit a phone (UI-012)`, async ({ page, state }) => {
     await enter(page, state, user);
@@ -220,9 +220,22 @@ test('server actions sit in the menu and ask first (AGT-008)', async ({ page, st
   await expect(page.getByRole('button', { name: 'Server actions' })).toHaveCount(0);
 });
 
-test('commands: one card open, players in the sheet (Design 6.6)', async ({ page, state }) => {
+test('member console: input like the admin console, one card open, players (Design 6.6, CMD-003)', async ({
+  page,
+  state,
+}) => {
   await enter(page, state, 'mod');
-  await page.goto(`servers/${state.servers.survival}/commands`);
+  await page.goto(`servers/${state.servers.survival}/console`);
+  // The input line and the palette are in reach as in the admin console.
+  const input = page.getByRole('textbox', { name: 'Command' });
+  await expect(input).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: /^Command palette/ })).toBeInViewport({ ratio: 1 });
+  const said = `say phone ${Date.now()}`;
+  await input.fill(said);
+  await page.getByRole('button', { name: 'Send' }).tap();
+  const console = page.getByRole('region', { name: 'Console' });
+  await expect(console.getByRole('listitem').filter({ hasText: said })).toBeInViewport();
+  await fits(page);
   const commands = page.getByRole('region', { name: 'Commands' });
   const card = (path: string) => commands.getByRole('form', { name: path, exact: true });
   await expect(card('list').getByRole('button', { name: 'Run' })).toBeVisible();
@@ -241,6 +254,7 @@ test('commands: one card open, players in the sheet (Design 6.6)', async ({ page
   await search.fill('');
 
   const sheet = page.getByRole('region', { name: 'Players online' });
+  await sheet.scrollIntoViewIfNeeded();
   await expect(sheet).toBeInViewport();
   await card('kick')
     .getByLabel(/^player\*?$/)
@@ -248,7 +262,7 @@ test('commands: one card open, players in the sheet (Design 6.6)', async ({ page
   await sheet.getByRole('button', { name: 'Steve' }).tap();
   await expect(card('kick').getByLabel(/^player\*?$/)).toHaveValue('Steve');
   await card('kick').getByRole('button', { name: 'Run' }).tap();
-  await expect(page.getByRole('region', { name: 'My history' })).toContainText('kick Steve');
+  await expect(console).toContainText('kick Steve');
 
   await sheet.getByRole('button', { expanded: true }).tap();
   await expect(sheet.getByRole('button', { name: 'Steve' })).toHaveCount(0);

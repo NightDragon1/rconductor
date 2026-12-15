@@ -162,9 +162,9 @@ for (const theme of ['dark', 'light']) {
       }
       await login(page, 'mod', secret(state, 'mod'));
       await expect(page.getByRole('navigation').first()).toBeVisible();
-      await page.goto(`servers/${state.server_id}/commands`);
+      await page.goto(`servers/${state.server_id}/console`);
       await page.waitForLoadState('networkidle').catch(() => undefined);
-      expect.soft(await weakFrames(page), 'commands').toEqual([]);
+      expect.soft(await weakFrames(page), 'member console').toEqual([]);
     });
 
     test('an open row keeps its text readable', async ({ page, state }) => {

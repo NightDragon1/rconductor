@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, ApiError, must } from '@/api/client';
 import { useSession } from '@/api/session';
@@ -67,10 +67,13 @@ export function useLogsFeed(id: string, on: boolean) {
 // useConsoleFeed feeds the command buffer of a server for the console
 // and the command page: the last 50 commands from the history (G1), then
 // live over server.<id>.console, the logs while wanted (G2), and sending
-// with the answer merged into the live event by request ID.
-export function useConsoleFeed(id: string, logs: boolean) {
+// with the answer merged into the live event by request ID. ownOnly is the
+// console of moderator and supporter (CMD-003 rev 2): only the own
+// commands from the history, no live topic and no logs.
+export function useConsoleFeed(id: string, logs: boolean, ownOnly = false) {
   const { data: session } = useSession();
   const me = session?.user.id;
+  const queryClient = useQueryClient();
   const buf = useBuffer(id);
   const [confirmed, setConfirmed] = useState(0);
   // Taken at mount: a socket can still deliver between a change of user and
@@ -84,10 +87,12 @@ export function useConsoleFeed(id: string, logs: boolean) {
     if (refill) latestRefill.set(id, refill);
     const page = must(
       await api.GET('/servers/{id}/history', {
-        params: { path: { id }, query: { limit: 50, cursor } },
+        params: { path: { id }, query: { limit: 50, cursor, own: ownOnly || undefined } },
       }),
     );
-    const items = page.items.map((e) => fromWire(e as Wire));
+    const items = page.items
+      .map((e) => fromWire(e as Wire))
+      .filter((e) => !ownOnly || e.userId === me);
     if (cursor) {
       write(id, (b) =>
         b.epoch === epoch ? { ...addCommands(b, items), cursor: page.next_cursor || undefined } : b,
@@ -120,7 +125,7 @@ export function useConsoleFeed(id: string, logs: boolean) {
   // confirmed subscription fetches again: only from then on live events come,
   // so nothing can fall between the page and the first event.
   const history = useQuery({
-    queryKey: ['console-history', id, confirmed],
+    queryKey: ['console-history', id, confirmed, ownOnly],
     queryFn: () => loadPage(),
     enabled: !!id,
     staleTime: 0,
@@ -128,13 +133,13 @@ export function useConsoleFeed(id: string, logs: boolean) {
     refetchOnWindowFocus: false,
   });
 
-  useTopic(id ? `server.${id}.console` : undefined, (m) => {
+  useTopic(id && !ownOnly ? `server.${id}.console` : undefined, (m) => {
     if (m.type === 'subscribed') setConfirmed((n) => n + 1);
     if (m.type === 'event' && m.data && typeof m.data === 'object') {
       live(id, (b) => addCommands(b, [fromWire(m.data as Wire)]));
     }
   });
-  useLogsFeed(id, logs);
+  useLogsFeed(id, logs && !ownOnly);
 
   // In the buffer, so a tab that remounts still knows what is under way.
   const count = (write: typeof updateBuffer, server: string, by: number) =>
@@ -188,6 +193,11 @@ export function useConsoleFeed(id: string, logs: boolean) {
       // Refusals of the pipeline are denied, the rest failed (Design 3.5).
       const result: Result =
         status === 504 ? 'timeout' : [403, 422, 429].includes(status) ? 'denied' : 'error';
+      // The list or the assignment may have changed meanwhile: what the
+      // backend allows now is fetched again (CMD-002 rev 2).
+      if (status === 403 || status === 404) {
+        void queryClient.invalidateQueries({ queryKey: ['allowed-commands', server] });
+      }
       write(server, (b) =>
         addCommands(b, [
           {

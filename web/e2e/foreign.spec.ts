@@ -158,7 +158,7 @@ test('hostile names on the commands page read as plain names (SEC-006)', async (
   await login(page, 'hmod', secret(state, 'hmod'));
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
   await page.goto(`servers/${state.servers.hostile}`);
-  await expect(page).toHaveURL(/\/commands$/);
+  await expect(page).toHaveURL(/\/console$/);
   const players = page.getByRole('region', { name: 'Players online' });
 
   // Text, no element, no color code, no override.
@@ -187,7 +187,7 @@ test('hostile names on the commands page read as plain names (SEC-006)', async (
     .getByRole('form', { name: 'list', exact: true })
     .getByRole('button', { name: 'Run' })
     .click();
-  const mine = page.getByRole('region', { name: 'My history' });
+  const mine = page.getByRole('region', { name: 'Console' });
   await expect(mine.locator('[data-code]')).toHaveAttribute('data-code', '⟨U+202E⟩');
 });
 

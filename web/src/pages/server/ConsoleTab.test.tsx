@@ -4,7 +4,7 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { missingSlash } from '@/lib/console';
 import { renderPage, setLanguage, unmarked } from '@/test/render';
-import { SlashHint } from './ConsoleTab';
+import { SlashHint } from './CommandInput';
 
 const factorio = ['/players', '/kick', '/server-save'];
 const minecraft = ['list', 'kick', 'time set'];

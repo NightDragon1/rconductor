@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { Link } from '@tanstack/react-router';
+import { Link, Navigate } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useServer } from '@/api/live-servers';
 import { useAllowedCommands, usePlayers } from '@/api/servers';
 import { useTemplates } from '@/api/templates';
+import { CommandPalette } from '@/components/CommandPalette';
 import { ForeignText } from '@/components/ForeignText';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,19 +26,21 @@ import {
   type Param,
   type Values,
 } from '@/lib/commandform';
-import type { CmdBlock } from '@/lib/console';
+import { ownCommands, type CmdBlock } from '@/lib/console';
 import { ago, useNow } from '@/lib/format';
 import { usePhone } from '@/lib/phone';
 import { stripCodes } from '@/lib/serverpage';
 import { fillTemplate, matchesTemplate, templateParams, type Template } from '@/lib/templates';
 import { playerCount } from '@/lib/players';
 import { cn } from '@/lib/utils';
+import { CommandInput } from './CommandInput';
 import { useConsoleFeed } from './useConsoleFeed';
 import { plainText } from '@/lib/foreign';
 import { formatClock } from '@/lib/datetime';
 
 // Reason codes with their own text (Design 3.5).
 const reasons = [
+  'not_found',
   'not_in_list',
   'wrapper_blocked',
   'rate_limited',
@@ -371,23 +374,39 @@ export function HistoryItem({ b }: { b: CmdBlock }) {
   );
 }
 
-// CommandsTab is the command page of moderator and supporter (CMD-003):
-// the commands of their list as cards with fields from the game profile,
-// the players online to pick from, and their own history.
-// A form belongs to its server: the key drops what was typed on a switch.
+// CommandsTab was the command page of moderator and supporter; their
+// console took its place (CMD-003 rev 2, D-263).
 export function CommandsTab() {
-  return <ServerCommands key={useServer()?.id} />;
+  const id = useServer()?.id ?? '';
+  return <Navigate to="/consoles/$serverId/console" params={{ serverId: id }} replace />;
 }
 
-function ServerCommands() {
+// MemberConsole is the console of moderator and supporter (CMD-002,
+// CMD-003 rev 2): free input with completion of their list, the commands
+// of their list as cards with fields from the game profile and in the
+// palette, the players online to pick from, and only the answers to
+// their own commands: no logs, nothing of other users (D-263). Every
+// command goes to the backend, which alone decides. The key of the
+// caller drops what was typed on a switch of the server.
+export function MemberConsole() {
   const { t } = useTranslation();
   const server = useServer();
   const id = server?.id ?? '';
   const allowed = useAllowedCommands(id, !!id);
   const templates = useTemplates(id);
   const players = usePlayers(id);
-  const { buf, me, send } = useConsoleFeed(id, false);
+  const { buf, me, send } = useConsoleFeed(id, false, true);
   const now = useNow();
+  const [input, setInput] = useState('');
+  const [walk, setWalk] = useState(-1);
+  const scroller = useRef<HTMLDivElement>(null);
+  // The answers of the own commands only, oldest first, as in the console.
+  const mine = buf.cmds.filter((c) => c.userId === me).slice(-50);
+  // Follow new answers to the end.
+  useEffect(() => {
+    const el = scroller.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [mine.length]);
   const listId = useId();
   const [values, setValues] = useState<Record<string, Values>>({});
   const [active, setActive] = useState<Active | null>(null);
@@ -425,13 +444,9 @@ function ServerCommands() {
       </span>
     </>
   );
-  const mine = buf.cmds
-    .filter((c) => c.userId === me)
-    .slice(-20)
-    .reverse();
 
   return (
-    <div className="grid gap-section max-md:pb-44 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid gap-section lg:grid-cols-[minmax(0,1fr)_20rem]">
       <datalist id={listId}>
         {names
           // Offered only as they are: a cleaned name would hit another player.
@@ -441,6 +456,53 @@ function ServerCommands() {
           ))}
       </datalist>
       <div className="flex min-w-0 flex-col gap-section">
+        <section
+          aria-label={t('server.tab.console')}
+          className="flex min-w-0 flex-col rounded-lg border border-border bg-surface"
+        >
+          <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
+            <span className="text-body text-muted">{t('console.ownOnly')}</span>
+            <div className="ml-auto">
+              <CommandPalette
+                serverId={id}
+                onUse={(command) => {
+                  setInput(command);
+                  setWalk(-1);
+                }}
+              />
+            </div>
+          </div>
+          <div ref={scroller} className="h-[40vh] min-h-56 overflow-y-auto">
+            {mine.length === 0 ? (
+              <p className="px-4 py-3 text-body text-muted">{t('console.empty')}</p>
+            ) : (
+              <ol>
+                {mine.map((b) => (
+                  <HistoryItem key={b.id} b={b} />
+                ))}
+              </ol>
+            )}
+          </div>
+          <CommandInput
+            value={input}
+            onChange={setInput}
+            walk={walk}
+            onWalk={setWalk}
+            paths={commands.map((c) => c.path)}
+            own={ownCommands(buf, me)}
+            busy={send.isPending}
+            onSend={send.mutate}
+          />
+          <div className="border-t border-border px-4 py-2.5">
+            <Link
+              to="/consoles/$serverId/history"
+              params={{ serverId: id }}
+              className="tap text-body text-accent underline"
+            >
+              {t('commands.showAll')}
+            </Link>
+          </div>
+        </section>
         <section aria-label={t('server.tab.commands')} className="min-w-0">
           {allowed.isPending && <p className="text-body text-muted">{t('app.loading')}</p>}
           {allowed.isSuccess && commands.length === 0 && (
@@ -504,10 +566,10 @@ function ServerCommands() {
         )}
       </div>
       <div className="flex min-w-0 flex-col gap-section">
-        {/* A sheet at the lower edge on a phone (Design 6.6). */}
+        {/* Folds on a phone; the input line keeps the lower edge (Design 6.6). */}
         <section
           aria-label={t('commands.players')}
-          className="rounded-lg border border-border bg-surface p-card max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:rounded-b-none max-md:pt-1 max-md:shadow-lg"
+          className="rounded-lg border border-border bg-surface p-card max-md:pt-1"
         >
           <h2 className="mb-3 text-body font-semibold max-md:mb-1">
             {phone ? (
@@ -564,30 +626,6 @@ function ServerCommands() {
               </p>
             </>
           )}
-        </section>
-        <section
-          aria-label={t('commands.myHistory')}
-          className="rounded-lg border border-border bg-surface"
-        >
-          <h2 className="px-4 pt-3 pb-2 text-body font-semibold">{t('commands.myHistory')}</h2>
-          {mine.length === 0 ? (
-            <p className="px-4 pb-3 text-body text-muted">{t('history.empty')}</p>
-          ) : (
-            <ol>
-              {mine.map((b) => (
-                <HistoryItem key={b.id} b={b} />
-              ))}
-            </ol>
-          )}
-          <div className="border-t border-border px-4 py-2.5">
-            <Link
-              to="/consoles/$serverId/history"
-              params={{ serverId: id }}
-              className="tap text-body text-accent underline"
-            >
-              {t('commands.showAll')}
-            </Link>
-          </div>
         </section>
       </div>
     </div>

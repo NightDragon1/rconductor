@@ -50,7 +50,7 @@ test('templates: the admin keeps them, the moderator runs those of his list (CMD
   await expect(card.getByRole('button', { name: 'Run' })).toBeDisabled();
   await card.getByLabel(/^player\*?$/).fill('Steve');
   await card.getByRole('button', { name: 'Run' }).click();
-  await expect(page.getByRole('region', { name: 'My history' })).toContainText('kick Steve spam');
+  await expect(page.getByRole('region', { name: 'Console' })).toContainText('kick Steve spam');
 
   // Cleaned up for the other specs.
   await page.context().clearCookies();

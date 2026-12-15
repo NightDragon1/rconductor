@@ -466,6 +466,7 @@
     "suggestions": "Suggestions",
     "tab": "Tab",
     "hint": "Tab takes the first suggestion · arrow keys walk your own commands",
+    "ownOnly": "Answers to your own commands",
     "slashHint": "Commands on this server start with /. Without it, the game may take the input as chat (Factorio does).",
     "favorites": "Favorites",
     "omitted_one": "⋯ {{count}} line omitted",
@@ -499,6 +500,7 @@
     "myHistory": "My history",
     "showAll": "Show all",
     "reason": {
+      "not_found": "This server is no longer yours to command",
       "not_in_list": "Not in your command list",
       "wrapper_blocked": "This command is blocked for your role",
       "rate_limited": "Too many commands. Please wait a moment.",
