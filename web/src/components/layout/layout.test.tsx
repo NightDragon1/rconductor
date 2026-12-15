@@ -28,6 +28,16 @@ describe('Section', () => {
     expect(screen.getByText('body')).toBeTruthy();
   });
 
+  it('takes a lower heading below a heading of its own', () => {
+    render(
+      <Section title="Sessions" level={3}>
+        <p>body</p>
+      </Section>,
+    );
+    expect(screen.getByRole('heading', { level: 3, name: 'Sessions' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Sessions' })).toBeTruthy();
+  });
+
   it('stands without a heading', () => {
     const { container } = render(
       <Section>
