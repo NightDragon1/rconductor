@@ -168,3 +168,22 @@ function mix(a: string, b: string, t: number) {
       .join('')
   );
 }
+
+// FB-21 (Owner 15.12.2026, D-265): the dark design is brighter (variant D
+// of the mockups); the light design stays as it was.
+it('uses the brighter dark surfaces of variant D', () => {
+  const colors = tokens(dark);
+  expect({
+    background: colors.background,
+    surface: colors.surface,
+    'surface-raised': colors['surface-raised'],
+    border: colors.border,
+    'control-border': colors['control-border'],
+  }).toEqual({
+    background: '#14181f',
+    surface: '#1c212a',
+    'surface-raised': '#252b36',
+    border: '#333a48',
+    'control-border': '#767e8c',
+  });
+});
