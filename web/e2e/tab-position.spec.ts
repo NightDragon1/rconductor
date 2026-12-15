@@ -5,20 +5,20 @@ import { expect, login, secret, test } from './fixtures';
 
 // FB-13 (UI-001, FB-14): every page with tabs has the same page head, a
 // title, one line of description of fixed height and the tab bar. The tab
-// bar stands at the same distance from the top on every tab of Servers, My
+// bar stands at the same distance from the top on every tab of Consoles, My
 // profile and the server page; Users, a page without tabs, keeps the place
 // of the tab bar at that height too. Desktop and phone.
 
 const tabPages = (server: string) => [
-  'servers',
-  'servers/manage',
-  'servers/topology',
+  'consoles',
+  'admin/servers',
+  'consoles/topology',
   'profile',
   'profile/assignments',
-  `servers/${server}/overview`,
-  `servers/${server}/console`,
-  `servers/${server}/logs`,
-  `servers/${server}/history`,
+  `consoles/${server}/overview`,
+  `consoles/${server}/console`,
+  `consoles/${server}/logs`,
+  `consoles/${server}/history`,
 ];
 
 // top reads the distance of an element from the top of the page, once
@@ -74,7 +74,7 @@ test('a long description stays one line, its full text in the title (FB-13)', as
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, 'admin', secret(state, 'admin'));
-  await page.goto('servers/manage');
+  await page.goto('admin/servers');
   const line = page.locator('[data-page-description]');
   await expect(line).toBeVisible();
   const { height, lineHeight, title, text } = await line.evaluate((e) => ({

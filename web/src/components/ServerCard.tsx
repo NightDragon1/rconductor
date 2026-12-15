@@ -86,7 +86,7 @@ export function ServerCard({
         <h3 className="wrap-anywhere md:truncate font-mono font-semibold">
           <ServerNumber number={server.number} />
           <Link
-            to="/servers/$serverId"
+            to="/consoles/$serverId"
             params={{ serverId: server.id }}
             className="tap max-w-full after:absolute after:inset-0 hover:underline"
             aria-label={t('card.open', { name: server.name })}

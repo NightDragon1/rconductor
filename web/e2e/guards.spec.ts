@@ -11,7 +11,7 @@ const urls: Record<string, string> = {
   'admin/zones': 'Zones',
   'admin/command-lists': 'Command lists',
   'servers/manage': 'Manage servers',
-  // The former address leads to the tab of Servers.
+  // The former address leads to Administration › Manage servers (FB-18).
   'admin/servers': 'Manage servers',
   'admin/agents': 'Agents',
   'admin/settings': 'Settings',

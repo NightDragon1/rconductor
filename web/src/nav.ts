@@ -68,7 +68,7 @@ const rconAdmin = (r: Role) => r === 'rcon_admin';
 
 export const mainNav: NavEntry[] = [
   { to: '/', key: 'overview', icon: LayoutGrid, allowed: () => true },
-  { to: '/servers', key: 'servers', icon: Server, allowed: () => true },
+  { to: '/consoles', key: 'consoles', icon: Server, allowed: () => true },
   { to: '/audit', key: 'audit', icon: FileClock, allowed: admins },
   // Read only for every role (UI-020); the backend shows each role what it may see.
   { to: '/profiles', key: 'profiles', icon: BookOpen, allowed: () => true },
@@ -85,6 +85,8 @@ export const adminNav: NavEntry[] = [
     allowed: (r, me) =>
       admins(r) || (r === 'moderator' && me.supportersEnabled && me.supportersAllowed),
   },
+  // Manage servers moved here from Servers, above Zones (FB-18, D-262).
+  { to: '/admin/servers', key: 'manageServers', icon: Server, allowed: admins },
   // Zones replace the groups of the old model (UI-026, UI-028).
   { to: '/admin/zones', key: 'zones', icon: Boxes, allowed: admins },
   { to: '/admin/command-lists', key: 'commandLists', icon: ListChecks, allowed: admins },
@@ -94,14 +96,12 @@ export const adminNav: NavEntry[] = [
   { to: '/admin/system-log', key: 'systemLog', icon: ScrollText, allowed: rconAdmin },
 ];
 
-// The tabs of the main entry Servers: the cards for every role, the
-// management of servers for the admins, read only for
-// the server admin as before (Design 6.2). The keys sit below servers.tab.
+// The tabs of the main entry Consoles (FB-18): the cards for every role,
+// the topology for the admins (Design 6.2). The keys sit below servers.tab.
 export const serverViews: NavEntry[] = [
-  { to: '/servers', key: 'cards', icon: LayoutGrid, allowed: () => true },
-  // Topology is a tab of Servers since 1.4 (D-222).
-  { to: '/servers/topology', key: 'topology', icon: Network, allowed: admins },
-  { to: '/servers/manage', key: 'manage', icon: Server, allowed: admins },
+  { to: '/consoles', key: 'cards', icon: LayoutGrid, allowed: () => true },
+  // Topology is a tab since 1.4 (D-222).
+  { to: '/consoles/topology', key: 'topology', icon: Network, allowed: admins },
 ];
 
 export function entryFor(path: string): NavEntry | undefined {

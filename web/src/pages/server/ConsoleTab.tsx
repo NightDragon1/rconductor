@@ -197,7 +197,7 @@ function FavoritesBar({ current }: { current: string }) {
       {list.map((s) => (
         <Link
           key={s.id}
-          to="/servers/$serverId/console"
+          to="/consoles/$serverId/console"
           params={{ serverId: s.id }}
           aria-current={s.id === current ? 'page' : undefined}
           className={cn(
