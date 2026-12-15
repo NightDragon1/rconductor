@@ -108,9 +108,9 @@ function Head({ server, role }: { server: Server; role?: string }) {
     >
       {phone && (
         <Link
-          to="/servers"
-          aria-label={t('nav.servers')}
-          title={t('nav.servers')}
+          to="/consoles"
+          aria-label={t('nav.consoles')}
+          title={t('nav.consoles')}
           className="flex size-11 shrink-0 items-center justify-center rounded-md border border-control"
         >
           <ChevronLeft aria-hidden className="size-5" />
@@ -214,10 +214,10 @@ export function ServerLayout() {
         description={
           <nav aria-label={t('server.breadcrumb')}>
             {/* On a phone the back arrow of the head links to Servers. */}
-            <Link to="/servers" className="underline max-md:hidden">
-              {t('nav.servers')}
+            <Link to="/consoles" className="underline max-md:hidden">
+              {t('nav.consoles')}
             </Link>
-            <span className="md:hidden">{t('nav.servers')}</span>
+            <span className="md:hidden">{t('nav.consoles')}</span>
             {group && (
               <>
                 {' / '}
@@ -228,7 +228,7 @@ export function ServerLayout() {
             <bdi className="text-text">{server.name}</bdi>
           </nav>
         }
-        descriptionText={[t('nav.servers'), group?.name.toUpperCase(), server.name]
+        descriptionText={[t('nav.consoles'), group?.name.toUpperCase(), server.name]
           .filter(Boolean)
           .join(' / ')}
         tabs={
@@ -236,7 +236,7 @@ export function ServerLayout() {
             label={t('server.tabs')}
             exact={false}
             tabs={tabs.map((tab) => ({
-              to: `/servers/$serverId/${tab}`,
+              to: `/consoles/$serverId/${tab}`,
               params: { serverId: server.id },
               label: t(`server.tab.${tab}`),
             }))}

@@ -3,15 +3,10 @@
 import type { Page } from '@playwright/test';
 import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
-// onPage checks the page by its title; the tabs of Servers carry the
-// title Servers and the open tab names the page (D-216).
+// onPage checks the page by its title; Manage servers is a page of its own
+// under Administration since FB-18.
 async function onPage(page: Page, title: string) {
-  if (title !== 'Manage servers') {
-    await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
-    return;
-  }
-  await expect(page.getByRole('heading', { name: 'Servers', level: 1 })).toBeVisible();
-  await expect(page.getByRole('tab', { name: title, selected: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
 }
 
 async function as(page: Page, state: StackState, user: string, path: string, title: string) {
@@ -312,7 +307,7 @@ test('a navigation during a save that fails asks with the reason (UI-008)', asyn
   await expect(question).toBeVisible();
   await expect(question.getByRole('alert')).toHaveText('a server with this name exists');
   await question.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByRole('tab', { name: 'Manage servers', selected: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Manage servers', level: 1 })).toBeVisible();
   await panel.getByRole('button', { name: 'Close the details' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Discard changes' }).click();
   await expect(panel).toHaveCount(0);

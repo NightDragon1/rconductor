@@ -316,6 +316,48 @@ func (q *Queries) ResetPassword(ctx context.Context, arg ResetPasswordParams) er
 	return err
 }
 
+const searchAssignmentCandidates = `-- name: SearchAssignmentCandidates :many
+SELECT id, pseudonym, CAST(avatar IS NOT NULL AS INTEGER) AS has_avatar
+FROM users
+WHERE deleted_at IS NULL AND disabled_at IS NULL AND is_emergency = 0 AND role != 'rcon_admin'
+  AND pseudonym LIKE ?
+ORDER BY pseudonym COLLATE NOCASE
+`
+
+type SearchAssignmentCandidatesRow struct {
+	ID        string
+	Pseudonym string
+	HasAvatar int64
+}
+
+// The search for an existing user, ROLE-016 Rev 3: active accounts whose
+// username matches the LIKE pattern, case ignored; never an RCON admin or
+// the emergency account. The grammar of sqlc knows no ESCAPE, so % and _
+// of the input match more: the caller checks the text again and drops what
+// else he may not list.
+func (q *Queries) SearchAssignmentCandidates(ctx context.Context, pseudonym string) ([]SearchAssignmentCandidatesRow, error) {
+	rows, err := q.db.QueryContext(ctx, searchAssignmentCandidates, pseudonym)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchAssignmentCandidatesRow{}
+	for rows.Next() {
+		var i SearchAssignmentCandidatesRow
+		if err := rows.Scan(&i.ID, &i.Pseudonym, &i.HasAvatar); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setApproveSupporterInvites = `-- name: SetApproveSupporterInvites :exec
 UPDATE users SET approve_supporter_invites = ?, updated_at = ? WHERE id = ?
 `

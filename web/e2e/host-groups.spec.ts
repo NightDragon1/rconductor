@@ -44,7 +44,7 @@ test.describe('host groups on', () => {
       await expect(row).toContainText(display);
       await expect(row.locator('b')).toHaveCount(0);
 
-      await page.goto('servers');
+      await page.goto('consoles');
       const host = page.getByRole('region', { name: display });
       await expect(host.getByRole('article', { name: 'survival' })).toBeVisible();
       await expect(host).toContainText(/\d+ servers? · running \d+ · stopped \d+ · error \d+/);
@@ -81,7 +81,7 @@ test.describe('host groups on', () => {
     try {
       await page.context().clearCookies();
       await as(page, state, 'mod');
-      await page.goto('servers');
+      await page.goto('consoles');
       const host = page.getByRole('region', { name: display });
       await expect(host.getByRole('article', { name: 'survival' })).toBeVisible();
       const body = await (await page.request.get('api/v1/servers', { headers: rcd })).text();

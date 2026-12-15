@@ -95,6 +95,7 @@ const keyTexts = [
   'supporters_enabled',
   'system_log_max_bytes',
   'ui_shortcuts_enabled',
+  'users_candidates_per_minute',
   'ws_max_sockets_per_session',
   'ws_max_subscriptions_per_socket',
 ];

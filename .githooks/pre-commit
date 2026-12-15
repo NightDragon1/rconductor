@@ -2,8 +2,9 @@
 # SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Lint and tests of the staged files before every commit. Enable once per
-# clone with
+# Lint and formatting of the staged files before every commit; their tests
+# run in the commit-msg hook, which knows the message (D-269). Enable once
+# per clone with
 #   git config core.hooksPath .githooks
 set -euo pipefail
-exec "$(git rev-parse --show-toplevel)/scripts/check-changed.sh"
+exec "$(git rev-parse --show-toplevel)/scripts/check-changed.sh" lint

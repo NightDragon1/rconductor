@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /// <reference types="node" />
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 // UI-001 with WCAG 1.4.11: symbols, control frames, the focus ring and
@@ -168,3 +168,70 @@ function mix(a: string, b: string, t: number) {
       .join('')
   );
 }
+
+// FB-21 (Owner 15.12.2026, D-265): the dark design is brighter (variant D
+// of the mockups); the light design stays as it was.
+it('uses the brighter dark surfaces of variant D', () => {
+  const colors = tokens(dark);
+  expect({
+    background: colors.background,
+    surface: colors.surface,
+    'surface-raised': colors['surface-raised'],
+    border: colors.border,
+    'control-border': colors['control-border'],
+  }).toEqual({
+    background: '#14181f',
+    surface: '#1c212a',
+    'surface-raised': '#252b36',
+    border: '#333a48',
+    'control-border': '#767e8c',
+  });
+});
+
+// FB-21: text on a tinted surface (bg-<token>/<percent>, e.g. the profile
+// initials) reaches 4.5:1 on every surface of both designs. The tint is
+// mixed onto the surface; the text is the text-<token> of the same element,
+// else the body text. Tints of other colours (the dark overlay behind a
+// dialog) carry no text.
+function sources(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory()
+      ? sources(`${dir}/${e.name}`)
+      : e.name.endsWith('.tsx') && !e.name.endsWith('.test.tsx')
+        ? [`${dir}/${e.name}`]
+        : [],
+  );
+}
+
+const tinted = sources('src').flatMap((file) =>
+  [...readFileSync(file, 'utf8').matchAll(/(?:className|cn\()[^>]*?bg-([a-z-]+)\/(\d+)[^>]*/g)].map(
+    (m) => ({
+      file,
+      tint: m[1] ?? '',
+      alpha: Number(m[2]) / 100,
+      text:
+        /(?:^|\s|')text-(text|text-muted|accent|ok|warn|danger)(?=[\s'"`])/.exec(m[0])?.[1] ??
+        'text',
+    }),
+  ),
+);
+
+describe.each([
+  ['dark', tokens(dark)],
+  ['light', tokens(light)],
+])('text on tints in the %s design', (_, colors) => {
+  it('finds the tints the interface uses', () => {
+    expect(tinted.some((t) => t.tint === 'accent')).toBe(true);
+  });
+  it('reaches 4.5:1 on every surface', () => {
+    for (const t of tinted.filter((x) => colors[x.tint] !== undefined)) {
+      for (const surface of surfaces) {
+        const bg = mix(colors[surface] ?? '', colors[t.tint] ?? '', t.alpha);
+        expect(
+          contrast(colors[t.text] ?? '', bg),
+          `${t.file}: text-${t.text} on bg-${t.tint}/${t.alpha * 100} over ${surface}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+});

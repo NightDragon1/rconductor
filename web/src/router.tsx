@@ -140,40 +140,52 @@ const pages = [
   guarded('/profiles', 'profiles', ProfilesPage),
   guarded('/messages', 'messages', MessagesPage),
   guarded('/admin/users', 'users', UsersPage),
+  // Manage servers sits under Administration, above Zones (FB-18, D-262).
+  guarded('/admin/servers', 'serverAdmin', ServersManagePage),
   guarded('/admin/zones', 'zones', ZonesPage),
   guarded('/admin/command-lists', 'commandLists', CommandListsPage),
   guarded('/admin/agents', 'agents', AgentsPage),
   guarded('/admin/settings', 'settings', SettingsPage),
   guarded('/admin/system-log', 'systemLog', SystemLogPage),
-  // The management of servers is the second tab of
-  // Servers; the static segment ranks before servers/$serverId, and server
-  // IDs are UUIDs.
-  guarded('/servers/manage', 'serverAdmin', ServersManagePage),
-  guarded('/servers/topology', 'topology', ServersTopologyPage),
+  // Topology is the second tab of Consoles; the static segment ranks
+  // before consoles/$serverId, and server IDs are UUIDs.
+  guarded('/consoles/topology', 'topology', ServersTopologyPage),
 ];
 
-// The former address of the management leads to its tab; the tab's guard
-// decides for the role.
-const manageTab: string = '/servers/manage';
-const oldServersAdminRoute = createRoute({
+// Servers became Consoles (FB-18, D-262): every former address leads to
+// its new place, and the guard there decides for the role. /topology was
+// a menu entry before 1.4 (D-222); /servers/manage moved to
+// Administration.
+const oldAddress: string = '/consoles';
+function moved(splat: string): string {
+  if (splat === 'manage') return '/admin/servers';
+  return splat === '' ? oldAddress : `${oldAddress}/${splat}`;
+}
+const oldServersRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: 'admin/servers',
+  path: 'servers',
   beforeLoad: () => {
-    throw redirect({ to: manageTab, replace: true });
+    throw redirect({ to: moved(''), replace: true });
   },
 });
-// Topology became a tab of Servers (D-222); its former address leads there.
-const topologyTab: string = '/servers/topology';
+const oldServersSplatRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'servers/$',
+  beforeLoad: ({ params }) => {
+    const splat = (params as { _splat?: string })._splat ?? '';
+    throw redirect({ to: moved(splat.replace(/\/$/, '')), replace: true });
+  },
+});
 const oldTopologyRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'topology',
   beforeLoad: () => {
-    throw redirect({ to: topologyTab, replace: true });
+    throw redirect({ to: moved('topology'), replace: true });
   },
 });
-const serversRoute = createRoute({
+const consolesRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: 'servers',
+  path: 'consoles',
   component: ServersPage,
 });
 
@@ -181,7 +193,7 @@ const serversRoute = createRoute({
 // list in scope; a server outside it does not exist (Design 3.1).
 const serverRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: 'servers/$serverId',
+  path: 'consoles/$serverId',
   loader: async ({ context, params }) => {
     const list = await context.queryClient.ensureQueryData(serversQuery);
     if (!list.some((s) => s.id === params.serverId)) throw notFound();
@@ -195,7 +207,7 @@ const serverIndexRoute = createRoute({
   beforeLoad: async ({ context, params }) => {
     const s = await sessionRoute(context);
     throw redirect({
-      to: `/servers/$serverId/${defaultTab(s ? roleOf(s) : undefined)}`,
+      to: `/consoles/$serverId/${defaultTab(s ? roleOf(s) : undefined)}`,
       params: { serverId: params.serverId },
       replace: true,
     });
@@ -250,11 +262,12 @@ const routeTree = rootRoute.addChildren([
   confirmEmailRoute,
   appRoute.addChildren([
     homeRoute,
-    serversRoute,
+    consolesRoute,
     serverRoute.addChildren([serverIndexRoute, ...serverTabs]),
     profileRoute,
     profileAssignmentsRoute,
-    oldServersAdminRoute,
+    oldServersRoute,
+    oldServersSplatRoute,
     oldTopologyRoute,
     ...pages,
   ]),

@@ -149,7 +149,7 @@ describe('topology (UI-010)', () => {
     setLanguage('en');
     await renderPage(TopologyPage, data('rcon_admin'));
     const alpha = within(hosts()).getByRole('link', { name: 'alpha' });
-    expect(alpha.getAttribute('href')).toBe('/servers/s1');
+    expect(alpha.getAttribute('href')).toBe('/consoles/s1');
     expect(alpha.className).toContain('font-mono');
     const card = alpha.parentElement as HTMLElement;
     expect(card.className).toContain('border-l-ok');

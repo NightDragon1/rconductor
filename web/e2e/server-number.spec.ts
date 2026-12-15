@@ -11,7 +11,7 @@ import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 async function as(page: Page, state: StackState, user: string) {
   await login(page, user, secret(state, user));
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
-  await page.goto('servers');
+  await page.goto('consoles');
 }
 
 test.describe('server number on', () => {

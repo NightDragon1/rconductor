@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# The tests of the staged changes run here, where the message is known: a
+# commit with the trailer Expected-Red and test files only skips them
+# ("red test first", D-269); the trailer with other files stops the commit.
+# Lint and formatting ran in the pre-commit hook.
+set -euo pipefail
+root=$(git rev-parse --show-toplevel)
+rc=0
+"$root/scripts/expected-red.sh" staged "$1" || rc=$?
+case "$rc" in
+  0) exit 0 ;;
+  3) exec "$root/scripts/check-changed.sh" test ;;
+  *) exit 1 ;;
+esac
