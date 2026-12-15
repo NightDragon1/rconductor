@@ -72,7 +72,7 @@ export function ServerActions({ server, role }: { server: Server; role?: string 
   if (mode === 'none') {
     // An admin learns why the actions are missing (AGT-013).
     return isAdmin(role) && server.agent_id ? (
-      <p className="text-sm text-muted">{t('actions.unsupported')}</p>
+      <p className="text-body text-muted">{t('actions.unsupported')}</p>
     ) : null;
   }
 
@@ -156,12 +156,12 @@ export function ServerActions({ server, role }: { server: Server; role?: string 
             )}
           </DropdownMenuContent>
         </DropdownMenu>
-        {state.agentGone && <p className="w-full text-sm text-muted">{t('actions.agentGone')}</p>}
+        {state.agentGone && <p className="w-full text-body text-muted">{t('actions.agentGone')}</p>}
         <p
           role="status"
           className={cn(
             'w-full empty:hidden',
-            message?.ok ? 'text-sm text-ok' : 'text-sm text-danger',
+            message?.ok ? 'text-body text-ok' : 'text-body text-danger',
           )}
         >
           {message?.text}
@@ -205,8 +205,8 @@ export function ServerActions({ server, role }: { server: Server; role?: string 
           </Button>
         )}
       </div>
-      {state.agentGone && <p className="text-sm text-muted">{t('actions.agentGone')}</p>}
-      <p role="status" className={message?.ok ? 'text-sm text-ok' : 'text-sm text-danger'}>
+      {state.agentGone && <p className="text-body text-muted">{t('actions.agentGone')}</p>}
+      <p role="status" className={message?.ok ? 'text-body text-ok' : 'text-body text-danger'}>
         {message?.text}
       </p>
       {confirmDialog}

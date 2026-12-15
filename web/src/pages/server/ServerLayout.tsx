@@ -102,7 +102,7 @@ function Head({ server, role }: { server: Server; role?: string }) {
     <section
       aria-label={server.name}
       className={cn(
-        'flex flex-wrap items-start justify-between gap-4 rounded-lg border border-l-4 border-border bg-surface p-5 max-md:gap-2 max-md:p-3',
+        'flex flex-wrap items-start justify-between gap-4 rounded-lg border border-l-4 border-border bg-surface p-card max-md:gap-2 max-md:p-3',
         edge[tone],
       )}
     >
@@ -119,14 +119,14 @@ function Head({ server, role }: { server: Server; role?: string }) {
       <div className="flex min-w-0 flex-col gap-2 max-md:flex-1">
         <div className="flex flex-wrap items-center gap-3 max-md:gap-x-2 max-md:gap-y-0">
           {admin && <FavoriteStar id={server.id} />}
-          <span className={cn('flex items-center gap-1.5 text-sm', text[tone])}>
+          <span className={cn('flex items-center gap-1.5 text-body', text[tone])}>
             <span className={cn('size-2 rounded-full', dot[tone])} aria-hidden />
             {status === 'running' && c?.started_at
               ? t('server.runningSince', { span: span(t, now - Date.parse(c.started_at)) })
               : t(`status.${status}`)}
           </span>
         </div>
-        <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm max-md:gap-x-3">
+        <div className="flex flex-wrap gap-x-5 gap-y-1 text-body max-md:gap-x-3">
           {profile && (
             <span className="max-md:hidden">
               <span className="text-muted">{t('server.profile')}</span> {profile}
@@ -195,14 +195,14 @@ export function ServerLayout() {
   const role = session ? roleOf(session) : undefined;
   const server = useServer();
   const zones = useZones(isAdmin(role));
-  if (!server) return <p className="text-muted">{t('app.loading')}</p>;
+  if (!server) return <p className="text-body text-muted">{t('app.loading')}</p>;
   // The zone of the server, not the Unassigned one (Design 9.6).
   const group = zones.data?.find((z) => !z.is_unassigned && z.server_ids.includes(server.id));
   const tabs = tabsFor(role, !!server.agent_id, agentCan(server, 'logs'));
   // The head of every page (FB-13): the name, the breadcrumb as its line
   // and the tabs; status, facts and actions follow below the tabs.
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-section">
       <PageHeader
         title={
           <span className="font-mono">

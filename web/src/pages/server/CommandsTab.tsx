@@ -442,9 +442,9 @@ function ServerCommands() {
       </datalist>
       <div className="flex min-w-0 flex-col gap-section">
         <section aria-label={t('server.tab.commands')} className="min-w-0">
-          {allowed.isPending && <p className="text-muted">{t('app.loading')}</p>}
+          {allowed.isPending && <p className="text-body text-muted">{t('app.loading')}</p>}
           {allowed.isSuccess && commands.length === 0 && (
-            <p className="text-muted">{t('commands.none')}</p>
+            <p className="text-body text-muted">{t('commands.none')}</p>
           )}
           {commands.length > 0 && (
             <Input
@@ -457,7 +457,7 @@ function ServerCommands() {
             />
           )}
           {commands.length > 0 && shown.length === 0 && shownTemplates.length === 0 && (
-            <p className="text-muted">{t('commands.noMatch')}</p>
+            <p className="text-body text-muted">{t('commands.noMatch')}</p>
           )}
           <div className="grid gap-stack md:grid-cols-2">
             {shown.map((c) => (

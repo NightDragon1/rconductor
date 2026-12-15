@@ -81,7 +81,7 @@ function CommandView({
       data-tone={t0}
       className={cn('rounded-md border border-l-4 border-border bg-surface', edgeClass[t0])}
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-body">
         <button
           type="button"
           className="tap justify-center text-muted"
@@ -97,7 +97,7 @@ function CommandView({
         </time>
         {b.pseudonym && <bdi className="font-semibold">{b.pseudonym}</bdi>}
         {b.role && (
-          <span className="rounded border border-border px-1.5 text-xs text-muted">
+          <span className="rounded border border-border px-1.5 text-hint text-muted">
             {t(`role.${b.role}`)}
           </span>
         )}
@@ -109,7 +109,7 @@ function CommandView({
         ) : (
           <span className={cn('ml-auto', b.result === 'ok' ? 'text-ok' : 'text-danger')}>
             {t(`history.result.${b.result}`)}
-            {b.reason && <span className="ml-1 font-mono text-xs">({b.reason})</span>}
+            {b.reason && <span className="ml-1 font-mono text-hint">({b.reason})</span>}
           </span>
         )}
         <CopyButton text={copy} target={pre} label={t('console.copy')} />
@@ -119,7 +119,7 @@ function CommandView({
           <pre
             ref={pre}
             className={cn(
-              'overflow-x-auto font-mono text-sm wrap-anywhere whitespace-pre-wrap',
+              'overflow-x-auto font-mono text-body wrap-anywhere whitespace-pre-wrap',
               b.result !== 'ok' && 'text-danger',
             )}
           >
@@ -129,7 +129,7 @@ function CommandView({
               <ForeignText text={answer} />
             )}
           </pre>
-          {b.truncated && <p className="mt-1 text-xs text-warn">{t('history.truncated')}</p>}
+          {b.truncated && <p className="mt-1 text-hint text-warn">{t('history.truncated')}</p>}
         </div>
       )}
     </article>
@@ -146,7 +146,7 @@ function LogView({ b }: { b: Extract<Block, { kind: 'log' }> }) {
       data-tone="log"
       className="border-l-2 border-border py-1 pl-3"
     >
-      <pre className="overflow-x-auto font-mono text-xs wrap-anywhere whitespace-pre-wrap text-muted">
+      <pre className="overflow-x-auto font-mono text-hint wrap-anywhere whitespace-pre-wrap text-muted">
         <ForeignText text={b.lines.map((l) => stripCodes(l)).join('\n')} />
       </pre>
     </section>
@@ -162,7 +162,7 @@ export function GapMark({ omitted }: { omitted: number }) {
     <span
       role="note"
       data-gap=""
-      className="my-1 block rounded bg-surface px-2 py-0.5 font-sans text-xs text-warn italic"
+      className="my-1 block rounded bg-surface px-2 py-0.5 font-sans text-hint text-warn italic"
     >
       {t('console.omitted', { count: omitted })}
     </span>
@@ -175,7 +175,7 @@ export function SlashHint({ paths, input }: { paths: string[]; input: string }) 
   const { t } = useTranslation();
   if (!missingSlash(paths, input)) return null;
   return (
-    <p role="status" className="mt-1 text-xs text-warn">
+    <p role="status" className="mt-1 text-hint text-warn">
       {t('console.slashHint')}
     </p>
   );
@@ -193,7 +193,7 @@ function FavoritesBar({ current }: { current: string }) {
   if (list.length === 0) return null;
   return (
     <nav aria-label={t('console.favorites')} className="flex flex-wrap items-center gap-2">
-      <span className="text-sm text-muted">{t('console.favorites')}</span>
+      <span className="text-body text-muted">{t('console.favorites')}</span>
       {list.map((s) => (
         <Link
           key={s.id}
@@ -201,7 +201,7 @@ function FavoritesBar({ current }: { current: string }) {
           params={{ serverId: s.id }}
           aria-current={s.id === current ? 'page' : undefined}
           className={cn(
-            'tap rounded-md border px-2.5 py-1 font-mono text-sm',
+            'tap rounded-md border px-2.5 py-1 font-mono text-body',
             s.id === current ? 'border-accent text-text' : 'border-control text-muted',
           )}
         >
@@ -316,7 +316,7 @@ export function ConsoleTab() {
       aria-pressed={tracks[key]}
       onClick={() => setAllTracks((a) => ({ ...a, [id]: { ...tracks, [key]: !tracks[key] } }))}
       className={cn(
-        'flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm max-md:min-h-11',
+        'flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-body max-md:min-h-11',
         tracks[key] ? 'border-accent text-text' : 'border-control text-muted',
       )}
     >
@@ -326,7 +326,7 @@ export function ConsoleTab() {
   );
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-stack">
       <FavoritesBar current={id} />
       <section
         aria-label={t('server.tab.console')}
@@ -334,7 +334,7 @@ export function ConsoleTab() {
       >
         <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
           <div className="flex max-w-full flex-wrap items-center gap-2">
-            <span className="text-sm text-muted max-md:hidden">{t('console.tracks')}</span>
+            <span className="text-body text-muted max-md:hidden">{t('console.tracks')}</span>
             {track('own', t('console.own'), markerClass.own)}
             {track('others', t('console.others'), markerClass.others)}
             {hasAgent && track('logs', t('console.logs'), markerClass.log)}
@@ -415,10 +415,10 @@ export function ConsoleTab() {
               </Button>
             )}
             {buf.cursor && buf.cmds.length >= MAX_COMMANDS && (
-              <p className="mb-2 text-sm text-muted">{t('console.olderInHistory')}</p>
+              <p className="mb-2 text-body text-muted">{t('console.olderInHistory')}</p>
             )}
             {history.isError && (
-              <div role="alert" className="mb-2 flex items-center gap-2 text-sm text-danger">
+              <div role="alert" className="mb-2 flex items-center gap-2 text-body text-danger">
                 {t('console.historyFailed')}
                 <Button variant="ghost" size="sm" onClick={() => void history.refetch()}>
                   {t('console.retry')}
@@ -426,7 +426,7 @@ export function ConsoleTab() {
               </div>
             )}
             {buf.loaded && items.length === 0 && (
-              <p className="text-sm text-muted">{t('console.empty')}</p>
+              <p className="text-body text-muted">{t('console.empty')}</p>
             )}
             <div className="relative w-full" style={{ height: rows.getTotalSize() }}>
               {rows.getVirtualItems().map((v) => {
@@ -473,7 +473,7 @@ export function ConsoleTab() {
                   <button
                     type="button"
                     className={cn(
-                      'flex w-full justify-between px-3 py-1.5 text-left font-mono text-sm max-md:min-h-11 max-md:items-center max-md:rounded-md max-md:border max-md:border-border max-md:whitespace-nowrap',
+                      'flex w-full justify-between px-3 py-1.5 text-left font-mono text-body max-md:min-h-11 max-md:items-center max-md:rounded-md max-md:border max-md:border-border max-md:whitespace-nowrap',
                       i === 0 && 'bg-surface',
                     )}
                     onMouseDown={(e) => {
@@ -483,7 +483,7 @@ export function ConsoleTab() {
                   >
                     {s}
                     {i === 0 && (
-                      <span className="text-xs text-muted max-md:hidden">{t('console.tab')}</span>
+                      <span className="text-hint text-muted max-md:hidden">{t('console.tab')}</span>
                     )}
                   </button>
                 </li>
@@ -510,7 +510,7 @@ export function ConsoleTab() {
             </Button>
           </div>
           <SlashHint paths={paths} input={input} />
-          <p className="mt-1 text-xs text-muted max-md:hidden">{t('console.hint')}</p>
+          <p className="mt-1 text-hint text-muted max-md:hidden">{t('console.hint')}</p>
         </form>
       </section>
       {multiOpen && <MultiCommand current={id} open onClose={() => setMultiOpen(false)} />}
