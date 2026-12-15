@@ -99,7 +99,8 @@ describe('settings, audit and profile', () => {
         },
       ],
     ]);
-    const data = /^(boss)$/;
+    // The * of a required field is a mark, not a text (FB-14).
+    const data = /^(boss|\*)$/;
     expect(unmarked(container).filter((s) => !data.test(s))).toEqual([]);
   });
 });

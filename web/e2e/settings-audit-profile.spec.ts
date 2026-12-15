@@ -120,7 +120,7 @@ test('audit with filters; the server admin sees his scope (AUD-001)', async ({ p
   );
 });
 
-test('own profile: account details saved together, picture after the save; a wrong password is refused (AUTH-009, D-212, D-213)', async ({
+test('own profile: account details saved together, picture after the save; a wrong password is refused (AUTH-009, D-212, D-213, FB-12)', async ({
   page,
   state,
 }) => {
@@ -130,9 +130,9 @@ test('own profile: account details saved together, picture after the save; a wro
   await expect(page.getByRole('heading', { name: 'Your profile', level: 1 })).toBeVisible();
   // One block of account details, saved together (D-212); the picture
   // goes up only after the save (D-219).
-  const details = page.getByRole('form', { name: 'Account details' });
-  await details.getByLabel('Real name (optional)').fill('Morgan Mod');
-  await details.getByRole('button', { name: '+ Contact' }).click();
+  const details = page.getByRole('region', { name: 'Account details' });
+  await details.getByLabel('First name').fill('Morgan Mod');
+  await details.getByRole('button', { name: 'Add contact' }).click();
   await details.getByLabel('Kind of contact').fill('telegram');
   await details.getByLabel('Contact', { exact: true }).fill('@morgan');
   const png = Buffer.from(
@@ -144,14 +144,14 @@ test('own profile: account details saved together, picture after the save; a wro
     .setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: png });
   await expect(details.getByText('3 unsaved changes')).toBeVisible();
   await details.getByRole('button', { name: 'Save changes' }).click();
-  await expect(details.getByRole('status')).toHaveText('Changes saved.');
+  await expect(details.getByText('Changes saved.')).toBeVisible();
   await page.reload();
-  const again = page.getByRole('form', { name: 'Account details' });
-  await expect(again.getByLabel('Real name (optional)')).toHaveValue('Morgan Mod');
+  const again = page.getByRole('region', { name: 'Account details' });
+  await expect(again.getByLabel('First name')).toHaveValue('Morgan Mod');
   await expect(again.getByRole('img', { name: 'Your profile picture' })).toBeVisible();
   await again.getByRole('button', { name: 'Remove picture' }).click();
   await again.getByRole('button', { name: 'Save changes' }).click();
-  await expect(again.getByRole('status')).toHaveText('Changes saved.');
+  await expect(again.getByText('Changes saved.')).toBeVisible();
   await expect(again.getByRole('img', { name: 'Your profile picture' })).toHaveCount(0);
 
   // A new address needs the password; a wrong one is named (D-213, FB-5).
@@ -167,7 +167,7 @@ test('own profile: account details saved together, picture after the save; a wro
 
   const pw = page.getByRole('form', { name: 'Change password' });
   await pw.getByLabel('Current password').fill('not my password at all');
-  await pw.getByLabel('New password', { exact: true }).fill('another long password');
+  await pw.getByLabel(/^New password\*?$/).fill('another long password');
   await pw.getByLabel('Repeat the new password').fill('another long password');
   await pw.getByRole('button', { name: 'Change password' }).click();
   await expect(pw.getByRole('alert')).toHaveText(
