@@ -19,7 +19,7 @@ function CertLines({ cert }: { cert: Cert }) {
   const { t } = useTranslation();
   const until = formatDateTime(cert.not_after);
   return (
-    <ul className="break-all text-xs text-muted">
+    <ul className="break-all text-hint text-muted">
       <li>{t('smtp.trust.subject', { value: cert.subject })}</li>
       <li>{t('smtp.trust.sha256', { value: cert.sha256 })}</li>
       <li>{t('smtp.trust.notAfter', { value: until })}</li>
@@ -114,7 +114,7 @@ export function TrustSection({ smtp, choice, onChoice, readOnly, seen, onSeen, o
   const pinSeen = seen?.cert && seen.cert.sha256 !== smtp.pin_sha256 ? seen.cert : undefined;
 
   return (
-    <fieldset className="flex flex-col gap-3 text-sm sm:col-span-2">
+    <fieldset className="flex flex-col gap-3 text-body sm:col-span-2">
       <legend className="font-semibold">{t('smtp.trust.title')}</legend>
       <p className="text-muted">{t('smtp.trust.explain')}</p>
       {radio('public', t('smtp.trust.public'))}
@@ -174,7 +174,7 @@ export function TrustSection({ smtp, choice, onChoice, readOnly, seen, onSeen, o
         <div className="flex flex-col gap-1 pl-6">
           <p className="text-warn">{t('smtp.trust.pinWarn')}</p>
           {smtp.pin_sha256 && (
-            <p className="break-all text-xs text-muted">
+            <p className="break-all text-hint text-muted">
               {t('smtp.trust.pinnedValue', { value: smtp.pin_sha256 })}
             </p>
           )}

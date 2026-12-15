@@ -856,9 +856,6 @@
   "settings": {
     "showHelp": "Show explanations",
     "explain": "Global settings of the panel in groups, rarely needed values under Advanced; changes wait a few seconds for Undo.",
-    "save_one": "Save {{count}} change",
-    "save_other": "Save {{count}} changes",
-    "discard": "Discard",
     "undo_one": "{{count}} setting changed",
     "undo_other": "{{count}} settings changed",
     "supportersOffTitle": "Switch supporters off?",

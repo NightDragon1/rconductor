@@ -36,7 +36,9 @@ describe('SMTP setup (NFR-017)', () => {
     const pw = within(panel).getByLabelText('Password') as HTMLInputElement;
     expect(pw.value).toBe('');
     expect(pw.placeholder).toBe('set; type to replace');
-    fireEvent.change(within(panel).getByLabelText('Encryption'), { target: { value: 'none' } });
+    fireEvent.change(within(panel).getByRole('combobox', { name: 'Encryption' }), {
+      target: { value: 'none' },
+    });
     expect(within(panel).queryByLabelText('Password')).toBeNull();
     expect(within(panel).queryByLabelText('User')).toBeNull();
     expect(panel.textContent).toContain(
@@ -72,7 +74,7 @@ describe('SMTP setup (NFR-017)', () => {
     await renderPage(SmtpPanel, [[key, setup]]);
     fireEvent.click(screen.getByRole('button', { name: 'Send a test mail' }));
     const dialog = screen.getByRole('dialog');
-    fireEvent.change(within(dialog).getByLabelText('Recipient'), {
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Recipient' }), {
       target: { value: ' someone@example.com ' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send' }));
@@ -95,7 +97,7 @@ describe('SMTP setup (NFR-017)', () => {
     await renderPage(SmtpPanel, [[key, setup]]);
     fireEvent.click(screen.getByRole('button', { name: 'Send a test mail' }));
     const dialog = screen.getByRole('dialog');
-    fireEvent.change(within(dialog).getByLabelText('Recipient'), {
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Recipient' }), {
       target: { value: 'someone@example.com' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send' }));
@@ -222,6 +224,32 @@ describe('SMTP setup (NFR-017)', () => {
   it('has no text outside the language files (NFR-007)', async () => {
     setLanguage('xx');
     const { container } = await renderPage(SmtpPanel, [[key, setup]]);
-    expect(unmarked(container)).toEqual([]);
+    // The * of a required field is a mark, not a text.
+    expect(unmarked(container).filter((s) => s !== '*')).toEqual([]);
+  });
+
+  // Required fields carry a red * and aria-required; each form explains
+  // the * once (FB-14).
+  it('marks the required fields of the setup and the test mail', async () => {
+    setLanguage('en');
+    await renderPage(SmtpPanel, [[key, setup]]);
+    const panel = screen.getByRole('region', { name: 'Mail (SMTP)' });
+    const required = (field: HTMLElement) => {
+      expect(field.getAttribute('aria-required')).toBe('true');
+      const star = within(field.parentElement as HTMLElement).getByText('*');
+      expect(star.className).toContain('text-danger');
+    };
+    required(within(panel).getByRole('textbox', { name: 'SMTP host' }));
+    required(within(panel).getByRole('textbox', { name: 'Port' }));
+    required(within(panel).getByRole('combobox', { name: 'Encryption' }));
+    for (const name of ['Sender address', 'User'])
+      expect(within(panel).getByRole('textbox', { name }).hasAttribute('aria-required')).toBe(
+        false,
+      );
+    expect(panel.textContent).toContain('*required');
+    fireEvent.click(screen.getByRole('button', { name: 'Send a test mail' }));
+    const dialog = screen.getByRole('dialog');
+    required(within(dialog).getByRole('textbox', { name: 'Recipient' }));
+    expect(dialog.textContent).toContain('*required');
   });
 });
