@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { Link, Navigate } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -376,11 +376,6 @@ export function HistoryItem({ b }: { b: CmdBlock }) {
 
 // CommandsTab was the command page of moderator and supporter; their
 // console took its place (CMD-003 rev 2, D-263).
-export function CommandsTab() {
-  const id = useServer()?.id ?? '';
-  return <Navigate to="/consoles/$serverId/console" params={{ serverId: id }} replace />;
-}
-
 // MemberConsole is the console of moderator and supporter (CMD-002,
 // CMD-003 rev 2): free input with completion of their list, the commands
 // of their list as cards with fields from the game profile and in the

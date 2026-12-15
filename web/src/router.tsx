@@ -17,7 +17,6 @@ import { ConfirmEmailPage } from '@/pages/ConfirmEmail';
 import { HomePage } from '@/pages/Home';
 import { serversQuery } from '@/api/servers';
 import { defaultTab, tabsFor, type Tab } from '@/lib/serverpage';
-import { CommandsTab } from '@/pages/server/CommandsTab';
 import { ConsoleTab } from '@/pages/server/ConsoleTab';
 import { HistoryTab } from '@/pages/server/HistoryTab';
 import { LogsTab } from '@/pages/server/LogsTab';
@@ -233,10 +232,22 @@ function serverTab(tab: Tab, component: () => React.JSX.Element | null) {
     component,
   });
 }
+// The tab Commands of moderator and supporter became their console
+// (FB-19, D-272); its former address leads there.
+const oldCommandsRoute = createRoute({
+  getParentRoute: () => serverRoute,
+  path: 'commands',
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: '/consoles/$serverId/console',
+      params: { serverId: params.serverId },
+      replace: true,
+    });
+  },
+});
 const serverTabs = [
   serverTab('overview', OverviewTab),
   serverTab('console', ConsoleTab),
-  serverTab('commands', CommandsTab),
   serverTab('logs', LogsTab),
   serverTab('history', HistoryTab),
 ];
@@ -263,7 +274,7 @@ const routeTree = rootRoute.addChildren([
   appRoute.addChildren([
     homeRoute,
     consolesRoute,
-    serverRoute.addChildren([serverIndexRoute, ...serverTabs]),
+    serverRoute.addChildren([serverIndexRoute, ...serverTabs, oldCommandsRoute]),
     profileRoute,
     profileAssignmentsRoute,
     oldServersRoute,
