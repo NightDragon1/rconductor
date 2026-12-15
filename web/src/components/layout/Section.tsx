@@ -10,16 +10,20 @@ export function Section({
   title,
   description,
   actions,
+  level = 2,
   className,
   children,
 }: {
   title?: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
+  // The heading level: 3 for a card below a heading of its own.
+  level?: 2 | 3;
   className?: string;
   children: ReactNode;
 }) {
   const id = useId();
+  const Heading = level === 3 ? 'h3' : 'h2';
   return (
     <section
       aria-labelledby={title ? id : undefined}
@@ -32,9 +36,9 @@ export function Section({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col">
             {title && (
-              <h2 id={id} className="text-section-title font-semibold">
+              <Heading id={id} className="text-section-title font-semibold">
                 {title}
-              </h2>
+              </Heading>
             )}
             {description && <p className="text-body text-muted">{description}</p>}
           </div>
