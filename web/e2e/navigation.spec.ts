@@ -224,9 +224,9 @@ test('on a phone the navigation is a menu', async ({ page, state }) => {
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeHidden();
   await page.getByRole('button', { name: 'Menu' }).click();
   const dialog = page.getByRole('dialog', { name: 'Menu' });
-  await dialog.getByRole('link', { name: 'Servers', exact: true }).click();
+  await dialog.getByRole('link', { name: 'Consoles', exact: true }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('heading', { name: 'Servers', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Consoles', level: 1 })).toBeVisible();
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(390);
 });

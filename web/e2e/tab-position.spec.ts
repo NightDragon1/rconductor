@@ -11,7 +11,6 @@ import { expect, login, secret, test } from './fixtures';
 
 const tabPages = (server: string) => [
   'consoles',
-  'admin/servers',
   'consoles/topology',
   'profile',
   'profile/assignments',
@@ -56,12 +55,14 @@ for (const [view, size] of [
       bars[path] = await top(page, '[role=tablist]');
     }
     expect(bars).toEqual(same(bars));
-    // The tab bar is the one in the page head; Users has no tabs, the
-    // place of the tab bar in its head stands at the same height.
-    for (const path of [...paths, 'admin/users']) {
+    // The tab bar is the one in the page head; Users and Manage servers
+    // (FB-18) have no tabs, the place of the tab bar in their head stands
+    // at the same height.
+    const without = ['admin/users', 'admin/servers'];
+    for (const path of [...paths, ...without]) {
       await page.goto(path);
       places[path] = await top(page, '[data-page-tabs]');
-      if (path !== 'admin/users')
+      if (!without.includes(path))
         await expect(page.locator('[data-page-tabs] [role=tablist]')).toHaveCount(1);
     }
     expect(places).toEqual(same(places));

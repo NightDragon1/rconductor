@@ -46,13 +46,7 @@ for (const [user, ok] of Object.entries(allowed)) {
       page.on('request', record);
       await page.goto(url);
       if (ok.includes(url)) {
-        // The tabs of Servers carry the title Servers; the open tab names
-        // the page (D-216).
-        await expect(
-          title === 'Manage servers'
-            ? page.getByRole('tab', { name: title, selected: true })
-            : page.getByRole('heading', { name: title }),
-        ).toBeVisible();
+        await expect(page.getByRole('heading', { name: title })).toBeVisible();
       } else {
         await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
         await page.waitForLoadState('networkidle');
