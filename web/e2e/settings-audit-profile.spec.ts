@@ -38,7 +38,7 @@ test('settings: groups on the left, tuning values behind Advanced (O8)', async (
   await page.getByLabel('invite.lifetime').fill('47 h');
   await group(page, 'System');
   await expect(page.getByRole('region', { name: 'Mail (SMTP)' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Save 1 change' })).toBeVisible();
+  await expect(page.getByText('1 unsaved change')).toBeVisible();
   await page.getByRole('button', { name: 'Discard' }).click();
   await group(page, 'Users');
   await expect(page.getByLabel('invite.lifetime')).not.toHaveValue('47 h');
@@ -57,13 +57,13 @@ test('settings: a change saves at once with the ETag (Design 5.6)', async ({ pag
   const field = page.getByLabel('invite.lifetime');
   const before = await field.inputValue();
   await field.fill('48 h');
-  await page.getByRole('button', { name: 'Save 1 change' }).click();
+  await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible(saved);
   await page.reload();
   await group(page, 'Users');
   await expect(page.getByLabel('invite.lifetime')).toHaveValue('48 h');
   await page.getByLabel('invite.lifetime').fill(before);
-  await page.getByRole('button', { name: 'Save 1 change' }).click();
+  await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible(saved);
 });
 
@@ -71,7 +71,7 @@ test('switching supporters off asks first', async ({ page, state }) => {
   await as(page, state, 'admin', 'admin/settings', 'Settings');
   await group(page, 'Users');
   await page.getByLabel('supporters.enabled').uncheck();
-  await page.getByRole('button', { name: 'Save 1 change' }).click();
+  await page.getByRole('button', { name: 'Save changes' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('All supporters lose their access');
   await dialog.getByRole('button', { name: 'Cancel' }).click();
@@ -83,7 +83,7 @@ test('the RCON admin switches shortcuts on for everyone (UI-008)', async ({ page
   await as(page, state, 'admin', 'admin/settings', 'Settings');
   await group(page, 'System');
   await page.getByLabel('ui.shortcuts_enabled').check();
-  await page.getByRole('button', { name: 'Save 1 change' }).click();
+  await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible(saved);
   try {
     await page.goto('admin/users');
@@ -94,7 +94,7 @@ test('the RCON admin switches shortcuts on for everyone (UI-008)', async ({ page
     await page.goto('admin/settings');
     await group(page, 'System');
     await page.getByLabel('ui.shortcuts_enabled').uncheck();
-    await page.getByRole('button', { name: 'Save 1 change' }).click();
+    await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible(saved);
   }
 });
