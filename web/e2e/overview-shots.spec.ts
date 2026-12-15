@@ -35,7 +35,7 @@ const shots: { role: string; page: string; device: string; theme: string; file: 
 async function pagesOf(page: Page, base: string): Promise<string[]> {
   const hrefs = async () =>
     page.evaluate(() =>
-      [...document.querySelectorAll('nav a[href], [role="tablist"] a[href]')].map(
+      Array.from(document.querySelectorAll('nav a[href], [role="tablist"] a[href]')).map(
         (a) => new URL((a as HTMLAnchorElement).href).pathname,
       ),
     );
