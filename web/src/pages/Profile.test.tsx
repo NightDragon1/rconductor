@@ -224,6 +224,57 @@ describe('account details card (FB-12, FB-14; D-212, D-213)', () => {
     );
     expect(screen.queryByText('Password wrong.')).toBeNull();
   });
+
+  // FB-16, D-260: a mail setup that cannot work is told as such; only a
+  // time-out or a refusal of the server is worth another try. The
+  // category itself is never shown.
+  const failed = (category: string) =>
+    reply(503, { reason: 'busy', detail: `the confirmation mail could not be sent: ${category}` });
+  const setup =
+    'Email delivery is not set up correctly. An administrator has to check the mail settings.';
+  const changeEmail = async () => {
+    fireEvent.change(field('Email address'), { target: { value: 'new@example.org' } });
+    fireEvent.click(within(card()).getByRole('button', { name: 'Save changes' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Password*'), { target: { value: 'pw' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Apply changes' }));
+    return (await screen.findByRole('alert')).textContent;
+  };
+  it.each(['auth', 'tls', 'untrusted', 'pin_missing', 'pin_mismatch', 'no_starttls', 'connect'])(
+    'tells a mail setup that is not right, not to try again (%s)',
+    async (category) => {
+      setLanguage('en');
+      vi.spyOn(api, 'PATCH').mockResolvedValue(failed(category));
+      await renderPage(ProfilePage, data({}));
+      const text = await changeEmail();
+      expect(text).toBe(
+        `Your other changes are saved. The mail to new@example.org could not be sent, so the address did not change. ${setup}`,
+      );
+      expect(text).not.toContain(category);
+    },
+  );
+  it.each(['timeout', 'rejected'])('asks to try again later (%s)', async (category) => {
+    setLanguage('en');
+    vi.spyOn(api, 'PATCH').mockResolvedValue(failed(category));
+    await renderPage(ProfilePage, data({}));
+    expect(await changeEmail()).toContain('Try again later.');
+  });
+  it.each([
+    ['pin_mismatch', setup],
+    ['untrusted', setup],
+    ['timeout', 'The mail could not be sent. Try again later.'],
+    ['rejected', 'The mail could not be sent. Try again later.'],
+  ])('tells why a resent link failed (%s)', async (category, text) => {
+    setLanguage('en');
+    vi.spyOn(api, 'POST').mockResolvedValue(failed(category));
+    await renderPage(
+      ProfilePage,
+      data({ pending_email: 'new@example.org', pending_expires_at: '2027-01-05T10:00:00Z' }),
+    );
+    const box = within(card()).getByRole('region', { name: 'Pending confirmation' });
+    fireEvent.click(within(box).getByRole('button', { name: 'Resend link' }));
+    await waitFor(() => expect(box.textContent).toContain(text));
+  });
 });
 
 describe('password card (FB-12, FB-14)', () => {

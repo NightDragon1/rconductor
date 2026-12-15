@@ -99,10 +99,13 @@ func connectCategory(err error) string {
 }
 
 // tlsFailure names a failed handshake: a certificate of an unknown CA with
-// its issuer, a certificate that is not the pinned one, or tls.
+// its issuer, a certificate that is not the pinned one, or tls. The
+// certificate named is always the server's own (the leaf), never a CA of
+// the chain it sent: only the leaf can be pinned (FB-16, D-260).
 func tlsFailure(err error) error {
 	var pe *pinError
 	var ua x509.UnknownAuthorityError
+	var ve *tls.CertificateVerificationError
 	switch {
 	case connectCategory(err) == CategoryTimeout:
 		return fail(CategoryTimeout)
@@ -110,8 +113,10 @@ func tlsFailure(err error) error {
 		return &failure{category: CategoryPinMissing, cert: pe.cert}
 	case errors.As(err, &pe):
 		return &failure{category: CategoryPinMismatch, cert: pe.cert}
+	case errors.As(err, &ua) && errors.As(err, &ve) && len(ve.UnverifiedCertificates) > 0:
+		return &failure{category: CategoryUntrusted, cert: ve.UnverifiedCertificates[0]}
 	case errors.As(err, &ua):
-		return &failure{category: CategoryUntrusted, cert: ua.Cert}
+		return &failure{category: CategoryUntrusted}
 	}
 	return fail(CategoryTLS)
 }

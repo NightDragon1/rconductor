@@ -64,7 +64,12 @@ export function TrustSection({ smtp, choice, onChoice, readOnly, seen, onSeen, o
   const storeCA = (pem: string, sha256?: string) =>
     run(async () => {
       const body = sha256 === undefined ? { pem } : { pem, sha256 };
-      onSaved(must(await api.PUT('/settings/smtp/ca', { body })));
+      let s = must(await api.PUT('/settings/smtp/ca', { body }));
+      // The CA is stored to be used: trust ca is saved with it, so the
+      // page never shows a trust other than the stored one (FB-16).
+      if (s.trust !== 'ca')
+        s = must(await putVersioned('/settings/smtp', s.version, { trust: 'ca' }));
+      onSaved(s);
       setFetched(null);
       setMessage({ ok: true, text: t('smtp.trust.caStored') });
     });
