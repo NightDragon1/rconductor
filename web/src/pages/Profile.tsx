@@ -13,6 +13,10 @@ import { PasswordInput } from '@/components/PasswordInput';
 import { PasswordConfirmDialog } from '@/components/PasswordConfirmDialog';
 import { confirmProblem } from '@/lib/confirmProblem';
 import { Input } from '@/components/ui/input';
+import { ActionBar } from '@/components/layout/ActionBar';
+import { Field } from '@/components/layout/Field';
+import { RequiredLegend } from '@/components/layout/RequiredLegend';
+import { Section } from '@/components/layout/Section';
 import { reasonText } from '@/lib/admin';
 import { ProfileSecondFactor } from './ProfileSecondFactor';
 import { PageHeader } from '@/components/PageHeader';
@@ -49,13 +53,16 @@ export function ProfilePage() {
   const { data: session } = useSession();
   const me = useQuery({ queryKey: meKey, queryFn: async () => must(await api.GET('/me')) });
   const [username, setUsername] = useState<string | null>(null);
-  const [realName, setRealName] = useState<string | null>(null);
+  const [firstName, setFirstName] = useState<string | null>(null);
+  const [lastName, setLastName] = useState<string | null>(null);
   const [email, setEmail] = useState<string | null>(null);
   const [contacts, setContacts] = useState<[string, string][] | null>(null);
   const [picture, setPicture] = useState<Picture>(null);
   const [asking, setAsking] = useState(false);
   // editedAt is when the username was edited, for the date of the next change.
   const [editedAt, setEditedAt] = useState(0);
+  // missing names the required fields left empty at the last save.
+  const [missing, setMissing] = useState({ username: false, email: false });
   const [info, setInfo] = useState<Message>(null);
   const [pending, setPending] = useState<Message>(null);
   const [pw, setPw] = useState<Message>(null);
@@ -64,15 +71,7 @@ export function ProfilePage() {
   const avatarURL = useApiImage(
     me.data?.has_avatar && session ? `/users/${session.user.id}/avatar?v=${avatarAt}` : null,
   );
-  const ids = {
-    user: useId(),
-    name: useId(),
-    mail: useId(),
-    file: useId(),
-    cur: useId(),
-    next: useId(),
-    again: useId(),
-  };
+  const fileId = useId();
   useEffect(
     () => () => void (picture && picture !== 'remove' && URL.revokeObjectURL(picture.url)),
     [picture],
@@ -87,7 +86,8 @@ export function ProfilePage() {
     );
   const changed = {
     username: username !== null && username.trim() !== (m?.pseudonym ?? ''),
-    realName: realName !== null && realName.trim() !== (m?.first_name ?? ''),
+    firstName: firstName !== null && firstName.trim() !== (m?.first_name ?? ''),
+    lastName: lastName !== null && lastName.trim() !== (m?.last_name ?? ''),
     email: email !== null && email.trim() !== (m?.email ?? ''),
     contacts: contacts !== null && cleanRows(contacts) !== cleanRows(savedRows),
     picture: picture !== null,
@@ -96,7 +96,9 @@ export function ProfilePage() {
 
   const discard = () => {
     setUsername(null);
-    setRealName(null);
+    setFirstName(null);
+    setLastName(null);
+    setMissing({ username: false, email: false });
     setEmail(null);
     setContacts(null);
     setPicture(null);
@@ -107,6 +109,16 @@ export function ProfilePage() {
   const after = m?.pseudonym_change_after;
   const interval = (m?.pseudonym_change_interval ?? 0) * 1000;
   const locked = !!m?.is_emergency || !!after;
+  const nextChange = after ?? (changed.username ? new Date(editedAt + interval) : null);
+  const usernameHint =
+    interval > 0
+      ? [
+          t('profile.usernameEvery', { count: Math.round(interval / 86_400_000) }),
+          nextChange && t('profile.usernameNext', { next: formatDateTime(nextChange) }),
+        ]
+          .filter(Boolean)
+          .join(' ')
+      : undefined;
 
   // save writes the fields in one PATCH, with the password if the address
   // changes (D-213), and the picture only after it (D-219). It returns
@@ -114,7 +126,8 @@ export function ProfilePage() {
   const save = async (password?: string, code?: string): Promise<string | null> => {
     const body: Record<string, unknown> = {};
     if (changed.username) body.pseudonym = (username ?? '').trim();
-    if (changed.realName) body.first_name = (realName ?? '').trim();
+    if (changed.firstName) body.first_name = (firstName ?? '').trim();
+    if (changed.lastName) body.last_name = (lastName ?? '').trim();
     if (changed.contacts)
       body.contacts = Object.fromEntries(JSON.parse(cleanRows(rows)) as [string, string][]);
     if (changed.email) {
@@ -169,9 +182,16 @@ export function ProfilePage() {
     return null;
   };
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
+  const submit = () => {
     if (count === 0) return;
+    // Username and email address are required (FB-12); an empty one is
+    // named at its field and nothing goes out.
+    const empty = {
+      username: changed.username && !(username ?? '').trim(),
+      email: changed.email && !(email ?? '').trim(),
+    };
+    setMissing(empty);
+    if (empty.username || empty.email) return;
     if (changed.email) setAsking(true);
     else void save();
   };
@@ -205,7 +225,8 @@ export function ProfilePage() {
 
   const changePw = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const f = new FormData(e.currentTarget);
+    const form = e.currentTarget;
+    const f = new FormData(form);
     const next = String(f.get('next'));
     if (next.length < 12 || next.length > 128)
       return setPw({ ok: false, text: t('password.length') });
@@ -218,28 +239,20 @@ export function ProfilePage() {
         ? { ok: true, text: t('profile.passwordChanged') }
         : { ok: false, text: t('password.failed') },
     );
-    if (r.response.ok) e.currentTarget.reset();
+    if (r.response.ok) form.reset();
   };
 
   const shownPicture = picture === 'remove' ? null : picture ? picture.url : avatarURL;
-  const emailItem = email?.trim() ? t('profile.needNewEmail') : t('profile.needNoEmail');
 
   return (
-    <div className="flex max-w-2xl flex-col gap-5">
+    <div className="flex max-w-form flex-col gap-section">
       <PageHeader
         title={t('nav.profile')}
         description={t('profile.explain')}
         tabs={<ProfileTabs current="profile" />}
       />
 
-      <form
-        onSubmit={submit}
-        aria-label={t('profile.details')}
-        className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4"
-      >
-        <h2 className="font-semibold">{t('profile.details')}</h2>
-        <p className="text-sm text-muted">{t('profile.whoSees')}</p>
-
+      <Section title={t('profile.details')} description={t('profile.whoSees')}>
         <div className="flex items-center gap-3">
           {shownPicture ? (
             <img
@@ -251,7 +264,7 @@ export function ProfilePage() {
             <span className="size-24 rounded-full bg-border" aria-hidden />
           )}
           <input
-            id={ids.file}
+            id={fileId}
             ref={file}
             type="file"
             aria-label={t('profile.choosePicture')}
@@ -277,64 +290,73 @@ export function ProfilePage() {
           )}
         </div>
 
-        <label htmlFor={ids.user} className="text-sm text-muted">
-          {t('profile.username')}
-        </label>
-        <Input
-          id={ids.user}
-          value={username ?? m?.pseudonym ?? ''}
-          maxLength={32}
-          disabled={locked}
-          onChange={(e) => {
-            setUsername(e.target.value);
-            setEditedAt(Date.now());
-          }}
-        />
-        {after && m?.pseudonym_changed_at && (
-          <p className="text-sm text-muted">
-            {t('profile.usernameLocked', {
-              changed: formatDateTime(m.pseudonym_changed_at),
-              next: formatDateTime(after),
-            })}
-          </p>
-        )}
-        {changed.username && (
-          <p className="text-sm text-muted">
-            {t('profile.usernameWas', {
-              old: m?.pseudonym,
-              next: formatDateTime(new Date(editedAt + interval).toISOString()),
-            })}
-          </p>
-        )}
-
-        <label htmlFor={ids.name} className="text-sm text-muted">
-          {t('profile.realName')}
-        </label>
-        <Input
-          id={ids.name}
-          value={realName ?? m?.first_name ?? ''}
-          maxLength={64}
-          onChange={(e) => setRealName(e.target.value)}
-        />
-
-        <label htmlFor={ids.mail} className="text-sm text-muted">
-          {t('profile.email')}
-        </label>
-        <Input
-          id={ids.mail}
-          type="email"
-          maxLength={254}
-          value={email ?? m?.email ?? ''}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <p className="text-sm text-muted">{t('profile.emailHint')}</p>
+        <Field
+          label={t('profile.username')}
+          required
+          width="short"
+          hint={usernameHint}
+          error={missing.username ? t('profile.required') : undefined}
+        >
+          {(c) => (
+            <Input
+              {...c}
+              value={username ?? m?.pseudonym ?? ''}
+              maxLength={32}
+              disabled={locked}
+              onChange={(e) => {
+                setUsername(e.target.value);
+                setEditedAt(Date.now());
+              }}
+            />
+          )}
+        </Field>
+        <Field label={t('profile.firstName')} width="short">
+          {(c) => (
+            <Input
+              {...c}
+              value={firstName ?? m?.first_name ?? ''}
+              maxLength={64}
+              autoComplete="given-name"
+              onChange={(e) => setFirstName(e.target.value)}
+            />
+          )}
+        </Field>
+        <Field label={t('profile.lastName')} width="short">
+          {(c) => (
+            <Input
+              {...c}
+              value={lastName ?? m?.last_name ?? ''}
+              maxLength={64}
+              autoComplete="family-name"
+              onChange={(e) => setLastName(e.target.value)}
+            />
+          )}
+        </Field>
+        <Field
+          label={t('profile.email')}
+          required
+          width="long"
+          hint={t('profile.emailHint')}
+          error={missing.email ? t('profile.required') : undefined}
+        >
+          {(c) => (
+            <Input
+              {...c}
+              type="email"
+              maxLength={254}
+              autoComplete="email"
+              value={email ?? m?.email ?? ''}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          )}
+        </Field>
         {m?.pending_email && (
           <section
             aria-label={t('profile.pending')}
             className="flex flex-col gap-2 rounded-md border border-border p-3"
           >
-            <h3 className="text-sm font-semibold">{t('profile.pending')}</h3>
-            <p className="text-sm">
+            <h3 className="text-body font-semibold">{t('profile.pending')}</h3>
+            <p className="text-body">
               {t(m.email ? 'profile.pendingText' : 'profile.pendingTextNone', {
                 email: m.pending_email,
                 old: m.email,
@@ -353,95 +375,88 @@ export function ProfilePage() {
           </section>
         )}
 
-        <h3 className="text-sm text-muted">{t('profile.contacts')}</h3>
-        {rows.map(([k, v], i) => (
-          <div key={i} className="grid grid-cols-[10rem_1fr_auto] gap-2">
-            <Input
-              aria-label={t('profile.contactKind')}
-              value={k}
-              list="contact-kinds"
-              onChange={(e) =>
-                setContacts(rows.map((x, j) => (j === i ? [e.target.value, x[1]] : x)))
-              }
-            />
-            <Input
-              aria-label={t('profile.contactValue')}
-              value={v}
-              onChange={(e) =>
-                setContacts(rows.map((x, j) => (j === i ? [x[0], e.target.value] : x)))
-              }
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-label={t('admin.removeItem', { name: k })}
-              onClick={() => setContacts(rows.filter((_, j) => j !== i))}
-            >
-              <X aria-hidden className="size-4" />
-            </Button>
-          </div>
-        ))}
-        <datalist id="contact-kinds">
-          <option value="telegram" />
-          <option value="whatsapp" />
-          <option value="discord" />
-        </datalist>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="self-start"
-          onClick={() => setContacts([...rows, ['', '']])}
-        >
-          {t('profile.addContact')}
-        </Button>
-        <Note m={info} />
-        <div className="flex items-center gap-2">
-          <Button type="button" variant="ghost" disabled={count === 0} onClick={discard}>
-            {t('profile.discard')}
+        <div className="flex flex-col gap-field">
+          <h3 className="text-body font-medium">{t('profile.contacts')}</h3>
+          {rows.map(([k, v], i) => (
+            <div key={i} className="grid max-w-field-long grid-cols-[8rem_1fr_auto] gap-2">
+              <Input
+                aria-label={t('profile.contactKind')}
+                value={k}
+                list="contact-kinds"
+                onChange={(e) =>
+                  setContacts(rows.map((x, j) => (j === i ? [e.target.value, x[1]] : x)))
+                }
+              />
+              <Input
+                aria-label={t('profile.contactValue')}
+                value={v}
+                onChange={(e) =>
+                  setContacts(rows.map((x, j) => (j === i ? [x[0], e.target.value] : x)))
+                }
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label={t('admin.removeItem', { name: k })}
+                onClick={() => setContacts(rows.filter((_, j) => j !== i))}
+              >
+                <X aria-hidden className="size-4" />
+              </Button>
+            </div>
+          ))}
+          <datalist id="contact-kinds">
+            <option value="telegram" />
+            <option value="whatsapp" />
+            <option value="discord" />
+          </datalist>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="self-start"
+            onClick={() => setContacts([...rows, ['', '']])}
+          >
+            {t('profile.addContact')}
           </Button>
-          <Button type="submit" disabled={count === 0}>
-            {t('profile.save')}
-          </Button>
-          {count > 0 && (
-            <span className="text-sm text-muted">{t('profile.unsaved', { count })}</span>
-          )}
         </div>
-      </form>
+        <RequiredLegend />
+        <Note m={info} />
+        <ActionBar changes={count} onDiscard={discard} onSave={submit} busy={asking} />
+      </Section>
       <PasswordConfirmDialog
         open={asking}
-        items={[emailItem]}
+        items={[t('profile.needNewEmail')]}
         others={count > 1}
         code={!!m?.totp_enabled}
         onApply={save}
         onClose={() => setAsking(false)}
       />
 
-      <form
-        onSubmit={changePw}
-        aria-label={t('password.submit')}
-        className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4"
-      >
-        <h2 className="font-semibold">{t('password.submit')}</h2>
-        <p className="text-sm text-muted">{t('profile.passwordHint')}</p>
-        <label htmlFor={ids.cur} className="text-sm text-muted">
-          {t('password.current')}
-        </label>
-        <PasswordInput id={ids.cur} name="current" autoComplete="current-password" required />
-        <label htmlFor={ids.next} className="text-sm text-muted">
-          {t('password.new')}
-        </label>
-        <PasswordInput id={ids.next} name="next" autoComplete="new-password" required />
-        <label htmlFor={ids.again} className="text-sm text-muted">
-          {t('password.repeat')}
-        </label>
-        <PasswordInput id={ids.again} name="again" autoComplete="new-password" required />
-        <Note m={pw} />
-        <Button type="submit" className="self-start">
-          {t('password.submit')}
-        </Button>
-      </form>
+      <Section title={t('profile.password')} description={t('profile.passwordHint')}>
+        <form
+          onSubmit={(e) => void changePw(e)}
+          aria-label={t('password.submit')}
+          className="flex flex-col gap-stack"
+        >
+          <Field label={t('password.current')} required width="short">
+            {(c) => (
+              <PasswordInput {...c} name="current" autoComplete="current-password" required />
+            )}
+          </Field>
+          <Field label={t('password.new')} required width="short">
+            {(c) => <PasswordInput {...c} name="next" autoComplete="new-password" required />}
+          </Field>
+          <Field label={t('password.repeat')} required width="short">
+            {(c) => <PasswordInput {...c} name="again" autoComplete="new-password" required />}
+          </Field>
+          <RequiredLegend />
+          <Note m={pw} />
+          <ActionBar>
+            <Button type="submit">{t('password.submit')}</Button>
+          </ActionBar>
+        </form>
+      </Section>
       <ProfileSecondFactor />
     </div>
   );

@@ -190,7 +190,7 @@ describe('account details card (FB-12, FB-14; D-212, D-213)', () => {
     await renderPage(ProfilePage, data({ first_name: 'Kim' }));
     fireEvent.change(field('First name'), { target: { value: 'Kai' } });
     fireEvent.click(within(card()).getByRole('button', { name: 'Add contact' }));
-    fireEvent.change(within(card()).getByRole('textbox', { name: 'Kind of contact' }), {
+    fireEvent.change(within(card()).getByLabelText('Kind of contact'), {
       target: { value: 'discord' },
     });
     fireEvent.change(within(card()).getByRole('textbox', { name: 'Contact' }), {
@@ -233,7 +233,7 @@ describe('password card (FB-12, FB-14)', () => {
     for (const l of c.querySelectorAll('label'))
       expect(document.getElementById(l.htmlFor)?.getAttribute('aria-required')).toBe('true');
     expect(within(c).getByText('required')).toBeTruthy();
-    const input = (name: string) => within(c).getByLabelText(name);
+    const input = (name: string) => within(c).getByLabelText(`${name}*`);
     fireEvent.change(input('Current password'), { target: { value: 'old-password-1' } });
     fireEvent.change(input('New password'), { target: { value: 'new-password-12' } });
     fireEvent.change(input('Repeat the new password'), { target: { value: 'new-password-12' } });
