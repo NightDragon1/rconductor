@@ -1032,6 +1032,10 @@
         "label": "Test mails per minute",
         "help": "How many test mails one user may send per minute."
       },
+      "users_candidates_per_minute": {
+        "label": "User searches per minute",
+        "help": "How often one user may search for an existing user to assign."
+      },
       "agent_version_retry": {
         "label": "Version search interval",
         "help": "How often the panel asks the agent again for the game version after a container start."
