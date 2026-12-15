@@ -84,6 +84,44 @@ type AssignmentChange struct {
 	Version *int64
 }
 
+// ConflictError is a double assignment with its reason (ROLE-014 Rev 3);
+// it counts as ErrConflict.
+type ConflictError struct{ Code, Detail string }
+
+func (e *ConflictError) Error() string { return e.Detail }
+
+// Reason is the reason code of the answer.
+func (e *ConflictError) Reason() string { return e.Code }
+
+// Is makes a ConflictError an ErrConflict.
+func (e *ConflictError) Is(target error) bool { return target == ErrConflict }
+
+var (
+	// ErrAlreadyAssigned is a second assignment of a user in a zone.
+	ErrAlreadyAssigned = &ConflictError{Code: "already_assigned", Detail: "already assigned in this zone"}
+	// ErrServerAdminOfArea is a server admin of the zone's area as
+	// moderator or supporter there.
+	ErrServerAdminOfArea = &ConflictError{Code: "server_admin_of_area", Detail: "is server admin of this area"}
+)
+
+// assignError is the error of an insert or update of an assignment: the
+// one assignment per user and zone is ErrAlreadyAssigned.
+func assignError(err error) error {
+	if strings.Contains(err.Error(), "UNIQUE") {
+		return ErrAlreadyAssigned
+	}
+	return err
+}
+
+// adminOfArea refuses a server admin of the area as moderator or
+// supporter in it (ROLE-014 Rev 3).
+func adminOfArea(user, area string) error {
+	if slices.Contains(zones.AdminsOf(area), user) {
+		return ErrServerAdminOfArea
+	}
+	return nil
+}
+
 func actorOf(req Request) zones.Actor {
 	return zones.Actor{UserID: req.Actor.ID, RCONAdmin: req.Actor.Role == perm.RCONAdmin}
 }
@@ -303,11 +341,12 @@ func (s *Service) assignmentHolds(ctx context.Context, q *sqlitedb.Queries, req 
 }
 
 // assignable reports whether the caller may name a user in an assignment:
-// a user he sees (ROLE-016), or an account without any role and without a
-// last zone (D-125, D-144). The RCON admin and the emergency account are
-// seen only by the RCON admin, so nobody else learns of them here. It
-// reads through q.
-func (s *Service) assignable(ctx context.Context, q *sqlitedb.Queries, req Request, id string) (sqlitedb.GetUserRow, bool, error) {
+// a user he sees (ROLE-016), an account without any role and without a
+// last zone (D-125, D-144), and in a zone he manages any account but
+// RCON admins, the emergency account and locked ones (ROLE-014 Rev 3).
+// The RCON admin and the emergency account are seen only by the RCON
+// admin, so nobody else learns of them here. It reads through q.
+func (s *Service) assignable(ctx context.Context, q *sqlitedb.Queries, req Request, id string, manage bool) (sqlitedb.GetUserRow, bool, error) {
 	u, err := q.GetUser(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return u, false, nil
@@ -321,6 +360,9 @@ func (s *Service) assignable(ctx context.Context, q *sqlitedb.Queries, req Reque
 	}
 	if perm.Role(u.Role) == perm.RCONAdmin || u.IsEmergency == 1 {
 		return u, false, nil
+	}
+	if manage && active(u.Role, u.IsEmergency, u.DisabledAt.Valid) {
+		return u, true, nil
 	}
 	if ok, err := s.sees(ctx, v, id, u.UnassignedSince.Valid, u.LastZoneID.String); ok || err != nil {
 		return u, ok, err
@@ -357,7 +399,7 @@ func (s *Service) CreateAssignment(ctx context.Context, req Request, in Assignme
 	if z.IsUnassigned {
 		return ZoneAssignment{}, &InvalidError{Detail: "no assignment to the zone Unassigned"}
 	}
-	target, ok, err := s.assignable(ctx, s.st.Queries, req, in.UserID)
+	target, ok, err := s.assignable(ctx, s.st.Queries, req, in.UserID, r.manage)
 	if err != nil {
 		return ZoneAssignment{}, err
 	}
@@ -381,7 +423,7 @@ func (s *Service) CreateAssignment(ctx context.Context, req Request, in Assignme
 	if err := s.stillHolds(ctx, q, req, z.ID, z.AreaKey, r); err != nil {
 		return ZoneAssignment{}, err
 	}
-	if _, ok, err := s.assignable(ctx, q, req, in.UserID); err != nil {
+	if _, ok, err := s.assignable(ctx, q, req, in.UserID, r.manage); err != nil {
 		return ZoneAssignment{}, err
 	} else if !ok {
 		return ZoneAssignment{}, ErrConflict
@@ -393,14 +435,14 @@ func (s *Service) CreateAssignment(ctx context.Context, req Request, in Assignme
 	if err := s.checkAreaList(ctx, q, in.CommandListID, z.AreaKey, in.Role); err != nil {
 		return ZoneAssignment{}, err
 	}
+	if err := adminOfArea(in.UserID, z.AreaKey); err != nil {
+		return ZoneAssignment{}, err
+	}
 	if err := q.InsertZoneAssignment(ctx, sqlitedb.InsertZoneAssignmentParams{
 		ID: id, UserID: in.UserID, ZoneID: z.ID, Role: string(in.Role), CommandListID: in.CommandListID,
 		MayManageSupporters: boolInt(in.MayManageSupporters), Status: status, AssignedBy: req.Actor.ID, CreatedAt: store.Now(),
 	}); err != nil {
-		if strings.Contains(err.Error(), "UNIQUE") {
-			return ZoneAssignment{}, ErrConflict
-		}
-		return ZoneAssignment{}, err
+		return ZoneAssignment{}, assignError(err)
 	}
 	if status == StatusActive {
 		if err := q.ClearCountdown(ctx, in.UserID); err != nil {
@@ -509,14 +551,16 @@ func (s *Service) UpdateAssignment(ctx context.Context, req Request, id string, 
 	if err := s.checkAreaList(ctx, q, next.CommandListID, next.AreaKey, next.Role); err != nil {
 		return ZoneAssignment{}, err
 	}
+	if next.ZoneID != a.ZoneID {
+		if err := adminOfArea(next.UserID, next.AreaKey); err != nil {
+			return ZoneAssignment{}, err
+		}
+	}
 	if err := q.UpdateZoneAssignment(ctx, sqlitedb.UpdateZoneAssignmentParams{
 		Role: string(next.Role), ZoneID: next.ZoneID, CommandListID: next.CommandListID,
 		MayManageSupporters: boolInt(next.MayManageSupporters), Status: next.Status, ID: id,
 	}); err != nil {
-		if strings.Contains(err.Error(), "UNIQUE") {
-			return ZoneAssignment{}, ErrConflict
-		}
-		return ZoneAssignment{}, err
+		return ZoneAssignment{}, assignError(err)
 	}
 	if cur.Status == StatusActive && next.Status == StatusPending {
 		// Waiting for approval, the user may hold no role any more (ROLE-017).
