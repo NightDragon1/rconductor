@@ -20,6 +20,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/NightDragon1/rconductor/internal/auth"
 )
 
 // reply is the answer to a raw call: status, body as JSON, headers.
@@ -177,12 +179,13 @@ func TestFB3PublicConfirmation(t *testing.T) {
 	}
 }
 
-// TestFB3ConfirmationLimit (D-218): the public calls count per client like
-// the recovery; the next one is 429 with Retry-After.
+// TestFB3ConfirmationLimit (D-218, D-261): the failed public calls count
+// per client up to auth.email_confirm_failures_per_hour; the next one is
+// 429 with Retry-After.
 func TestFB3ConfirmationLimit(t *testing.T) {
 	m := newModel14(t)
 	anon := &client{t: t, base: m.base}
-	for range 3 {
+	for range auth.DefaultEmailConfirmFailuresPerHour {
 		if r := raw(t, anon, http.MethodPost, "/email-confirmations/lookup", map[string]string{"token": "made-up-token-of-some-length"}); r.status != http.StatusGone {
 			t.Fatalf("lookup = %d", r.status)
 		}

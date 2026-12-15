@@ -132,6 +132,7 @@ are written like `24h`, `15m`, `30s`.
 | `auth.second_factor_window` (new in 1.1) | duration | 5m | 1m to 1h | time for the code after the right password; 5 wrong codes end it too |
 | `auth.recovery_lifetime` (new in 1.1) | duration | 30m | 5m to 24h | validity of a recovery link for the second factor; only the last one requested holds |
 | `auth.recovery_per_hour` (new in 1.1) | number | 3 | 1 to 100 | recovery requests per user and per client address (IPv6 per /64) and hour; while the table of client addresses is full, all new addresses share one such limit |
+| `auth.email_confirm_failures_per_hour` (new in 1.4) | number | 10 | 1 to 100 | failed calls of the page that confirms a new mail address (unknown, expired or used link) per client address (IPv6 per /64) and hour; then every call of that address is refused until the hour ends; a valid link never counts |
 | `auth.recovery_workers` (new in 1.1) | number | 4 | 1 to 64 | recovery requests worked on at the same time in the background |
 | `auth.recovery_queue` (new in 1.1) | number | 100 | 1 to 10000 | recovery requests waiting in the background; further ones are dropped with the same answer and logged as `auth.recovery.dropped` |
 | `smtp.timeout` (new in 1.1) | duration | 10s | 1s to 5m | longest time for one mail, from connecting to the end |

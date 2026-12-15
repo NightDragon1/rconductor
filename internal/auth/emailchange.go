@@ -233,24 +233,34 @@ func (s *Service) PendingEmail(ctx context.Context, userID string) (email string
 	return r.NewEmail, expires, nil
 }
 
-// limitConfirm spends one public call of the client (D-218); refused, it
-// is a LockedError with the wait.
-func (s *Service) limitConfirm(ctx context.Context, c Client) error {
+// limitConfirm holds one failed public call of the client (D-218,
+// D-261); refused, it is a LockedError with the wait. The call counts only
+// if it fails as gone (unknown, expired or used token): keep gives it back
+// for any other end, so a valid link never counts.
+func (s *Service) limitConfirm(ctx context.Context, c Client) (keep func(*error), _ error) {
 	if s.sf == nil || s.sf.cfg.EmailConfirm == nil {
-		return &ConfirmGoneError{}
+		return nil, &ConfirmGoneError{}
 	}
-	if wait, ok := s.takeConfirmClient(ctx, c.IP); !ok {
-		return &LockedError{RetryAfter: wait}
+	release, wait, ok := s.reserveConfirm(ctx, c.IP)
+	if !ok {
+		return nil, &LockedError{RetryAfter: wait}
 	}
-	return nil
+	return func(err *error) {
+		var g *ConfirmGoneError
+		if !errors.As(*err, &g) {
+			release()
+		}
+	}, nil
 }
 
 // LookupEmail shows what a link would confirm; nothing changes, and
 // without a valid token nothing is shown (D-218).
-func (s *Service) LookupEmail(ctx context.Context, c Client, token string) (EmailConfirmation, error) {
-	if err := s.limitConfirm(ctx, c); err != nil {
+func (s *Service) LookupEmail(ctx context.Context, c Client, token string) (_ EmailConfirmation, err error) {
+	keep, err := s.limitConfirm(ctx, c)
+	if err != nil {
 		return EmailConfirmation{}, err
 	}
+	defer keep(&err)
 	r, err := s.usableLink(ctx, s.st.Queries, token)
 	if err != nil {
 		return EmailConfirmation{}, err
@@ -282,10 +292,12 @@ func (s *Service) usableLink(ctx context.Context, q *sqlitedb.Queries, token str
 // ConfirmEmail makes the address of the link the own one, without a
 // session: once, before it expires, unless a newer link replaced it
 // (AUTH-012, D-211). Audited as profile.email.confirmed.
-func (s *Service) ConfirmEmail(ctx context.Context, c Client, token string) (EmailConfirmation, error) {
-	if err := s.limitConfirm(ctx, c); err != nil {
+func (s *Service) ConfirmEmail(ctx context.Context, c Client, token string) (_ EmailConfirmation, err error) {
+	keep, err := s.limitConfirm(ctx, c)
+	if err != nil {
 		return EmailConfirmation{}, err
 	}
+	defer keep(&err)
 	tx, err := s.st.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return EmailConfirmation{}, err

@@ -41,6 +41,11 @@ const (
 	SettingRecoveryPerHour    = "auth.recovery_per_hour"
 	DefaultRecoveryPerHour    = 3
 	MinRecoveryPerHour        = 1
+	// Failed public calls of a confirmation link per client and hour
+	// (D-261); a valid link never counts.
+	SettingEmailConfirmFailuresPerHour = "auth.email_confirm_failures_per_hour"
+	DefaultEmailConfirmFailuresPerHour = 10
+	MinEmailConfirmFailuresPerHour     = 1
 	// The background part of recovery requests runs in a pool of at most
 	// auth.recovery_workers jobs at a time, with at most
 	// auth.recovery_queue waiting; further jobs are dropped (D-077).
@@ -183,12 +188,13 @@ func (s *Service) WaitMail() {
 // EnsureSecondFactorDefaults stores the defaults of the settings.
 func EnsureSecondFactorDefaults(ctx context.Context, st *store.Store) error {
 	for key, v := range map[string]any{
-		SettingTOTPRequired:       false,
-		SettingSecondFactorWindow: DefaultSecondFactorWindow.String(),
-		SettingRecoveryLifetime:   DefaultRecoveryLifetime.String(),
-		SettingRecoveryPerHour:    DefaultRecoveryPerHour,
-		SettingRecoveryWorkers:    DefaultRecoveryWorkers,
-		SettingRecoveryQueue:      DefaultRecoveryQueue,
+		SettingTOTPRequired:                false,
+		SettingSecondFactorWindow:          DefaultSecondFactorWindow.String(),
+		SettingRecoveryLifetime:            DefaultRecoveryLifetime.String(),
+		SettingRecoveryPerHour:             DefaultRecoveryPerHour,
+		SettingEmailConfirmFailuresPerHour: DefaultEmailConfirmFailuresPerHour,
+		SettingRecoveryWorkers:             DefaultRecoveryWorkers,
+		SettingRecoveryQueue:               DefaultRecoveryQueue,
 	} {
 		if _, err := st.EnsureDefault(ctx, key, v); err != nil {
 			return err
@@ -733,9 +739,30 @@ func (s *Service) takeRecoveryUser(ctx context.Context, userID string) bool {
 	return ok
 }
 
-// takeConfirmClient counts a public call of a confirmation link (D-218).
-func (s *Service) takeConfirmClient(ctx context.Context, ip netip.Addr) (time.Duration, bool) {
-	return spend(ctx, s, s.sf.confirmClients, &s.sf.confirmOverflow, netlimit.ClientKey(ip))
+// confirmLimit is auth.email_confirm_failures_per_hour.
+func (s *Service) confirmLimit(ctx context.Context) int {
+	var v int
+	if err := s.st.GuardedSetting(ctx, s.log, SettingEmailConfirmFailuresPerHour, &v); err == nil {
+		return max(v, MinEmailConfirmFailuresPerHour)
+	}
+	return DefaultEmailConfirmFailuresPerHour
+}
+
+// reserveConfirm holds one failed public call of a confirmation link for
+// the client before the token is read, so that parallel calls cannot pass
+// the limit; release gives it back once the call did not fail (D-261).
+func (s *Service) reserveConfirm(ctx context.Context, ip netip.Addr) (release func(), wait time.Duration, ok bool) {
+	w, start, wait, ok := spendWithin(s, s.confirmLimit(ctx), s.sf.confirmClients, &s.sf.confirmOverflow, netlimit.ClientKey(ip))
+	if !ok {
+		return nil, wait, false
+	}
+	return func() {
+		s.sf.mu.Lock()
+		defer s.sf.mu.Unlock()
+		if w.start.Equal(start) && w.count > 0 {
+			w.count--
+		}
+	}, 0, true
 }
 
 // takeResendUser counts a resent link of the user (D-221).
@@ -747,7 +774,13 @@ func (s *Service) takeResendUser(ctx context.Context, userID string) (time.Durat
 // refused, it returns the wait until the window ends. With an overflow
 // window the table holds at most maxRecoveryKeys keys (D-076, D-077).
 func spend[K comparable](ctx context.Context, s *Service, windows map[K]*recoveryWindow, overflow *recoveryWindow, key K) (time.Duration, bool) {
-	limit := s.recoveryLimit(ctx)
+	_, _, wait, ok := spendWithin(s, s.recoveryLimit(ctx), windows, overflow, key)
+	return wait, ok
+}
+
+// spendWithin is spend within limit; it returns the window and its start
+// for a call given back later.
+func spendWithin[K comparable](s *Service, limit int, windows map[K]*recoveryWindow, overflow *recoveryWindow, key K) (_ *recoveryWindow, start time.Time, _ time.Duration, _ bool) {
 	now := s.now()
 	s.sf.mu.Lock()
 	defer s.sf.mu.Unlock()
@@ -769,9 +802,9 @@ func spend[K comparable](ctx context.Context, s *Service, windows map[K]*recover
 		}
 	}
 	if takeWindow(w, now, limit) {
-		return 0, true
+		return w, w.start, 0, true
 	}
-	return time.Hour - now.Sub(w.start), false
+	return w, w.start, time.Hour - now.Sub(w.start), false
 }
 
 func domainOf(addr string) string {
