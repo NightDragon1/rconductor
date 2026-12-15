@@ -38,9 +38,10 @@ describe('command cards', () => {
       </>
     ));
     // Paths, descriptions, parameter names and the preview come from the
-    // game profile or the input, not from the language files.
+    // game profile or the input, not from the language files; the * of a
+    // required field is a mark, not a text (FB-14).
     const data =
-      /^(kick|weather|Kick a player|player|kick two words|kick \{player\} \{reason\}|weather …|aria-label=.*)$/;
+      /^(kick|weather|Kick a player|player|kick two words|kick \{player\} \{reason\}|weather …|\*|aria-label=.*)$/;
     expect(unmarked(container).filter((s) => !data.test(s))).toEqual([]);
   });
 

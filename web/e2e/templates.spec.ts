@@ -35,7 +35,7 @@ test('templates: the admin keeps them, the moderator runs those of his list (CMD
   await again.getByRole('button', { name: 'Cancel' }).click();
   // Filled in, the command goes to the input line.
   const kick = dialog.getByRole('form', { name: 'Kick for spam', exact: true });
-  await kick.getByLabel('player', { exact: true }).fill('Steve');
+  await kick.getByLabel(/^player\*?$/).fill('Steve');
   await kick.getByRole('button', { name: 'Put into the input' }).click();
   await expect(page.getByRole('textbox', { name: 'Command' })).toHaveValue('kick Steve spam');
 
@@ -48,7 +48,7 @@ test('templates: the admin keeps them, the moderator runs those of his list (CMD
   await expect(templates.getByRole('form')).toHaveCount(1);
   const card = templates.getByRole('form', { name: 'Kick for spam', exact: true });
   await expect(card.getByRole('button', { name: 'Run' })).toBeDisabled();
-  await card.getByLabel('player', { exact: true }).fill('Steve');
+  await card.getByLabel(/^player\*?$/).fill('Steve');
   await card.getByRole('button', { name: 'Run' }).click();
   await expect(page.getByRole('region', { name: 'My history' })).toContainText('kick Steve spam');
 

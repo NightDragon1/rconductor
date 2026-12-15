@@ -23,7 +23,7 @@ test('the moderator sees his list as cards with fields (CMD-003)', async ({ page
   }
   const kick = card(page, 'kick');
   await expect(kick).toContainText('kick {player} {reason}');
-  await expect(kick.getByLabel('player', { exact: true })).toBeVisible();
+  await expect(kick.getByLabel(/^player\*?$/)).toBeVisible();
   await expect(kick.getByLabel('reason (optional)')).toBeVisible();
   // choice is a switch with the profile's values.
   const time = card(page, 'time set');
@@ -42,9 +42,9 @@ test('players come from the player list; the answer shows in the history (CMD-00
   // Names are foreign data and stay text (SEC-006).
   await expect(players.getByRole('button')).toHaveText(['Steve', '<b>Alex</b>']);
   const kick = card(page, 'kick');
-  await kick.getByLabel('player', { exact: true }).click();
+  await kick.getByLabel(/^player\*?$/).click();
   await players.getByRole('button', { name: 'Steve' }).click();
-  await expect(kick.getByLabel('player', { exact: true })).toHaveValue('Steve');
+  await expect(kick.getByLabel(/^player\*?$/)).toHaveValue('Steve');
   await kick.getByLabel('reason (optional)').fill('spam in chat');
   await expect(kick).toContainText('› kick Steve spam in chat');
   await kick.getByRole('button', { name: 'Run' }).click();
@@ -73,7 +73,7 @@ test('a player field takes only player names (revision 2.4 candidate 19)', async
 }) => {
   await open(page, state, 'mod');
   const wl = card(page, 'whitelist add');
-  const field = wl.getByLabel('player', { exact: true });
+  const field = wl.getByLabel(/^player\*?$/);
   await field.fill('two words');
   await expect(wl).toContainText('One word, no spaces');
   await expect(wl.getByRole('button', { name: 'Run' })).toBeDisabled();

@@ -10,6 +10,8 @@ import { useTemplates } from '@/api/templates';
 import { ForeignText } from '@/components/ForeignText';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Field } from '@/components/layout/Field';
+import { RequiredLegend } from '@/components/layout/RequiredLegend';
 import {
   buildCommand,
   fieldError,
@@ -52,7 +54,10 @@ interface Active {
   param: string;
 }
 
-export function Field({
+// ParamField is one parameter of a command or template form (FB-14): the
+// shared Field for text, number and player, a radio group with the same
+// label for a choice. A parameter that is not optional is required.
+function ParamField({
   p,
   value,
   error,
@@ -72,56 +77,65 @@ export function Field({
   const { t } = useTranslation();
   const id = useId();
   const label = p.optional ? t('commands.optional', { name: p.name }) : p.name;
+  const required = !p.optional;
+  // An empty field shows no error; the * says it is required.
+  const shown = error && value.trim() !== '' ? t(error) : undefined;
+  if (p.type === 'choice')
+    return (
+      <div className="flex min-w-0 flex-col gap-field">
+        <span id={id} className="text-body font-medium text-text">
+          {label}
+          {required && (
+            <span aria-hidden className="ml-0.5 text-danger">
+              *
+            </span>
+          )}
+        </span>
+        <div
+          role="radiogroup"
+          aria-labelledby={id}
+          aria-required={required || undefined}
+          className="flex flex-wrap gap-1"
+        >
+          {(p.values ?? []).map((v) => (
+            <button
+              key={v}
+              type="button"
+              role="radio"
+              aria-checked={value === v}
+              onClick={() => onChange(v)}
+              className={cn(
+                'min-h-9 rounded-md border px-3 font-mono text-body max-md:min-h-11',
+                value === v
+                  ? 'border-accent bg-surface-raised text-text'
+                  : 'border-control text-muted',
+              )}
+            >
+              {v}
+            </button>
+          ))}
+        </div>
+        {shown && <p className="text-hint text-danger">{shown}</p>}
+      </div>
+    );
   return (
-    <div className="flex min-w-0 flex-col gap-1">
-      {p.type === 'choice' ? (
-        <>
-          <span id={id} className="text-sm text-muted">
-            {label}
-          </span>
-          <div role="radiogroup" aria-labelledby={id} className="flex flex-wrap gap-1">
-            {(p.values ?? []).map((v) => (
-              <button
-                key={v}
-                type="button"
-                role="radio"
-                aria-checked={value === v}
-                onClick={() => onChange(v)}
-                className={cn(
-                  'min-h-9 rounded-md border px-3 font-mono text-sm max-md:min-h-11',
-                  value === v
-                    ? 'border-accent bg-surface-raised text-text'
-                    : 'border-control text-muted',
-                )}
-              >
-                {v}
-              </button>
-            ))}
-          </div>
-        </>
-      ) : (
-        <>
-          <label htmlFor={id} className="text-sm text-muted">
-            {label}
-          </label>
-          <Input
-            id={id}
-            className="font-mono"
-            type={p.type === 'number' ? 'number' : 'text'}
-            min={p.min}
-            max={p.max}
-            list={p.type === 'player' && players.length > 0 ? listId : undefined}
-            autoComplete="off"
-            spellCheck={false}
-            aria-invalid={!!error}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            onFocus={onFocus}
-          />
-        </>
+    <Field label={label} required={required} error={shown}>
+      {(control) => (
+        <Input
+          {...control}
+          className="font-mono"
+          type={p.type === 'number' ? 'number' : 'text'}
+          min={p.min}
+          max={p.max}
+          list={p.type === 'player' && players.length > 0 ? listId : undefined}
+          autoComplete="off"
+          spellCheck={false}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onFocus={onFocus}
+        />
       )}
-      {error && value.trim() !== '' && <p className="text-xs text-danger">{t(error)}</p>}
-    </div>
+    </Field>
   );
 }
 
@@ -155,11 +169,10 @@ export function CommandCard({
   const errors = formErrors(c, values, isPlayer);
   const command = buildCommand(c, values);
   const ok = Object.keys(errors).length === 0;
-  const freeId = useId();
   const title = (
     <div className="min-w-0">
       <h3 className="font-semibold">{fromCatalog(c) ? c.description : c.path}</h3>
-      <p className="font-mono text-sm text-muted">{pattern(c)}</p>
+      <p className="font-mono text-body text-muted">{pattern(c)}</p>
     </div>
   );
   return (
@@ -169,7 +182,7 @@ export function CommandCard({
         e.preventDefault();
         if (ok && !busy) onRun();
       }}
-      className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4"
+      className="flex flex-col gap-stack rounded-lg border border-border bg-surface p-card"
     >
       {onToggle ? (
         <button
@@ -186,9 +199,9 @@ export function CommandCard({
       )}
       {folded ? null : fromCatalog(c) ? (
         c.params.length > 0 && (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-stack sm:grid-cols-2">
             {c.params.map((p) => (
-              <Field
+              <ParamField
                 key={p.name}
                 p={p}
                 value={values[p.name] ?? ''}
@@ -202,24 +215,24 @@ export function CommandCard({
           </div>
         )
       ) : (
-        <div className="flex flex-col gap-1">
-          <label htmlFor={freeId} className="text-sm text-muted">
-            {t('commands.args')}
-          </label>
-          <Input
-            id={freeId}
-            className="font-mono"
-            autoComplete="off"
-            spellCheck={false}
-            value={values[FREE] ?? ''}
-            onChange={(e) => onChange(FREE, e.target.value)}
-          />
-        </div>
+        <Field label={t('commands.args')}>
+          {(control) => (
+            <Input
+              {...control}
+              className="font-mono"
+              autoComplete="off"
+              spellCheck={false}
+              value={values[FREE] ?? ''}
+              onChange={(e) => onChange(FREE, e.target.value)}
+            />
+          )}
+        </Field>
       )}
       {!folded && (
         <>
+          {fromCatalog(c) && c.params.some((p) => !p.optional) && <RequiredLegend />}
           <p
-            className="wrap-anywhere md:truncate rounded bg-surface-raised px-2 py-1 font-mono text-sm"
+            className="wrap-anywhere md:truncate rounded bg-surface-raised px-2 py-1 font-mono text-body"
             aria-live="polite"
           >
             {t('commands.previewMark')} <ForeignText text={command} />
@@ -277,19 +290,19 @@ export function TemplateCard({
         e.preventDefault();
         if (ok && !busy) onRun(command);
       }}
-      className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4"
+      className="flex flex-col gap-stack rounded-lg border border-border bg-surface p-card"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="font-semibold wrap-anywhere">{tmpl.name}</h3>
-          <p className="font-mono text-sm wrap-anywhere text-muted">{tmpl.template}</p>
+          <p className="font-mono text-body wrap-anywhere text-muted">{tmpl.template}</p>
         </div>
         {children}
       </div>
       {params.length > 0 && (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-stack sm:grid-cols-2">
           {params.map((p) => (
-            <Field
+            <ParamField
               key={p.name}
               p={p}
               value={values[p.name] ?? ''}
@@ -302,8 +315,9 @@ export function TemplateCard({
           ))}
         </div>
       )}
+      {params.length > 0 && <RequiredLegend />}
       <p
-        className="wrap-anywhere md:truncate rounded bg-surface-raised px-2 py-1 font-mono text-sm"
+        className="wrap-anywhere md:truncate rounded bg-surface-raised px-2 py-1 font-mono text-body"
         aria-live="polite"
       >
         {t('commands.previewMark')} <ForeignText text={command} />
@@ -330,9 +344,9 @@ export function HistoryItem({ b }: { b: CmdBlock }) {
               : 'commands.reason.other',
           );
   return (
-    <li className="flex flex-col gap-1 border-t border-border px-4 py-2.5 text-sm first:border-t-0">
+    <li className="flex flex-col gap-1 border-t border-border px-4 py-2.5 text-body first:border-t-0">
       <div className="flex items-baseline gap-2">
-        <time dateTime={b.ts} className="font-mono text-xs text-muted">
+        <time dateTime={b.ts} className="font-mono text-hint text-muted">
           {formatClock(b.ts)}
         </time>
         <code className="min-w-0 flex-1 wrap-anywhere md:truncate font-mono">
@@ -343,12 +357,12 @@ export function HistoryItem({ b }: { b: CmdBlock }) {
         </span>
       </div>
       {answer && (
-        <pre className="font-mono text-xs whitespace-pre-wrap text-muted">
+        <pre className="font-mono text-hint whitespace-pre-wrap text-muted">
           <ForeignText text={answer} />
         </pre>
       )}
       {why && (
-        <p className="text-xs text-danger">
+        <p className="text-hint text-danger">
           {why}
           {b.detail && <span className="ml-1 font-mono">({b.detail})</span>}
         </p>
@@ -417,7 +431,7 @@ function ServerCommands() {
     .reverse();
 
   return (
-    <div className="grid gap-4 max-md:pb-44 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid gap-section max-md:pb-44 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <datalist id={listId}>
         {names
           // Offered only as they are: a cleaned name would hit another player.
@@ -426,7 +440,7 @@ function ServerCommands() {
             <option key={n} value={plainText(n)} />
           ))}
       </datalist>
-      <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-section">
         <section aria-label={t('server.tab.commands')} className="min-w-0">
           {allowed.isPending && <p className="text-muted">{t('app.loading')}</p>}
           {allowed.isSuccess && commands.length === 0 && (
@@ -445,7 +459,7 @@ function ServerCommands() {
           {commands.length > 0 && shown.length === 0 && shownTemplates.length === 0 && (
             <p className="text-muted">{t('commands.noMatch')}</p>
           )}
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid gap-stack md:grid-cols-2">
             {shown.map((c) => (
               <CommandCard
                 key={c.path}
@@ -468,8 +482,8 @@ function ServerCommands() {
         </section>
         {shownTemplates.length > 0 && (
           <section aria-label={t('templates.title')}>
-            <h2 className="mb-2 text-sm font-semibold">{t('templates.title')}</h2>
-            <div className="grid gap-3 md:grid-cols-2">
+            <h2 className="mb-2 text-body font-semibold">{t('templates.title')}</h2>
+            <div className="grid gap-stack md:grid-cols-2">
               {shownTemplates.map((x) => (
                 <TemplateCard
                   key={x.id}
@@ -489,13 +503,13 @@ function ServerCommands() {
           </section>
         )}
       </div>
-      <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-section">
         {/* A sheet at the lower edge on a phone (Design 6.6). */}
         <section
           aria-label={t('commands.players')}
-          className="rounded-lg border border-border bg-surface p-4 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:rounded-b-none max-md:pt-1 max-md:shadow-lg"
+          className="rounded-lg border border-border bg-surface p-card max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:rounded-b-none max-md:pt-1 max-md:shadow-lg"
         >
-          <h2 className="mb-3 text-sm font-semibold max-md:mb-1">
+          <h2 className="mb-3 text-body font-semibold max-md:mb-1">
             {phone ? (
               <button
                 type="button"
@@ -512,12 +526,12 @@ function ServerCommands() {
           {!sheet && phone ? null : (
             <>
               {players.data && !players.data.available && (
-                <p className="text-sm text-muted">{t('overview.noPlayerList')}</p>
+                <p className="text-body text-muted">{t('overview.noPlayerList')}</p>
               )}
               {players.data?.available && pc.count === 0 && (
-                <p className="text-sm text-muted">{t('overview.noPlayers')}</p>
+                <p className="text-body text-muted">{t('overview.noPlayers')}</p>
               )}
-              {pc.noNames && <p className="text-sm text-muted">{t('overview.noNames')}</p>}
+              {pc.noNames && <p className="text-body text-muted">{t('overview.noNames')}</p>}
               <ul data-scrolls className="flex gap-2 max-md:overflow-x-auto md:flex-wrap">
                 {names.map((n) => {
                   // Only a name the backend takes as player can be picked.
@@ -531,7 +545,7 @@ function ServerCommands() {
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => active && set(active.path, active.param, n)}
                         className={cn(
-                          'min-h-9 rounded-md border px-2.5 font-mono text-sm max-md:min-h-11',
+                          'min-h-9 rounded-md border px-2.5 font-mono text-body max-md:min-h-11',
                           active && values[active.path]?.[active.param] === n
                             ? 'border-accent text-text'
                             : 'border-control',
@@ -543,7 +557,7 @@ function ServerCommands() {
                   );
                 })}
               </ul>
-              <p className="mt-3 text-xs text-muted">
+              <p className="mt-3 text-hint text-muted">
                 {t('commands.pickHint')}
                 {players.data?.updated_at &&
                   ` · ${t('overview.playersAt', { ago: ago(t, players.data.updated_at, now) })}`}
@@ -555,9 +569,9 @@ function ServerCommands() {
           aria-label={t('commands.myHistory')}
           className="rounded-lg border border-border bg-surface"
         >
-          <h2 className="px-4 pt-3 pb-2 text-sm font-semibold">{t('commands.myHistory')}</h2>
+          <h2 className="px-4 pt-3 pb-2 text-body font-semibold">{t('commands.myHistory')}</h2>
           {mine.length === 0 ? (
-            <p className="px-4 pb-3 text-sm text-muted">{t('history.empty')}</p>
+            <p className="px-4 pb-3 text-body text-muted">{t('history.empty')}</p>
           ) : (
             <ol>
               {mine.map((b) => (
@@ -569,7 +583,7 @@ function ServerCommands() {
             <Link
               to="/servers/$serverId/history"
               params={{ serverId: id }}
-              className="tap text-sm text-accent underline"
+              className="tap text-body text-accent underline"
             >
               {t('commands.showAll')}
             </Link>

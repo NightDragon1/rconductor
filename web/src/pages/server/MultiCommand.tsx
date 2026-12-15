@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useId, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useServers } from '@/api/servers';
@@ -10,6 +10,8 @@ import { ForeignText } from '@/components/ForeignText';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Field } from '@/components/layout/Field';
+import { RequiredLegend } from '@/components/layout/RequiredLegend';
 import { reasonText } from '@/lib/admin';
 import { stripCodes } from '@/lib/serverpage';
 
@@ -39,7 +41,6 @@ export function MultiCommand({
   const send = useMultiCommand();
   const [picked, setPicked] = useState<Set<string>>(() => new Set([current]));
   const [command, setCommand] = useState('');
-  const commandId = useId();
   const all = [...(servers.data ?? [])].sort((a, b) => a.name.localeCompare(b.name));
   const name = (id: string) => all.find((s) => s.id === id)?.name ?? id;
   // A zone adds its servers of the caller's scope at once (Design 9.6).
@@ -64,9 +65,14 @@ export function MultiCommand({
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogTitle>{t('multi.title')}</DialogTitle>
         <DialogDescription>{t('multi.explain')}</DialogDescription>
-        <form onSubmit={submit} className="flex flex-col gap-3">
+        <form onSubmit={submit} className="flex flex-col gap-stack">
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-sm text-muted">{t('multi.servers')}</legend>
+            <legend className="mb-1 text-body font-medium text-text">
+              {t('multi.servers')}
+              <span aria-hidden className="ml-0.5 text-danger">
+                *
+              </span>
+            </legend>
             {groups.length > 0 && (
               <div data-scrolls className="flex flex-wrap gap-2">
                 {groups.map((g) => (
@@ -85,7 +91,7 @@ export function MultiCommand({
             <ul className="flex flex-col">
               {all.map((s) => (
                 <li key={s.id}>
-                  <label className="flex min-h-11 items-center gap-2 text-sm">
+                  <label className="flex min-h-11 items-center gap-2 text-body">
                     <input
                       type="checkbox"
                       className="max-md:size-11"
@@ -100,19 +106,19 @@ export function MultiCommand({
               ))}
             </ul>
           </fieldset>
-          <div className="flex flex-col gap-1">
-            <label htmlFor={commandId} className="text-sm text-muted">
-              {t('multi.command')}
-            </label>
-            <Input
-              id={commandId}
-              className="font-mono"
-              autoComplete="off"
-              spellCheck={false}
-              value={command}
-              onChange={(e) => setCommand(e.target.value)}
-            />
-          </div>
+          <Field label={t('multi.command')} required>
+            {(control) => (
+              <Input
+                {...control}
+                className="font-mono"
+                autoComplete="off"
+                spellCheck={false}
+                value={command}
+                onChange={(e) => setCommand(e.target.value)}
+              />
+            )}
+          </Field>
+          <RequiredLegend />
           <Button
             type="submit"
             className="self-start max-md:self-stretch"
@@ -122,19 +128,19 @@ export function MultiCommand({
           </Button>
         </form>
         {send.isError && (
-          <p role="alert" className="text-sm text-danger">
+          <p role="alert" className="text-body text-danger">
             {reasonText(t, send.error instanceof ApiError ? send.error.problem : undefined)}
           </p>
         )}
         {send.data && (
           <section aria-label={t('multi.results')}>
-            <h3 className="mb-2 text-sm font-semibold">{t('multi.results')}</h3>
+            <h3 className="mb-2 text-body font-semibold">{t('multi.results')}</h3>
             <ul className="flex flex-col gap-2">
               {send.data.items.map((it) => (
                 <li
                   key={it.server_id}
                   aria-label={name(it.server_id)}
-                  className="rounded-md border border-border p-2 text-sm"
+                  className="rounded-md border border-border p-2 text-body"
                 >
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <bdi className="font-semibold">
@@ -143,12 +149,12 @@ export function MultiCommand({
                     <span className={tone[it.result]}>
                       {t(`multi.result.${it.result}`)}
                       {it.reason && it.result !== 'not_found' && (
-                        <span className="ml-1 font-mono text-xs">({it.reason})</span>
+                        <span className="ml-1 font-mono text-hint">({it.reason})</span>
                       )}
                     </span>
                   </div>
                   {it.response && (
-                    <pre className="mt-1 font-mono text-xs whitespace-pre-wrap text-muted">
+                    <pre className="mt-1 font-mono text-hint whitespace-pre-wrap text-muted">
                       <ForeignText text={stripCodes(it.response)} />
                     </pre>
                   )}
