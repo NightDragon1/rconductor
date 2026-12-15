@@ -23,7 +23,7 @@ test('tabs and start tab per role (UI-011, Design 6.3)', async ({ page, state })
   ];
   for (const [user, server, names, start] of want) {
     await open(page, state, user, server);
-    await expect(page).toHaveURL(new RegExp(`servers/${state.servers[server]}/${start}$`));
+    await expect(page).toHaveURL(new RegExp(`consoles/${state.servers[server]}/${start}$`));
     await expect(tabs(page)).toHaveText(names);
     await expect(page.getByRole('heading', { name: server, level: 1 })).toBeVisible();
   }
@@ -139,11 +139,11 @@ test('history by role, with the switch for own commands (ROLE-009)', async ({ pa
 
 test('server list with search (F13)', async ({ page, state }) => {
   await login(page, 'mod', secret(state, 'mod'));
-  await page.getByRole('link', { name: 'Servers', exact: true }).first().click();
-  await expect(page.getByRole('heading', { name: 'Servers', level: 1 })).toBeVisible();
+  await page.getByRole('link', { name: 'Consoles', exact: true }).first().click();
+  await expect(page.getByRole('heading', { name: 'Consoles', level: 1 })).toBeVisible();
   await expect(page.getByRole('article')).toHaveCount(1);
   await page.getByRole('article', { name: 'survival' }).getByRole('link').click();
-  await expect(page).toHaveURL(new RegExp(`servers/${state.servers.survival}/commands$`));
+  await expect(page).toHaveURL(new RegExp(`consoles/${state.servers.survival}/commands$`));
 });
 
 test('an older agent hides what it cannot do (AGT-013)', async ({ browser, page, state }) => {

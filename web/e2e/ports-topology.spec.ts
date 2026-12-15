@@ -24,7 +24,7 @@ test('ports and volumes per role (UI-005)', async ({ page, state }) => {
     await expect(volumes).toContainText(/7\.0 GB, measured/);
   }
   // The card carries the game ports only.
-  await page.goto('servers');
+  await page.goto('consoles');
   const card = page.getByRole('article', { name: 'survival', exact: true });
   await expect(card.getByRole('list', { name: 'Ports' }).getByRole('listitem')).toHaveCount(1);
 
@@ -121,7 +121,7 @@ test('the topology opens agent and server (UI-010)', async ({ page, state }) => 
   await expect(page).toHaveURL(/admin\/agents#/);
   await page.goBack();
   await hosts.getByRole('link', { name: 'survival' }).click();
-  await expect(page).toHaveURL(new RegExp(`servers/${state.servers.survival}`));
+  await expect(page).toHaveURL(new RegExp(`consoles/${state.servers.survival}`));
 });
 
 // FB-15: the servers stand straight below their host, the hosts in a row
@@ -162,8 +162,8 @@ for (const [user, servers] of [
   }) => {
     await login(page, user, secret(state, user));
     await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
-    await page.getByRole('navigation').getByRole('link', { name: 'Servers', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Servers', level: 1 })).toBeVisible();
+    await page.getByRole('navigation').getByRole('link', { name: 'Consoles', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Consoles', level: 1 })).toBeVisible();
     for (const name of servers) {
       const chips = page
         .getByRole('article', { name, exact: true })
@@ -187,8 +187,8 @@ for (const user of ['mod', 'sup']) {
   }) => {
     await login(page, user, secret(state, user));
     await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
-    await page.getByRole('navigation').getByRole('link', { name: 'Servers', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Servers', level: 1 })).toBeVisible();
+    await page.getByRole('navigation').getByRole('link', { name: 'Consoles', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Consoles', level: 1 })).toBeVisible();
     const card = page.getByRole('article', { name: 'survival', exact: true });
     await expect(card).toBeVisible();
     await expect(card.getByRole('list', { name: 'Ports' })).toHaveCount(0);

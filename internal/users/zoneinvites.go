@@ -388,6 +388,9 @@ func (s *Service) assignInviteTx(ctx context.Context, q *sqlitedb.Queries, inv I
 		if err := s.checkAreaList(ctx, q, inv.CommandListID, zone.AreaKey, inv.Role); err != nil {
 			return err
 		}
+		if err := adminOfArea(user, zone.AreaKey); err != nil {
+			return err
+		}
 		id, err := store.NewID()
 		if err != nil {
 			return err
@@ -397,7 +400,7 @@ func (s *Service) assignInviteTx(ctx context.Context, q *sqlitedb.Queries, inv I
 			MayManageSupporters: boolInt(inv.MayManageSupporters), Status: StatusActive, AssignedBy: inv.CreatedBy, CreatedAt: store.Now(),
 		}); err != nil {
 			if strings.Contains(err.Error(), "UNIQUE") {
-				return ErrConflict
+				return ErrAlreadyAssigned
 			}
 			if strings.Contains(err.Error(), "FOREIGN KEY") {
 				return &InvalidError{Detail: "a zone or the list of the invitation is gone"}

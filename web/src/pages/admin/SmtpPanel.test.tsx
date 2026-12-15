@@ -180,6 +180,57 @@ describe('SMTP setup (NFR-017)', () => {
     );
   });
 
+  // FB-16: storing a root CA with the upload or URL option also saves
+  // trust ca, so the page never shows a trust that is not stored.
+  it('saves trust ca with an uploaded root CA, and the page shows the stored trust (FB-16)', async () => {
+    setLanguage('en');
+    const pem = '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n';
+    const stored = { ...setup, trust: 'pin', pin_sha256: 'AA:BB', ca: cert, version: '4' };
+    const put = vi.spyOn(api, 'PUT').mockImplementation(((path: string) =>
+      Promise.resolve({
+        data: path === '/settings/smtp/ca' ? stored : { ...stored, trust: 'ca', version: '5' },
+        response: new Response(null, { status: 200 }),
+      })) as never);
+    const { qc } = await renderPage(SmtpPanel, [
+      [key, { ...setup, trust: 'pin', pin_sha256: 'AA:BB' }],
+    ]);
+    const trust = screen.getByRole('group', { name: "Trust the server's certificate" });
+    fireEvent.click(within(trust).getByLabelText('Upload root CA'));
+    fireEvent.change(within(trust).getByLabelText('Root CA file (PEM)'), {
+      target: { files: [new File([pem], 'root.pem')] },
+    });
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith('/settings/smtp', {
+        params: { header: { 'If-Match': '4' } },
+        body: { trust: 'ca' },
+      }),
+    );
+    expect(put).toHaveBeenNthCalledWith(1, '/settings/smtp/ca', { body: { pem } });
+    await waitFor(() => expect(qc.getQueryData(key)).toMatchObject({ trust: 'ca' }));
+    expect((within(trust).getByLabelText('Upload root CA') as HTMLInputElement).checked).toBe(true);
+    // Nothing is left unsaved: Save is off and the test mail is on.
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      (screen.getByRole('button', { name: 'Send a test mail' }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+  });
+
+  it('stores a root CA without a second save when trust is already ca (FB-16)', async () => {
+    setLanguage('en');
+    const pem = '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n';
+    const put = vi.spyOn(api, 'PUT').mockResolvedValue({
+      data: { ...setup, trust: 'ca', ca: cert, version: '4' },
+      response: new Response(null, { status: 200 }),
+    } as never);
+    await renderPage(SmtpPanel, [[key, { ...setup, trust: 'ca', ca: cert }]]);
+    const trust = screen.getByRole('group', { name: "Trust the server's certificate" });
+    fireEvent.change(within(trust).getByLabelText('Root CA file (PEM)'), {
+      target: { files: [new File([pem], 'root.pem')] },
+    });
+    await waitFor(() => expect(trust.textContent).toContain('stored'));
+    expect(put).toHaveBeenCalledTimes(1);
+  });
+
   it('shows the fingerprint of an unknown certificate and pins it once confirmed (FB-2)', async () => {
     setLanguage('en');
     const post = vi.spyOn(api, 'POST').mockResolvedValue({

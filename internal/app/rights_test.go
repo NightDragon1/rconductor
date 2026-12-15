@@ -636,7 +636,9 @@ func matrix() []matrixOp {
 		{"DELETE", "/users/{id}/second-factor", "OFNFNFUP", func(f *rightsFixture, role string) request {
 			return request{path: "/users/" + freshAccount(f, role) + "/second-factor"}
 		}, false},
-		{"GET", "/users/{id}/avatar", "OONONOUP", userPath("/avatar"), false},
+		// Every server admin sees the picture of an account the search
+		// "Existing user" may list for him (ROLE-016 Rev 3).
+		{"GET", "/users/{id}/avatar", "OOOONOUP", userPath("/avatar"), false},
 		// A fresh account, so that the matrix keeps its own sessions.
 		{"DELETE", "/users/{id}/sessions", "OFNFNFUP", func(f *rightsFixture, role string) request {
 			return request{path: "/users/" + freshAccount(f, role) + "/sessions"}
@@ -645,6 +647,9 @@ func matrix() []matrixOp {
 		// (D-125); a moderator without the supporter right does not see
 		// the list (404).
 		{"GET", "/users/unassigned", "OOOONNUP", at("/users/unassigned"), false},
+		// The search "Existing user" (ROLE-016 Rev 3): RCON admin and
+		// server admins only.
+		{"GET", "/assignment-candidates", "OOOFFFUP", at("/assignment-candidates?q=sup"), false},
 
 		// Command lists of an area (Design 9.3): admins of the area write,
 		// moderators read their own.

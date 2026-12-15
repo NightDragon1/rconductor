@@ -5,12 +5,13 @@
 /* The dark tokens are the base, data-theme switches to light (Design 6.1, UI-001).
    Colours are tokens, so both designs share every component. */
 :root {
-  --background: #0b0d12;
-  --surface: #12151c;
-  --surface-raised: #1a1e27;
-  --border: #262b36;
-  /* The frame of inputs and outline buttons: 3:1 on every surface (WCAG 1.4.11). */
-  --control-border: #6b7280;
+  --background: #14181f;
+  --surface: #1c212a;
+  --surface-raised: #252b36;
+  --border: #333a48;
+  /* The frame of inputs and outline buttons: 3:1 on every surface (WCAG 1.4.11).
+     The dark surfaces are those of variant D (FB-21). */
+  --control-border: #767e8c;
   --text: #e8eaef;
   --text-muted: #9aa1ae;
   /* Sage (UI-021): the accent of buttons, active entries and the focus. */

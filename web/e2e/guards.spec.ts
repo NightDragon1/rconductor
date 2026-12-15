@@ -11,7 +11,7 @@ const urls: Record<string, string> = {
   'admin/zones': 'Zones',
   'admin/command-lists': 'Command lists',
   'servers/manage': 'Manage servers',
-  // The former address leads to the tab of Servers.
+  // The former address leads to Administration › Manage servers (FB-18).
   'admin/servers': 'Manage servers',
   'admin/agents': 'Agents',
   'admin/settings': 'Settings',
@@ -46,13 +46,7 @@ for (const [user, ok] of Object.entries(allowed)) {
       page.on('request', record);
       await page.goto(url);
       if (ok.includes(url)) {
-        // The tabs of Servers carry the title Servers; the open tab names
-        // the page (D-216).
-        await expect(
-          title === 'Manage servers'
-            ? page.getByRole('tab', { name: title, selected: true })
-            : page.getByRole('heading', { name: title }),
-        ).toBeVisible();
+        await expect(page.getByRole('heading', { name: title })).toBeVisible();
       } else {
         await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
         await page.waitForLoadState('networkidle');

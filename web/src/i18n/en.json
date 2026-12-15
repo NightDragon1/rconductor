@@ -76,6 +76,7 @@
     "collapse": "Collapse",
     "expand": "Expand the navigation",
     "overview": "Overview",
+    "consoles": "Consoles",
     "servers": "Servers",
     "topology": "Topology",
     "audit": "Audit",
@@ -84,6 +85,7 @@
     "users": "Users",
     "commandLists": "Command lists",
     "serverAdmin": "Manage servers",
+    "manageServers": "Manage servers",
     "agents": "Agents",
     "settings": "Settings",
     "profile": "Your profile",
@@ -92,7 +94,7 @@
     "zones": "Zones"
   },
   "home": {
-    "explain": "What needs you now. The full server list is under Servers.",
+    "explain": "What needs you now. The full server list is under Consoles.",
     "title": "Overview",
     "summaryServers_one": "{{count}} server",
     "summaryServers_other": "{{count}} servers",
@@ -286,7 +288,7 @@
       "upload": "Upload root CA",
       "file": "Root CA file (PEM)",
       "caCurrent": "Trusted root CA:",
-      "caStored": "Root CA stored. Choose it and save to use it.",
+      "caStored": "Root CA stored and in use.",
       "url": "Root CA from URL",
       "urlField": "URL of the root CA",
       "urlPlaceholder": "https://",
@@ -724,8 +726,7 @@
     "tabs": "Server views",
     "tab": {
       "cards": "Cards",
-      "topology": "Topology",
-      "manage": "Manage servers"
+      "topology": "Topology"
     },
     "id": "ID",
     "numberLabel": "Server number {{number}}",
@@ -1032,6 +1033,10 @@
         "label": "Test mails per minute",
         "help": "How many test mails one user may send per minute."
       },
+      "users_candidates_per_minute": {
+        "label": "User searches per minute",
+        "help": "How often one user may search for an existing user to assign."
+      },
       "agent_version_retry": {
         "label": "Version search interval",
         "help": "How often the panel asks the agent again for the game version after a container start."
@@ -1155,6 +1160,8 @@
     "resent": "We sent a new link to {{email}}.",
     "resendFailed": "The mail could not be sent. Try again later.",
     "mailFailed": "Your other changes are saved. The mail to {{email}} could not be sent, so the address did not change. Try again later.",
+    "resendSetup": "Email delivery is not set up correctly. An administrator has to check the mail settings.",
+    "mailSetup": "Your other changes are saved. The mail to {{email}} could not be sent, so the address did not change. Email delivery is not set up correctly. An administrator has to check the mail settings.",
     "needNewEmail": "New email address",
     "saved": "Changes saved.",
     "required": "Enter a value.",
@@ -1429,7 +1436,6 @@
       "link": "Invitation link"
     },
     "user": "User",
-    "chooseUser": "Choose a user",
     "member": "Account without role",
     "memberHint": "An account without role has no rights until it becomes a server admin or gets an assignment.",
     "zonesOf": "Zones of area {{area}}",
@@ -1440,7 +1446,16 @@
     "mayManage": "May manage supporters",
     "assign": "Assign",
     "assigned": "Assigned.",
-    "duplicate": "The user already has an assignment in one of these zones."
+    "duplicate": "The user already has an assignment in one of these zones.",
+    "alreadyAssigned": "already assigned",
+    "serverAdminOfArea": "The user is server admin of this area and cannot be moderator or supporter here."
+  },
+  "userCombobox": {
+    "placeholder": "Type at least 2 characters of the username",
+    "results": "Matching users",
+    "searching": "Searching …",
+    "none": "No matching user",
+    "failed": "The search failed"
   },
   "assignments": {
     "description": "Your assignments, server admin roles and open invitations.",

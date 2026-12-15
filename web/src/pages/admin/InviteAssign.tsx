@@ -7,6 +7,7 @@ import { api, ApiError, must } from '@/api/client';
 import { invitesKey, managedUsersKey, useManagedUsers } from '@/api/users';
 import { zoneAssignmentsKey, useAreas, useZones } from '@/api/zones';
 import { CopyButton } from '@/components/CopyButton';
+import { UserCombobox, type Candidate } from '@/components/UserCombobox';
 import { ActionBar } from '@/components/layout/ActionBar';
 import { Field } from '@/components/layout/Field';
 import { RequiredLegend } from '@/components/layout/RequiredLegend';
@@ -22,6 +23,14 @@ import { reasonText } from '@/lib/admin';
 import { areaLabel } from '@/lib/zones';
 
 type Role = 'member' | 'moderator' | 'supporter';
+
+// conflictText reads a 409 of an assignment: a server admin of the area
+// needs none there, any other is a double assignment (ROLE-014 Rev 3).
+function conflictText(t: (k: string) => string, p?: { reason?: string }): string {
+  return t(
+    p?.reason === 'server_admin_of_area' ? 'invite14.serverAdminOfArea' : 'invite14.duplicate',
+  );
+}
 type Mode = 'user' | 'link';
 
 const select = 'h-11 rounded-md border border-control bg-surface px-3';
@@ -50,11 +59,12 @@ export function InviteAssignDialog({
   const areas = useAreas(open);
   const users = useManagedUsers();
   const [mode, setMode] = useState<Mode>(userID ? 'user' : 'link');
-  const [role, setRole] = useState<Role>(rconAdmin && !zoneID ? 'member' : 'moderator');
+  const [role, setRole] = useState<Role>(rconAdmin && !zoneID && !userID ? 'member' : 'moderator');
   const [chosen, setChosen] = useState<string[]>(zoneID ? [zoneID] : []);
   const [list, setList] = useState('');
   const [mayManage, setMayManage] = useState(false);
-  const [user, setUser] = useState(userID ?? '');
+  // undefined until the field changes: then the user given by the caller.
+  const [picked, setPicked] = useState<Candidate | null>();
   const [url, setURL] = useState('');
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
@@ -75,8 +85,30 @@ export function InviteAssignDialog({
   const byArea = [...new Set(all.map((z) => z.area_key))];
   const toggle = (id: string) =>
     setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
+  // A user given by the caller is one he sees; its name comes from /users.
+  const preset = (users.data ?? []).find((u) => u.id === userID);
+  const user =
+    picked !== undefined
+      ? picked
+      : userID
+        ? {
+            id: userID,
+            pseudonym: preset?.pseudonym ?? '',
+            has_avatar: preset?.has_avatar ?? false,
+          }
+        : null;
+  // The zones where the chosen user already is: grey, never chosen
+  // (ROLE-014 Rev 3); the backend still answers 409.
+  const held = useQuery({
+    queryKey: [...zoneAssignmentsKey, 'user', user?.id ?? ''],
+    queryFn: async () =>
+      must(await api.GET('/assignments', { params: { query: { user_id: user?.id } } })).items,
+    enabled: open && mode === 'user' && !!user,
+  });
+  const taken = new Set(mode === 'user' ? (held.data ?? []).map((a) => a.zone_id) : []);
+  const zonesFor = chosen.filter((z) => !taken.has(z));
   const ready =
-    (zoneless ? mode === 'link' : chosen.length > 0 && list !== '') && (mode === 'link' || user);
+    (zoneless ? mode === 'link' : zonesFor.length > 0 && list !== '') && (mode === 'link' || user);
 
   const submit = async () => {
     setError('');
@@ -98,11 +130,11 @@ export function InviteAssignDialog({
         void qc.invalidateQueries({ queryKey: invitesKey });
         return;
       }
-      for (const zone of chosen) {
+      for (const zone of zonesFor) {
         must(
           await api.POST('/assignments', {
             body: {
-              user_id: user,
+              user_id: user?.id ?? '',
               zone_id: zone,
               role: role as 'moderator' | 'supporter',
               command_list_id: list,
@@ -117,9 +149,7 @@ export function InviteAssignDialog({
       setDone(true);
     } catch (e) {
       const p = e instanceof ApiError ? e.problem : undefined;
-      setError(
-        e instanceof ApiError && e.status === 409 ? t('invite14.duplicate') : reasonText(t, p),
-      );
+      setError(e instanceof ApiError && e.status === 409 ? conflictText(t, p) : reasonText(t, p));
     }
   };
 
@@ -155,7 +185,11 @@ export function InviteAssignDialog({
                   role="tab"
                   aria-selected={mode === m}
                   className={`min-h-11 flex-1 rounded-md text-body ${mode === m ? 'bg-surface-raised font-semibold' : 'text-muted'}`}
-                  onClick={() => setMode(m)}
+                  onClick={() => {
+                    setMode(m);
+                    // An existing user gets no account role here.
+                    if (m === 'user' && role === 'member') setRole('moderator');
+                  }}
                 >
                   {t(`invite14.mode.${m}`)}
                 </button>
@@ -164,21 +198,13 @@ export function InviteAssignDialog({
             {mode === 'user' && (
               <Field label={t('invite14.user')} required>
                 {(c) => (
-                  <select
-                    {...c}
-                    className={select}
+                  <UserCombobox
+                    key={user?.pseudonym ? 'named' : 'empty'}
+                    control={c}
                     value={user}
-                    onChange={(e) => setUser(e.target.value)}
-                  >
-                    <option value="">{t('invite14.chooseUser')}</option>
-                    {(users.data ?? [])
-                      .filter((u) => u.role !== 'rcon_admin' && !u.disabled)
-                      .map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.pseudonym}
-                        </option>
-                      ))}
-                  </select>
+                    zoneIDs={chosen}
+                    onChange={setPicked}
+                  />
                 )}
               </Field>
             )}
@@ -220,14 +246,20 @@ export function InviteAssignDialog({
                     {all
                       .filter((z) => z.area_key === key)
                       .map((z) => (
-                        <label key={z.id} className="flex min-h-11 items-center gap-2 text-body">
+                        <label
+                          key={z.id}
+                          className={`flex min-h-11 items-center gap-2 text-body ${taken.has(z.id) ? 'text-muted' : ''}`}
+                        >
                           <input
                             type="checkbox"
-                            checked={chosen.includes(z.id)}
-                            disabled={area !== undefined && area !== key}
+                            checked={chosen.includes(z.id) && !taken.has(z.id)}
+                            disabled={taken.has(z.id) || (area !== undefined && area !== key)}
                             onChange={() => toggle(z.id)}
                           />
                           {z.name}
+                          {taken.has(z.id) && (
+                            <span className="text-hint">{t('invite14.alreadyAssigned')}</span>
+                          )}
                         </label>
                       ))}
                   </fieldset>

@@ -1122,7 +1122,7 @@ export interface paths {
         };
         /**
          * Profile picture of a user (AUTH-009, decision W4).
-         * @description For the user himself, the RCON admin and whoever manages him. Served with nosniff and a Content-Security-Policy that allows nothing.
+         * @description For the user himself, the RCON admin and whoever manages him, and for a server admin of every account the search /assignment-candidates may list (ROLE-016 Rev 3). Served with nosniff and a Content-Security-Policy that allows nothing.
          */
         get: operations["getUserAvatar"];
         put?: never;
@@ -1449,7 +1449,7 @@ export interface paths {
         put?: never;
         /**
          * Assign a user to a zone as moderator or supporter (ROLE-014, field rights Design 9.3).
-         * @description One assignment per user and zone (409). Never to the Unassigned zone (422). The list must be of the zone's area (422); a supporter list holds only passable commands (422). A supporter assignment by a moderator waits for approval when an admin of the area asks for it (R2).
+         * @description One assignment per user and zone (409 already_assigned); a server admin of the zone's area is never moderator or supporter there (409 server_admin_of_area). A server admin assigns in his own zones any active account except himself, RCON admins, the emergency account and locked accounts (ROLE-014 Rev 3). Never to the Unassigned zone (422). The list must be of the zone's area (422); a supporter list holds only passable commands (422). A supporter assignment by a moderator waits for approval when an admin of the area asks for it (R2).
          */
         post: operations["createAssignment"];
         delete?: never;
@@ -1629,6 +1629,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assignment-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Accounts the caller may assign, for the field "Existing user" (ROLE-014, ROLE-016 Rev 3).
+         * @description RCON admin and server admin only (403). Searches all active accounts by username, case ignored; never lists the caller, RCON admins, the emergency account, locked accounts, the server admins of the area of the given zones, or users assigned in one of them. Answers only ID, username and whether a picture exists; at most 20 hits; at most users.candidates_per_minute calls per user (429).
+         */
+        get: operations["listAssignmentCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/email-confirmations/lookup": {
         parameters: {
             query?: never;
@@ -1640,7 +1660,7 @@ export interface paths {
         put?: never;
         /**
          * What a confirmation link would confirm; no session needed, nothing changes (AUTH-012, D-211).
-         * @description The token comes from the fragment of the link and only in the body. Without a valid token no data is returned. At most auth.recovery_per_hour calls per client and hour (429).
+         * @description The token comes from the fragment of the link and only in the body. Without a valid token no data is returned. Only failed calls count (an unknown, expired or used token, or one over 128 characters): at most auth.email_confirm_failures_per_hour per client and hour, then 429 with Retry-After; a valid link never counts (D-261).
          */
         post: operations["lookupEmailConfirmation"];
         delete?: never;
@@ -1660,7 +1680,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm a new mail address with the token of the link; no session needed (AUTH-012, D-211).
-         * @description One use, until the link expires; a newer link replaced it. Audited as profile.email.confirmed. Same rate limit as the lookup.
+         * @description One use, until the link expires; a newer link replaced it. Audited as profile.email.confirmed. Same rate limit as the lookup: only failed calls count (D-261).
          */
         post: operations["confirmEmail"];
         delete?: never;
@@ -2800,7 +2820,17 @@ export interface components {
          * @description Machine-readable reason of a rejection (Design 3.5).
          * @enum {string}
          */
-        ReasonCode: "unauthenticated" | "not_found" | "not_in_list" | "wrapper_blocked" | "invalid" | "rate_limited" | "server_unavailable" | "forbidden" | "busy" | "password_change_required" | "timeout" | "agent_unavailable" | "agent_unsupported" | "action_failed" | "conflict" | "precondition_required" | "totp_setup_required" | "own_totp_required" | "container_bound" | "command_failed" | "message_too_long" | "too_many_recipients" | "time_budget" | "decision_required" | "password_wrong" | "code_wrong" | "code_used";
+        ReasonCode: "unauthenticated" | "not_found" | "not_in_list" | "wrapper_blocked" | "invalid" | "rate_limited" | "server_unavailable" | "forbidden" | "busy" | "password_change_required" | "timeout" | "agent_unavailable" | "agent_unsupported" | "action_failed" | "conflict" | "precondition_required" | "totp_setup_required" | "own_totp_required" | "container_bound" | "command_failed" | "message_too_long" | "too_many_recipients" | "time_budget" | "decision_required" | "password_wrong" | "code_wrong" | "code_used" | "already_assigned" | "server_admin_of_area";
+        /** @description An account the caller may assign; nothing else of it (ROLE-016 Rev 3). */
+        AssignmentCandidate: {
+            /** Format: uuid */
+            id: string;
+            pseudonym: string;
+            has_avatar: boolean;
+        };
+        AssignmentCandidateList: {
+            items: components["schemas"]["AssignmentCandidate"][];
+        };
         /** @description Problem Details for HTTP APIs (RFC 9457). */
         Problem: {
             /**
@@ -6071,6 +6101,36 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listAssignmentCandidates: {
+        parameters: {
+            query: {
+                q: string;
+                /** @description Zones the assignment is for; at most 50. */
+                zone_id?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The hits. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentCandidateList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+            429: components["responses"]["RateLimited"];
         };
     };
     lookupEmailConfirmation: {

@@ -6,27 +6,27 @@
 export const pages: Record<string, string[]> = {
   admin: [
     '',
-    'servers',
-    'servers/topology',
+    'consoles',
+    'consoles/topology',
     'audit',
     'profile',
     'admin/users',
     'admin/zones',
     'admin/command-lists',
-    'servers/manage',
+    'admin/servers',
     'admin/agents',
     'admin/settings',
   ],
   sadmin: [
     '',
-    'servers/topology',
+    'consoles/topology',
     'admin/users',
     'admin/zones',
     'admin/command-lists',
-    'servers/manage',
+    'admin/servers',
   ],
-  mod: ['', 'servers', 'admin/users'],
-  sup: ['', 'servers'],
+  mod: ['', 'consoles', 'admin/users'],
+  sup: ['', 'consoles'],
 };
 
 export const serverTabs = ['', '/console', '/commands', '/logs', '/history'];

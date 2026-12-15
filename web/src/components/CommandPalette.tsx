@@ -116,7 +116,7 @@ function PaletteDialog({
     onClose();
     if (e.kind === 'command') onUse(`${e.path} `);
     else if (e.kind === 'template') onUse(e.text);
-    else void navigate({ to: '/servers/$serverId/console', params: { serverId: e.id } });
+    else void navigate({ to: '/consoles/$serverId/console', params: { serverId: e.id } });
   };
   const onKey = (ev: KeyboardEvent<HTMLInputElement>) => {
     if (ev.key === 'ArrowDown') {

@@ -82,6 +82,8 @@ type Service struct {
 	clock func() time.Time
 	// zones is the structure of the rights model 1.4 (Design 9.8).
 	zones Structure
+	// candidates counts the searches "Existing user" (ROLE-016 Rev 3).
+	candidates candidateLimit
 }
 
 // NewService returns the user administration.

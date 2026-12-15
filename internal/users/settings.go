@@ -83,6 +83,13 @@ const (
 	MinSMTPTestPerMinute     = 1
 )
 
+// Searches "Existing user" per user and minute (ROLE-016 Rev 3, D-264).
+const (
+	SettingCandidatesPerMinute = "users.candidates_per_minute"
+	DefaultCandidatesPerMinute = 60
+	MinCandidatesPerMinute     = 1
+)
+
 // Messages (MSG-001 to MSG-003, D-085): length of a text in characters,
 // user IDs of one message, users an audience may resolve to, and messages
 // per sender and hour.
@@ -235,6 +242,7 @@ var settingRules = map[string]rule{
 	auth.SettingRecoveryQueue:      intRule(auth.MinRecoveryQueue, 10000),
 	SettingSMTPTimeout:             durationRule(MinSMTPTimeout, 5*time.Minute),
 	SettingSMTPTestPerMinute:       intRule(MinSMTPTestPerMinute, 60),
+	SettingCandidatesPerMinute:     intRule(MinCandidatesPerMinute, 600),
 	SettingMessagesMaxText:         intRule(MinMessagesMaxText, 8192),
 	SettingMessagesMaxRecipients:   intRule(1, 500),
 	SettingMessagesMaxResolved:     intRule(1, 100000),
@@ -267,6 +275,7 @@ func EnsureAuditDefaults(ctx context.Context, st *store.Store) error {
 		SettingWSMaxSockets:          DefaultWSMaxSockets,
 		SettingWSMaxSubs:             DefaultWSMaxSubs,
 		SettingConnectionTests:       DefaultConnectionTests,
+		SettingCandidatesPerMinute:   DefaultCandidatesPerMinute,
 		SettingTemplatesPerServer:    DefaultTemplatesPerServer,
 		SettingMultiMaxServers:       DefaultMultiMaxServers,
 		SettingMultiParallel:         DefaultMultiParallel,
