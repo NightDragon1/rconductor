@@ -9,6 +9,7 @@ import { api, ApiError, must } from '@/api/client';
 import type { components } from '@/api/schema';
 import { useAgents } from '@/api/servers';
 import { ForeignText } from '@/components/ForeignText';
+import { Field } from '@/components/layout/Field';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/PageHeader';
@@ -47,7 +48,7 @@ function failText(t: TFunction, e: unknown, agent = false): string {
   return why ? t('systemLog.failedWith', { reason: why }) : t('systemLog.failed');
 }
 
-const field = 'h-9 rounded-md border border-control bg-surface px-2 text-sm max-md:h-11';
+const field = 'h-9 rounded-md border border-control bg-surface px-2 text-body max-md:h-11';
 
 // SystemLogPage shows the system log of the panel and, on demand, the log
 // of an agent, for the RCON admin only (UI-025, D-091); the export
@@ -63,7 +64,7 @@ export function SystemLogPage() {
   const [period, setPeriod] = useState<Period>('hour');
   const [busy, setBusy] = useState(false);
   const [exportError, setExportError] = useState('');
-  const ids = { source: useId(), level: useId(), period: useId(), notice: useId() };
+  const ids = { notice: useId() };
   const panel = source === 'panel';
 
   // The panel's log is read once for the period, then polled after the last
@@ -127,62 +128,65 @@ export function SystemLogPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t('nav.systemLog')} description={t('systemLog.explain')}>
-        <p id={ids.notice} role="note" className="mt-1 text-sm text-warn">
+        <p id={ids.notice} role="note" className="mt-1 text-body text-warn">
           {t('systemLog.notice')}
         </p>
       </PageHeader>
       <div className="flex flex-wrap items-end gap-3">
-        <div className="flex flex-col gap-1">
-          <label htmlFor={ids.source} className="text-sm">
-            {t('systemLog.source')}
-          </label>
-          <select
-            id={ids.source}
-            className={field}
-            value={source}
-            onChange={(e) => setSource(e.target.value)}
-          >
-            <option value="panel">{t('systemLog.panel')}</option>
-            {active.map((a) => (
-              <option key={a.id} value={a.id}>
-                {plainText(a.name)}
-              </option>
-            ))}
-          </select>
+        <div>
+          <Field label={t('systemLog.source')}>
+            {(c) => (
+              <select
+                {...c}
+                className={field}
+                value={source}
+                onChange={(e) => setSource(e.target.value)}
+              >
+                <option value="panel">{t('systemLog.panel')}</option>
+                {active.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {plainText(a.name)}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
         </div>
-        <div className="flex flex-col gap-1">
-          <label htmlFor={ids.level} className="text-sm">
-            {t('systemLog.level')}
-          </label>
-          <select
-            id={ids.level}
-            className={field}
-            value={level}
-            onChange={(e) => setLevel(e.target.value as Level)}
-          >
-            {levels.map((l) => (
-              <option key={l} value={l}>
-                {t(`systemLog.levels.${l}`)}
-              </option>
-            ))}
-          </select>
+        <div>
+          <Field label={t('systemLog.level')}>
+            {(c) => (
+              <select
+                {...c}
+                className={field}
+                value={level}
+                onChange={(e) => setLevel(e.target.value as Level)}
+              >
+                {levels.map((l) => (
+                  <option key={l} value={l}>
+                    {t(`systemLog.levels.${l}`)}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
         </div>
-        <div className="flex flex-col gap-1">
-          <label htmlFor={ids.period} className="text-sm">
-            {t('systemLog.period')}
-          </label>
-          <select
-            id={ids.period}
-            className={field}
-            value={period}
-            onChange={(e) => setPeriod(e.target.value as Period)}
-          >
-            {(Object.keys(periods) as Period[]).map((p) => (
-              <option key={p} value={p}>
-                {t(`systemLog.periods.${p}`)}
-              </option>
-            ))}
-          </select>
+        <div>
+          <Field label={t('systemLog.period')}>
+            {(c) => (
+              <select
+                {...c}
+                className={field}
+                value={period}
+                onChange={(e) => setPeriod(e.target.value as Period)}
+              >
+                {(Object.keys(periods) as Period[]).map((p) => (
+                  <option key={p} value={p}>
+                    {t(`systemLog.periods.${p}`)}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
         </div>
         <Button
           variant="outline"
@@ -195,22 +199,22 @@ export function SystemLogPage() {
         </Button>
       </div>
       {exportError && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-body text-danger">
           {exportError}
         </p>
       )}
-      {!panel && <p className="text-sm text-muted">{t('systemLog.periodAgent')}</p>}
+      {!panel && <p className="text-body text-muted">{t('systemLog.periodAgent')}</p>}
       <section
         aria-label={t('systemLog.entries')}
         className="rounded-lg border border-border bg-surface"
       >
         {log.isError && (
-          <p role="alert" className="border-b border-border px-3 py-2 text-sm text-danger">
+          <p role="alert" className="border-b border-border px-3 py-2 text-body text-danger">
             {failText(t, log.error, !panel)}
           </p>
         )}
         {log.data?.truncated && (
-          <p className="border-b border-border px-3 py-2 text-sm text-warn">
+          <p className="border-b border-border px-3 py-2 text-body text-warn">
             {t('systemLog.truncated')}
           </p>
         )}
@@ -219,7 +223,7 @@ export function SystemLogPage() {
           <p className="p-6 text-center text-muted">{t('systemLog.none')}</p>
         )}
         {items.length > 0 && (
-          <ol className="h-[60vh] min-h-72 overflow-auto px-3 py-2 font-mono text-xs">
+          <ol className="h-[60vh] min-h-72 overflow-auto px-3 py-2 font-mono text-hint">
             {items.map((e, i) => (
               <li key={e.id ?? i} className="flex gap-2 py-0.5">
                 {e.time && (
