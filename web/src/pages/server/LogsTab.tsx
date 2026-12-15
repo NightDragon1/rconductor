@@ -134,7 +134,7 @@ export function LogsView({ server }: { server: Server }) {
           </label>
           <select
             id={opId}
-            className="h-9 rounded-md border border-control bg-surface px-2 text-sm max-md:h-11"
+            className="h-9 rounded-md border border-control bg-surface px-2 text-body max-md:h-11"
             value={op}
             onChange={(e) => setOp(e.target.value as LogOp)}
           >
@@ -155,12 +155,14 @@ export function LogsView({ server }: { server: Server }) {
         </div>
       </div>
       {!compiled.ok && (
-        <p role="status" className="border-b border-border px-3 py-2 text-sm text-warn">
+        <p role="status" className="border-b border-border px-3 py-2 text-body text-warn">
           {t(`logs.split.problem.${compiled.problem}`, { max: MAX_FILTER_LENGTH })}
         </p>
       )}
       {agentGone && (
-        <p className="border-b border-border px-3 py-2 text-sm text-warn">{t('logs.agentGone')}</p>
+        <p className="border-b border-border px-3 py-2 text-body text-warn">
+          {t('logs.agentGone')}
+        </p>
       )}
       <div
         ref={box}
@@ -182,18 +184,18 @@ export function LogsView({ server }: { server: Server }) {
           </Button>
         )}
         {problem && (
-          <p role="alert" className="mb-2 text-sm text-danger">
+          <p role="alert" className="mb-2 text-body text-danger">
             {problem}
           </p>
         )}
         {shown.length === 0 ? (
-          <p className="text-sm text-muted">{t(all.length ? 'logs.noMatch' : 'logs.empty')}</p>
+          <p className="text-body text-muted">{t(all.length ? 'logs.noMatch' : 'logs.empty')}</p>
         ) : (
           <pre
             ref={pre}
             aria-label={t('logs.lines')}
             className={cn(
-              'font-mono text-xs',
+              'font-mono text-hint',
               wrap ? 'whitespace-pre-wrap break-all' : 'whitespace-pre',
             )}
           >
