@@ -24,7 +24,7 @@ function Cards({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
+    <div className="grid grid-cols-1 gap-stack md:grid-cols-2 2xl:grid-cols-3">
       {servers.map((s) => (
         <ServerCard
           key={s.id}
@@ -70,13 +70,13 @@ export function ServerBoard({
 
   let cards: ReactNode;
   if (servers.isPending) {
-    cards = <p className="text-muted">{t('app.loading')}</p>;
+    cards = <p className="text-body text-muted">{t('app.loading')}</p>;
   } else if (servers.isError) {
-    cards = <p className="text-danger">{t('app.error')}</p>;
+    cards = <p className="text-body text-danger">{t('app.error')}</p>;
   } else if (all.length === 0) {
-    cards = <p className="text-muted">{t('home.empty')}</p>;
+    cards = <p className="text-body text-muted">{t('home.empty')}</p>;
   } else if (shown.length === 0) {
-    cards = <p className="text-muted">{t('home.noMatch')}</p>;
+    cards = <p className="text-body text-muted">{t('home.noMatch')}</p>;
   } else if (hosts) {
     // Each host in a frame with its display name or a neutral placeholder,
     // never the host name (D-089); not collapsible, nothing remembered.
@@ -112,9 +112,9 @@ export function ServerBoard({
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-section">
       <PageHeader title={title} description={description} tabs={tabs}>
-        <p className="text-sm text-muted">{line.join(' · ')}</p>
+        <p className="text-body text-muted">{line.join(' · ')}</p>
       </PageHeader>
       <Input
         type="search"

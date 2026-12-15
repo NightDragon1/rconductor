@@ -242,6 +242,20 @@ describe('overview', () => {
     expect(screen.queryByRole('article')).toBeNull();
   });
 
+  // FB-14: the lists stand in the cards of every page, with their headings.
+  it('puts the lists in the cards of every page', async () => {
+    setLanguage('en');
+    await renderPage(HomePage, adminData());
+    for (const name of ['Needs attention', 'Latest messages', 'Your servers']) {
+      const region = screen.getByRole('region', { name });
+      expect(region.className).toContain('p-card');
+      expect(within(region).getByRole('heading', { level: 2, name }).className).toContain(
+        'text-section-title',
+      );
+    }
+    expect(tile('Servers').className).toContain('p-card');
+  });
+
   it('shows at most 8 servers', async () => {
     setLanguage('en');
     const many = Array.from({ length: 10 }, (_, i) => ({

@@ -38,7 +38,7 @@ const panelPorts = { web: ':8080', agents: ':8443' };
 type Column = TopologyLayout['hosts'][number];
 
 const box =
-  'absolute flex flex-col gap-0.5 overflow-hidden rounded-md border bg-surface px-3 py-2 text-sm';
+  'absolute flex flex-col gap-0.5 overflow-hidden rounded-md border bg-surface px-3 py-2 text-body';
 
 // place puts a node where the layout function says (FB-15).
 const place = (b: Box) => ({ left: b.x, top: b.y, width: b.width, height: b.height });
@@ -61,7 +61,7 @@ function ServerNodes({ servers, column }: { servers: Server[]; column: Column })
             data-status={status}
             style={place({ ...b, x: 0, y: b.y - column.box.y })}
             className={cn(
-              'absolute flex items-center gap-x-1 overflow-hidden rounded-md border border-l-4 border-border bg-surface px-3 text-sm hover:bg-surface-raised has-[a:focus-visible]:bg-surface-raised',
+              'absolute flex items-center gap-x-1 overflow-hidden rounded-md border border-l-4 border-border bg-surface px-3 text-body hover:bg-surface-raised has-[a:focus-visible]:bg-surface-raised',
               edge[tone],
             )}
           >
@@ -192,10 +192,12 @@ export function TopologyPage({ tabs }: { tabs?: ReactNode } = {}) {
   const layout = layoutTopology(counts, width);
   let unnamed = 0;
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-section">
       <PageHeader title={t('nav.servers')} description={t('topology.explain')} tabs={tabs} />
-      {servers.isPending && <p className="text-muted">{t('app.loading')}</p>}
-      {!servers.isPending && all.length === 0 && <p className="text-muted">{t('home.empty')}</p>}
+      {servers.isPending && <p className="text-body text-muted">{t('app.loading')}</p>}
+      {!servers.isPending && all.length === 0 && (
+        <p className="text-body text-muted">{t('home.empty')}</p>
+      )}
       <div ref={ref} className="overflow-x-auto">
         {all.length > 0 && (
           <div className="relative" style={{ width: layout.width, height: layout.height }}>
