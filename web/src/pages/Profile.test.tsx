@@ -185,6 +185,17 @@ describe('account details card (FB-12, FB-14; D-212, D-213)', () => {
     ).toBeTruthy();
   });
 
+  it('names the next change also before any change (FB-12, D-234)', async () => {
+    setLanguage('en');
+    await renderPage(ProfilePage, data({}));
+    expect((field('Username') as HTMLInputElement).disabled).toBe(false);
+    expect(
+      within(card()).getByText(
+        /^You can change it once every 14 days\. Next change: \d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2}$/,
+      ),
+    ).toBeTruthy();
+  });
+
   it('discards all changes', async () => {
     setLanguage('en');
     await renderPage(ProfilePage, data({ first_name: 'Kim' }));
