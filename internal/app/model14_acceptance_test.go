@@ -37,7 +37,7 @@ func TestModel14BlackBox(t *testing.T) {
 	case err := <-errc:
 		cancel()
 		t.Fatalf("panel did not start: %v\n%s", err, out.String())
-	case <-time.After(10 * time.Second):
+	case <-time.After(panelStartTimeout):
 		cancel()
 		t.Fatal("panel not ready in time")
 	}
