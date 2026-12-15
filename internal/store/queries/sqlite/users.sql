@@ -16,7 +16,7 @@ WHERE pseudonym = ? COLLATE NOCASE AND deleted_at IS NULL;
 UPDATE users SET last_login_at = ? WHERE id = ?;
 
 -- name: ListUsers :many
-SELECT id, pseudonym, role, real_name, contacts, CAST(avatar IS NOT NULL AS INTEGER) AS has_avatar,
+SELECT id, pseudonym, role, first_name, last_name, contacts, CAST(avatar IS NOT NULL AS INTEGER) AS has_avatar,
        disabled_at, is_emergency, created_at, last_login_at,
        CAST(totp_secret IS NOT NULL AS INTEGER) AS totp_enabled, CAST(email != '' AS INTEGER) AS email_set,
        version, unassigned_since, approve_supporter_invites, last_zone_id
@@ -24,7 +24,7 @@ FROM users WHERE deleted_at IS NULL
 ORDER BY pseudonym COLLATE NOCASE;
 
 -- name: GetUser :one
-SELECT id, pseudonym, role, real_name, contacts, CAST(avatar IS NOT NULL AS INTEGER) AS has_avatar,
+SELECT id, pseudonym, role, first_name, last_name, contacts, CAST(avatar IS NOT NULL AS INTEGER) AS has_avatar,
        disabled_at, is_emergency, created_at, last_login_at,
        CAST(totp_secret IS NOT NULL AS INTEGER) AS totp_enabled, CAST(email != '' AS INTEGER) AS email_set,
        version, unassigned_since, approve_supporter_invites, last_zone_id
@@ -37,7 +37,7 @@ UPDATE users SET role = ?, updated_at = ? WHERE id = ?;
 UPDATE users SET disabled_at = ?, updated_at = ? WHERE id = ?;
 
 -- name: UpdateProfile :exec
-UPDATE users SET pseudonym = ?, real_name = ?, contacts = ?, updated_at = ? WHERE id = ?;
+UPDATE users SET pseudonym = ?, first_name = ?, last_name = ?, contacts = ?, updated_at = ? WHERE id = ?;
 
 -- name: GetPasswordHash :one
 SELECT password_hash FROM users WHERE id = ? AND deleted_at IS NULL;
@@ -70,8 +70,8 @@ UPDATE users SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS N
 -- name: GetUserVersion :one
 SELECT version FROM users WHERE id = ? AND deleted_at IS NULL;
 
--- name: SetUserRealName :exec
-UPDATE users SET real_name = ?, updated_at = ? WHERE id = ?;
+-- name: SetUserNames :exec
+UPDATE users SET first_name = ?, last_name = ?, updated_at = ? WHERE id = ?;
 
 -- name: SetUserEmailByAdmin :exec
 UPDATE users SET email = ?, updated_at = ? WHERE id = ?;

@@ -100,7 +100,7 @@ func TestModelV2Settings(t *testing.T) {
 
 // TestUpdateVersionAndAccountFields (ROLE-019, D-141): a stale version
 // changes nothing (409), two writes with the same version let one pass;
-// real name and address are for the RCON admin only, checked and kept
+// first name and address are for the RCON admin only, checked and kept
 // out of the audit; they end no session.
 func TestUpdateVersionAndAccountFields(t *testing.T) {
 	f := newFixture(t)
@@ -108,18 +108,18 @@ func TestUpdateVersionAndAccountFields(t *testing.T) {
 	id := f.ids["m"]
 	name, addr := "Real Name", "m@example.org"
 	v := f.version("users", id)
-	if _, err := f.svc.Update(ctx, f.as("sa"), id, Update{RealName: &name, Version: v}); !errors.Is(err, ErrForbidden) {
-		t.Fatalf("server admin sets the real name: %v", err)
+	if _, err := f.svc.Update(ctx, f.as("sa"), id, Update{FirstName: &name, Version: v}); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("server admin sets the first name: %v", err)
 	}
-	u, err := f.svc.Update(ctx, f.as("admin"), id, Update{RealName: &name, Email: &addr, Version: v})
-	if err != nil || u.RealName != name || !u.EmailSet || u.Version == *v {
+	u, err := f.svc.Update(ctx, f.as("admin"), id, Update{FirstName: &name, Email: &addr, Version: v})
+	if err != nil || u.FirstName != name || !u.EmailSet || u.Version == *v {
 		t.Fatalf("update = %+v, %v", u, err)
 	}
 	if len(f.revoked) != 0 {
 		t.Fatalf("sessions ended for account fields: %v", f.revoked)
 	}
 	other := "x"
-	if _, err := f.svc.Update(ctx, f.as("admin"), id, Update{RealName: &other, Version: v}); !errors.Is(err, ErrConflict) {
+	if _, err := f.svc.Update(ctx, f.as("admin"), id, Update{FirstName: &other, Version: v}); !errors.Is(err, ErrConflict) {
 		t.Fatalf("stale version: %v, want conflict", err)
 	}
 	var inv *InvalidError
@@ -136,7 +136,7 @@ func TestUpdateVersionAndAccountFields(t *testing.T) {
 	results := make(chan error, 2)
 	for _, n := range []string{"one", "two"} {
 		go func() {
-			_, err := f.svc.Update(ctx, f.as("admin"), id, Update{RealName: &n, Version: cur})
+			_, err := f.svc.Update(ctx, f.as("admin"), id, Update{FirstName: &n, Version: cur})
 			results <- err
 		}()
 	}

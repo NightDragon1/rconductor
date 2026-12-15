@@ -27,7 +27,7 @@ import (
 
 // Limits of the optional profile fields (AUTH-009).
 const (
-	maxRealName     = 64
+	maxName         = 64
 	maxContacts     = 8
 	maxContactValue = 128
 )
@@ -98,10 +98,11 @@ func NewProfiles(users *Service, h *password.Hasher, revokeOthers OtherSessionsR
 }
 
 // ProfileUpdate holds the changes of PATCH /me; nil fields stay. An empty
-// real name removes it.
+// first or last name removes it (FB-12).
 type ProfileUpdate struct {
 	Pseudonym *string
-	RealName  *string
+	FirstName *string
+	LastName  *string
 	Contacts  *map[string]string
 	// ApproveSupporterInvites is the R2 switch; it acts only for a server
 	// admin, under the rights model 1.4.
@@ -196,7 +197,7 @@ func (p *Profiles) Update(ctx context.Context, req Request, up ProfileUpdate) (U
 	if err != nil {
 		return User{}, err
 	}
-	pseudonym, realName, contacts := me.Pseudonym, me.RealName, me.Contacts
+	pseudonym, firstName, lastName, contacts := me.Pseudonym, me.FirstName, me.LastName, me.Contacts
 	if up.Pseudonym != nil && *up.Pseudonym != me.Pseudonym {
 		if me.IsEmergency {
 			return User{}, &InvalidError{Detail: "the emergency admin keeps his pseudonym"}
@@ -211,8 +212,13 @@ func (p *Profiles) Update(ctx context.Context, req Request, up ProfileUpdate) (U
 		}
 	}
 	renamed := pseudonym != me.Pseudonym
-	if up.RealName != nil {
-		if realName, err = plainText(*up.RealName, maxRealName, "the real name"); err != nil {
+	if up.FirstName != nil {
+		if firstName, err = plainText(*up.FirstName, maxName, "the first name"); err != nil {
+			return User{}, err
+		}
+	}
+	if up.LastName != nil {
+		if lastName, err = plainText(*up.LastName, maxName, "the last name"); err != nil {
 			return User{}, err
 		}
 	}
@@ -258,7 +264,7 @@ func (p *Profiles) Update(ctx context.Context, req Request, up ProfileUpdate) (U
 		}
 	}
 	if err := sqlitedb.New(tx).UpdateProfile(ctx, sqlitedb.UpdateProfileParams{
-		Pseudonym: pseudonym, RealName: sql.NullString{String: realName, Valid: realName != ""},
+		Pseudonym: pseudonym, FirstName: nullable(firstName), LastName: nullable(lastName),
 		Contacts: string(b), UpdatedAt: store.Now(), ID: me.ID,
 	}); err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
@@ -275,7 +281,8 @@ func (p *Profiles) Update(ctx context.Context, req Request, up ProfileUpdate) (U
 	}
 	// The audit names the changed fields, not their content.
 	fields := []string{}
-	for name, changed := range map[string]bool{"pseudonym": up.Pseudonym != nil, "real_name": up.RealName != nil, "contacts": up.Contacts != nil,
+	for name, changed := range map[string]bool{"pseudonym": up.Pseudonym != nil, "first_name": up.FirstName != nil, "last_name": up.LastName != nil,
+		"contacts":                  up.Contacts != nil,
 		"approve_supporter_invites": up.ApproveSupporterInvites != nil} {
 		if changed {
 			fields = append(fields, name)
@@ -502,4 +509,9 @@ func (p *Profiles) ResetSecondFactor(ctx context.Context, req Request, id string
 	s.log.Info("second factor off", logging.Event(logging.AuthTOTPDisabled), slog.String(logging.KeyRequestID, req.RequestID),
 		slog.String(logging.KeyUser, u.Pseudonym), slog.String("cause", "admin_reset"))
 	return s.rightsChanged(ctx, req, "totp.reset", id)
+}
+
+// nullable stores an empty name as NULL, as before.
+func nullable(v string) sql.NullString {
+	return sql.NullString{String: v, Valid: v != ""}
 }

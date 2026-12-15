@@ -56,8 +56,11 @@ func toAPIUser(u users.User) api.User {
 		Disabled: u.Disabled, IsEmergency: u.IsEmergency, SupportersAllowed: u.SupportersAllowed,
 		CreatedAt: u.CreatedAt, LastLoginAt: u.LastLoginAt, TotpEnabled: u.TOTPEnabled, EmailSet: u.EmailSet,
 	}
-	if u.RealName != "" {
-		out.FirstName = &u.RealName
+	if u.FirstName != "" {
+		out.FirstName = &u.FirstName
+	}
+	if u.LastName != "" {
+		out.LastName = &u.LastName
 	}
 	v := versionString(u.Version)
 	out.Version = &v
@@ -106,7 +109,7 @@ func (s *apiServer) UpdateUser(ctx context.Context, req api.UpdateUserRequestObj
 	}
 	u.Disabled = req.Body.Disabled
 	u.SupportersAllowed = req.Body.SupportersAllowed
-	u.RealName = req.Body.FirstName
+	u.FirstName, u.LastName = req.Body.FirstName, req.Body.LastName
 	u.Email = req.Body.Email
 	u.Version = ifMatch(req.Params.IfMatch)
 	got, err := s.users.Update(ctx, adminRequest(ctx), req.Id.String(), u)

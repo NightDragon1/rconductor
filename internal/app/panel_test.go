@@ -32,6 +32,10 @@ type syncBuffer struct {
 	buf bytes.Buffer
 }
 
+// panelStartTimeout bounds the start of a test panel: a busy runner with
+// the race detector needs most of ten seconds for the migrations alone.
+const panelStartTimeout = 30 * time.Second
+
 func (b *syncBuffer) Write(p []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -82,7 +86,7 @@ func startPanel(t *testing.T, cfg config.Panel, out, console *syncBuffer) (addr 
 	case err := <-errc:
 		cancel()
 		t.Fatalf("panel did not start: %v\n%s", err, out.String())
-	case <-time.After(10 * time.Second):
+	case <-time.After(panelStartTimeout):
 		cancel()
 		t.Fatalf("panel not ready in time:\n%s", out.String())
 	}

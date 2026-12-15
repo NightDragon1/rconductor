@@ -83,7 +83,7 @@ func (m *model14) limits(n int) {
 
 type meView struct {
 	Pseudonym            string     `json:"pseudonym"`
-	RealName             string     `json:"first_name"`
+	FirstName            string     `json:"first_name"`
 	Email                string     `json:"email"`
 	PendingEmail         string     `json:"pending_email"`
 	PendingExpiresAt     *time.Time `json:"pending_expires_at"`
@@ -290,7 +290,7 @@ func TestFB5SaveTogether(t *testing.T) {
 	if r.status != http.StatusUnprocessableEntity || r.reason() != "password_wrong" {
 		t.Fatalf("wrong password = %d %v", r.status, r.body)
 	}
-	if v := me(t, u); v.RealName != "" || v.PendingEmail != "" {
+	if v := me(t, u); v.FirstName != "" || v.PendingEmail != "" {
 		t.Fatalf("a refused save changed something: %+v", v)
 	}
 	if r := raw(t, u, http.MethodPatch, "/me", map[string]any{"email": "kim@example.org"}); r.status != http.StatusUnprocessableEntity || r.reason() != "password_wrong" {
@@ -316,7 +316,7 @@ func TestFB5SaveTogether(t *testing.T) {
 	if r := raw(t, u, http.MethodPatch, "/me", map[string]any{"first_name": "Other", "email": "x@example.org", "password": model14Password, "code": code}); r.status != http.StatusUnprocessableEntity || r.reason() != "code_used" {
 		t.Fatalf("used code = %d %v", r.status, r.body)
 	}
-	if v := me(t, u); v.RealName != "Kim B" || v.PendingEmail != "kim@example.org" {
+	if v := me(t, u); v.FirstName != "Kim B" || v.PendingEmail != "kim@example.org" {
 		t.Fatalf("a refused save changed something: %+v", v)
 	}
 }

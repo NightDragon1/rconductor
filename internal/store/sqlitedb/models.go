@@ -294,7 +294,7 @@ type TotpRecovery struct {
 type User struct {
 	ID                      string
 	Pseudonym               string
-	RealName                sql.NullString
+	FirstName               sql.NullString
 	Contacts                string
 	Avatar                  []byte
 	AvatarType              sql.NullString
@@ -318,6 +318,7 @@ type User struct {
 	LastZoneID              sql.NullString
 	ApproveSupporterInvites int64
 	Version                 int64
+	LastName                sql.NullString
 }
 
 type UserFavorite struct {

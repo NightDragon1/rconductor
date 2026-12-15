@@ -48,11 +48,11 @@ func TestProfileUpdate(t *testing.T) {
 	ctx := context.Background()
 	name, real := "Moddy", "Max Muster"
 	contacts := map[string]string{"telegram": "@max"}
-	u, err := f.p.Update(ctx, f.as("m"), ProfileUpdate{Pseudonym: &name, RealName: &real, Contacts: &contacts})
+	u, err := f.p.Update(ctx, f.as("m"), ProfileUpdate{Pseudonym: &name, FirstName: &real, Contacts: &contacts})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if u.Pseudonym != "Moddy" || u.RealName != "Max Muster" || u.Contacts["telegram"] != "@max" {
+	if u.Pseudonym != "Moddy" || u.FirstName != "Max Muster" || u.Contacts["telegram"] != "@max" {
 		t.Errorf("profile = %+v", u)
 	}
 	var inv *InvalidError
@@ -69,7 +69,7 @@ func TestProfileUpdate(t *testing.T) {
 	ctl := "a\x07b"
 	for name, up := range map[string]ProfileUpdate{
 		"bad contact key": {Contacts: &bad},
-		"control in name": {RealName: &ctl},
+		"control in name": {FirstName: &ctl},
 	} {
 		if _, err := f.p.Update(ctx, f.as("m"), up); !errors.As(err, &inv) {
 			t.Errorf("%s: %v", name, err)
