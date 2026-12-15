@@ -154,7 +154,7 @@ message on an open connection.
 
 ## Who sees what
 
-Real name, picture and contact details are visible to the user, the RCON admin
+First name, last name, picture and contact details are visible to the user, the RCON admin
 and whoever manages that user. Everyone else sees only the username. Server admins
 who share an area see each other read only.
 
