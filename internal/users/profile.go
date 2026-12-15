@@ -409,6 +409,10 @@ func (p *Profiles) Avatar(ctx context.Context, req Request, id string) ([]byte, 
 	s := p.users
 	if id != req.Actor.ID && req.Actor.Role != perm.RCONAdmin {
 		ok, err := s.perm.Manages(ctx, req.Actor, id)
+		if err == nil && !ok {
+			// A server admin sees the picture of a candidate (ROLE-016 Rev 3).
+			ok, err = s.candidateFor(ctx, req, id)
+		}
 		if err != nil {
 			return nil, "", err
 		}

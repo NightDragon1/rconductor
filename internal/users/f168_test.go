@@ -17,7 +17,9 @@ import (
 // TestF168AssignmentNeedsAVisibleUser (ROLE-016, D-125): an assignment
 // names only a user the caller sees or an account without any role; a
 // user of a foreign area, the RCON admin and the emergency account are
-// 404 with an audit entry, as at GET /users/{id}.
+// 404 with an audit entry, as at GET /users/{id}. Since ROLE-014 Rev 3
+// (D-264) a server admin assigns in his own zones any active account but
+// those (TestCandidatesAcrossAreas); this holds for a moderator.
 func TestF168AssignmentNeedsAVisibleUser(t *testing.T) {
 	f := newZoneFixture(t)
 	ctx := context.Background()
@@ -36,7 +38,6 @@ func TestF168AssignmentNeedsAVisibleUser(t *testing.T) {
 		in   AssignmentInput
 	}{
 		{"moderator, supporter of a foreign area", "zm", AssignmentInput{UserID: f.ids["u1"], ZoneID: "zz", Role: perm.Supporter, CommandListID: "lp"}},
-		{"server admin, moderator of a foreign area", "za", AssignmentInput{UserID: f.ids["u1"], ZoneID: "zz", Role: perm.Moderator, CommandListID: "lp"}},
 		{"server admin, RCON admin", "za", AssignmentInput{UserID: f.ids["admin"], ZoneID: "zz", Role: perm.Moderator, CommandListID: "lp"}},
 		{"moderator, RCON admin", "zm", AssignmentInput{UserID: f.ids["admin"], ZoneID: "zz", Role: perm.Supporter, CommandListID: "lp"}},
 		{"server admin, emergency account", "za", AssignmentInput{UserID: em, ZoneID: "zz", Role: perm.Moderator, CommandListID: "lp"}},
@@ -51,8 +52,8 @@ func TestF168AssignmentNeedsAVisibleUser(t *testing.T) {
 			denied++
 		}
 	}
-	if denied != 5 {
-		t.Fatalf("%d audit entries of a refused user, want 5", denied)
+	if denied != 4 {
+		t.Fatalf("%d audit entries of a refused user, want 4", denied)
 	}
 	if f.count(`SELECT count(*) FROM assignments WHERE user_id = ? AND zone_id = 'zz'`, f.ids["u1"]) != 0 {
 		t.Fatal("an assignment of an invisible user was stored")

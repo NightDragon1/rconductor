@@ -30,6 +30,18 @@ SELECT id, pseudonym, role, first_name, last_name, contacts, CAST(avatar IS NOT 
        version, unassigned_since, approve_supporter_invites, last_zone_id
 FROM users WHERE id = ? AND deleted_at IS NULL;
 
+-- The search for an existing user, ROLE-016 Rev 3: active accounts whose
+-- username matches the LIKE pattern, case ignored; never an RCON admin or
+-- the emergency account. The grammar of sqlc knows no ESCAPE, so % and _
+-- of the input match more: the caller checks the text again and drops what
+-- else he may not list.
+-- name: SearchAssignmentCandidates :many
+SELECT id, pseudonym, CAST(avatar IS NOT NULL AS INTEGER) AS has_avatar
+FROM users
+WHERE deleted_at IS NULL AND disabled_at IS NULL AND is_emergency = 0 AND role != 'rcon_admin'
+  AND pseudonym LIKE ?
+ORDER BY pseudonym COLLATE NOCASE;
+
 -- name: SetUserRole :exec
 UPDATE users SET role = ?, updated_at = ? WHERE id = ?;
 
