@@ -111,7 +111,20 @@ export function SmtpPanel() {
       }
     }
   };
-  const saved = (s: SMTP) => qc.setQueryData(smtpKey, s);
+  // A trust saved by the trust section is the stored one: the draft takes
+  // it over and goes when nothing else is left unsaved (FB-16).
+  const saved = (s: SMTP) => {
+    qc.setQueryData(smtpKey, s);
+    setDraft((cur) => {
+      if (cur === null) return null;
+      const next = { ...cur, trust: trustOf(cur.trust) === s.trust ? cur.trust : choiceOf(s) };
+      const fresh = draftOf(s);
+      const same = (Object.keys(fresh) as (keyof Draft)[]).every(
+        (k) => k === 'trust' || next[k] === fresh[k],
+      );
+      return same ? null : next;
+    });
+  };
 
   return (
     <Section title={t('smtp.title')} description={t('smtp.explain')} className="max-w-form">
