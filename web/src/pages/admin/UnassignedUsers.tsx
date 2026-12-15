@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, must } from '@/api/client';
+import { Section } from '@/components/layout/Section';
 import { Button } from '@/components/ui/button';
 import { InviteAssignDialog } from './InviteAssign';
 import { formatDateTime } from '@/lib/datetime';
@@ -33,13 +34,9 @@ export function UnassignedUsers({
   const items = q.data ?? [];
   if (items.length === 0) return null;
   return (
-    <section
-      aria-label={t('userZones.unassigned')}
-      className="flex flex-col gap-2 rounded-lg border border-dashed border-control p-3"
-    >
-      <h2 className="text-sm font-semibold">{t('userZones.unassigned')}</h2>
+    <Section title={t('userZones.unassigned')}>
       {items.map((u) => (
-        <div key={u.id} className="flex flex-wrap items-center gap-3 text-sm">
+        <div key={u.id} className="flex flex-wrap items-center gap-3 text-body">
           <span className="flex-1">
             <bdi className="font-mono">{u.pseudonym}</bdi>
             {u.deletion_at && (
@@ -71,6 +68,6 @@ export function UnassignedUsers({
           onClose={() => setAssign(null)}
         />
       )}
-    </section>
+    </Section>
   );
 }

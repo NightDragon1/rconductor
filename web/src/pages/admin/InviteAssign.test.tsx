@@ -64,7 +64,9 @@ describe('invite or assign (UI-028, ROLE-015)', () => {
       'disabled',
       true,
     );
-    fireEvent.change(within(dialog).getByLabelText('Command list'), { target: { value: 'l1' } });
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Command list' }), {
+      target: { value: 'l1' },
+    });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Create link' }));
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith('/invites', {
@@ -77,5 +79,23 @@ describe('invite or assign (UI-028, ROLE-015)', () => {
       }),
     );
     expect(await within(dialog).findByText('https://panel/invite#t')).toBeTruthy();
+  });
+
+  // Required fields carry a red * and aria-required; the form explains
+  // the * once (FB-14).
+  it('marks the required fields', async () => {
+    setLanguage('en');
+    await renderPage(
+      () => <InviteAssignDialog open rconAdmin={false} userID="u1" onClose={() => undefined} />,
+      dialogData,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Invite or assign' });
+    for (const name of ['User', 'Role', 'Command list']) {
+      const field = within(dialog).getByRole('combobox', { name });
+      expect(field.getAttribute('aria-required')).toBe('true');
+      const star = within(field.parentElement as HTMLElement).getByText('*');
+      expect(star.className).toContain('text-danger');
+    }
+    expect(dialog.textContent).toContain('*required');
   });
 });

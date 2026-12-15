@@ -10,6 +10,7 @@ import { zoneAssignmentsKey } from '@/api/zones';
 import { OwnedObjects } from '@/pages/admin/OwnedObjects';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { CopyButton } from '@/components/CopyButton';
+import { ActionBar } from '@/components/layout/ActionBar';
 import { Button } from '@/components/ui/button';
 import { useReveal } from '@/lib/phone';
 import { useUndo } from '@/lib/undo';
@@ -84,14 +85,14 @@ export function UserPanel({
     <aside
       ref={panel}
       aria-label={t('admin.panel', { name: user.pseudonym })}
-      className="flex w-full flex-col gap-4 rounded-lg border border-border bg-surface p-5 xl:w-96"
+      className="flex w-full flex-col gap-stack rounded-lg border border-border bg-surface p-card xl:w-96"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="wrap-anywhere md:truncate font-mono text-lg font-semibold">
+          <h2 className="wrap-anywhere md:truncate font-mono text-section-title font-semibold">
             <bdi>{user.pseudonym}</bdi>
           </h2>
-          <p className="text-xs text-muted">
+          <p className="text-hint text-muted">
             {t('admin.created', { time: formatDateTime(user.created_at) })}
             {user.last_login_at &&
               ` · ${t('admin.lastLogin', { time: formatDateTime(user.last_login_at) })}`}
@@ -137,7 +138,7 @@ export function UserPanel({
 
       {temp && (
         <div className="flex flex-col gap-1 rounded-md border border-warn p-3">
-          <p className="text-sm">{t('admin.tempPassword')}</p>
+          <p className="text-body">{t('admin.tempPassword')}</p>
           <p ref={tempRef} className="font-mono">
             {temp}
           </p>
@@ -145,13 +146,13 @@ export function UserPanel({
         </div>
       )}
       {message && (
-        <p role="status" className={message.ok ? 'text-sm text-ok' : 'text-sm text-danger'}>
+        <p role="status" className={message.ok ? 'text-body text-ok' : 'text-body text-danger'}>
           {message.text}
         </p>
       )}
 
       {/* Of the second factor and the address only on/off (AUTH-008). */}
-      <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+      <dl className="flex flex-wrap gap-x-5 gap-y-1 text-body">
         <div className="flex gap-1">
           <dt className="text-muted">{t('admin.factor')}</dt>
           <dd>{t(user.totp_enabled ? 'admin.factorOn' : 'admin.factorOff')}</dd>
@@ -162,7 +163,7 @@ export function UserPanel({
         </div>
       </dl>
 
-      <label className="flex items-center justify-between gap-3 rounded-md border border-border p-3 text-sm">
+      <label className="flex items-center justify-between gap-3 rounded-md border border-border p-3 text-body">
         <span className="font-medium">{t('admin.locked')}</span>
         <input
           type="checkbox"
@@ -177,7 +178,7 @@ export function UserPanel({
         />
       </label>
 
-      <div className="flex flex-wrap gap-2">
+      <ActionBar>
         <Button
           variant="outline"
           size="sm"
@@ -205,7 +206,7 @@ export function UserPanel({
             {t('admin.remove')}
           </Button>
         )}
-      </div>
+      </ActionBar>
 
       <ConfirmDialog
         open={confirm === 'lock'}

@@ -22,7 +22,7 @@ import { useAreas, useZoneAssignments } from '@/api/zones';
 import { roleOf } from '@/nav';
 import { OwnedObjects } from '@/pages/admin/OwnedObjects';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { cell, headCell, rowButton } from '@/components/DenseTable';
+import { DataTable, rowButton, type Column } from '@/components/layout/DataTable';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ago, span, useNow } from '@/lib/format';
@@ -212,11 +212,150 @@ export function UsersPage() {
       else n.add(id);
       return n;
     });
-  const select = 'h-9 max-md:h-11 rounded-md border border-control bg-surface px-2 text-sm';
+  const select = 'h-9 max-md:h-11 rounded-md border border-control bg-surface px-2 text-body';
   const locked = list.filter((u) => u.disabled).length;
   const pendingInvites = (invites.data ?? []).filter(
     (i) => !i.used_at && Date.parse(i.expires_at) > now,
   ).length;
+
+  // The table holds the users, then the open invitations (UI-008).
+  type Row = { user: User } | { invite: Invite };
+  const rows: Row[] = [
+    ...shown.map((user) => ({ user })),
+    ...openInvites.map((invite) => ({ invite })),
+  ];
+  const roleChip = (r: Role) => (
+    <span className="rounded border border-border px-1.5 text-hint">{t(`role.${r}`)}</span>
+  );
+  const expired = (i: Invite) => Date.parse(i.expires_at) <= now;
+  const columns: Column<Row>[] = [
+    {
+      key: 'select',
+      className: 'w-10',
+      header: (
+        <input
+          type="checkbox"
+          aria-label={t('admin.selectAll')}
+          checked={shown.length > 0 && shown.every((u) => selected.has(u.id))}
+          onChange={(e) =>
+            setSelected(e.target.checked ? new Set(shown.map((u) => u.id)) : new Set())
+          }
+        />
+      ),
+      cell: (r) =>
+        'user' in r && (
+          <input
+            type="checkbox"
+            aria-label={t('admin.select', { name: r.user.pseudonym })}
+            checked={selected.has(r.user.id)}
+            onChange={() => toggle(r.user.id)}
+          />
+        ),
+    },
+    {
+      key: 'name',
+      header: t('login.pseudonym'),
+      cell: (r) =>
+        'user' in r ? (
+          <button
+            type="button"
+            className="flex items-center gap-2 font-mono hover:underline"
+            onClick={() => guard(() => setOpen(r.user.id))}
+          >
+            <span
+              className="flex size-7 items-center justify-center rounded-full bg-surface-raised text-hint lg:size-5 lg:text-[0.625rem]"
+              aria-hidden
+            >
+              {initials(r.user.pseudonym)}
+            </span>
+            <bdi>{r.user.pseudonym}</bdi>
+          </button>
+        ) : (
+          <span className="font-medium">{t('admin.invitation')}</span>
+        ),
+    },
+    {
+      key: 'role',
+      header: t('admin.role'),
+      cell: (r) => roleChip('user' in r ? roleText(r.user) : r.invite.role),
+    },
+    {
+      key: 'scope',
+      header: t('admin.groupsScope'),
+      cell: (r) =>
+        'user' in r ? (
+          <bdi className="block max-w-64 wrap-anywhere md:truncate">{scopeText(r.user)}</bdi>
+        ) : (
+          <span className="text-muted">
+            {t('admin.inviteCreatedAgo', { when: ago(t, r.invite.created_at, now) })}
+            {inviter(r.invite) && (
+              <>
+                {' · '}
+                {t('admin.invitedBy')} <bdi>{inviter(r.invite)}</bdi>
+              </>
+            )}
+          </span>
+        ),
+    },
+    {
+      key: 'active',
+      header: t('admin.lastActive'),
+      className: 'text-muted',
+      cell: (r) =>
+        'user' in r
+          ? r.user.last_login_at
+            ? ago(t, r.user.last_login_at, now)
+            : t('admin.never')
+          : !expired(r.invite) &&
+            t('admin.expiresIn', { span: span(t, Date.parse(r.invite.expires_at) - now) }),
+    },
+    {
+      key: 'status',
+      header: t('admin.statusLabel'),
+      cell: (r) => {
+        if ('user' in r)
+          return (
+            <span className={r.user.disabled ? 'text-danger' : 'text-ok'}>
+              {t(r.user.disabled ? 'admin.status.locked' : 'admin.status.active')}
+            </span>
+          );
+        const i = r.invite;
+        return (
+          <>
+            <span className={expired(i) ? 'text-muted' : 'text-warn'}>
+              {t(
+                expired(i)
+                  ? 'admin.expired'
+                  : waiting(i)
+                    ? 'admin.inviteWaiting'
+                    : 'admin.inviteOpen',
+              )}
+            </span>
+            {mayApprove(i) && !expired(i) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className={cn('ml-2', rowButton)}
+                onClick={() => void approve(i)}
+              >
+                {t('admin.approveInvite')}
+              </Button>
+            )}
+            {mayWithdraw(i) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className={cn('ml-2', rowButton)}
+                onClick={() => setWithdrawing(i)}
+              >
+                {t('admin.withdraw')}
+              </Button>
+            )}
+          </>
+        );
+      },
+    },
+  ];
 
   return (
     <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
@@ -236,7 +375,7 @@ export function UsersPage() {
             )
           }
         >
-          <p className="text-sm text-muted">
+          <p className="text-body text-muted">
             {[
               t('admin.summary', { count: list.length, locked }),
               t('admin.invitesOpen', { count: pendingInvites }),
@@ -342,7 +481,7 @@ export function UsersPage() {
               />
             ))}
             {openInvites.map((i) => {
-              const expired = Date.parse(i.expires_at) <= now;
+              const gone = expired(i);
               return (
                 <Card
                   key={i.id}
@@ -352,16 +491,16 @@ export function UsersPage() {
                     {
                       label: t('admin.statusLabel'),
                       value: t(
-                        expired
+                        gone
                           ? 'admin.expired'
                           : waiting(i)
                             ? 'admin.inviteWaiting'
                             : 'admin.inviteOpen',
                       ),
-                      className: expired ? 'text-muted' : 'text-warn',
+                      className: gone ? 'text-muted' : 'text-warn',
                     },
                     { label: t('admin.inviteCreated'), value: ago(t, i.created_at, now) },
-                    ...(expired
+                    ...(gone
                       ? []
                       : [
                           {
@@ -380,144 +519,23 @@ export function UsersPage() {
             })}
           </Cards>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-            <table className="w-full text-sm">
-              <thead className="text-left text-muted">
-                <tr>
-                  <th className={`w-10 ${cell}`}>
-                    <input
-                      type="checkbox"
-                      aria-label={t('admin.selectAll')}
-                      checked={shown.length > 0 && shown.every((u) => selected.has(u.id))}
-                      onChange={(e) =>
-                        setSelected(e.target.checked ? new Set(shown.map((u) => u.id)) : new Set())
-                      }
-                    />
-                  </th>
-                  <th className={headCell}>{t('login.pseudonym')}</th>
-                  <th className={headCell}>{t('admin.role')}</th>
-                  <th className={headCell}>{t('admin.groupsScope')}</th>
-                  <th className={headCell}>{t('admin.lastActive')}</th>
-                  <th className={headCell}>{t('admin.statusLabel')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((u) => (
-                  <tr
-                    key={u.id}
-                    aria-selected={open === u.id}
-                    className={cn(
-                      'border-t border-border',
-                      (selected.has(u.id) || open === u.id) && 'bg-surface-raised',
-                    )}
-                  >
-                    <td className={cell}>
-                      <input
-                        type="checkbox"
-                        aria-label={t('admin.select', { name: u.pseudonym })}
-                        checked={selected.has(u.id)}
-                        onChange={() => toggle(u.id)}
-                      />
-                    </td>
-                    <td className={cell}>
-                      <button
-                        type="button"
-                        className="flex items-center gap-2 font-mono hover:underline"
-                        onClick={() => guard(() => setOpen(u.id))}
-                      >
-                        <span
-                          className="flex size-7 items-center justify-center rounded-full bg-surface-raised text-xs lg:size-5 lg:text-[0.625rem]"
-                          aria-hidden
-                        >
-                          {initials(u.pseudonym)}
-                        </span>
-                        <bdi>{u.pseudonym}</bdi>
-                      </button>
-                    </td>
-                    <td className={cell}>
-                      <span className="rounded border border-border px-1.5 text-xs">
-                        {t(`role.${roleText(u)}`)}
-                      </span>
-                    </td>
-                    <td className={`max-w-64 wrap-anywhere md:truncate ${cell}`}>
-                      <bdi>{scopeText(u)}</bdi>
-                    </td>
-                    <td className={`${cell} text-muted`}>
-                      {u.last_login_at ? ago(t, u.last_login_at, now) : t('admin.never')}
-                    </td>
-                    <td className={cn(cell, u.disabled ? 'text-danger' : 'text-ok')}>
-                      {t(u.disabled ? 'admin.status.locked' : 'admin.status.active')}
-                    </td>
-                  </tr>
-                ))}
-                {openInvites.map((i) => {
-                  const expired = Date.parse(i.expires_at) <= now;
-                  return (
-                    <tr key={i.id} data-testid="invite" className="border-t border-border">
-                      <td className={cell} />
-                      <td className={`${cell} font-medium`}>{t('admin.invitation')}</td>
-                      <td className={cell}>
-                        <span className="rounded border border-border px-1.5 text-xs">
-                          {t(`role.${i.role}`)}
-                        </span>
-                      </td>
-                      <td className={`${cell} text-muted`}>
-                        {t('admin.inviteCreatedAgo', { when: ago(t, i.created_at, now) })}
-                        {inviter(i) && (
-                          <>
-                            {' · '}
-                            {t('admin.invitedBy')} <bdi>{inviter(i)}</bdi>
-                          </>
-                        )}
-                      </td>
-                      <td className={`${cell} text-muted`}>
-                        {!expired &&
-                          t('admin.expiresIn', { span: span(t, Date.parse(i.expires_at) - now) })}
-                      </td>
-                      <td className={cell}>
-                        <span className={expired ? 'text-muted' : 'text-warn'}>
-                          {t(
-                            expired
-                              ? 'admin.expired'
-                              : waiting(i)
-                                ? 'admin.inviteWaiting'
-                                : 'admin.inviteOpen',
-                          )}
-                        </span>
-                        {mayApprove(i) && !expired && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className={cn('ml-2', rowButton)}
-                            onClick={() => void approve(i)}
-                          >
-                            {t('admin.approveInvite')}
-                          </Button>
-                        )}
-                        {mayWithdraw(i) && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className={cn('ml-2', rowButton)}
-                            onClick={() => setWithdrawing(i)}
-                          >
-                            {t('admin.withdraw')}
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-                {shown.length === 0 && openInvites.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="p-6 text-center text-muted">
-                      {t(users.isPending ? 'app.loading' : 'admin.noMatch')}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            label={t('nav.users')}
+            columns={columns}
+            rows={rows}
+            rowKey={(r) => ('user' in r ? r.user.id : r.invite.id)}
+            empty={t(users.isPending ? 'app.loading' : 'admin.noMatch')}
+            rowProps={(r) =>
+              'user' in r
+                ? {
+                    'aria-selected': open === r.user.id,
+                    className: cn(
+                      (selected.has(r.user.id) || open === r.user.id) && 'bg-surface-raised',
+                    ),
+                  }
+                : { 'data-testid': 'invite' }
+            }
+          />
         )}
       </div>
 
