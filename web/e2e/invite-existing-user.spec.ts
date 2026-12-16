@@ -158,8 +158,8 @@ test('a server admin assigns a moderator of a foreign area with the keyboard (FB
   await pick(sp, mod.name);
   await dialog.getByRole('checkbox', { name: own.zone.name }).check();
   await dialog.getByRole('combobox', { name: 'Command list' }).selectOption(own.list.id);
-  await dialog.getByRole('button', { name: 'Assign' }).click();
-  await expect(dialog.getByRole('status')).toHaveText('Assigned.');
+  await dialog.getByRole('button', { name: 'Invite' }).click();
+  await expect(dialog.getByRole('status')).toHaveText(`Invitation sent to ${mod.name}`);
   await sp.keyboard.press('Escape');
 
   // He could not see the moderator before: the moderator got an
