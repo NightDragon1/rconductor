@@ -30,13 +30,10 @@ test('tabs and start tab per role (UI-011, Design 6.3)', async ({ page, state })
 });
 
 test('a tab or server outside the role does not exist', async ({ page, state }) => {
+  // The former tab commands leads to the console (D-272, console-member.spec).
   const denied: [string, string, string][] = [
-    ['mod', 'survival', 'commands'],
     ['mod', 'survival', 'logs'],
-    ['sup', 'survival', 'commands'],
     ['sup', 'survival', 'logs'],
-    ['admin', 'survival', 'commands'],
-    ['sadmin', 'survival', 'commands'],
   ];
   for (const [user, server, tab] of denied) {
     await page.context().clearCookies();

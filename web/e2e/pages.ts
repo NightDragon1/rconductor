@@ -29,4 +29,4 @@ export const pages: Record<string, string[]> = {
   sup: ['', 'consoles'],
 };
 
-export const serverTabs = ['', '/console', '/commands', '/logs', '/history'];
+export const serverTabs = ['', '/console', '/logs', '/history'];
