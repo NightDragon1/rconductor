@@ -80,7 +80,7 @@ export function PreviewDialog({
           </p>
         )}
         <ActionBar>
-          <Button variant="ghost" onClick={onBack}>
+          <Button variant="quiet" onClick={onBack}>
             {t('zones.preview.back')}
           </Button>
           <Button disabled={busy} onClick={() => onSave(decisions)}>

@@ -98,7 +98,7 @@ export function UserPanel({
               ` · ${t('admin.lastLogin', { time: formatDateTime(user.last_login_at) })}`}
           </p>
         </div>
-        <Button variant="ghost" size="sm" aria-label={t('admin.closePanel')} onClick={onClose}>
+        <Button variant="quiet" size="sm" aria-label={t('admin.closePanel')} onClick={onClose}>
           <X aria-hidden className="size-4" />
         </Button>
       </div>
@@ -180,25 +180,25 @@ export function UserPanel({
 
       <ActionBar>
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           onClick={() => (readOnly ? setConfirm('sessions') : void endSessions())}
         >
           {t('admin.endSessions')}
         </Button>
         {!readOnly && !user.is_emergency && user.totp_enabled && (
-          <Button variant="outline" size="sm" onClick={() => setConfirm('factor')}>
+          <Button variant="secondary" size="sm" onClick={() => setConfirm('factor')}>
             {t('admin.resetFactor')}
           </Button>
         )}
         {!readOnly && !user.is_emergency && (
-          <Button variant="outline" size="sm" onClick={() => setConfirm('reset')}>
+          <Button variant="secondary" size="sm" onClick={() => setConfirm('reset')}>
             {t('admin.resetPassword')}
           </Button>
         )}
         {!readOnly && (
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="border-danger text-danger"
             onClick={() => setConfirm('remove')}

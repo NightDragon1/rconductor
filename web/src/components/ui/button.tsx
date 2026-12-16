@@ -12,9 +12,10 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-accent text-accent-text hover:opacity-90',
-        outline: 'border border-control bg-surface text-text hover:bg-surface-raised',
-        ghost: 'text-text hover:bg-surface-raised',
+        // The four kinds of an action (FB-24, D-299); a target is a link.
+        primary: 'bg-accent text-accent-text hover:opacity-90',
+        secondary: 'border border-control bg-surface text-text hover:bg-surface-raised',
+        quiet: 'text-text hover:bg-surface-raised',
         danger: 'bg-danger text-danger-text hover:opacity-90',
       },
       size: {
@@ -23,7 +24,7 @@ export const buttonVariants = cva(
         icon: 'size-11 px-0',
       },
     },
-    defaultVariants: { variant: 'default', size: 'default' },
+    defaultVariants: { variant: 'primary', size: 'default' },
   },
 );
 

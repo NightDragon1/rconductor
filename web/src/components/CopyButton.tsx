@@ -21,7 +21,7 @@ export function CopyButton({
   return (
     <span className="inline-flex items-center">
       <Button
-        variant="ghost"
+        variant="quiet"
         size="sm"
         className="max-md:flex-1"
         aria-label={label}

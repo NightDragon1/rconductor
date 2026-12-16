@@ -110,7 +110,7 @@ function ListPanel({
         <h2 className="wrap-anywhere md:truncate text-section-title font-semibold">
           <bdi>{draft.name}</bdi>
         </h2>
-        <Button variant="ghost" size="sm" aria-label={t('admin.closePanel')} onClick={onClose}>
+        <Button variant="quiet" size="sm" aria-label={t('admin.closePanel')} onClick={onClose}>
           <X aria-hidden className="size-4" />
         </Button>
       </div>
@@ -199,7 +199,7 @@ function ListPanel({
               <option key={c} value={c} />
             ))}
           </datalist>
-          <Button type="submit" variant="outline">
+          <Button type="submit" variant="secondary">
             {t('lists.add')}
           </Button>
         </form>
@@ -215,7 +215,7 @@ function ListPanel({
       <ActionBar>
         {!readOnly && (
           <Button
-            variant="outline"
+            variant="secondary"
             className="mr-auto border-danger text-danger"
             onClick={() => setRemoving(true)}
           >
@@ -224,7 +224,7 @@ function ListPanel({
         )}
         {conflict && (
           <Button
-            variant="outline"
+            variant="secondary"
             onClick={async () => {
               const fresh = (await lists.refetch()).data?.find((x) => x.id === list.id);
               if (fresh) {

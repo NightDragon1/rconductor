@@ -73,7 +73,7 @@ export function UserZones({
             </span>
             {!readOnly && (
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() =>
                   void run(() =>
@@ -126,7 +126,7 @@ export function UserZones({
         </p>
       )}
       {!readOnly && (
-        <Button variant="outline" className="self-start" onClick={() => setAssign(Date.now())}>
+        <Button variant="secondary" className="self-start" onClick={() => setAssign(Date.now())}>
           {t('userZones.assign')}
         </Button>
       )}

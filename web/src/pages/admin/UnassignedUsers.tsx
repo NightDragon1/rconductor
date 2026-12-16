@@ -50,7 +50,7 @@ export function UnassignedUsers({
           </span>
           {!readOnly && (
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => setAssign({ id: u.id, key: Date.now() })}
             >

@@ -189,7 +189,7 @@ export function SystemLogPage() {
           </Field>
         </div>
         <Button
-          variant="outline"
+          variant="secondary"
           className="md:ml-auto"
           disabled={busy}
           aria-describedby={ids.notice}

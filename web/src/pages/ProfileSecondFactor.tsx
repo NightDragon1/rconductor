@@ -82,7 +82,7 @@ export function ProfileSecondFactor() {
       )}
       {on && !sf.data.required && (
         <Button
-          variant="outline"
+          variant="secondary"
           className="self-start border-danger text-danger"
           onClick={() => setAsking('off')}
         >

@@ -72,7 +72,7 @@ export function CommandPalette({
   return (
     <>
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
         title={shortcuts ? t('palette.openKey') : undefined}
         onClick={() => setOpen(true)}

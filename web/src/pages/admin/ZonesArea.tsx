@@ -161,7 +161,7 @@ export function AreaZones({
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
-                        variant="ghost"
+                        variant="quiet"
                         size="icon"
                         aria-label={t('zones.zoneSettings', { name: z.name })}
                       >
@@ -201,7 +201,7 @@ export function AreaZones({
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
-                        variant="ghost"
+                        variant="quiet"
                         size="icon"
                         aria-label={t('zones.actionsFor', { name: serverName(id) })}
                       >
@@ -351,7 +351,7 @@ function ZoneDialog({
           </p>
         )}
         <ActionBar>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="quiet" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button disabled={!name.trim()} onClick={() => void save()}>

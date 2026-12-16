@@ -41,9 +41,9 @@ export function ConfirmDialog({
         {children}
         <ActionBar>
           <DialogClose asChild>
-            <Button variant="ghost">{t('actions.cancel')}</Button>
+            <Button variant="quiet">{t('actions.cancel')}</Button>
           </DialogClose>
-          <Button variant={danger ? 'danger' : 'default'} onClick={onConfirm}>
+          <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm}>
             {action}
           </Button>
         </ActionBar>

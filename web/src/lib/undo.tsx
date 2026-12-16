@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import type { Outcome } from '@/api/users';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { reasonText } from '@/lib/admin';
+import { Button } from '@/components/ui/button';
 
 // UNDO_MS is how long Undo stays offered after a save (UI-008, D-048).
 export const UNDO_MS = 5000;
@@ -212,13 +213,9 @@ export function UndoProvider({ children }: { children: ReactNode }) {
               <span>{t('undo.saved', { what: n.label })}</span>
               {n.revert && (
                 <>
-                  <button
-                    type="button"
-                    className="tap font-semibold text-accent"
-                    onClick={() => undo(n.id)}
-                  >
+                  <Button type="button" variant="quiet" size="sm" onClick={() => undo(n.id)}>
                     {t('undo.undo')}
-                  </button>
+                  </Button>
                   <span className="font-mono text-xs text-muted">
                     {t('undo.seconds', { s: Math.max(0, Math.ceil((n.until - now) / 1000)) })}
                   </span>

@@ -285,7 +285,7 @@ function ServerPanel({
         <h2 className="wrap-anywhere md:truncate text-section-title font-semibold">
           <bdi>{server?.name ?? t('servers.new')}</bdi>
         </h2>
-        <Button variant="ghost" size="sm" aria-label={t('admin.closePanel')} onClick={onClose}>
+        <Button variant="quiet" size="sm" aria-label={t('admin.closePanel')} onClick={onClose}>
           <X aria-hidden className="size-4" />
         </Button>
       </div>
@@ -491,7 +491,7 @@ function ServerPanel({
                 />
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="quiet"
                   size="sm"
                   disabled={off}
                   aria-label={t('admin.removeItem', { name: String(p.port) })}
@@ -504,7 +504,7 @@ function ServerPanel({
             {!off && (
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 className="self-start"
                 onClick={() =>
@@ -525,7 +525,7 @@ function ServerPanel({
             {canEdit && server && (
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 className="mr-auto border-danger text-danger"
                 onClick={() => setRemoving(true)}
               >
@@ -538,14 +538,14 @@ function ServerPanel({
               </Button>
             )}
             {canEdit && made && !conflict && (
-              <Button type="button" variant="outline" disabled={pending} onClick={createAgain}>
+              <Button type="button" variant="secondary" disabled={pending} onClick={createAgain}>
                 {t('servers.saveAsNew')}
               </Button>
             )}
             {canEdit && !conflict && (
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 disabled={testing || !d.host.trim()}
                 onClick={() => void testConnection()}
               >
@@ -555,7 +555,7 @@ function ServerPanel({
             {conflict && (
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 onClick={async () => {
                   const fresh = (
                     await qc.fetchQuery({
@@ -830,7 +830,7 @@ function CertificateBlock({
           {canTrust && (
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="sm"
               className="self-start"
               onClick={() => onTrust(seen.fingerprint)}

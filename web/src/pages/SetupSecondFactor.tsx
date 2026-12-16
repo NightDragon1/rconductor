@@ -32,7 +32,7 @@ export function SetupSecondFactorPage() {
       wide
     >
       <TwoFactorSetup onDone={() => void done()} />
-      <Button variant="ghost" className="self-start" onClick={() => void logout()}>
+      <Button variant="quiet" className="self-start" onClick={() => void logout()}>
         {t('nav.logout')}
       </Button>
     </AuthFrame>

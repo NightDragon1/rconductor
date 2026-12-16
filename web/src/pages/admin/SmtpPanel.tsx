@@ -253,7 +253,7 @@ export function SmtpPanel() {
             <ActionBar>
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 disabled={draft !== null || !smtp.data.host || !smtp.data.from}
                 onClick={() => setTestOpen(true)}
               >
@@ -338,7 +338,7 @@ function TestDialog({
           </p>
           <ActionBar>
             <DialogClose asChild>
-              <Button type="button" variant="ghost">
+              <Button type="button" variant="quiet">
                 {t('actions.cancel')}
               </Button>
             </DialogClose>

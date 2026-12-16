@@ -79,7 +79,7 @@ function PairDialog({ onClose }: { onClose: () => void }) {
         )}
         <ActionBar>
           <DialogClose asChild>
-            <Button variant="ghost">{t('admin.close')}</Button>
+            <Button variant="quiet">{t('admin.close')}</Button>
           </DialogClose>
           {!token && <Button onClick={() => void create()}>{t('agents.makeToken')}</Button>}
         </ActionBar>
@@ -135,7 +135,7 @@ function NameDialog({ agent, onClose }: { agent: Agent; onClose: () => void }) {
           )}
           <ActionBar>
             <DialogClose asChild>
-              <Button type="button" variant="ghost">
+              <Button type="button" variant="quiet">
                 {t('admin.close')}
               </Button>
             </DialogClose>
@@ -258,7 +258,7 @@ export function AgentsPage() {
       cell: (a) => (
         <>
           {a.status !== 'revoked' && (
-            <Button variant="ghost" size="sm" className={rowButton} onClick={() => setNaming(a)}>
+            <Button variant="quiet" size="sm" className={rowButton} onClick={() => setNaming(a)}>
               {t('agents.displayNameEdit')}
             </Button>
           )}
@@ -282,7 +282,7 @@ export function AgentsPage() {
           )}
           {a.status !== 'revoked' && (
             <Button
-              variant="ghost"
+              variant="quiet"
               size="sm"
               className={cn('ml-2 text-danger', rowButton)}
               onClick={() => setRevoke(a)}

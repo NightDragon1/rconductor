@@ -2,6 +2,7 @@
   "app": {
     "name": "RCONductor",
     "loading": "Loading…",
+    "moreActions": "More actions",
     "error": "Something went wrong. Please try again.",
     "org": "ShadowGhost.NET",
     "logo": "ShadowGhost.NET RCONductor",
