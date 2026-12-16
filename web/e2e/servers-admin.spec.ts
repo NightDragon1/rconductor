@@ -157,9 +157,13 @@ test('pairing dialog with token and Compose; approval by fingerprint (AGT-005)',
     .getByRole('row')
     .filter({ has: page.getByRole('cell', { name, exact: true }) });
   await expect(waiting).toContainText('waiting for approval');
+  // Only Approve is a button; the rest is in the row menu (FB-24).
+  await expect(waiting.getByRole('button')).toHaveCount(2);
+  await expect(waiting.getByRole('button', { name: 'More actions' })).toBeVisible();
   await waiting.getByRole('button', { name: 'Approve' }).click();
   await expect(page.getByRole('status')).toHaveText(`${name} approved.`);
   await expect(waiting).not.toContainText('waiting for approval');
+  await expect(waiting.getByRole('button', { name: 'Approve' })).toHaveCount(0);
 });
 
 test('the RCON admin reaches every administration page (ROLE-002)', async ({ page, state }) => {
