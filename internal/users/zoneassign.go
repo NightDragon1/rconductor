@@ -54,13 +54,16 @@ type ZoneAssignment struct {
 	AssignedBy                            string
 	CreatedAt                             time.Time
 	Version                               int64
+	// KeepLastZone: the assignment came from an invitation to an account
+	// its admin could not see before; its end keeps the last zone (D-282).
+	KeepLastZone bool
 }
 
 func toZoneAssignment(r sqlitedb.GetZoneAssignmentRow) ZoneAssignment {
 	a := ZoneAssignment{
 		ID: r.ID, UserID: r.UserID, ZoneID: r.ZoneID, ZoneName: r.ZoneName, AreaKey: r.AreaKey, Role: perm.Role(r.Role),
 		CommandListID: r.CommandListID, MayManageSupporters: r.MayManageSupporters == 1, Status: r.Status,
-		AssignedBy: r.AssignedBy, Version: r.Version,
+		AssignedBy: r.AssignedBy, Version: r.Version, KeepLastZone: r.KeepLastZone == 1,
 	}
 	a.CreatedAt, _ = time.Parse(store.TimeLayout, r.CreatedAt)
 	return a
@@ -340,39 +343,52 @@ func (s *Service) assignmentHolds(ctx context.Context, q *sqlitedb.Queries, req 
 	return s.stillHolds(ctx, q, req, a.ZoneID, a.AreaKey, r)
 }
 
-// assignable reports whether the caller may name a user in an assignment:
-// a user he sees (ROLE-016), an account without any role and without a
-// last zone (D-125, D-144), and in a zone he manages any account but
-// RCON admins, the emergency account and locked ones (ROLE-014 Rev 3).
-// The RCON admin and the emergency account are seen only by the RCON
-// admin, so nobody else learns of them here. It reads through q.
-func (s *Service) assignable(ctx context.Context, q *sqlitedb.Queries, req Request, id string, manage bool) (sqlitedb.GetUserRow, bool, error) {
-	u, err := q.GetUser(ctx, id)
+// assignable reports whether the caller may name a user in an assignment
+// (ok) and whether he could see the account before (direct): a user he
+// sees (ROLE-016), an account without any role and without a last zone
+// (D-125, D-144). In a zone he manages he names any other account but
+// RCON admins, the emergency account and locked ones too (ROLE-014 Rev 3);
+// such an account gets an invitation bound to it instead of an assignment
+// (F-RC4-1, D-280). The RCON admin and the emergency account are seen only
+// by the RCON admin, so nobody else learns of them here. It reads through
+// q.
+func (s *Service) assignable(ctx context.Context, q *sqlitedb.Queries, req Request, id string, manage bool) (u sqlitedb.GetUserRow, ok, direct bool, err error) {
+	u, err = q.GetUser(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
-		return u, false, nil
+		return u, false, false, nil
 	}
 	if err != nil {
-		return u, false, err
+		return u, false, false, err
 	}
 	v, err := s.viewerOf(ctx, q, req)
 	if err != nil || v.all {
-		return u, err == nil, err
+		return u, err == nil, err == nil, err
 	}
 	if perm.Role(u.Role) == perm.RCONAdmin || u.IsEmergency == 1 {
-		return u, false, nil
+		return u, false, false, nil
 	}
-	if manage && active(u.Role, u.IsEmergency, u.DisabledAt.Valid) {
-		return u, true, nil
+	if direct, err = s.seenBefore(ctx, q, v, u); direct || err != nil {
+		return u, direct, direct, err
 	}
-	if ok, err := s.sees(ctx, v, id, u.UnassignedSince.Valid, u.LastZoneID.String); ok || err != nil {
-		return u, ok, err
-	}
-	if u.LastZoneID.String != "" || slices.ContainsFunc(v.rows, func(r sqlitedb.ListZoneAssignmentsRow) bool { return r.UserID == id }) {
-		return u, false, nil
-	}
-	areas, err := s.zones.ActorAreasIn(ctx, q, zones.Actor{UserID: id})
-	return u, len(areas) == 0, err
+	return u, manage && active(u.Role, u.IsEmergency, u.DisabledAt.Valid), false, nil
 }
+
+// seenBefore reports whether the viewer could see an account before any
+// invitation to it: he sees it, or it has no role and no last zone.
+func (s *Service) seenBefore(ctx context.Context, q *sqlitedb.Queries, v viewer, u sqlitedb.GetUserRow) (bool, error) {
+	if ok, err := s.sees(ctx, v, u.ID, u.UnassignedSince.Valid, u.LastZoneID.String); ok || err != nil {
+		return ok, err
+	}
+	if u.LastZoneID.String != "" || slices.ContainsFunc(v.rows, func(r sqlitedb.ListZoneAssignmentsRow) bool { return r.UserID == u.ID }) {
+		return false, nil
+	}
+	areas, err := s.zones.ActorAreasIn(ctx, q, zones.Actor{UserID: u.ID})
+	return len(areas) == 0, err
+}
+
+// errInviteInstead says that CreateAssignment would name an account the
+// caller could not see before: it gets an invitation (F-RC4-1).
+var errInviteInstead = errors.New("the account gets an invitation instead of an assignment")
 
 func validRole(r perm.Role) bool { return r == perm.Moderator || r == perm.Supporter }
 
@@ -399,7 +415,7 @@ func (s *Service) CreateAssignment(ctx context.Context, req Request, in Assignme
 	if z.IsUnassigned {
 		return ZoneAssignment{}, &InvalidError{Detail: "no assignment to the zone Unassigned"}
 	}
-	target, ok, err := s.assignable(ctx, s.st.Queries, req, in.UserID, r.manage)
+	target, ok, direct, err := s.assignable(ctx, s.st.Queries, req, in.UserID, r.manage)
 	if err != nil {
 		return ZoneAssignment{}, err
 	}
@@ -409,6 +425,9 @@ func (s *Service) CreateAssignment(ctx context.Context, req Request, in Assignme
 	}
 	if perm.Role(target.Role) == perm.RCONAdmin || target.IsEmergency == 1 {
 		return ZoneAssignment{}, &InvalidError{Detail: "the RCON admin needs no assignment"}
+	}
+	if !direct {
+		return ZoneAssignment{}, errInviteInstead
 	}
 	id, err := store.NewID()
 	if err != nil {
@@ -423,9 +442,9 @@ func (s *Service) CreateAssignment(ctx context.Context, req Request, in Assignme
 	if err := s.stillHolds(ctx, q, req, z.ID, z.AreaKey, r); err != nil {
 		return ZoneAssignment{}, err
 	}
-	if _, ok, err := s.assignable(ctx, q, req, in.UserID, r.manage); err != nil {
+	if _, ok, direct, err := s.assignable(ctx, q, req, in.UserID, r.manage); err != nil {
 		return ZoneAssignment{}, err
-	} else if !ok {
+	} else if !ok || !direct {
 		return ZoneAssignment{}, ErrConflict
 	}
 	status, err := statusIn(ctx, q, r, z.AreaKey, StatusActive)
@@ -436,6 +455,9 @@ func (s *Service) CreateAssignment(ctx context.Context, req Request, in Assignme
 		return ZoneAssignment{}, err
 	}
 	if err := adminOfArea(in.UserID, z.AreaKey); err != nil {
+		return ZoneAssignment{}, err
+	}
+	if err := notBooked(ctx, q, in.UserID, z.ID, s.Now()); err != nil {
 		return ZoneAssignment{}, err
 	}
 	if err := q.InsertZoneAssignment(ctx, sqlitedb.InsertZoneAssignmentParams{
@@ -460,6 +482,27 @@ func (s *Service) CreateAssignment(ctx context.Context, req Request, in Assignme
 	}
 	s.perm.Invalidate()
 	return s.loadAssignment(ctx, s.st.Queries, id)
+}
+
+// notBooked refuses, inside a write transaction, a user in a zone where he
+// has an assignment or an open invitation (409 already_assigned, D-280).
+func notBooked(ctx context.Context, q *sqlitedb.Queries, user, zone string, now time.Time) error {
+	n, err := q.CountUserZoneAssignments(ctx, sqlitedb.CountUserZoneAssignmentsParams{UserID: user, ZoneID: zone})
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		n, err = q.CountOpenUserZoneInvites(ctx, sqlitedb.CountOpenUserZoneInvitesParams{
+			UserID: sql.NullString{String: user, Valid: true}, ZoneID: zone, Now: now.UTC().Format(store.TimeLayout),
+		})
+		if err != nil {
+			return err
+		}
+	}
+	if n > 0 {
+		return ErrAlreadyAssigned
+	}
+	return nil
 }
 
 func boolInt(b bool) int64 {
@@ -564,10 +607,7 @@ func (s *Service) UpdateAssignment(ctx context.Context, req Request, id string, 
 	}
 	if cur.Status == StatusActive && next.Status == StatusPending {
 		// Waiting for approval, the user may hold no role any more (ROLE-017).
-		if err := q.StartCountdownIfUnassigned(ctx, sqlitedb.StartCountdownIfUnassignedParams{
-			Now:    sql.NullString{String: s.Now().Format(store.TimeLayout), Valid: true},
-			ZoneID: sql.NullString{String: next.ZoneID, Valid: true}, UserID: next.UserID,
-		}); err != nil {
+		if err := startCountdown(ctx, q, next, s.Now()); err != nil {
 			return ZoneAssignment{}, err
 		}
 	}
@@ -594,9 +634,19 @@ func removeAssignmentTx(ctx context.Context, q *sqlitedb.Queries, a ZoneAssignme
 	if n == 0 {
 		return ErrNotFound
 	}
+	return startCountdown(ctx, q, a, now)
+}
+
+// startCountdown starts the countdown of the user of an assignment that
+// ended or waits, if he holds no role any more: with its zone as his last
+// one, unless the assignment keeps the last zone (F-RC4-1, D-282).
+func startCountdown(ctx context.Context, q *sqlitedb.Queries, a ZoneAssignment, now time.Time) error {
+	at := sql.NullString{String: now.Format(store.TimeLayout), Valid: true}
+	if a.KeepLastZone {
+		return q.StartCountdownKeepZone(ctx, sqlitedb.StartCountdownKeepZoneParams{Now: at, UserID: a.UserID})
+	}
 	return q.StartCountdownIfUnassigned(ctx, sqlitedb.StartCountdownIfUnassignedParams{
-		Now:    sql.NullString{String: now.Format(store.TimeLayout), Valid: true},
-		ZoneID: sql.NullString{String: a.ZoneID, Valid: true}, UserID: a.UserID,
+		Now: at, ZoneID: sql.NullString{String: a.ZoneID, Valid: true}, UserID: a.UserID,
 	})
 }
 

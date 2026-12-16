@@ -5,18 +5,18 @@ SELECT count(*) FROM servers WHERE id = ? AND deleted_at IS NULL;
 -- 9.1): one per user and zone, with role, list and supporter right.
 
 -- name: InsertZoneAssignment :exec
-INSERT INTO assignments (id, user_id, zone_id, role, command_list_id, may_manage_supporters, status, assigned_by, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO assignments (id, user_id, zone_id, role, command_list_id, may_manage_supporters, status, assigned_by, created_at, keep_last_zone)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: GetZoneAssignment :one
 SELECT a.id, a.user_id, a.zone_id, z.name AS zone_name, z.area_key, a.role, a.command_list_id,
-       a.may_manage_supporters, a.status, a.assigned_by, a.created_at, a.version
+       a.may_manage_supporters, a.status, a.assigned_by, a.created_at, a.version, a.keep_last_zone
 FROM assignments a JOIN zones z ON z.id = a.zone_id
 WHERE a.id = ?;
 
 -- name: ListZoneAssignments :many
 SELECT a.id, a.user_id, a.zone_id, z.name AS zone_name, z.area_key, a.role, a.command_list_id,
-       a.may_manage_supporters, a.status, a.assigned_by, a.created_at, a.version
+       a.may_manage_supporters, a.status, a.assigned_by, a.created_at, a.version, a.keep_last_zone
 FROM assignments a JOIN zones z ON z.id = a.zone_id
 JOIN users u ON u.id = a.user_id AND u.deleted_at IS NULL
 ORDER BY a.created_at, a.id;
@@ -38,6 +38,18 @@ UPDATE users SET unassigned_since = sqlc.arg(now), deletion_mails_sent = 0, last
 WHERE users.id = sqlc.arg(user_id) AND role <> 'rcon_admin' AND is_emergency = 0 AND unassigned_since IS NULL
   AND NOT EXISTS (SELECT 1 FROM server_admins sa WHERE sa.user_id = users.id)
   AND NOT EXISTS (SELECT 1 FROM assignments a WHERE a.user_id = users.id AND a.status = 'active');
+
+-- The same for an assignment from an invitation to an account its admin
+-- could not see before: the last zone stays (F-RC4-1, D-282).
+-- name: StartCountdownKeepZone :exec
+UPDATE users SET unassigned_since = sqlc.arg(now), deletion_mails_sent = 0
+WHERE users.id = sqlc.arg(user_id) AND role <> 'rcon_admin' AND is_emergency = 0 AND unassigned_since IS NULL
+  AND NOT EXISTS (SELECT 1 FROM server_admins sa WHERE sa.user_id = users.id)
+  AND NOT EXISTS (SELECT 1 FROM assignments a WHERE a.user_id = users.id AND a.status = 'active');
+
+-- Any assignment of an account in a zone, also one waiting for approval.
+-- name: CountUserZoneAssignments :one
+SELECT count(*) FROM assignments WHERE user_id = ? AND zone_id = ?;
 
 -- name: ClearCountdown :exec
 UPDATE users SET unassigned_since = NULL, deletion_mails_sent = 0 WHERE id = ?;

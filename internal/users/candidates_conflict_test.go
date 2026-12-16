@@ -42,7 +42,7 @@ func TestNoDoubleAssignment(t *testing.T) {
 	if _, err := f.svc.CreateAssignment(ctx, f.as("admin"), AssignmentInput{UserID: f.ids["u1"], ZoneID: "zy", Role: perm.Moderator, CommandListID: "ly"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.CreateAssignment(ctx, f.as("za"), AssignmentInput{UserID: f.ids["u1"], ZoneID: "zz", Role: perm.Moderator, CommandListID: "lp"}); err != nil {
+	if _, err := f.svc.CreateAssignment(ctx, f.as("admin"), AssignmentInput{UserID: f.ids["u1"], ZoneID: "zz", Role: perm.Moderator, CommandListID: "lp"}); err != nil {
 		t.Errorf("the same user in another zone: %v", err)
 	}
 	for _, c := range []struct {
@@ -62,8 +62,9 @@ func TestNoDoubleAssignment(t *testing.T) {
 			t.Errorf("%s: %v (%s), want %s", c.name, err, got, c.want)
 		}
 	}
-	// A server admin of another area may be moderator here.
-	if _, err := f.svc.CreateAssignment(ctx, f.as("za"), AssignmentInput{UserID: f.ids["zb"], ZoneID: "zz", Role: perm.Moderator, CommandListID: "lp"}); err != nil {
+	// A server admin of another area may be moderator here (za could not
+	// see him: the RCON admin assigns; F-RC4-1).
+	if _, err := f.svc.CreateAssignment(ctx, f.as("admin"), AssignmentInput{UserID: f.ids["zb"], ZoneID: "zz", Role: perm.Moderator, CommandListID: "lp"}); err != nil {
 		t.Errorf("server admin of another area: %v", err)
 	}
 

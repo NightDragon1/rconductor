@@ -33,6 +33,20 @@ DELETE FROM invites WHERE used_at IS NULL AND (created_by = ?1 OR claimed_by = ?
 INSERT INTO invites (id, token_hash, created_by, role, created_at, expires_at, status, command_list_id, may_manage_supporters)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 
+-- An invitation bound to an existing account from "Existing user"
+-- (ROLE-014 Rev 3, F-RC4-1): claimed by it from the start.
+-- name: InsertBoundInvite :exec
+INSERT INTO invites (id, token_hash, created_by, role, created_at, expires_at, status, command_list_id,
+                     may_manage_supporters, claimed_by, keep_last_zone)
+VALUES (?, ?, ?, ?, ?, ?, 'claimed', ?, ?, ?, ?);
+
+-- The open invitations of an account into a zone: claimed, not answered,
+-- not expired (no double booking, D-280).
+-- name: CountOpenUserZoneInvites :one
+SELECT count(*) FROM invites i JOIN invite_zones iz ON iz.invite_id = i.id
+WHERE i.claimed_by = sqlc.arg(user_id) AND iz.zone_id = sqlc.arg(zone_id) AND i.status = 'claimed'
+  AND i.used_at IS NULL AND i.expires_at > sqlc.arg(now);
+
 -- name: InsertInviteZone :exec
 INSERT INTO invite_zones (invite_id, zone_id) VALUES (?, ?);
 
@@ -40,19 +54,22 @@ INSERT INTO invite_zones (invite_id, zone_id) VALUES (?, ?);
 SELECT invite_id, zone_id FROM invite_zones ORDER BY invite_id, zone_id;
 
 -- name: GetZoneInvite :one
-SELECT id, created_by, role, template_user_id, created_at, expires_at, used_at, used_by,
-       status, command_list_id, may_manage_supporters, claimed_by
-FROM invites WHERE id = ?;
+SELECT i.id, i.created_by, i.role, i.template_user_id, i.created_at, i.expires_at, i.used_at, i.used_by,
+       i.status, i.command_list_id, i.may_manage_supporters, i.claimed_by, i.keep_last_zone,
+       coalesce(u.pseudonym, '') AS claimed_pseudonym
+FROM invites i LEFT JOIN users u ON u.id = i.claimed_by WHERE i.id = ?;
 
 -- name: GetZoneInviteByToken :one
-SELECT id, created_by, role, template_user_id, created_at, expires_at, used_at, used_by,
-       status, command_list_id, may_manage_supporters, claimed_by
-FROM invites WHERE token_hash = ?;
+SELECT i.id, i.created_by, i.role, i.template_user_id, i.created_at, i.expires_at, i.used_at, i.used_by,
+       i.status, i.command_list_id, i.may_manage_supporters, i.claimed_by, i.keep_last_zone,
+       coalesce(u.pseudonym, '') AS claimed_pseudonym
+FROM invites i LEFT JOIN users u ON u.id = i.claimed_by WHERE i.token_hash = ?;
 
 -- name: ListZoneInvites :many
-SELECT id, created_by, role, template_user_id, created_at, expires_at, used_at, used_by,
-       status, command_list_id, may_manage_supporters, claimed_by
-FROM invites ORDER BY created_at DESC;
+SELECT i.id, i.created_by, i.role, i.template_user_id, i.created_at, i.expires_at, i.used_at, i.used_by,
+       i.status, i.command_list_id, i.may_manage_supporters, i.claimed_by, i.keep_last_zone,
+       coalesce(u.pseudonym, '') AS claimed_pseudonym
+FROM invites i LEFT JOIN users u ON u.id = i.claimed_by ORDER BY i.created_at DESC;
 
 -- name: ApproveZoneInvite :execrows
 UPDATE invites SET status = 'open' WHERE id = ? AND status = 'pending_approval';

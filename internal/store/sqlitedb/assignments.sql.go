@@ -57,6 +57,23 @@ func (q *Queries) CountSupporterListUses(ctx context.Context, commandListID stri
 	return n, err
 }
 
+const countUserZoneAssignments = `-- name: CountUserZoneAssignments :one
+SELECT count(*) FROM assignments WHERE user_id = ? AND zone_id = ?
+`
+
+type CountUserZoneAssignmentsParams struct {
+	UserID string
+	ZoneID string
+}
+
+// Any assignment of an account in a zone, also one waiting for approval.
+func (q *Queries) CountUserZoneAssignments(ctx context.Context, arg CountUserZoneAssignmentsParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countUserZoneAssignments, arg.UserID, arg.ZoneID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteAssignment = `-- name: DeleteAssignment :execrows
 DELETE FROM assignments WHERE id = ?
 `
@@ -91,7 +108,7 @@ func (q *Queries) GetAreaList(ctx context.Context, id string) (GetAreaListRow, e
 
 const getZoneAssignment = `-- name: GetZoneAssignment :one
 SELECT a.id, a.user_id, a.zone_id, z.name AS zone_name, z.area_key, a.role, a.command_list_id,
-       a.may_manage_supporters, a.status, a.assigned_by, a.created_at, a.version
+       a.may_manage_supporters, a.status, a.assigned_by, a.created_at, a.version, a.keep_last_zone
 FROM assignments a JOIN zones z ON z.id = a.zone_id
 WHERE a.id = ?
 `
@@ -109,6 +126,7 @@ type GetZoneAssignmentRow struct {
 	AssignedBy          string
 	CreatedAt           string
 	Version             int64
+	KeepLastZone        int64
 }
 
 func (q *Queries) GetZoneAssignment(ctx context.Context, id string) (GetZoneAssignmentRow, error) {
@@ -127,6 +145,7 @@ func (q *Queries) GetZoneAssignment(ctx context.Context, id string) (GetZoneAssi
 		&i.AssignedBy,
 		&i.CreatedAt,
 		&i.Version,
+		&i.KeepLastZone,
 	)
 	return i, err
 }
@@ -158,8 +177,8 @@ func (q *Queries) InsertAreaList(ctx context.Context, arg InsertAreaListParams) 
 
 const insertZoneAssignment = `-- name: InsertZoneAssignment :exec
 
-INSERT INTO assignments (id, user_id, zone_id, role, command_list_id, may_manage_supporters, status, assigned_by, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO assignments (id, user_id, zone_id, role, command_list_id, may_manage_supporters, status, assigned_by, created_at, keep_last_zone)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertZoneAssignmentParams struct {
@@ -172,6 +191,7 @@ type InsertZoneAssignmentParams struct {
 	Status              string
 	AssignedBy          string
 	CreatedAt           string
+	KeepLastZone        int64
 }
 
 // The assignments of the rights model 1.4 (ROLE-014, ROLE-019, Design
@@ -187,6 +207,7 @@ func (q *Queries) InsertZoneAssignment(ctx context.Context, arg InsertZoneAssign
 		arg.Status,
 		arg.AssignedBy,
 		arg.CreatedAt,
+		arg.KeepLastZone,
 	)
 	return err
 }
@@ -324,7 +345,7 @@ func (q *Queries) ListSupporterManagers(ctx context.Context, zoneID string) ([]s
 
 const listZoneAssignments = `-- name: ListZoneAssignments :many
 SELECT a.id, a.user_id, a.zone_id, z.name AS zone_name, z.area_key, a.role, a.command_list_id,
-       a.may_manage_supporters, a.status, a.assigned_by, a.created_at, a.version
+       a.may_manage_supporters, a.status, a.assigned_by, a.created_at, a.version, a.keep_last_zone
 FROM assignments a JOIN zones z ON z.id = a.zone_id
 JOIN users u ON u.id = a.user_id AND u.deleted_at IS NULL
 ORDER BY a.created_at, a.id
@@ -343,6 +364,7 @@ type ListZoneAssignmentsRow struct {
 	AssignedBy          string
 	CreatedAt           string
 	Version             int64
+	KeepLastZone        int64
 }
 
 func (q *Queries) ListZoneAssignments(ctx context.Context) ([]ListZoneAssignmentsRow, error) {
@@ -367,6 +389,7 @@ func (q *Queries) ListZoneAssignments(ctx context.Context) ([]ListZoneAssignment
 			&i.AssignedBy,
 			&i.CreatedAt,
 			&i.Version,
+			&i.KeepLastZone,
 		); err != nil {
 			return nil, err
 		}
@@ -409,6 +432,25 @@ type StartCountdownIfUnassignedParams struct {
 // shows up in the list Unassigned of its last zone (D-125).
 func (q *Queries) StartCountdownIfUnassigned(ctx context.Context, arg StartCountdownIfUnassignedParams) error {
 	_, err := q.db.ExecContext(ctx, startCountdownIfUnassigned, arg.Now, arg.ZoneID, arg.UserID)
+	return err
+}
+
+const startCountdownKeepZone = `-- name: StartCountdownKeepZone :exec
+UPDATE users SET unassigned_since = ?1, deletion_mails_sent = 0
+WHERE users.id = ?2 AND role <> 'rcon_admin' AND is_emergency = 0 AND unassigned_since IS NULL
+  AND NOT EXISTS (SELECT 1 FROM server_admins sa WHERE sa.user_id = users.id)
+  AND NOT EXISTS (SELECT 1 FROM assignments a WHERE a.user_id = users.id AND a.status = 'active')
+`
+
+type StartCountdownKeepZoneParams struct {
+	Now    sql.NullString
+	UserID string
+}
+
+// The same for an assignment from an invitation to an account its admin
+// could not see before: the last zone stays (F-RC4-1, D-282).
+func (q *Queries) StartCountdownKeepZone(ctx context.Context, arg StartCountdownKeepZoneParams) error {
+	_, err := q.db.ExecContext(ctx, startCountdownKeepZone, arg.Now, arg.UserID)
 	return err
 }
 

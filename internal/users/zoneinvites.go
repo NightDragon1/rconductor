@@ -46,6 +46,9 @@ type ZoneInviteInput struct {
 	ZoneIDs             []string
 	CommandListID       string
 	MayManageSupporters bool
+	// UserID binds the invitation to an existing account from "Existing
+	// user" (ROLE-014 Rev 3, F-RC4-1): no token, claimed by it at once.
+	UserID string
 }
 
 func toZoneInvite(r sqlitedb.GetZoneInviteRow, zoneIDs []string) Invite {
@@ -55,6 +58,7 @@ func toZoneInvite(r sqlitedb.GetZoneInviteRow, zoneIDs []string) Invite {
 	})
 	inv.Status, inv.CommandListID, inv.ClaimedBy = r.Status.String, r.CommandListID.String, r.ClaimedBy.String
 	inv.MayManageSupporters = r.MayManageSupporters == 1
+	inv.ClaimedPseudonym, inv.KeepLastZone = r.ClaimedPseudonym, r.KeepLastZone == 1
 	inv.ZoneIDs = zoneIDs
 	if inv.ZoneIDs == nil {
 		inv.ZoneIDs = []string{}
@@ -90,7 +94,7 @@ func (iv *Invites) loadZoneInvite(ctx context.Context, q *sqlitedb.Queries, r sq
 func (iv *Invites) CreateInZones(ctx context.Context, req Request, in ZoneInviteInput) (Invite, string, error) {
 	s := iv.users
 	const action = "invite.create"
-	if in.Role == RoleMember {
+	if in.Role == RoleMember && in.UserID == "" {
 		return iv.createMember(ctx, req)
 	}
 	if len(in.ZoneIDs) == 0 || len(in.ZoneIDs) > maxInviteZones {
@@ -113,7 +117,9 @@ func (iv *Invites) CreateInZones(ctx context.Context, req Request, in ZoneInvite
 		}
 		area, manage = z.AreaKey, manage && r.manage
 	}
-	if !manage && (in.Role != perm.Supporter || in.MayManageSupporters) {
+	// Only who manages the zones binds an invitation to an account; the
+	// search "Existing user" is theirs alone (ROLE-016 Rev 3).
+	if !manage && (in.UserID != "" || in.Role != perm.Supporter || in.MayManageSupporters) {
 		s.deniedOn(ctx, req, action, "invite", "", "forbidden", map[string]any{"role": in.Role, "may_manage_supporters": in.MayManageSupporters})
 		return Invite{}, "", ErrForbidden
 	}
@@ -122,6 +128,11 @@ func (iv *Invites) CreateInZones(ctx context.Context, req Request, in ZoneInvite
 	}
 	if in.Role == perm.Supporter && in.MayManageSupporters {
 		return Invite{}, "", &InvalidError{Detail: "only a moderator may manage supporters"}
+	}
+	if in.UserID != "" {
+		if err := iv.bindable(ctx, s.st.Queries, req, in.UserID); err != nil {
+			return Invite{}, "", err
+		}
 	}
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
@@ -156,12 +167,34 @@ func (iv *Invites) CreateInZones(ctx context.Context, req Request, in ZoneInvite
 	if err := s.checkAreaList(ctx, q, in.CommandListID, area, in.Role); err != nil {
 		return Invite{}, "", err
 	}
-	if err := q.InsertZoneInvite(ctx, sqlitedb.InsertZoneInviteParams{
-		ID: id, TokenHash: auth.HashToken(token), CreatedBy: req.Actor.ID, Role: string(in.Role),
-		CreatedAt: now.Format(store.TimeLayout), ExpiresAt: expires.Format(store.TimeLayout),
-		Status:        sql.NullString{String: status, Valid: true},
-		CommandListID: sql.NullString{String: in.CommandListID, Valid: true}, MayManageSupporters: boolInt(in.MayManageSupporters),
-	}); err != nil {
+	payload := map[string]any{
+		"role": in.Role, "zone_ids": ids, "command_list_id": in.CommandListID, "may_manage_supporters": in.MayManageSupporters,
+		"status": status, "expires_at": expires.Format(time.RFC3339),
+	}
+	if in.UserID == "" {
+		err = q.InsertZoneInvite(ctx, sqlitedb.InsertZoneInviteParams{
+			ID: id, TokenHash: auth.HashToken(token), CreatedBy: req.Actor.ID, Role: string(in.Role),
+			CreatedAt: now.Format(store.TimeLayout), ExpiresAt: expires.Format(store.TimeLayout),
+			Status:        sql.NullString{String: status, Valid: true},
+			CommandListID: sql.NullString{String: in.CommandListID, Valid: true}, MayManageSupporters: boolInt(in.MayManageSupporters),
+		})
+	} else {
+		// Bound to the account: it is claimed at once and its token is
+		// never shown; the invitation is the same in all other respects.
+		var keep bool
+		if keep, err = iv.bindTx(ctx, q, req, in.UserID, area, ids, now); err != nil {
+			return Invite{}, "", err
+		}
+		err = q.InsertBoundInvite(ctx, sqlitedb.InsertBoundInviteParams{
+			ID: id, TokenHash: auth.HashToken(token), CreatedBy: req.Actor.ID, Role: string(in.Role),
+			CreatedAt: now.Format(store.TimeLayout), ExpiresAt: expires.Format(store.TimeLayout),
+			CommandListID: sql.NullString{String: in.CommandListID, Valid: true}, MayManageSupporters: boolInt(in.MayManageSupporters),
+			ClaimedBy: sql.NullString{String: in.UserID, Valid: true}, KeepLastZone: boolInt(keep),
+		})
+		status, token = InviteClaimed, ""
+		payload["status"], payload["bound"], payload["user_id"], payload["keep_last_zone"] = status, true, in.UserID, keep
+	}
+	if err != nil {
 		return Invite{}, "", err
 	}
 	for _, z := range ids {
@@ -170,10 +203,7 @@ func (iv *Invites) CreateInZones(ctx context.Context, req Request, in ZoneInvite
 		}
 	}
 	// The audit names the invitation, never its token (ROLE-015).
-	if err := s.auditOn(ctx, tx, req, action, "invite", id, map[string]any{
-		"role": in.Role, "zone_ids": ids, "command_list_id": in.CommandListID, "may_manage_supporters": in.MayManageSupporters,
-		"status": status, "expires_at": expires.Format(time.RFC3339),
-	}); err != nil {
+	if err := s.auditOn(ctx, tx, req, action, "invite", id, payload); err != nil {
 		return Invite{}, "", err
 	}
 	if err := tx.Commit(); err != nil {
@@ -185,6 +215,65 @@ func (iv *Invites) CreateInZones(ctx context.Context, req Request, in ZoneInvite
 	}
 	inv, err := iv.loadZoneInvite(ctx, s.st.Queries, r)
 	return inv, token, err
+}
+
+// bindable reads an account an invitation may be bound to (F-RC4-1): one
+// the caller may name in a zone he manages; the RCON admin and the
+// emergency account are ErrNotFound for everyone, as is any other.
+func (iv *Invites) bindable(ctx context.Context, q *sqlitedb.Queries, req Request, user string) error {
+	s := iv.users
+	u, ok, _, err := s.assignable(ctx, q, req, user, true)
+	if err != nil {
+		return err
+	}
+	if !ok || perm.Role(u.Role) == perm.RCONAdmin || u.IsEmergency == 1 {
+		s.deniedOn(ctx, req, "invite.create", "user", user, "not_found", nil)
+		return ErrNotFound
+	}
+	return nil
+}
+
+// bindTx repeats inside the write transaction of an invitation bound to
+// user what decides it: the account may still be named, is no server
+// admin of the area and is neither assigned nor invited open in any of
+// the zones (409, D-280). keep is set when the caller could not see the
+// account before (D-282).
+func (iv *Invites) bindTx(ctx context.Context, q *sqlitedb.Queries, req Request, user, area string, zoneIDs []string, now time.Time) (keep bool, err error) {
+	s := iv.users
+	u, ok, direct, err := s.assignable(ctx, q, req, user, true)
+	if err != nil {
+		return false, err
+	}
+	if !ok || perm.Role(u.Role) == perm.RCONAdmin || u.IsEmergency == 1 {
+		return false, ErrConflict
+	}
+	if err := adminOfArea(user, area); err != nil {
+		return false, err
+	}
+	for _, z := range zoneIDs {
+		if err := notBooked(ctx, q, user, z, now); err != nil {
+			return false, err
+		}
+	}
+	return !direct, nil
+}
+
+// AssignOrInvite assigns a user to a zone as CreateAssignment does; an
+// account the caller could not see before gets an invitation bound to it
+// for that zone instead (ROLE-014 Rev 3, F-RC4-1, D-281).
+func (iv *Invites) AssignOrInvite(ctx context.Context, req Request, in AssignmentInput) (ZoneAssignment, *Invite, error) {
+	a, err := iv.users.CreateAssignment(ctx, req, in)
+	if !errors.Is(err, errInviteInstead) {
+		return a, nil, err
+	}
+	inv, _, err := iv.CreateInZones(ctx, req, ZoneInviteInput{
+		Role: in.Role, ZoneIDs: []string{in.ZoneID}, CommandListID: in.CommandListID,
+		MayManageSupporters: in.MayManageSupporters, UserID: in.UserID,
+	})
+	if err != nil {
+		return ZoneAssignment{}, nil, err
+	}
+	return ZoneAssignment{}, &inv, nil
 }
 
 // managesInvite reports whether the caller manages all zones of an
@@ -398,6 +487,7 @@ func (s *Service) assignInviteTx(ctx context.Context, q *sqlitedb.Queries, inv I
 		if err := q.InsertZoneAssignment(ctx, sqlitedb.InsertZoneAssignmentParams{
 			ID: id, UserID: user, ZoneID: z, Role: string(inv.Role), CommandListID: inv.CommandListID,
 			MayManageSupporters: boolInt(inv.MayManageSupporters), Status: StatusActive, AssignedBy: inv.CreatedBy, CreatedAt: store.Now(),
+			KeepLastZone: boolInt(inv.KeepLastZone),
 		}); err != nil {
 			if strings.Contains(err.Error(), "UNIQUE") {
 				return ErrAlreadyAssigned

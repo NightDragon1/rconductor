@@ -50,9 +50,14 @@ func (s *apiServer) CreateAssignment(ctx context.Context, req api.CreateAssignme
 		UserID: b.UserId.String(), ZoneID: b.ZoneId.String(), Role: perm.Role(b.Role), CommandListID: b.CommandListId.String(),
 		MayManageSupporters: b.MayManageSupporters != nil && *b.MayManageSupporters,
 	}
-	a, err := s.users.CreateAssignment(ctx, adminRequest(ctx), in)
+	// An account the caller could not see before gets an invitation bound
+	// to it instead (F-RC4-1, D-281).
+	a, inv, err := s.invites.AssignOrInvite(ctx, adminRequest(ctx), in)
 	if err != nil {
 		return nil, adminError(err)
+	}
+	if inv != nil {
+		return api.CreateAssignment202JSONResponse(toAPIInvite(*inv)), nil
 	}
 	return api.CreateAssignment201JSONResponse(toAPIAssignment(a)), nil
 }
