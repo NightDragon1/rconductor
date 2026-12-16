@@ -129,9 +129,9 @@ for (const [user, width, name] of [
     } else if (user === 'admin') {
       await page.getByRole('checkbox', { name: 'Select mod', exact: true }).check();
       await page.getByRole('checkbox', { name: 'Select mod2', exact: true }).check();
-      await page.getByRole('button', { name: 'mod', exact: true }).click();
+      await page.getByRole('button', { name: 'Edit mod', exact: true }).click();
     } else {
-      await page.getByRole('button', { name: 'sup', exact: true }).click();
+      await page.getByRole('button', { name: 'Edit sup', exact: true }).click();
     }
     await page.waitForTimeout(300);
     await shoot(page, name);

@@ -3,8 +3,10 @@
 import type { Page } from '@playwright/test';
 import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
-const row = (page: Page, name: string) =>
-  page.getByRole('row').filter({ has: page.getByRole('button', { name, exact: true }) });
+// edit is the main action of a user's row: it opens the panel (FB-24, D-300).
+const edit = (page: Page, name: string) =>
+  page.getByRole('button', { name: `Edit ${name}`, exact: true });
+const row = (page: Page, name: string) => page.getByRole('row').filter({ has: edit(page, name) });
 
 async function openUsers(page: Page, state: StackState, user = 'admin') {
   await login(page, user, secret(state, user));
@@ -108,7 +110,7 @@ test('a mass action reports each user, also a refusal (UI-007)', async ({ page, 
 
 test('undo restores a change; shortcuts are off by default (UI-008)', async ({ page, state }) => {
   await openUsers(page, state);
-  await row(page, 'mod2').getByRole('button', { name: 'mod2' }).click();
+  await edit(page, 'mod2').click();
   const panel = page.getByRole('complementary', { name: 'Details of mod2' });
   const locked = panel.getByRole('switch', { name: 'Locked' });
   await locked.click();
@@ -123,7 +125,7 @@ test('undo restores a change; shortcuts are off by default (UI-008)', async ({ p
   await expect(row(page, 'mod2')).toContainText('locked', afterUndo);
   await page.reload();
   await expect(row(page, 'mod2')).toContainText('locked');
-  await row(page, 'mod2').getByRole('button', { name: 'mod2' }).click();
+  await edit(page, 'mod2').click();
   await locked.click();
   await expect(row(page, 'mod2')).toContainText('active', afterUndo);
 
@@ -133,12 +135,12 @@ test('undo restores a change; shortcuts are off by default (UI-008)', async ({ p
   await release.click();
   await expect(release).toBeChecked();
   await page.reload();
-  await row(page, 'mod2').getByRole('button', { name: 'mod2' }).click();
+  await edit(page, 'mod2').click();
   await expect(release).toBeChecked();
   await release.click();
   await expect(release).not.toBeChecked();
   await page.reload();
-  await row(page, 'mod2').getByRole('button', { name: 'mod2' }).click();
+  await edit(page, 'mod2').click();
   await expect(release).not.toBeChecked();
 
   // Shortcuts are off: "/" does not reach the search, "i" opens nothing.
@@ -241,14 +243,14 @@ test('profile data only for those who manage the user (AUTH-009)', async ({
   await sup.close();
 
   await openUsers(page, state, 'mod');
-  await row(page, 'sup').getByRole('button', { name: 'sup' }).click();
+  await edit(page, 'sup').click();
   await expect(page.getByRole('complementary', { name: 'Details of sup' })).toContainText(
     'Sam Supporter',
   );
   // The server admin of the zone manages him too (Design 9.3).
   await page.context().clearCookies();
   await openUsers(page, state, 'sadmin');
-  await row(page, 'sup').getByRole('button', { name: 'sup' }).click();
+  await edit(page, 'sup').click();
   await expect(page.getByRole('complementary', { name: 'Details of sup' })).toContainText(
     'Sam Supporter',
   );
@@ -277,7 +279,7 @@ test('locking ends the session at once, socket included (AUTH-006)', async ({
   await expect(supPage.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
 
   await openUsers(page, state);
-  await row(page, 'sup').getByRole('button', { name: 'sup' }).click();
+  await edit(page, 'sup').click();
   const panel = page.getByRole('complementary', { name: 'Details of sup' });
   await panel.getByRole('switch', { name: 'Locked' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Lock' }).click();
@@ -373,7 +375,7 @@ test('O1: the server scope shows the stored assignments (ROLE-003)', async ({
     for (const n of ['a', 'b']) await expect(row(page, name)).toContainText(`o1-${n}-${tag}`);
     await expect(row(page, name)).not.toContainText(`o1-c-${tag}`);
     await expect(page.locator('body')).not.toContainText(ids.c);
-    await row(page, name).getByRole('button', { name }).click();
+    await edit(page, name).click();
     await expect(page.getByRole('complementary', { name: `Details of ${name}` })).not.toContainText(
       ids.c,
     );
