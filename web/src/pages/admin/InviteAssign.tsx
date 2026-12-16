@@ -67,6 +67,8 @@ export function InviteAssignDialog({
   const [picked, setPicked] = useState<Candidate | null>();
   const [url, setURL] = useState('');
   const [done, setDone] = useState(false);
+  // The username an invitation was bound to (F-RC4-1).
+  const [sent, setSent] = useState('');
   const [error, setError] = useState('');
   const link = useRef<HTMLParagraphElement>(null);
 
@@ -98,12 +100,15 @@ export function InviteAssignDialog({
           }
         : null;
   // The zones where the chosen user already is: grey, never chosen
-  // (ROLE-014 Rev 3); the backend still answers 409.
+  // (ROLE-014 Rev 3); the backend still answers 409. An account the caller
+  // could not see before holds none he may know of (F-RC4-1).
   const held = useQuery({
     queryKey: [...zoneAssignmentsKey, 'user', user?.id ?? ''],
-    queryFn: async () =>
-      must(await api.GET('/assignments', { params: { query: { user_id: user?.id } } })).items,
-    enabled: open && mode === 'user' && !!user,
+    queryFn: async () => {
+      const r = await api.GET('/assignments', { params: { query: { user_id: user?.id } } });
+      return r.response.status === 404 ? [] : must(r).items;
+    },
+    enabled: open && mode === 'user' && !!user && !user.invite,
   });
   const taken = new Set(mode === 'user' ? (held.data ?? []).map((a) => a.zone_id) : []);
   const zonesFor = chosen.filter((z) => !taken.has(z));
@@ -127,6 +132,24 @@ export function InviteAssignDialog({
           }),
         );
         setURL(r.url ?? '');
+        void qc.invalidateQueries({ queryKey: invitesKey });
+        return;
+      }
+      // An account the caller could not see gets one invitation bound to
+      // it for all chosen zones, not assignments (F-RC4-1).
+      if (user?.invite) {
+        must(
+          await api.POST('/invites', {
+            body: {
+              user_id: user.id,
+              role,
+              zone_ids: zonesFor,
+              command_list_id: list,
+              may_manage_supporters: role === 'moderator' ? mayManage : undefined,
+            },
+          }),
+        );
+        setSent(user.pseudonym);
         void qc.invalidateQueries({ queryKey: invitesKey });
         return;
       }
@@ -168,6 +191,10 @@ export function InviteAssignDialog({
             <p className="text-body text-warn">{t('admin.invite.once')}</p>
             <CopyButton text={url} target={link} label={t('admin.invite.copy')} />
           </div>
+        ) : sent ? (
+          <p role="status" className="text-body text-ok">
+            {t('invite14.sent', { name: sent })}
+          </p>
         ) : done ? (
           <p role="status" className="text-body text-ok">
             {t('invite14.assigned')}
@@ -312,9 +339,15 @@ export function InviteAssignDialog({
           <DialogClose asChild>
             <Button variant="ghost">{t('admin.close')}</Button>
           </DialogClose>
-          {!url && !done && (
+          {!url && !done && !sent && (
             <Button disabled={!ready} onClick={() => void submit()}>
-              {t(mode === 'link' ? 'admin.invite.create' : 'invite14.assign')}
+              {t(
+                mode === 'link'
+                  ? 'admin.invite.create'
+                  : user?.invite
+                    ? 'invite14.invite'
+                    : 'invite14.assign',
+              )}
             </Button>
           )}
         </ActionBar>

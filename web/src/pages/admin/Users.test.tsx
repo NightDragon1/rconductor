@@ -334,7 +334,10 @@ describe('invitation bound to an account (ROLE-016, FB-20)', () => {
     expect(row.textContent).not.toContain('never');
     expect(row.textContent).not.toContain('@');
     await waitFor(() => expect(row.querySelector('img')?.getAttribute('src')).toBe('blob:ghost'));
-    expect(String(fetch.mock.calls[0]?.[0])).toContain('/users/u7/avatar');
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/users/u7/avatar'),
+      expect.anything(),
+    );
   });
 
   it('withdraws it after the question', async () => {
