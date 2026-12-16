@@ -7,7 +7,7 @@ import { api, must } from '@/api/client';
 import { useServers } from '@/api/servers';
 import { useSession } from '@/api/session';
 import { useManagedUsers } from '@/api/users';
-import { DataTable, rowButton } from '@/components/layout/DataTable';
+import { actionsColumn, DataTable, rowButton } from '@/components/layout/DataTable';
 import { Field } from '@/components/layout/Field';
 import { ForeignText } from '@/components/ForeignText';
 import { Button } from '@/components/ui/button';
@@ -181,11 +181,9 @@ export function AuditPage() {
                 </span>
               ),
             },
-            {
-              key: 'details',
-              header: '',
-              className: 'text-right',
-              cell: (e) =>
+            actionsColumn<(typeof entries)[number]>(
+              '',
+              (e) =>
                 hasPayload(e.payload) && (
                   <Button
                     variant="quiet"
@@ -197,7 +195,7 @@ export function AuditPage() {
                     {t('audit.details')}
                   </Button>
                 ),
-            },
+            ),
           ]}
         />
       ) : (

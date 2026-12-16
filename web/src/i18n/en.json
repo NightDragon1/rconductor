@@ -695,6 +695,7 @@
   },
   "lists": {
     "intro": "Lists of the commands a moderator group may send; passable commands can also be given to supporters.",
+    "edit": "Edit",
     "summary_one": "{{count}} command list",
     "summary_other": "{{count}} command lists",
     "search": "Name or command …",
@@ -735,6 +736,8 @@
     "id": "ID",
     "numberLabel": "Server number {{number}}",
     "new": "New server",
+    "edit": "Edit",
+    "view": "View",
     "create": "Create server",
     "save": "Save",
     "saveAsNew": "Save as New",

@@ -123,7 +123,11 @@ test.describe('Save as New on', () => {
       // The server admin may not create servers: no New server, no Save as New.
       await as(page, state, 'sadmin');
       await expect(page.getByRole('button', { name: 'New server' })).toHaveCount(0);
-      await page.getByRole('button', { name: 'survival', exact: true }).click();
+      await page
+        .getByRole('row')
+        .filter({ has: page.getByText('survival', { exact: true }) })
+        .getByRole('button', { name: 'Edit' })
+        .click();
       const own = page.getByRole('complementary', { name: 'Details of survival' });
       await expect(own.getByRole('button', { name: 'Save as New' })).toHaveCount(0);
     } finally {

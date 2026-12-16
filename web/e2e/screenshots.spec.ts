@@ -155,7 +155,13 @@ for (const [user, path, open, name] of [
     await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
     await page.goto(path);
     await page.waitForLoadState('networkidle');
-    if (open) await page.getByRole('button', { name: open, exact: true }).first().click();
+    if (open)
+      await page
+        .getByRole('row')
+        .filter({ has: page.getByText(open, { exact: true }) })
+        .first()
+        .getByRole('button', { name: 'Edit' })
+        .click();
     await page.waitForTimeout(300);
     await shoot(page, name);
   });

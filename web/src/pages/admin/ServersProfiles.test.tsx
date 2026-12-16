@@ -62,7 +62,9 @@ const pick = (label: string) => {
 const open = async (ids: string[], role?: string) => {
   setLanguage('en');
   await renderPage(ServersAdminPage, data(ids, role));
-  fireEvent.click(screen.getByRole('button', { name: 'mc' }));
+  fireEvent.click(
+    within(screen.getByRole('row', { name: /mc/ })).getByRole('button', { name: 'Edit' }),
+  );
 };
 
 afterEach(() => vi.restoreAllMocks());
