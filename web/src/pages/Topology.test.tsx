@@ -188,7 +188,9 @@ describe('topology (UI-010)', () => {
       ['x', 'stopped', 'muted'],
     ]) {
       const card = within(hosts()).getByRole('link', { name: id }).parentElement as HTMLElement;
-      expect(within(card).getByText(status).className).toContain(`text-${tone}`);
+      // A fault says since when it holds (D-249), like on the card.
+      const line = within(card).getByText(new RegExp(`^${status}( · since .+)?$`));
+      expect(line.className).toContain(`text-${tone}`);
       expect(card.className).toContain(tone === 'muted' ? 'border-l-border' : `border-l-${tone}`);
     }
   });
