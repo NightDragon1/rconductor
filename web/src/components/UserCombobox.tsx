@@ -12,6 +12,8 @@ export interface Candidate {
   id: string;
   pseudonym: string;
   has_avatar: boolean;
+  // The caller could not see the account before: he invites it (F-RC4-1).
+  invite?: boolean;
 }
 
 // The search starts at this many characters (the contract's minLength)
@@ -19,7 +21,8 @@ export interface Candidate {
 const minChars = 2;
 export const searchDelay = 250;
 
-function Picture({ c }: { c: Candidate }) {
+// UserPicture is the avatar of an account, or its first letter.
+export function UserPicture({ c }: { c: Candidate }) {
   const url = useApiImage(c.has_avatar ? `/users/${c.id}/avatar` : null);
   return url ? (
     <img src={url} alt="" className="size-8 shrink-0 rounded-full object-cover" />
@@ -165,7 +168,7 @@ export function UserCombobox({
               choose(c);
             }}
           >
-            <Picture c={c} />
+            <UserPicture c={c} />
             {c.pseudonym}
           </li>
         ))}

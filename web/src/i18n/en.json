@@ -611,6 +611,7 @@
     "invitedBy": "Invited by",
     "expired": "expired",
     "expiresIn": "expires in {{span}}",
+    "expiresOn": "expires {{date}}",
     "withdraw": "Withdraw",
     "withdrawTitle": "Withdraw the invitation?",
     "withdrawText": "The link stops working at once.",
@@ -1452,6 +1453,8 @@
     "mayManage": "May manage supporters",
     "assign": "Assign",
     "assigned": "Assigned.",
+    "invite": "Invite",
+    "sent": "Invitation sent to {{name}}",
     "duplicate": "The user already has an assignment in one of these zones.",
     "alreadyAssigned": "already assigned",
     "serverAdminOfArea": "The user is server admin of this area and cannot be moderator or supporter here."

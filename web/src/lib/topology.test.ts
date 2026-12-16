@@ -1,7 +1,14 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { agentOlder, layoutTopology, topologySizes as s, type Box } from './topology';
+import {
+  agentOlder,
+  layoutTopology,
+  nodeHeight,
+  topologySizes as s,
+  type Box,
+  type Column,
+} from './topology';
 
 const center = (b: Box) => b.x + b.width / 2;
 const overlaps = (a: Box, b: Box) =>
@@ -14,13 +21,21 @@ function nth<T>(list: T[], i: number): T {
   return v;
 }
 
+// cols are hosts of three lines with the given number of servers of three
+// lines each.
+const cols = (counts: number[]): Column[] =>
+  counts.map((n) => ({
+    host: nodeHeight(3),
+    servers: Array.from({ length: n }, () => nodeHeight(3)),
+  }));
+
 function boxes(l: ReturnType<typeof layoutTopology>): Box[] {
   return [l.panel, ...l.hosts.flatMap((h) => [h.box, ...h.servers])];
 }
 
 describe('layoutTopology (FB-15, UI-010)', () => {
   it('puts one host straight below the panel, without a cross bar', () => {
-    const l = layoutTopology([2], 1000);
+    const l = layoutTopology(cols([2]), 1000);
     const h = nth(l.hosts, 0);
     expect(center(h.box)).toBe(center(l.panel));
     expect(h.box.y).toBeGreaterThanOrEqual(l.panel.y + l.panel.height);
@@ -29,10 +44,7 @@ describe('layoutTopology (FB-15, UI-010)', () => {
   });
 
   it.each([2, 3])('centres %i hosts in a row below the panel', (n) => {
-    const l = layoutTopology(
-      Array.from({ length: n }, (_, i) => i + 1),
-      1200,
-    );
+    const l = layoutTopology(cols(Array.from({ length: n }, (_, i) => i + 1)), 1200);
     const xs = l.hosts.map((h) => center(h.box));
     expect((nth(xs, 0) + nth(xs, n - 1)) / 2).toBe(center(l.panel));
     // One row, left to right, all below the panel.
@@ -46,10 +58,7 @@ describe('layoutTopology (FB-15, UI-010)', () => {
   });
 
   it.each([1, 2, 3])('keeps %i hosts and their servers apart, servers straight below', (n) => {
-    const l = layoutTopology(
-      Array.from({ length: n }, () => 3),
-      1200,
-    );
+    const l = layoutTopology(cols(Array.from({ length: n }, () => 3)), 1200);
     const all = boxes(l);
     for (let i = 0; i < all.length; i++)
       for (let j = i + 1; j < all.length; j++)
@@ -70,20 +79,46 @@ describe('layoutTopology (FB-15, UI-010)', () => {
     }
   });
 
+  // FB-22: the heights come from the data, a host with a warning line is
+  // higher, a server without load lower; nothing overlaps at any of them.
+  it.each([1, 2, 3])('keeps %i hosts apart at the heights of their lines (FB-22)', (n) => {
+    const input: Column[] = Array.from({ length: n }, (_, i) => ({
+      host: nodeHeight(i % 2 === 0 ? 3 : 4),
+      servers: [nodeHeight(3), nodeHeight(2), nodeHeight(3)].slice(0, i + 1),
+    }));
+    for (const width of [0, 700, 1200]) {
+      const l = layoutTopology(input, width);
+      const all = boxes(l);
+      for (let i = 0; i < all.length; i++)
+        for (let j = i + 1; j < all.length; j++)
+          expect(overlaps(nth(all, i), nth(all, j))).toBe(false);
+      l.hosts.forEach((h, i) => {
+        const want = nth(input, i);
+        expect(h.box.height).toBe(want.host);
+        expect(h.servers.map((b) => b.height)).toEqual(want.servers);
+        expect(nth(h.servers, 0).y).toBe(h.box.y + h.box.height + s.serverGap);
+      });
+      for (const b of all) expect(b.y + b.height).toBeLessThanOrEqual(l.height);
+      expect(layoutTopology(input, width)).toEqual(l);
+    }
+  });
+
+  it('makes a node as high as its lines (FB-22)', () => {
+    expect(nodeHeight(3)).toBeGreaterThan(nodeHeight(2));
+    expect(nodeHeight(4) - nodeHeight(3)).toBe(nodeHeight(3) - nodeHeight(2));
+  });
+
   it('narrows the gaps for many hosts down to the minimum, then scrolls', () => {
-    const wide = layoutTopology([1, 1, 1], 1200);
+    const wide = layoutTopology(cols([1, 1, 1]), 1200);
     expect(wide.gap).toBe(s.maxGap);
     expect(wide.width).toBe(1200);
     // Four hosts in 1100 px: the gap shrinks and the row still fits.
-    const tight = layoutTopology([1, 1, 1, 1], 1100);
+    const tight = layoutTopology(cols([1, 1, 1, 1]), 1100);
     expect(tight.gap).toBeLessThan(s.maxGap);
     expect(tight.gap).toBeGreaterThan(s.minGap);
     expect(tight.width).toBe(1100);
     // Ten hosts do not fit: the minimum gap, wider than the view, it scrolls.
-    const many = layoutTopology(
-      Array.from({ length: 10 }, () => 1),
-      1100,
-    );
+    const many = layoutTopology(cols(Array.from({ length: 10 }, () => 1)), 1100);
     expect(many.gap).toBe(s.minGap);
     expect(many.width).toBe(10 * s.nodeWidth + 9 * s.minGap);
     expect(many.width).toBeGreaterThan(1100);
@@ -91,8 +126,8 @@ describe('layoutTopology (FB-15, UI-010)', () => {
   });
 
   it('is deterministic and needs no width to lay out', () => {
-    expect(layoutTopology([2, 0, 1], 900)).toEqual(layoutTopology([2, 0, 1], 900));
-    const none = layoutTopology([1], 0);
+    expect(layoutTopology(cols([2, 0, 1]), 900)).toEqual(layoutTopology(cols([2, 0, 1]), 900));
+    const none = layoutTopology(cols([1]), 0);
     expect(none.width).toBe(s.nodeWidth);
     expect(none.panel.x).toBe(0);
     expect(layoutTopology([], 500).hosts).toEqual([]);

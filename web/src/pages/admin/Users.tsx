@@ -22,9 +22,11 @@ import { useAreas, useZoneAssignments } from '@/api/zones';
 import { roleOf } from '@/nav';
 import { OwnedObjects } from '@/pages/admin/OwnedObjects';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { UserPicture } from '@/components/UserCombobox';
 import { DataTable, rowButton, type Column } from '@/components/layout/DataTable';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { formatDateTime } from '@/lib/datetime';
 import { ago, span, useNow } from '@/lib/format';
 import { usePhone } from '@/lib/phone';
 import { useShortcuts } from '@/lib/shortcuts';
@@ -228,6 +230,34 @@ export function UsersPage() {
     <span className="rounded border border-border px-1.5 text-hint">{t(`role.${r}`)}</span>
   );
   const expired = (i: Invite) => Date.parse(i.expires_at) <= now;
+  // An invitation bound to an account shows only its username, picture,
+  // "invited" and the expiry until it accepts (ROLE-016, F-RC4-1).
+  const bound = (i: Invite) => !!i.claimed_by;
+  const inviteTitle = (i: Invite) =>
+    bound(i) ? (
+      <span className="flex items-center gap-2">
+        <UserPicture
+          c={{ id: i.claimed_by ?? '', pseudonym: i.claimed_pseudonym ?? '', has_avatar: true }}
+        />
+        <bdi className="font-mono">{i.claimed_pseudonym}</bdi>
+      </span>
+    ) : (
+      t('admin.invitation')
+    );
+  const inviteState = (i: Invite) =>
+    t(
+      expired(i)
+        ? 'admin.expired'
+        : waiting(i)
+          ? 'admin.inviteWaiting'
+          : bound(i)
+            ? 'admin.status.invited'
+            : 'admin.inviteOpen',
+    );
+  const expiry = (i: Invite) =>
+    bound(i)
+      ? t('admin.expiresOn', { date: formatDateTime(i.expires_at) })
+      : t('admin.expiresIn', { span: span(t, Date.parse(i.expires_at) - now) });
   const columns: Column<Row>[] = [
     {
       key: 'select',
@@ -271,7 +301,7 @@ export function UsersPage() {
             <bdi>{r.user.pseudonym}</bdi>
           </button>
         ) : (
-          <span className="font-medium">{t('admin.invitation')}</span>
+          <span className="font-medium">{inviteTitle(r.invite)}</span>
         ),
     },
     {
@@ -306,8 +336,7 @@ export function UsersPage() {
           ? r.user.last_login_at
             ? ago(t, r.user.last_login_at, now)
             : t('admin.never')
-          : !expired(r.invite) &&
-            t('admin.expiresIn', { span: span(t, Date.parse(r.invite.expires_at) - now) }),
+          : !expired(r.invite) && expiry(r.invite),
     },
     {
       key: 'status',
@@ -322,15 +351,7 @@ export function UsersPage() {
         const i = r.invite;
         return (
           <>
-            <span className={expired(i) ? 'text-muted' : 'text-warn'}>
-              {t(
-                expired(i)
-                  ? 'admin.expired'
-                  : waiting(i)
-                    ? 'admin.inviteWaiting'
-                    : 'admin.inviteOpen',
-              )}
-            </span>
+            <span className={expired(i) ? 'text-muted' : 'text-warn'}>{inviteState(i)}</span>
             {mayApprove(i) && !expired(i) && (
               <Button
                 variant="ghost"
@@ -485,18 +506,12 @@ export function UsersPage() {
               return (
                 <Card
                   key={i.id}
-                  title={t('admin.invitation')}
+                  title={inviteTitle(i)}
                   facts={[
                     { label: t('admin.role'), value: t(`role.${i.role}`) },
                     {
                       label: t('admin.statusLabel'),
-                      value: t(
-                        gone
-                          ? 'admin.expired'
-                          : waiting(i)
-                            ? 'admin.inviteWaiting'
-                            : 'admin.inviteOpen',
-                      ),
+                      value: inviteState(i),
                       className: gone ? 'text-muted' : 'text-warn',
                     },
                     { label: t('admin.inviteCreated'), value: ago(t, i.created_at, now) },
@@ -505,9 +520,7 @@ export function UsersPage() {
                       : [
                           {
                             label: t('admin.inviteExpires'),
-                            value: t('admin.expiresIn', {
-                              span: span(t, Date.parse(i.expires_at) - now),
-                            }),
+                            value: expiry(i),
                           },
                         ]),
                     ...(inviter(i)

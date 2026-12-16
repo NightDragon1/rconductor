@@ -2,15 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { ServerNumber } from '@/components/ServerNumber';
 import { Link } from '@tanstack/react-router';
-import { Cpu, MemoryStick, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PortChips } from '@/components/PortChips';
 import { portsOf } from '@/lib/ports';
 import type { Server } from '@/api/servers';
-import { decimal, gib, span } from '@/lib/format';
-import { formatDateTime } from '@/lib/datetime';
+import { span } from '@/lib/format';
 import { stripCodes } from '@/lib/serverpage';
-import { cardStatus, loadOf, shownImage, sinceOf, toneOf, type Tone } from '@/lib/status';
+import { serverFacts, shownImage, type Tone } from '@/lib/status';
+import { LoadLine, StatusLine } from '@/components/ServerFacts';
 import { cn } from '@/lib/utils';
 import { ForeignText } from '@/components/ForeignText';
 
@@ -20,33 +19,6 @@ const edge: Record<Tone, string> = {
   danger: 'border-l-danger',
   muted: 'border-l-border',
 };
-const text: Record<Tone, string> = {
-  ok: 'text-ok',
-  warn: 'text-warn',
-  danger: 'text-danger',
-  muted: 'text-muted',
-};
-// LoadFact is one load value with its icon (FB-15); value and icon take
-// the warning colour from the threshold (D-238).
-function LoadFact({
-  icon: Icon,
-  label,
-  shown,
-  warn,
-}: {
-  icon: LucideIcon;
-  label: string;
-  shown: string;
-  warn: boolean;
-}) {
-  return (
-    <span className={cn('flex items-center gap-1.5', warn && 'text-warn')}>
-      <Icon className={cn('size-4', !warn && 'text-muted')} aria-hidden />
-      <span className="sr-only">{label}</span>
-      <span className="font-mono">{shown}</span>
-    </span>
-  );
-}
 
 // ServerCard shows one server (UI-004): status edge, name, status with
 // since when (FB-15), image or profile, load and players. Fields without a source are left
@@ -62,15 +34,12 @@ export function ServerCard({
   profile?: string;
   now: number;
 }) {
-  const { t, i18n } = useTranslation();
-  const status = cardStatus(server);
-  const tone = toneOf[status];
+  const { t } = useTranslation();
+  const facts = serverFacts(server);
+  const { status, tone } = facts;
   const rt = server.runtime;
   const c = rt?.container;
   const image = shownImage(server);
-  const load = loadOf(server);
-  const since = sinceOf(server);
-  const lng = i18n.language;
   return (
     <article
       aria-label={server.name}
@@ -94,14 +63,7 @@ export function ServerCard({
             <bdi>{server.name}</bdi>
           </Link>
         </h3>
-        <p className={cn('text-body', text[tone])}>
-          {since
-            ? t('card.statusSince', {
-                status: t(`status.${status}`),
-                date: formatDateTime(since),
-              })
-            : t(`status.${status}`)}
-        </p>
+        <StatusLine facts={facts} />
         {(image ?? profile) && (
           <p className="wrap-anywhere md:truncate font-mono text-body text-muted">
             {image ? (
@@ -112,35 +74,7 @@ export function ServerCard({
           </p>
         )}
       </div>
-      {load && (
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-body">
-          <LoadFact
-            icon={Cpu}
-            label={t('card.cpu')}
-            warn={load.cpu.warn}
-            shown={
-              load.cpu.value === undefined
-                ? t('card.none')
-                : t('card.percent', { value: Math.round(load.cpu.value) })
-            }
-          />
-          <LoadFact
-            icon={MemoryStick}
-            label={t('card.ram')}
-            warn={load.ram.warn}
-            shown={
-              load.ram.value === undefined
-                ? t('card.none')
-                : load.ram.limit
-                  ? t('card.memory', {
-                      used: decimal(lng, gib(load.ram.value)),
-                      limit: decimal(lng, gib(load.ram.limit)),
-                    })
-                  : t('card.gb', { value: decimal(lng, gib(load.ram.value)) })
-            }
-          />
-        </div>
-      )}
+      <LoadLine facts={facts} />
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-body">
         {rt?.players !== undefined && (
           <span>
