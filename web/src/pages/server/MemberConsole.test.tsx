@@ -167,3 +167,43 @@ describe('member console (CMD-002, CMD-003 rev 2)', () => {
     await waitFor(() => expect((input as HTMLInputElement).value).toBe('say hi'));
   });
 });
+
+// A server admin of another area who is moderator on this server gets the
+// console of his own commands here (ROLE-011, CMD-003 rev 2): the role on
+// this server counts, not the highest role of the session.
+describe('the role on this server decides the console', () => {
+  beforeEach(() => {
+    setLanguage('en');
+    topics.clear();
+    session.ui.server_admin = true;
+    vi.spyOn(api, 'GET').mockResolvedValue(ok({ items: entries, next_cursor: '' }) as never);
+  });
+  afterEach(() => {
+    session.ui.server_admin = false;
+    vi.restoreAllMocks();
+    resetBuffers();
+  });
+
+  it('a server admin elsewhere moderates here: own answers only, no live topic', async () => {
+    await renderPage(
+      () => <ConsoleTab />,
+      [
+        [
+          ['allowed-commands', 's1'],
+          {
+            free_input: false,
+            commands: [{ path: 'say', description: 'Say', params: [] }],
+            player_pattern: '',
+          },
+        ],
+        [['players', 's1'], { available: true, players: [] }],
+        [['templates', 's1'], []],
+      ],
+    );
+    const console = screen.getByRole('region', { name: 'Console' });
+    await within(console).findByText('Said hi');
+    expect(console.textContent).not.toContain('Kicked eve');
+    expect([...topics]).toEqual([]);
+    expect(screen.queryByRole('button', { name: "Others' commands" })).toBeNull();
+  });
+});

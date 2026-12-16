@@ -9,9 +9,9 @@ import {
   useFavorites,
   useSetFavorites,
   useProfiles,
+  useRoleHere,
   type Server,
 } from '@/api/servers';
-import { useSession } from '@/api/session';
 import { DockerHost, dockerHostParts } from '@/components/DockerHost';
 import { PageHeader } from '@/components/PageHeader';
 import { ServerNumber } from '@/components/ServerNumber';
@@ -26,7 +26,6 @@ import { cardStatus, toneOf, type Tone } from '@/lib/status';
 import { cn } from '@/lib/utils';
 import { ServerActions } from './ServerActions';
 import { ForeignText } from '@/components/ForeignText';
-import { roleOf } from '@/nav';
 
 const edge: Record<Tone, string> = {
   ok: 'border-l-ok',
@@ -191,11 +190,11 @@ function Head({ server, role }: { server: Server; role?: string }) {
 // head with status and actions, and the tabs of the role (Design 6.3).
 export function ServerLayout() {
   const { t } = useTranslation();
-  const { data: session } = useSession();
-  const role = session ? roleOf(session) : undefined;
   const server = useServer();
+  // Tabs, head and actions follow the role on this server (ROLE-011).
+  const role = useRoleHere(server?.id);
   const zones = useZones(isAdmin(role));
-  if (!server) return <p className="text-body text-muted">{t('app.loading')}</p>;
+  if (!server || !role) return <p className="text-body text-muted">{t('app.loading')}</p>;
   // The zone of the server, not the Unassigned one (Design 9.6).
   const group = zones.data?.find((z) => !z.is_unassigned && z.server_ids.includes(server.id));
   const tabs = tabsFor(role, !!server.agent_id, agentCan(server, 'logs'));

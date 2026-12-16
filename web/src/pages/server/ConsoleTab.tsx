@@ -5,7 +5,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useServer } from '@/api/live-servers';
-import { useAllowedCommands, useFavorites, useServers } from '@/api/servers';
+import { useAllowedCommands, useFavorites, useRoleHere, useServers } from '@/api/servers';
 import { useSession } from '@/api/session';
 import { CommandPalette } from '@/components/CommandPalette';
 import { CopyButton } from '@/components/CopyButton';
@@ -25,7 +25,6 @@ import { playerRule } from '@/lib/commandform';
 import { isAdmin, stripCodes } from '@/lib/serverpage';
 import { type Formatting } from '@/lib/formatting';
 import { cn } from '@/lib/utils';
-import { roleOf } from '@/nav';
 import { CommandInput } from './CommandInput';
 import { MemberConsole } from './CommandsTab';
 import { MultiCommand } from './MultiCommand';
@@ -205,10 +204,12 @@ function FavoritesBar({ current }: { current: string }) {
 // moderator and supporter the console of their own commands (CMD-003 rev
 // 2, D-263); the backend decides on every command either way.
 export function ConsoleTab() {
-  const { data: session } = useSession();
   const server = useServer();
-  if (!session || !server) return null;
-  return isAdmin(roleOf(session)) ? <AdminConsole /> : <MemberConsole key={server.id} />;
+  // The role on this server (ROLE-011): a server admin who moderates here
+  // gets the console of his own commands.
+  const role = useRoleHere(server?.id);
+  if (!server || !role) return null;
+  return isAdmin(role) ? <AdminConsole /> : <MemberConsole key={server.id} />;
 }
 
 // AdminConsole is the admin console (CMD-001, CMD-012 to CMD-015): blocks

@@ -60,6 +60,25 @@ test('a tab or server outside the role does not exist', async ({ page, state }) 
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
   await open(page, state, 'sadmin', 'outpost');
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+  // The role on a server comes from its own command list (ROLE-011); outside
+  // the scope nothing of the server is asked, not even that list.
+  for (const tab of ['console', 'logs', 'history']) {
+    await page.context().clearCookies();
+    await login(page, 'sadmin', secret(state, 'sadmin'));
+    await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+    const calls: string[] = [];
+    page.on('response', (r) => {
+      const u = new URL(r.url());
+      if (u.pathname.includes(`/api/v1/servers/${state.servers.outpost}`)) {
+        calls.push(u.pathname);
+      }
+    });
+    await page.goto(`consoles/${state.servers.outpost}/${tab}`);
+    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    expect(calls, `sadmin outpost ${tab}`).toEqual([]);
+    page.removeAllListeners('response');
+  }
 });
 
 test('actions only for admins in scope (AGT-008)', async ({ page, state }) => {

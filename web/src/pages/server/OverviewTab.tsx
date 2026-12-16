@@ -4,8 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Section } from '@/components/layout/Section';
 import { playerCount } from '@/lib/players';
-import { usePlayers } from '@/api/servers';
-import { useSession } from '@/api/session';
+import { usePlayers, useRoleHere } from '@/api/servers';
 import { ago, decimal, gib, useNow } from '@/lib/format';
 import { useTopic } from '@/lib/live-context';
 import { isAdmin, stripCodes } from '@/lib/serverpage';
@@ -14,7 +13,6 @@ import { useServer } from '@/api/live-servers';
 import { PortChips } from '@/components/PortChips';
 import { portsOf } from '@/lib/ports';
 import { ForeignText } from '@/components/ForeignText';
-import { roleOf } from '@/nav';
 import { formatDateTime } from '@/lib/datetime';
 
 interface Metrics {
@@ -45,11 +43,11 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 export function OverviewTab() {
   const { t, i18n } = useTranslation();
   const lng = i18n.language;
-  const { data: session } = useSession();
   const server = useServer();
   const now = useNow();
   const players = usePlayers(server?.id ?? '');
-  const withLoad = !!session && isAdmin(roleOf(session)) && !!server?.agent_id;
+  const role = useRoleHere(server?.id);
+  const withLoad = isAdmin(role) && !!server?.agent_id;
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   useTopic(withLoad && server ? `server.${server.id}.metrics` : undefined, (m) => {
     if (m.type === 'event' && m.data && typeof m.data === 'object') setMetrics(m.data as Metrics);
@@ -62,7 +60,7 @@ export function OverviewTab() {
       : t('overview.bytes', { value: decimal(lng, bytes / 2 ** 20), unit: 'MB' });
   const p = players.data;
   const pc = playerCount(p);
-  const admin = !!session && isAdmin(roleOf(session));
+  const admin = isAdmin(role);
   const ports = admin ? portsOf(server) : [];
   const volumes = admin ? (server.runtime?.container?.volumes ?? []) : [];
   return (
