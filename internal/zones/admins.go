@@ -219,7 +219,10 @@ type plan struct {
 	copies   []zoneCopy        // new zones (M-3 copy)
 	dissolve []string          // zones dissolved (M-6 dissolve)
 	removed  []string          // assignment IDs (M-12, M-6 dissolve)
-	moved    []ZoneMoved
+	// ends are the last zones the removed assignments record (D-294,
+	// D-298); one that keeps the last zone records none.
+	ends  []sqlitedb.SetLastZoneParams
+	moved []ZoneMoved
 }
 
 type target struct{ zone, area string }
@@ -423,7 +426,7 @@ func (p *plan) wholeZone(ctx context.Context, q *sqlitedb.Queries, z sqlitedb.Zo
 				return err
 			}
 			for _, x := range as {
-				p.removed = append(p.removed, x.ID)
+				p.end(x, z.ID)
 			}
 			return nil
 		}
@@ -438,7 +441,7 @@ func (p *plan) wholeZone(ctx context.Context, q *sqlitedb.Queries, z sqlitedb.Zo
 	var promoted []string
 	for _, x := range as {
 		if slices.Contains(AdminsOf(k), x.UserID) {
-			p.removed = append(p.removed, x.ID)
+			p.end(x, z.ID)
 			promoted = append(promoted, x.UserID)
 		}
 	}
@@ -447,6 +450,15 @@ func (p *plan) wholeZone(ctx context.Context, q *sqlitedb.Queries, z sqlitedb.Zo
 			Text: strconv.Itoa(len(promoted)) + " people of zone " + z.Name + " become its admins; their assignment ends"})
 	}
 	return nil
+}
+
+// end removes an assignment of zone with the structure change; its zone
+// becomes the last zone of its user unless it keeps that (ROLE-017).
+func (p *plan) end(x sqlitedb.ListZoneAssignmentRowsRow, zone string) {
+	p.removed = append(p.removed, x.ID)
+	if x.KeepLastZone == 0 {
+		p.ends = append(p.ends, sqlitedb.SetLastZoneParams{ZoneID: sql.NullString{String: zone, Valid: true}, UserID: x.UserID})
+	}
 }
 
 // accessEffects names the admins who gain or lose servers.
@@ -491,6 +503,11 @@ func (p *plan) write(ctx context.Context, q *sqlitedb.Queries, a Actor) error {
 	}
 	for _, id := range p.removed {
 		if err := q.DeleteZoneAssignment(ctx, id); err != nil {
+			return err
+		}
+	}
+	for _, e := range p.ends {
+		if err := q.SetLastZone(ctx, e); err != nil {
 			return err
 		}
 	}
