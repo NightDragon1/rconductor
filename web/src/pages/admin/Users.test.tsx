@@ -340,6 +340,24 @@ describe('invitation bound to an account (ROLE-016, FB-20)', () => {
     );
   });
 
+  it('shows a declined one as declined, not as invited, and does not count it as open', async () => {
+    setLanguage('en');
+    await renderPage(UsersPage, [
+      [sessionKey, session],
+      [managedUsersKey, users],
+      [invitesKey, [{ ...bound, status: 'declined' }]],
+      [serversKey, []],
+      [areasKey, []],
+      [zoneAssignmentsKey, assignments],
+    ]);
+    const [row] = screen.getAllByTestId('invite') as [HTMLElement];
+    expect(row.textContent).toContain('ghost');
+    expect(row.textContent).toContain('declined');
+    expect(row.textContent).not.toContain('invited');
+    expect(row.textContent).not.toContain('expires');
+    expect(screen.getByText(/invitations? open/).textContent).toContain('0 invitations open');
+  });
+
   it('withdraws it after the question', async () => {
     setLanguage('en');
     const del = vi.spyOn(api, 'DELETE').mockResolvedValue({
