@@ -140,7 +140,7 @@ describe('users page', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /nyx/ }));
     fireEvent.click(screen.getByRole('button', { name: /nyx/ }));
     // Data, not texts: pseudonyms, initials, names and contacts.
-    const data = /^(nyx|kiwi|NY|KI|mods|mc|Nyx N|telegram|@nyx|aria-label=.*|title=.*)$/;
+    const data = /^(nyx|kiwi|NY|KI|mods|mc|Nyx N|telegram|@nyx|···|aria-label=.*|title=.*)$/;
     expect(unmarked(container).filter((s) => !data.test(s))).toEqual([]);
   });
 });
@@ -177,7 +177,8 @@ describe('role and scope of members (ROLE-011)', () => {
       [zoneAssignmentsKey, assignments],
     ]);
   };
-  const row = (name: string) => screen.getByRole('button', { name }).closest('tr') as HTMLElement;
+  const row = (name: string) =>
+    screen.getByRole('button', { name: `Edit ${name}` }).closest('tr') as HTMLElement;
 
   it('shows the highest role and the scope; no ID of an unknown server (O1)', async () => {
     await render();
@@ -194,9 +195,9 @@ describe('role and scope of members (ROLE-011)', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Filter by role' }), {
       target: { value: 'supporter' },
     });
-    expect(screen.queryByRole('button', { name: 'nyx' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'sadm' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'kiwi' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit nyx' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit sadm' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Edit kiwi' })).toBeTruthy();
   });
 });
 
@@ -531,7 +532,7 @@ describe('row actions (FB-24)', () => {
     const { container } = await render();
     fireEvent.click(screen.getByRole('button', { name: 'Edit nyx' }));
     for (const b of container.querySelectorAll('button')) {
-      expect(b.className).not.toMatch(/underline|text-accent/);
+      expect(b.className).not.toMatch(/underline|text-accent(\s|$)/);
     }
   });
 

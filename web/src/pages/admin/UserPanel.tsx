@@ -197,12 +197,7 @@ export function UserPanel({
           </Button>
         )}
         {!readOnly && (
-          <Button
-            variant="secondary"
-            size="sm"
-            className="border-danger text-danger"
-            onClick={() => setConfirm('remove')}
-          >
+          <Button variant="danger" size="sm" onClick={() => setConfirm('remove')}>
             {t('admin.remove')}
           </Button>
         )}
