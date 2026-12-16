@@ -43,9 +43,40 @@ func hasID(items []map[string]json.RawMessage, id string) bool {
 	})
 }
 
+// inviteOf is the field invite of the hit id, nil when it is not listed.
+func inviteOf(t *testing.T, items []map[string]json.RawMessage, id string) any {
+	t.Helper()
+	for _, m := range items {
+		var got string
+		_ = json.Unmarshal(m["id"], &got)
+		if got != id {
+			continue
+		}
+		var inv bool
+		if err := json.Unmarshal(m["invite"], &inv); err != nil {
+			t.Fatalf("invite of %s: %v", id, err)
+		}
+		return inv
+	}
+	return nil
+}
+
+// ROLE-016 (Rev 3, F-RC4-1): until the account accepts an invitation of a
+// server admin who could not see it before, he gets nothing more of it
+// than the invitation shows: GET /users/{id} stays 404.
+func TestROLE016InvitedAccountHidden(t *testing.T) {
+	a := admin(t)
+	ar := newArea(t, a, 1)
+	other := newArea(t, a, 1)
+	r := assign(ar.admin, map[string]any{"user_id": other.modID, "zone_id": ar.zone.ID, "role": "moderator", "command_list_id": ar.list})
+	ar.admin.do(http.MethodGet, "/users/"+other.modID, nil).want(t, "GET user before the accept", http.StatusNotFound)
+	r.want(t, "assignment of an account not seen before", http.StatusAccepted)
+}
+
 // ROLE-016 (Rev 3): the search "Existing user" finds a moderator of a
 // foreign area for a server admin and answers only ID, username and
-// picture. Abuse: the caller, the RCON admin, locked accounts, server
+// picture; invite marks an account the caller could not see before
+// (F-RC4-1). Abuse: the caller, the RCON admin, locked accounts, server
 // admins of the area and users already assigned in the zone are not
 // listed; a short input → 422; moderator and supporter → 403; at most 20
 // hits.
@@ -64,6 +95,13 @@ func TestROLE016Candidates(t *testing.T) {
 				t.Errorf("field %q in the answer; only id, pseudonym, has_avatar and invite", k)
 			}
 		}
+	}
+
+	if inviteOf(t, items, other.modID) != true {
+		t.Error("a moderator of a foreign area is not marked invite")
+	}
+	if own := candidates(t, ar.admin, pseudonymOf(t, a, ar.modID), ""); inviteOf(t, own, ar.modID) != false {
+		t.Error("a moderator of the own area is marked invite or not listed")
 	}
 
 	_, locked := member(t, a, "lck")

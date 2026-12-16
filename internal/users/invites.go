@@ -59,6 +59,11 @@ type Invite struct {
 	CommandListID       string
 	MayManageSupporters bool
 	ClaimedBy           string
+	// ClaimedPseudonym is the username of the account it is bound to;
+	// KeepLastZone marks one to an account its creator could not see
+	// before (F-RC4-1, D-282).
+	ClaimedPseudonym string
+	KeepLastZone     bool
 }
 
 // Invites creates and redeems invitations.

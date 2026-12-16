@@ -58,6 +58,27 @@ func (q *Queries) ClaimZoneInvite(ctx context.Context, arg ClaimZoneInviteParams
 	return result.RowsAffected()
 }
 
+const countOpenUserZoneInvites = `-- name: CountOpenUserZoneInvites :one
+SELECT count(*) FROM invites i JOIN invite_zones iz ON iz.invite_id = i.id
+WHERE i.claimed_by = ?1 AND iz.zone_id = ?2 AND i.status = 'claimed'
+  AND i.used_at IS NULL AND i.expires_at > ?3
+`
+
+type CountOpenUserZoneInvitesParams struct {
+	UserID sql.NullString
+	ZoneID string
+	Now    string
+}
+
+// The open invitations of an account into a zone: claimed, not answered,
+// not expired (no double booking, D-280).
+func (q *Queries) CountOpenUserZoneInvites(ctx context.Context, arg CountOpenUserZoneInvitesParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countOpenUserZoneInvites, arg.UserID, arg.ZoneID, arg.Now)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const declineZoneInvite = `-- name: DeclineZoneInvite :execrows
 UPDATE invites SET status = 'declined' WHERE id = ? AND status = 'claimed' AND claimed_by = ?
 `
@@ -173,9 +194,10 @@ func (q *Queries) GetInviteByToken(ctx context.Context, tokenHash string) (GetIn
 }
 
 const getZoneInvite = `-- name: GetZoneInvite :one
-SELECT id, created_by, role, template_user_id, created_at, expires_at, used_at, used_by,
-       status, command_list_id, may_manage_supporters, claimed_by
-FROM invites WHERE id = ?
+SELECT i.id, i.created_by, i.role, i.template_user_id, i.created_at, i.expires_at, i.used_at, i.used_by,
+       i.status, i.command_list_id, i.may_manage_supporters, i.claimed_by, i.keep_last_zone,
+       coalesce(u.pseudonym, '') AS claimed_pseudonym
+FROM invites i LEFT JOIN users u ON u.id = i.claimed_by WHERE i.id = ?
 `
 
 type GetZoneInviteRow struct {
@@ -191,6 +213,8 @@ type GetZoneInviteRow struct {
 	CommandListID       sql.NullString
 	MayManageSupporters int64
 	ClaimedBy           sql.NullString
+	KeepLastZone        int64
+	ClaimedPseudonym    string
 }
 
 func (q *Queries) GetZoneInvite(ctx context.Context, id string) (GetZoneInviteRow, error) {
@@ -209,14 +233,17 @@ func (q *Queries) GetZoneInvite(ctx context.Context, id string) (GetZoneInviteRo
 		&i.CommandListID,
 		&i.MayManageSupporters,
 		&i.ClaimedBy,
+		&i.KeepLastZone,
+		&i.ClaimedPseudonym,
 	)
 	return i, err
 }
 
 const getZoneInviteByToken = `-- name: GetZoneInviteByToken :one
-SELECT id, created_by, role, template_user_id, created_at, expires_at, used_at, used_by,
-       status, command_list_id, may_manage_supporters, claimed_by
-FROM invites WHERE token_hash = ?
+SELECT i.id, i.created_by, i.role, i.template_user_id, i.created_at, i.expires_at, i.used_at, i.used_by,
+       i.status, i.command_list_id, i.may_manage_supporters, i.claimed_by, i.keep_last_zone,
+       coalesce(u.pseudonym, '') AS claimed_pseudonym
+FROM invites i LEFT JOIN users u ON u.id = i.claimed_by WHERE i.token_hash = ?
 `
 
 type GetZoneInviteByTokenRow struct {
@@ -232,6 +259,8 @@ type GetZoneInviteByTokenRow struct {
 	CommandListID       sql.NullString
 	MayManageSupporters int64
 	ClaimedBy           sql.NullString
+	KeepLastZone        int64
+	ClaimedPseudonym    string
 }
 
 func (q *Queries) GetZoneInviteByToken(ctx context.Context, tokenHash string) (GetZoneInviteByTokenRow, error) {
@@ -250,8 +279,47 @@ func (q *Queries) GetZoneInviteByToken(ctx context.Context, tokenHash string) (G
 		&i.CommandListID,
 		&i.MayManageSupporters,
 		&i.ClaimedBy,
+		&i.KeepLastZone,
+		&i.ClaimedPseudonym,
 	)
 	return i, err
+}
+
+const insertBoundInvite = `-- name: InsertBoundInvite :exec
+INSERT INTO invites (id, token_hash, created_by, role, created_at, expires_at, status, command_list_id,
+                     may_manage_supporters, claimed_by, keep_last_zone)
+VALUES (?, ?, ?, ?, ?, ?, 'claimed', ?, ?, ?, ?)
+`
+
+type InsertBoundInviteParams struct {
+	ID                  string
+	TokenHash           string
+	CreatedBy           string
+	Role                string
+	CreatedAt           string
+	ExpiresAt           string
+	CommandListID       sql.NullString
+	MayManageSupporters int64
+	ClaimedBy           sql.NullString
+	KeepLastZone        int64
+}
+
+// An invitation bound to an existing account from "Existing user"
+// (ROLE-014 Rev 3, F-RC4-1): claimed by it from the start.
+func (q *Queries) InsertBoundInvite(ctx context.Context, arg InsertBoundInviteParams) error {
+	_, err := q.db.ExecContext(ctx, insertBoundInvite,
+		arg.ID,
+		arg.TokenHash,
+		arg.CreatedBy,
+		arg.Role,
+		arg.CreatedAt,
+		arg.ExpiresAt,
+		arg.CommandListID,
+		arg.MayManageSupporters,
+		arg.ClaimedBy,
+		arg.KeepLastZone,
+	)
+	return err
 }
 
 const insertInvite = `-- name: InsertInvite :exec
@@ -450,9 +518,10 @@ func (q *Queries) ListStrandedInvites(ctx context.Context) ([]ListStrandedInvite
 }
 
 const listZoneInvites = `-- name: ListZoneInvites :many
-SELECT id, created_by, role, template_user_id, created_at, expires_at, used_at, used_by,
-       status, command_list_id, may_manage_supporters, claimed_by
-FROM invites ORDER BY created_at DESC
+SELECT i.id, i.created_by, i.role, i.template_user_id, i.created_at, i.expires_at, i.used_at, i.used_by,
+       i.status, i.command_list_id, i.may_manage_supporters, i.claimed_by, i.keep_last_zone,
+       coalesce(u.pseudonym, '') AS claimed_pseudonym
+FROM invites i LEFT JOIN users u ON u.id = i.claimed_by ORDER BY i.created_at DESC
 `
 
 type ListZoneInvitesRow struct {
@@ -468,6 +537,8 @@ type ListZoneInvitesRow struct {
 	CommandListID       sql.NullString
 	MayManageSupporters int64
 	ClaimedBy           sql.NullString
+	KeepLastZone        int64
+	ClaimedPseudonym    string
 }
 
 func (q *Queries) ListZoneInvites(ctx context.Context) ([]ListZoneInvitesRow, error) {
@@ -492,6 +563,8 @@ func (q *Queries) ListZoneInvites(ctx context.Context) ([]ListZoneInvitesRow, er
 			&i.CommandListID,
 			&i.MayManageSupporters,
 			&i.ClaimedBy,
+			&i.KeepLastZone,
+			&i.ClaimedPseudonym,
 		); err != nil {
 			return nil, err
 		}

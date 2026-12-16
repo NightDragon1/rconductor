@@ -34,6 +34,9 @@ func toAPIInvite(i users.Invite) api.Invite {
 		}
 		out.Status, out.ZoneIds, out.CommandListId, out.ClaimedBy = &st, &zs, uuidPtr(i.CommandListID), uuidPtr(i.ClaimedBy)
 		out.MayManageSupporters = &i.MayManageSupporters
+		if i.ClaimedPseudonym != "" {
+			out.ClaimedPseudonym = &i.ClaimedPseudonym
+		}
 	}
 	return out
 }
@@ -74,13 +77,15 @@ func (s *apiServer) CreateInvite(ctx context.Context, req api.CreateInviteReques
 			in.ZoneIDs = append(in.ZoneIDs, z.String())
 		}
 	}
-	// An invitation bound to an existing account (F-RC4-1) follows.
-	if req.Body.UserId != nil {
-		return nil, notImplemented("createInvite user_id")
-	}
+	// An invitation bound to an existing account has no token and no link
+	// (F-RC4-1, D-281).
+	in.UserID = idOf(req.Body.UserId)
 	inv, token, err := s.invites.CreateInZones(ctx, adminRequest(ctx), in)
 	if err != nil {
 		return nil, adminError(err)
+	}
+	if in.UserID != "" {
+		return api.CreateInvite201JSONResponse(api.InviteCreated{Invite: toAPIInvite(inv)}), nil
 	}
 	url := s.inviteURL(ctx, token)
 	return api.CreateInvite201JSONResponse(api.InviteCreated{Invite: toAPIInvite(inv), Token: &token, Url: &url}), nil

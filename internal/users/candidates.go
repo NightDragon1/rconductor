@@ -29,9 +29,12 @@ const (
 )
 
 // Candidate is an account the caller may assign: nothing else of it.
+// Invite marks one he could not see before: he invites it instead of
+// assigning it (F-RC4-1, D-281).
 type Candidate struct {
 	ID, Pseudonym string
 	HasAvatar     bool
+	Invite        bool
 }
 
 // RateLimitedError refuses a search over users.candidates_per_minute;
@@ -160,13 +163,29 @@ func (s *Service) AssignmentCandidates(ctx context.Context, req Request, text st
 	if err != nil {
 		return nil, err
 	}
+	v, err := s.viewerOf(ctx, q, req)
+	if err != nil {
+		return nil, err
+	}
 	lower := strings.ToLower(text)
 	out := []Candidate{}
 	for _, r := range rows {
 		if skip[r.ID] || !strings.Contains(strings.ToLower(r.Pseudonym), lower) {
 			continue
 		}
-		out = append(out, Candidate{ID: r.ID, Pseudonym: r.Pseudonym, HasAvatar: r.HasAvatar == 1})
+		c := Candidate{ID: r.ID, Pseudonym: r.Pseudonym, HasAvatar: r.HasAvatar == 1}
+		if !v.all {
+			u, err := q.GetUser(ctx, r.ID)
+			if err != nil {
+				return nil, err
+			}
+			seen, err := s.seenBefore(ctx, q, v, u)
+			if err != nil {
+				return nil, err
+			}
+			c.Invite = !seen
+		}
+		out = append(out, c)
 		if len(out) == MaxCandidates {
 			break
 		}

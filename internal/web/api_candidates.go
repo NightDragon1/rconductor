@@ -16,7 +16,8 @@ import (
 )
 
 // ListAssignmentCandidates is the search "Existing user" (ROLE-014,
-// ROLE-016 Rev 3): only ID, username and whether a picture exists.
+// ROLE-016 Rev 3): only ID, username, whether a picture exists and whether
+// the caller invites the account (F-RC4-1).
 func (s *apiServer) ListAssignmentCandidates(ctx context.Context, req api.ListAssignmentCandidatesRequestObject) (api.ListAssignmentCandidatesResponseObject, error) {
 	if _, ok := principal(ctx); !ok {
 		return nil, errUnauthenticated()
@@ -39,7 +40,7 @@ func (s *apiServer) ListAssignmentCandidates(ctx context.Context, req api.ListAs
 	out := api.AssignmentCandidateList{Items: make([]api.AssignmentCandidate, 0, len(list))}
 	for _, c := range list {
 		id, _ := uuid.Parse(c.ID)
-		out.Items = append(out.Items, api.AssignmentCandidate{Id: id, Pseudonym: c.Pseudonym, HasAvatar: c.HasAvatar})
+		out.Items = append(out.Items, api.AssignmentCandidate{Id: id, Pseudonym: c.Pseudonym, HasAvatar: c.HasAvatar, Invite: c.Invite})
 	}
 	return api.ListAssignmentCandidates200JSONResponse(out), nil
 }

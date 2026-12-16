@@ -26,7 +26,7 @@ func candidateNames(cs []Candidate) []string {
 }
 
 // TestCandidatesAcrossAreas (ROLE-014, ROLE-016 Rev 3): a server admin
-// finds a moderator of a foreign area and assigns him in his own zone,
+// finds a moderator of a foreign area and invites him into his own zone,
 // never in the zone of another server admin; he sees the picture of a
 // candidate, not of anyone else.
 func TestCandidatesAcrossAreas(t *testing.T) {
@@ -39,14 +39,18 @@ func TestCandidatesAcrossAreas(t *testing.T) {
 	if err != nil || !slices.Equal(candidateNames(got), []string{"u1"}) || got[0].ID != f.ids["u1"] || got[0].HasAvatar {
 		t.Fatalf("search = %+v, %v", got, err)
 	}
-	if _, err := f.svc.CreateAssignment(ctx, f.as("za"), AssignmentInput{UserID: f.ids["u1"], ZoneID: "zz", Role: perm.Moderator, CommandListID: "lp"}); err != nil {
-		t.Fatalf("assign a moderator of a foreign area: %v", err)
+	// He could not see u1 before: u1 gets an invitation (F-RC4-1).
+	if _, inv, err := newInvites(t, f.fixture).AssignOrInvite(ctx, f.as("za"), AssignmentInput{UserID: f.ids["u1"], ZoneID: "zz", Role: perm.Moderator, CommandListID: "lp"}); err != nil || inv == nil {
+		t.Fatalf("assign a moderator of a foreign area: %+v, %v", inv, err)
 	}
 	if _, err := f.svc.CreateAssignment(ctx, f.as("za"), AssignmentInput{UserID: f.ids["u2"], ZoneID: "zy", Role: perm.Moderator, CommandListID: "ly"}); !errors.Is(err, ErrNotFound) {
 		t.Errorf("zone of another server admin: %v", err)
 	}
-	// /users stays as it was: the foreign moderator only through the
-	// assignment in the own zone, u2 not at all.
+	// /users stays as it was: neither the invited moderator before his
+	// accept nor u2.
+	if _, err := f.svc.Get(ctx, f.as("za"), f.ids["u1"]); !errors.Is(err, ErrNotFound) {
+		t.Errorf("an invited account through /users: %v", err)
+	}
 	if _, err := f.svc.Get(ctx, f.as("za"), f.ids["u2"]); !errors.Is(err, ErrNotFound) {
 		t.Errorf("a candidate through /users: %v", err)
 	}
