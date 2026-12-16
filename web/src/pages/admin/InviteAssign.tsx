@@ -126,7 +126,7 @@ export function InviteAssignDialog({
                 },
           }),
         );
-        setURL(r.url);
+        setURL(r.url ?? '');
         void qc.invalidateQueries({ queryKey: invitesKey });
         return;
       }

@@ -60,8 +60,8 @@ func TestROLE016Candidates(t *testing.T) {
 	}
 	for _, m := range items {
 		for k := range m {
-			if k != "id" && k != "pseudonym" && k != "has_avatar" {
-				t.Errorf("field %q in the answer; only id, pseudonym and has_avatar", k)
+			if k != "id" && k != "pseudonym" && k != "has_avatar" && k != "invite" {
+				t.Errorf("field %q in the answer; only id, pseudonym, has_avatar and invite", k)
 			}
 		}
 	}

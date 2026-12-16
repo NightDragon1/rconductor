@@ -933,7 +933,7 @@ export interface paths {
         put?: never;
         /**
          * Invite a new user with a role below the caller's (AUTH-001, UI-008).
-         * @description The token is returned only now and is valid once until expires_at (setting invite.lifetime, default 72 h). With a template the new user takes the template's assignments as far as the caller controls them. A moderator invites supporters only while supporters are enabled for him.
+         * @description The token is returned only now and is valid once until expires_at (setting invite.lifetime, default 72 h). With a template the new user takes the template's assignments as far as the caller controls them. A moderator invites supporters only while supporters are enabled for him. With user_id the invitation is bound to that existing account (ROLE-014 Rev 3, F-RC4-1): it shows there as "Invitation open", has no token and no link, and only its accept creates the assignments. One open invitation per account and zone, none where the account is already assigned (409).
          */
         post: operations["createInvite"];
         delete?: never;
@@ -1449,7 +1449,7 @@ export interface paths {
         put?: never;
         /**
          * Assign a user to a zone as moderator or supporter (ROLE-014, field rights Design 9.3).
-         * @description One assignment per user and zone (409 already_assigned); a server admin of the zone's area is never moderator or supporter there (409 server_admin_of_area). A server admin assigns in his own zones any active account except himself, RCON admins, the emergency account and locked accounts (ROLE-014 Rev 3). Never to the Unassigned zone (422). The list must be of the zone's area (422); a supporter list holds only passable commands (422). A supporter assignment by a moderator waits for approval when an admin of the area asks for it (R2).
+         * @description One assignment per user and zone (409 already_assigned); a server admin of the zone's area is never moderator or supporter there (409 server_admin_of_area). A server admin assigns in his own zones any active account except himself, RCON admins, the emergency account and locked accounts (ROLE-014 Rev 3). Never to the Unassigned zone (422). The list must be of the zone's area (422); a supporter list holds only passable commands (422). A supporter assignment by a moderator waits for approval when an admin of the area asks for it (R2). An account the caller could not see before (ROLE-016) is not assigned: it gets an invitation for this zone bound to it (202, ROLE-014 Rev 3, F-RC4-1); one open invitation per account and zone (409 already_assigned).
          */
         post: operations["createAssignment"];
         delete?: never;
@@ -2615,6 +2615,8 @@ export interface components {
             may_manage_supporters?: boolean;
             /** Format: uuid */
             claimed_by?: string;
+            /** @description Username of the account the invitation is bound to; nothing else of it until it accepts (ROLE-016 Rev 3, F-RC4-1). */
+            claimed_pseudonym?: string;
         };
         InviteList: {
             items: components["schemas"]["Invite"][];
@@ -2628,13 +2630,18 @@ export interface components {
             /** Format: uuid */
             command_list_id?: string;
             may_manage_supporters?: boolean;
+            /**
+             * Format: uuid
+             * @description An existing account from the field "Existing user" the invitation is bound to (F-RC4-1); needs zone_ids.
+             */
+            user_id?: string;
         };
         InviteCreated: {
             invite: components["schemas"]["Invite"];
-            /** @description Shown only once; stored only as hash. */
-            token: string;
-            /** @description Link for the invitee; the token is in the fragment, so it reaches no server log. */
-            url: string;
+            /** @description Shown only once; stored only as hash. Absent for an invitation bound to an account. */
+            token?: string;
+            /** @description Link for the invitee; the token is in the fragment, so it reaches no server log. Absent for an invitation bound to an account. */
+            url?: string;
         };
         InviteRedeem: {
             token: string;
@@ -2827,6 +2834,8 @@ export interface components {
             id: string;
             pseudonym: string;
             has_avatar: boolean;
+            /** @description The caller could not see the account before (ROLE-016): he invites it instead of assigning it (F-RC4-1). */
+            invite: boolean;
         };
         AssignmentCandidateList: {
             items: components["schemas"]["AssignmentCandidate"][];
@@ -4892,6 +4901,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["Invalid"];
         };
     };
@@ -5817,6 +5827,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Assignment"];
+                };
+            };
+            /** @description An invitation bound to the account instead of an assignment. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invite"];
                 };
             };
             400: components["responses"]["BadRequest"];

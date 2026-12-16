@@ -74,11 +74,16 @@ func (s *apiServer) CreateInvite(ctx context.Context, req api.CreateInviteReques
 			in.ZoneIDs = append(in.ZoneIDs, z.String())
 		}
 	}
+	// An invitation bound to an existing account (F-RC4-1) follows.
+	if req.Body.UserId != nil {
+		return nil, notImplemented("createInvite user_id")
+	}
 	inv, token, err := s.invites.CreateInZones(ctx, adminRequest(ctx), in)
 	if err != nil {
 		return nil, adminError(err)
 	}
-	return api.CreateInvite201JSONResponse(api.InviteCreated{Invite: toAPIInvite(inv), Token: token, Url: s.inviteURL(ctx, token)}), nil
+	url := s.inviteURL(ctx, token)
+	return api.CreateInvite201JSONResponse(api.InviteCreated{Invite: toAPIInvite(inv), Token: &token, Url: &url}), nil
 }
 
 func (s *apiServer) DeleteInvite(ctx context.Context, req api.DeleteInviteRequestObject) (api.DeleteInviteResponseObject, error) {
