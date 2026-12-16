@@ -7,7 +7,7 @@
 // the servers in a column, and the gap between hosts, which shrinks from
 // maxGap down to minGap before the row scrolls.
 export const topologySizes = {
-  nodeWidth: 240,
+  nodeWidth: 300,
   panelHeight: 64,
   line: 20,
   lineGap: 2,

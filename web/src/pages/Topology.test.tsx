@@ -114,7 +114,7 @@ describe('topology (UI-010)', () => {
     const serversOf = (b: HTMLElement) =>
       within(b.querySelector('ul') as HTMLElement)
         .getAllByRole('link')
-        .map((a) => a.textContent);
+        .map((a) => a.querySelector('bdi')?.textContent);
     expect(serversOf(bs[0])).toEqual(['alpha']);
     expect(serversOf(bs[1])).toEqual(['beta']);
     expect(serversOf(bs[2])).toEqual(['gamma']);
@@ -151,7 +151,7 @@ describe('topology (UI-010)', () => {
     await renderPage(TopologyPage, data('rcon_admin'));
     const alpha = within(hosts()).getByRole('link', { name: 'alpha' });
     expect(alpha.getAttribute('href')).toBe('/consoles/s1');
-    expect(alpha.className).toContain('font-mono');
+    expect(alpha.querySelector('bdi')?.className).toContain('font-mono');
     const card = alpha.parentElement as HTMLElement;
     expect(card.className).toContain('border-l-ok');
     expect(within(card).getByText('running').className).toContain('text-ok');
@@ -285,7 +285,7 @@ describe('topology (UI-010)', () => {
     expect(
       within(hosts())
         .getAllByRole('link')
-        .map((a) => a.textContent),
+        .map((a) => a.querySelector('bdi')?.textContent),
     ).toEqual(['alpha', 'beta', 'gamma']);
   });
 
