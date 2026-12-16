@@ -131,6 +131,9 @@ export function UsersPage() {
         (u.last_name ?? '').toLowerCase().includes(needle) ||
         scopeText(u).toLowerCase().includes(needle)),
   );
+  // An invitation stays in the list until it is used or withdrawn; a
+  // declined one shows as declined (F-RC4-1).
+  const answerable = (i: Invite) => i.status !== 'declined';
   const openInvites = (invites.data ?? []).filter(
     (i) =>
       !i.used_at &&
@@ -217,7 +220,7 @@ export function UsersPage() {
   const select = 'h-9 max-md:h-11 rounded-md border border-control bg-surface px-2 text-body';
   const locked = list.filter((u) => u.disabled).length;
   const pendingInvites = (invites.data ?? []).filter(
-    (i) => !i.used_at && Date.parse(i.expires_at) > now,
+    (i) => !i.used_at && answerable(i) && Date.parse(i.expires_at) > now,
   ).length;
 
   // The table holds the users, then the open invitations (UI-008).
@@ -230,6 +233,8 @@ export function UsersPage() {
     <span className="rounded border border-border px-1.5 text-hint">{t(`role.${r}`)}</span>
   );
   const expired = (i: Invite) => Date.parse(i.expires_at) <= now;
+  // over: nothing left to answer, so no expiry and no approval.
+  const over = (i: Invite) => expired(i) || !answerable(i);
   // An invitation bound to an account shows only its username, picture,
   // "invited" and the expiry until it accepts (ROLE-016, F-RC4-1).
   const bound = (i: Invite) => !!i.claimed_by;
@@ -246,13 +251,15 @@ export function UsersPage() {
     );
   const inviteState = (i: Invite) =>
     t(
-      expired(i)
-        ? 'admin.expired'
-        : waiting(i)
-          ? 'admin.inviteWaiting'
-          : bound(i)
-            ? 'admin.status.invited'
-            : 'admin.inviteOpen',
+      !answerable(i)
+        ? 'admin.declined'
+        : expired(i)
+          ? 'admin.expired'
+          : waiting(i)
+            ? 'admin.inviteWaiting'
+            : bound(i)
+              ? 'admin.status.invited'
+              : 'admin.inviteOpen',
     );
   const expiry = (i: Invite) =>
     bound(i)
@@ -336,7 +343,7 @@ export function UsersPage() {
           ? r.user.last_login_at
             ? ago(t, r.user.last_login_at, now)
             : t('admin.never')
-          : !expired(r.invite) && expiry(r.invite),
+          : !over(r.invite) && expiry(r.invite),
     },
     {
       key: 'status',
@@ -351,8 +358,8 @@ export function UsersPage() {
         const i = r.invite;
         return (
           <>
-            <span className={expired(i) ? 'text-muted' : 'text-warn'}>{inviteState(i)}</span>
-            {mayApprove(i) && !expired(i) && (
+            <span className={over(i) ? 'text-muted' : 'text-warn'}>{inviteState(i)}</span>
+            {mayApprove(i) && !over(i) && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -502,7 +509,7 @@ export function UsersPage() {
               />
             ))}
             {openInvites.map((i) => {
-              const gone = expired(i);
+              const gone = over(i);
               return (
                 <Card
                   key={i.id}
