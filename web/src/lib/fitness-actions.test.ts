@@ -47,6 +47,10 @@ describe('fitness function actions', () => {
         'const c = <Button variant="quiet" className="text-accent underline">Edit</Button>;',
         "const d = <button className={cn('underline', x)}>Edit</button>;",
         'const e = <a role="button" onClick={go}>Edit</a>;',
+        "const link = 'tap text-accent underline';",
+        'const f = <button className={link} onClick={go}>Edit</button>;',
+        'const g = <button className={`tap underline ${x}`}>Edit</button>;',
+        'const h = <Button className={`${x} hover:underline`}>Edit</Button>;',
       ].join('\n'),
       'src/i18n/en.json': '{\n  "all": "All servers →"\n}\n',
     });
@@ -58,6 +62,9 @@ describe('fitness function actions', () => {
       'Bad.tsx:3',
       'Bad.tsx:4',
       'Bad.tsx:5',
+      'Bad.tsx:7',
+      'Bad.tsx:8',
+      'Bad.tsx:9',
       'en.json:2',
     ]) {
       expect(r.out).toContain(line);
@@ -72,6 +79,9 @@ describe('fitness function actions', () => {
         'const c = <Button variant="secondary" onClick={go}>Edit</Button>;',
         '// <button className="underline"> in a comment',
         "const d = 'underline';",
+        "const plain = 'tap font-mono';",
+        'const e = <button className={plain}>Edit</button>;',
+        'const f = <button className={`tap ${x} font-mono`}>Edit</button>;',
       ].join('\n'),
     });
     const r = run(root);
