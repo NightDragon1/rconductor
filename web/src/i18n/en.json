@@ -610,6 +610,7 @@
     "inviteExpires": "Expires",
     "invitedBy": "Invited by",
     "expired": "expired",
+    "declined": "declined",
     "expiresIn": "expires in {{span}}",
     "expiresOn": "expires {{date}}",
     "withdraw": "Withdraw",
