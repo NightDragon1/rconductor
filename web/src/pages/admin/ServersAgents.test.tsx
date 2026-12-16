@@ -66,9 +66,9 @@ const data: [readonly unknown[], unknown][] = [
   [['settings'], { values: { 'agents.fingerprint_pairing': false }, etag: '"e"' }],
 ];
 // Data, not texts: names, addresses, versions and fingerprints; the * of
-// a required field is a mark.
+// a required field and the ··· of a row menu are marks.
 const isData =
-  /^(\*|mc|main|Minecraft|mc\.lan:25575|host-1|host-3|1\.0\.0|SHA256:abc|SHA256:def|aria-label=.*|title=SHA256:.*)$/;
+  /^(\*|···|mc|main|Minecraft|mc\.lan:25575|host-1|host-3|1\.0\.0|SHA256:abc|SHA256:def|aria-label=.*|title=SHA256:.*)$/;
 
 describe('servers and agents', () => {
   it('servers page has no text outside the language files (NFR-007)', async () => {

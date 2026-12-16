@@ -95,7 +95,9 @@ describe('agents table', () => {
     } as never);
     await renderPage(AgentsPage, data());
     const items = await menu('host-1');
+    await waitFor(() => expect(document.activeElement).toBe(items[0]));
     key('ArrowDown');
+    await waitFor(() => expect(document.activeElement).toBe(items[1]));
     key('ArrowDown');
     await waitFor(() => expect(document.activeElement).toBe(items[2]));
     key('Enter');
@@ -113,6 +115,7 @@ describe('agents table', () => {
     clipboard.copyText.mockResolvedValue('copied');
     await renderPage(AgentsPage, data());
     const items = await menu('host-1');
+    await waitFor(() => expect(document.activeElement).toBe(items[0]));
     key('ArrowDown');
     await waitFor(() => expect(document.activeElement).toBe(items[1]));
     key('Enter');
