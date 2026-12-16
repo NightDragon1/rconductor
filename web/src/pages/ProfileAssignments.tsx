@@ -64,7 +64,7 @@ export function ProfileAssignmentsPage() {
   const last = rows === 1;
 
   const leaveButton = (label: string, l: Leave) => (
-    <Button variant="ghost" size="icon" aria-label={label} onClick={() => setLeave(l)}>
+    <Button variant="quiet" size="icon" aria-label={label} onClick={() => setLeave(l)}>
       <LogOut aria-hidden className="size-4" />
     </Button>
   );
@@ -125,7 +125,7 @@ export function ProfileAssignmentsPage() {
           actions: (
             <span className="whitespace-nowrap">
               <Button
-                variant="ghost"
+                variant="quiet"
                 size="icon"
                 aria-label={t('assignments.accept')}
                 onClick={() => answer(i.id, 'accept')}
@@ -133,7 +133,7 @@ export function ProfileAssignmentsPage() {
                 <Check aria-hidden className="size-4 text-ok" />
               </Button>
               <Button
-                variant="ghost"
+                variant="quiet"
                 size="icon"
                 aria-label={t('assignments.decline')}
                 onClick={() => answer(i.id, 'decline')}

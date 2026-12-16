@@ -19,6 +19,13 @@ const cell = 'px-3 py-2 lg:py-1';
 // A button inside a row of a DataTable.
 export const rowButton = 'lg:h-6 lg:min-h-6 lg:px-2';
 
+// actionsColumn is the last column of a table (FB-24, D-302): fixed in
+// width, aligned right and never wrapped; it shows at most the main action
+// of a row as a button, everything else in a RowMenu.
+export function actionsColumn<T>(header: ReactNode, cell: (row: T) => ReactNode): Column<T> {
+  return { key: 'actions', header, cell, className: 'w-44 whitespace-nowrap text-right' };
+}
+
 // DataTable is the table of a page (FB-14): framed, headers small and
 // grey, a line between the rows; a wide table scrolls sideways in its
 // frame. Without rows it shows empty instead of the table. rowProps marks

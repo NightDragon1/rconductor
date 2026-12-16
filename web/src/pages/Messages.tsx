@@ -103,7 +103,7 @@ export function MessagesPage() {
               choices={choices}
               actions={
                 <DialogClose asChild>
-                  <Button type="button" variant="ghost">
+                  <Button type="button" variant="quiet">
                     {t('messages.close')}
                   </Button>
                 </DialogClose>
@@ -142,7 +142,7 @@ export function MessagesPage() {
           )}
           {list.hasNextPage && (
             <Button
-              variant="outline"
+              variant="secondary"
               className="self-start"
               disabled={list.isFetchingNextPage}
               onClick={() => void list.fetchNextPage()}
@@ -389,7 +389,7 @@ function MessageView({ message: m, onBack }: { message: Message; onBack: () => v
       aria-label={t('messages.message')}
       className="flex flex-col gap-stack rounded-lg border border-border bg-surface p-card text-body"
     >
-      <Button variant="ghost" className="self-start md:hidden" onClick={onBack}>
+      <Button variant="quiet" className="self-start md:hidden" onClick={onBack}>
         <ArrowLeft aria-hidden />
         {t('messages.back')}
       </Button>
@@ -417,7 +417,7 @@ function MessageView({ message: m, onBack }: { message: Message; onBack: () => v
         </p>
       )}
       {(mine || admin) && (
-        <Button variant="outline" className="self-start" onClick={() => setConfirm(true)}>
+        <Button variant="secondary" className="self-start" onClick={() => setConfirm(true)}>
           {t('messages.delete')}
         </Button>
       )}
@@ -528,7 +528,7 @@ function Comments({ message: m, mine }: { message: Message; mine: boolean }) {
                 </time>
                 {mayDelete(c) && (
                   <Button
-                    variant="ghost"
+                    variant="quiet"
                     size="sm"
                     className="ml-auto"
                     onClick={() => void remove(c)}
@@ -549,7 +549,7 @@ function Comments({ message: m, mine }: { message: Message; mine: boolean }) {
       )}
       {list.hasNextPage && (
         <Button
-          variant="outline"
+          variant="secondary"
           className="self-start"
           disabled={list.isFetchingNextPage}
           onClick={() => void list.fetchNextPage()}

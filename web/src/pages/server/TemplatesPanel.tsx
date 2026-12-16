@@ -79,7 +79,7 @@ function TemplateEditor({
         <Button type="submit" disabled={!name.trim() || !text.trim() || save.isPending}>
           {t('templates.save')}
         </Button>
-        <Button type="button" variant="ghost" onClick={onDone}>
+        <Button type="button" variant="quiet" onClick={onDone}>
           {t('actions.cancel')}
         </Button>
       </div>
@@ -137,7 +137,7 @@ export function TemplatesPanel({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <Button variant="outline" onClick={() => setEditing('new')}>
+          <Button variant="secondary" onClick={() => setEditing('new')}>
             {t('templates.new')}
           </Button>
         </div>
@@ -181,7 +181,7 @@ export function TemplatesPanel({
               <div className="flex shrink-0 gap-1">
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="quiet"
                   size="sm"
                   aria-label={t('templates.editName', { name: x.name })}
                   onClick={() => setEditing(x)}
@@ -190,7 +190,7 @@ export function TemplatesPanel({
                 </Button>
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="quiet"
                   size="sm"
                   aria-label={t('templates.deleteName', { name: x.name })}
                   onClick={() => setDeleting(x)}

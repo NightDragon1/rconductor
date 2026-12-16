@@ -324,11 +324,11 @@ function AdminConsole() {
                 setWalk(-1);
               }}
             />
-            <Button variant="outline" size="sm" onClick={() => setTemplatesOpen(true)}>
+            <Button variant="secondary" size="sm" onClick={() => setTemplatesOpen(true)}>
               {t('templates.title')}
             </Button>
           </div>
-          <Button variant="outline" size="sm" onClick={() => setMultiOpen(true)}>
+          <Button variant="secondary" size="sm" onClick={() => setMultiOpen(true)}>
             {t('multi.open')}
           </Button>
           <Input
@@ -376,7 +376,7 @@ function AdminConsole() {
           >
             {buf.cursor && buf.cmds.length < MAX_COMMANDS && (
               <Button
-                variant="ghost"
+                variant="quiet"
                 size="sm"
                 className="mb-2"
                 disabled={older}
@@ -397,7 +397,7 @@ function AdminConsole() {
             {history.isError && (
               <div role="alert" className="mb-2 flex items-center gap-2 text-body text-danger">
                 {t('console.historyFailed')}
-                <Button variant="ghost" size="sm" onClick={() => void history.refetch()}>
+                <Button variant="quiet" size="sm" onClick={() => void history.refetch()}>
                   {t('console.retry')}
                 </Button>
               </div>

@@ -188,7 +188,7 @@ export function AuditPage() {
               cell: (e) =>
                 hasPayload(e.payload) && (
                   <Button
-                    variant="ghost"
+                    variant="quiet"
                     size="sm"
                     className={rowButton}
                     aria-expanded={shownPayload.has(e.id)}
@@ -243,7 +243,7 @@ export function AuditPage() {
       )}
       {log.hasNextPage && (
         <Button
-          variant="outline"
+          variant="secondary"
           className="self-start"
           disabled={log.isFetchingNextPage}
           onClick={() => void log.fetchNextPage()}

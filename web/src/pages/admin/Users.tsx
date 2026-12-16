@@ -361,7 +361,7 @@ export function UsersPage() {
             <span className={over(i) ? 'text-muted' : 'text-warn'}>{inviteState(i)}</span>
             {mayApprove(i) && !over(i) && (
               <Button
-                variant="ghost"
+                variant="quiet"
                 size="sm"
                 className={cn('ml-2', rowButton)}
                 onClick={() => void approve(i)}
@@ -371,7 +371,7 @@ export function UsersPage() {
             )}
             {mayWithdraw(i) && (
               <Button
-                variant="ghost"
+                variant="quiet"
                 size="sm"
                 className={cn('ml-2', rowButton)}
                 onClick={() => setWithdrawing(i)}
@@ -465,14 +465,14 @@ export function UsersPage() {
             <span className="font-semibold">
               {t('admin.bulk.selected', { count: chosen.length })}
             </span>
-            <Button variant="outline" size="sm" onClick={() => setLocking(true)}>
+            <Button variant="secondary" size="sm" onClick={() => setLocking(true)}>
               {t('admin.lock')}
             </Button>
-            <Button variant="outline" size="sm" onClick={() => void unlock()}>
+            <Button variant="secondary" size="sm" onClick={() => void unlock()}>
               {t('admin.unlock')}
             </Button>
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               className="border-danger text-danger"
               onClick={() => setRemoving(true)}

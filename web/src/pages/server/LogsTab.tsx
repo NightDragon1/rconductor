@@ -102,18 +102,23 @@ export function LogsView({ server }: { server: Server }) {
       {/* Two buttons a row on a phone, the filter below them. */}
       <div className="flex flex-wrap items-center gap-2 border-b border-border p-3 max-md:grid max-md:grid-cols-2">
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           aria-pressed={follow}
           onClick={() => setFollow((f) => !f)}
         >
           {t('logs.follow')}
         </Button>
-        <Button variant="outline" size="sm" aria-pressed={wrap} onClick={() => setWrap((w) => !w)}>
+        <Button
+          variant="secondary"
+          size="sm"
+          aria-pressed={wrap}
+          onClick={() => setWrap((w) => !w)}
+        >
           {t('logs.wrap')}
         </Button>
         <Button
-          variant="ghost"
+          variant="quiet"
           size="sm"
           onClick={() => updateBuffer(id, (b) => ({ ...b, logs: [] }))}
         >
@@ -174,7 +179,7 @@ export function LogsView({ server }: { server: Server }) {
       >
         {earlier !== 'done' && all.length < MAX_LOG_LINES && (
           <Button
-            variant="ghost"
+            variant="quiet"
             size="sm"
             className="mb-2"
             disabled={earlier === 'busy'}

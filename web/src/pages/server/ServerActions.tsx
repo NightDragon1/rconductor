@@ -94,10 +94,10 @@ export function ServerActions({ server, role }: { server: Server; role?: string 
         <DialogDescription>{dialogKey && t(`actions.confirm.${dialogKey}`)}</DialogDescription>
         <div className="flex justify-end gap-2">
           <DialogClose asChild>
-            <Button variant="ghost">{t('actions.cancel')}</Button>
+            <Button variant="quiet">{t('actions.cancel')}</Button>
           </DialogClose>
           <Button
-            variant={confirm === 'stop' ? 'danger' : 'default'}
+            variant={confirm === 'stop' ? 'danger' : 'primary'}
             onClick={() => confirm && run(confirm)}
           >
             {mode === 'rcon'
@@ -118,7 +118,7 @@ export function ServerActions({ server, role }: { server: Server; role?: string 
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <Button
-              variant="outline"
+              variant="secondary"
               size="icon"
               className="shrink-0"
               aria-label={t('actions.label')}
@@ -176,18 +176,22 @@ export function ServerActions({ server, role }: { server: Server; role?: string 
       <div role="group" aria-label={t('actions.label')} className="flex flex-wrap gap-2">
         {mode === 'agent' ? (
           <>
-            <Button variant="outline" disabled={!state.start || busy} onClick={() => run('start')}>
+            <Button
+              variant="secondary"
+              disabled={!state.start || busy}
+              onClick={() => run('start')}
+            >
               {t('actions.start')}
             </Button>
             <Button
-              variant="outline"
+              variant="secondary"
               disabled={!state.restart || busy}
               onClick={() => setConfirm('restart')}
             >
               {t('actions.restart')}
             </Button>
             <Button
-              variant="outline"
+              variant="secondary"
               className="border-danger text-danger"
               disabled={!state.stop || busy}
               onClick={() => setConfirm('stop')}
@@ -197,7 +201,7 @@ export function ServerActions({ server, role }: { server: Server; role?: string 
           </>
         ) : (
           <Button
-            variant="outline"
+            variant="secondary"
             disabled={!state.restart || busy}
             onClick={() => setConfirm('restart')}
           >

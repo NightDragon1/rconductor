@@ -337,7 +337,7 @@ export function InviteAssignDialog({
         )}
         <ActionBar>
           <DialogClose asChild>
-            <Button variant="ghost">{t('admin.close')}</Button>
+            <Button variant="quiet">{t('admin.close')}</Button>
           </DialogClose>
           {!url && !done && !sent && (
             <Button disabled={!ready} onClick={() => void submit()}>

@@ -52,7 +52,7 @@ describe('RowMenu', () => {
     await screen.findByRole('menu');
     const items = screen.getAllByRole('menuitem');
     expect(items.map((i) => i.textContent)).toEqual(['Set display name', 'Revoke']);
-    expect(items[1].className).toContain('text-danger');
+    expect(items[1]?.className).toContain('text-danger');
     await waitFor(() => expect(document.activeElement).toBe(items[0]));
     key('ArrowDown');
     await waitFor(() => expect(document.activeElement).toBe(items[1]));
@@ -113,21 +113,22 @@ describe('LinkList', () => {
         label="Needs attention"
         items={[
           { key: 's1', to: '/consoles', children: <span>alpha is offline</span> },
-          { key: 's2', to: '/users', children: <span>bob account locked</span> },
+          { key: 's2', to: '/servers', children: <span>bob account locked</span> },
         ]}
       />,
     );
     const list = await screen.findByRole('list', { name: 'Needs attention' });
     const links = screen.getAllByRole('link');
     expect(links).toHaveLength(2);
-    expect(list.contains(links[0])).toBe(true);
-    expect(links[0].textContent).toContain('alpha is offline');
-    expect(links[0].getAttribute('href')).toBe('/consoles');
-    expect(links[0].className).toContain('hover:bg-surface-raised');
-    expect(links[0].className).toContain('focus-visible:outline');
-    expect(links[0].querySelector('svg[data-chevron]')).toBeTruthy();
-    expect(links[0].className).not.toContain('underline');
-    links[0].focus();
-    expect(document.activeElement).toBe(links[0]);
+    const first = links[0] as HTMLElement;
+    expect(list.contains(first)).toBe(true);
+    expect(first.textContent).toContain('alpha is offline');
+    expect(first.getAttribute('href')).toBe('/consoles');
+    expect(first.className).toContain('hover:bg-surface-raised');
+    expect(first.className).toContain('focus-visible:outline');
+    expect(first.querySelector('svg[data-chevron]')).toBeTruthy();
+    expect(first.className).not.toContain('underline');
+    first.focus();
+    expect(document.activeElement).toBe(first);
   });
 });

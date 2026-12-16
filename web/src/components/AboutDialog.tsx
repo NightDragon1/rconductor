@@ -48,7 +48,7 @@ export function AboutButton({ collapsed }: { collapsed: boolean }) {
   return (
     <div className="flex justify-center px-3 pb-3">
       <Button
-        variant="ghost"
+        variant="quiet"
         size={collapsed ? 'icon' : 'default'}
         onClick={() => setOpen(true)}
         title={collapsed ? t('about.open') : undefined}
@@ -84,7 +84,7 @@ function AboutDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
         )}
         <ActionBar>
           <DialogClose asChild>
-            <Button variant="ghost">{t('about.close')}</Button>
+            <Button variant="quiet">{t('about.close')}</Button>
           </DialogClose>
         </ActionBar>
       </DialogContent>
