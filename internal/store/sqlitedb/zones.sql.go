@@ -126,8 +126,8 @@ func (q *Queries) GetZone(ctx context.Context, id string) (Zone, error) {
 }
 
 const insertAssignmentCopy = `-- name: InsertAssignmentCopy :exec
-INSERT INTO assignments (id, user_id, zone_id, role, command_list_id, may_manage_supporters, status, assigned_by, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO assignments (id, user_id, zone_id, role, command_list_id, may_manage_supporters, status, assigned_by, created_at, keep_last_zone)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertAssignmentCopyParams struct {
@@ -140,9 +140,11 @@ type InsertAssignmentCopyParams struct {
 	Status              string
 	AssignedBy          string
 	CreatedAt           string
+	KeepLastZone        int64
 }
 
-// The copy of an assignment in a new zone (M-3 copy).
+// The copy of an assignment in a new zone (M-3 copy), with its mark to
+// keep the last zone (D-282).
 func (q *Queries) InsertAssignmentCopy(ctx context.Context, arg InsertAssignmentCopyParams) error {
 	_, err := q.db.ExecContext(ctx, insertAssignmentCopy,
 		arg.ID,
@@ -154,6 +156,7 @@ func (q *Queries) InsertAssignmentCopy(ctx context.Context, arg InsertAssignment
 		arg.Status,
 		arg.AssignedBy,
 		arg.CreatedAt,
+		arg.KeepLastZone,
 	)
 	return err
 }
@@ -411,7 +414,7 @@ func (q *Queries) ListOwnAssignmentZones(ctx context.Context, userID string) ([]
 }
 
 const listZoneAssignmentRows = `-- name: ListZoneAssignmentRows :many
-SELECT id, user_id, role, command_list_id, may_manage_supporters, status FROM assignments WHERE zone_id = ? ORDER BY id
+SELECT id, user_id, role, command_list_id, may_manage_supporters, status, keep_last_zone FROM assignments WHERE zone_id = ? ORDER BY id
 `
 
 type ListZoneAssignmentRowsRow struct {
@@ -421,6 +424,7 @@ type ListZoneAssignmentRowsRow struct {
 	CommandListID       string
 	MayManageSupporters int64
 	Status              string
+	KeepLastZone        int64
 }
 
 func (q *Queries) ListZoneAssignmentRows(ctx context.Context, zoneID string) ([]ListZoneAssignmentRowsRow, error) {
@@ -439,6 +443,7 @@ func (q *Queries) ListZoneAssignmentRows(ctx context.Context, zoneID string) ([]
 			&i.CommandListID,
 			&i.MayManageSupporters,
 			&i.Status,
+			&i.KeepLastZone,
 		); err != nil {
 			return nil, err
 		}
