@@ -128,7 +128,7 @@ describe('topology (UI-010)', () => {
     await renderPage(TopologyPage, data('rcon_admin'));
     const one = agentLink('a1');
     // The display name as text (SEC-006, D-089), then agent version and state.
-    expect(one.textContent).toBe('Rack <i>A</i>Agent 1.2.3 · connected1 server');
+    expect(one.textContent).toBe('Rack <i>A</i>Agent 1.2.3 · connected · 1 server');
     expect(one.querySelector('i')).toBeNull();
     expect(within(one).getByText('connected').className).toContain('text-ok');
     const two = agentLink('a2');
@@ -223,6 +223,17 @@ describe('topology (UI-010)', () => {
     expect(branches()[2].textContent).toContain('Without agent1 server');
   });
 
+  it('keeps a host without warning at two lines, the count in the agent line (FB-22)', async () => {
+    setLanguage('en');
+    await renderPage(TopologyPage, data('rcon_admin'));
+    const lines = (el: Element) => [...el.children].map((c) => c.textContent);
+    // Host 1: name, then agent, state and count in one line.
+    expect(lines(agentLink('a1'))).toHaveLength(2);
+    expect(lines(agentLink('a1'))[1]).toMatch(/^Agent .+ · .+ · 1 server$/);
+    // Host 2 has an older agent: its warning is the third line.
+    expect(lines(agentLink('a2'))).toHaveLength(3);
+  });
+
   it('places panel, hosts and servers by the layout function (FB-15)', async () => {
     setLanguage('en');
     await renderPage(TopologyPage, data('rcon_admin'));
@@ -231,8 +242,8 @@ describe('topology (UI-010)', () => {
     // warning, host 2 one, the servers with container data carry a load line.
     const l = layoutTopology(
       [
+        { host: nodeHeight(2), servers: [nodeHeight(3)] },
         { host: nodeHeight(3), servers: [nodeHeight(3)] },
-        { host: nodeHeight(4), servers: [nodeHeight(3)] },
         { host: nodeHeight(2), servers: [nodeHeight(2)] },
       ],
       0,
@@ -268,7 +279,7 @@ describe('topology (UI-010)', () => {
     expect(page).not.toContain('1.2.3');
     expect(page).not.toContain('older than panel');
     const bs = branches();
-    expect(bs[0].textContent).toContain('Rack <i>A</i>Agent · connected1 server');
+    expect(bs[0].textContent).toContain('Rack <i>A</i>Agent · connected · 1 server');
     expect(bs[1].textContent).toContain('Host 1Agent · disconnected');
     expect(document.querySelector('a[href^="/admin/agents"]')).toBeNull();
     expect(
