@@ -131,9 +131,9 @@ function HostNode({
             </bdi>{' '}
           </>
         )}
-        {t('topology.sep')} <span className={text[tone]}>{t(`topology.state.${state}`)}</span>
+        {t('topology.sep')} <span className={text[tone]}>{t(`topology.state.${state}`)}</span>{' '}
+        {t('topology.sep')} {t('topology.servers', { count })}
       </span>
-      <span className="text-muted">{t('topology.servers', { count })}</span>
       {older && (
         <span className="flex items-center gap-1 text-warn">
           <TriangleAlert aria-hidden className="size-4 shrink-0" />
@@ -197,14 +197,15 @@ export function TopologyPage({ tabs }: { tabs?: ReactNode } = {}) {
     all,
     new Map([...agents.values()].map((a) => [a.id, a.display_name])),
   );
-  // The heights of the nodes follow their lines (FB-22): a host has name,
-  // agent and count, and the warning line only for an older agent.
+  // The heights of the nodes follow their lines (FB-22): a host has name
+  // and agent with state and count, the warning line only for an older
+  // agent.
   const older = (id: string) => {
     const a = agents.get(id);
     return a ? agentOlder(a.version, panelVersion) : false;
   };
   const columns = hosts.map((h) => ({
-    host: nodeHeight(older(h.agentId) ? 4 : 3),
+    host: nodeHeight(older(h.agentId) ? 3 : 2),
     servers: h.servers.map((s) => nodeHeight(serverLines(s))),
   }));
   if (rest.length > 0)

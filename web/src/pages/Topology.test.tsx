@@ -128,7 +128,7 @@ describe('topology (UI-010)', () => {
     await renderPage(TopologyPage, data('rcon_admin'));
     const one = agentLink('a1');
     // The display name as text (SEC-006, D-089), then agent version and state.
-    expect(one.textContent).toBe('Rack <i>A</i>Agent 1.2.3 · connected1 server');
+    expect(one.textContent).toBe('Rack <i>A</i>Agent 1.2.3 · connected · 1 server');
     expect(one.querySelector('i')).toBeNull();
     expect(within(one).getByText('connected').className).toContain('text-ok');
     const two = agentLink('a2');
@@ -279,7 +279,7 @@ describe('topology (UI-010)', () => {
     expect(page).not.toContain('1.2.3');
     expect(page).not.toContain('older than panel');
     const bs = branches();
-    expect(bs[0].textContent).toContain('Rack <i>A</i>Agent · connected1 server');
+    expect(bs[0].textContent).toContain('Rack <i>A</i>Agent · connected · 1 server');
     expect(bs[1].textContent).toContain('Host 1Agent · disconnected');
     expect(document.querySelector('a[href^="/admin/agents"]')).toBeNull();
     expect(
