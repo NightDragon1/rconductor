@@ -267,9 +267,10 @@ for (const role of ['mod', 'sup'] as const) {
       'There are 2 of a max of 20',
     );
 
-    // The former tab does not exist.
+    // The former tab leads to the console (D-272).
     await page.goto(`consoles/${w.server}/commands`);
-    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`consoles/${w.server}/console$`));
+    await expect(page.getByRole('heading', { name: 'Page not found' })).toHaveCount(0);
   });
 }
 
