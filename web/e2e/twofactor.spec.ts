@@ -95,7 +95,7 @@ test('two-factor sign-in: set up, sign in with the code, reset by the admin (AUT
   const users = await (await adminPage.request.get('api/v1/users', { headers: rcd })).json();
   const id = users.items.find((u: { pseudonym: string }) => u.pseudonym === name).id;
   await adminPage.goto('admin/users');
-  await adminPage.getByRole('button', { name, exact: true }).click();
+  await adminPage.getByRole('button', { name: `Edit ${name}`, exact: true }).click();
   const panel = adminPage.getByRole('complementary', { name: `Details of ${name}` });
   await expect(panel).toContainText('Two-factor');
   await panel.getByRole('button', { name: 'Reset second factor' }).click();

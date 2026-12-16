@@ -11,6 +11,15 @@ import { api } from '@/api/client';
 import { formatDateTime } from '@/lib/datetime';
 import { UsersPage } from './Users';
 
+// menuItem opens the "More actions" menu of a row by the keyboard and
+// picks an item (FB-24).
+async function menuItem(row: HTMLElement, name: string) {
+  fireEvent.keyDown(within(row).getByRole('button', { name: 'More actions' }), { key: 'Enter' });
+  const item = await screen.findByRole('menuitem', { name });
+  fireEvent.click(item);
+  return item;
+}
+
 const now = new Date().toISOString();
 const later = new Date(Date.now() + 3600_000).toISOString();
 const users = [
@@ -129,9 +138,9 @@ describe('users page', () => {
       [zoneAssignmentsKey, assignments],
     ]);
     fireEvent.click(screen.getByRole('checkbox', { name: /nyx/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'nyx' }));
+    fireEvent.click(screen.getByRole('button', { name: /nyx/ }));
     // Data, not texts: pseudonyms, initials, names and contacts.
-    const data = /^(nyx|kiwi|NY|KI|mods|mc|Nyx N|telegram|@nyx|aria-label=.*|title=.*)$/;
+    const data = /^(nyx|kiwi|NY|KI|mods|mc|Nyx N|telegram|@nyx|···|aria-label=.*|title=.*)$/;
     expect(unmarked(container).filter((s) => !data.test(s))).toEqual([]);
   });
 });
@@ -168,7 +177,8 @@ describe('role and scope of members (ROLE-011)', () => {
       [zoneAssignmentsKey, assignments],
     ]);
   };
-  const row = (name: string) => screen.getByRole('button', { name }).closest('tr') as HTMLElement;
+  const row = (name: string) =>
+    screen.getByRole('button', { name: `Edit ${name}` }).closest('tr') as HTMLElement;
 
   it('shows the highest role and the scope; no ID of an unknown server (O1)', async () => {
     await render();
@@ -185,9 +195,9 @@ describe('role and scope of members (ROLE-011)', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Filter by role' }), {
       target: { value: 'supporter' },
     });
-    expect(screen.queryByRole('button', { name: 'nyx' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'sadm' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'kiwi' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit nyx' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit sadm' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Edit kiwi' })).toBeTruthy();
   });
 });
 
@@ -235,7 +245,7 @@ describe('open invitations in the user list (UI-008)', () => {
       response: new Response(null, { status: 204 }),
     } as never);
     await render();
-    fireEvent.click(within(rows()[0]).getByRole('button', { name: 'Withdraw' }));
+    await menuItem(rows()[0], 'Withdraw');
     expect(screen.getByRole('dialog').textContent).toContain('Withdraw the invitation?');
     expect(del).not.toHaveBeenCalled();
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Withdraw' }));
@@ -286,8 +296,8 @@ describe('open invitations in the user list (UI-008)', () => {
     setLanguage('en');
     await render({ id: 'u1', pseudonym: 'nyx', role: 'member' });
     const [foreign, own] = rows();
-    expect(within(foreign).queryByRole('button', { name: 'Withdraw' })).toBeNull();
-    expect(within(own).getByRole('button', { name: 'Withdraw' })).not.toBeNull();
+    expect(within(foreign).queryByRole('button', { name: 'More actions' })).toBeNull();
+    expect(await menuItem(own, 'Withdraw')).toBeTruthy();
   });
 });
 
@@ -373,7 +383,7 @@ describe('invitation bound to an account (ROLE-016, FB-20)', () => {
       [zoneAssignmentsKey, assignments],
     ]);
     const [row] = screen.getAllByTestId('invite') as [HTMLElement];
-    fireEvent.click(within(row).getByRole('button', { name: 'Withdraw' }));
+    await menuItem(row, 'Withdraw');
     expect(screen.getByRole('dialog').textContent).toContain('Withdraw the invitation?');
     expect(del).not.toHaveBeenCalled();
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Withdraw' }));
@@ -460,7 +470,7 @@ describe('first and last name (FB-12)', () => {
 
   it('shows first and last name apart in the panel', async () => {
     await render();
-    fireEvent.click(screen.getByRole('button', { name: 'nyx' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit nyx' }));
     const panel = screen.getByRole('complementary', { name: /nyx/ });
     const fact = (term: string) =>
       within(panel).getByText(term).closest('div')?.querySelector('dd')?.textContent;
@@ -472,10 +482,101 @@ describe('first and last name (FB-12)', () => {
     await render();
     for (const q of ['ada', 'LOVELACE']) {
       search(q);
-      expect(screen.getByRole('button', { name: 'nyx' })).toBeTruthy();
-      expect(screen.queryByRole('button', { name: 'kiwi' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Edit nyx' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Edit kiwi' })).toBeNull();
     }
     search('nobody');
+    expect(screen.queryByRole('button', { name: 'Edit nyx' })).toBeNull();
+  });
+});
+
+// Row actions after FB-24 (D-300, D-302): the name is plain text, the main
+// action of a row is a button in the actions column, the rest sits in the
+// menu "More actions"; destructive actions are danger.
+describe('row actions (FB-24)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+  const earlier = new Date(Date.now() - 7200_000).toISOString();
+  const render = (invites: unknown[] = []) => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    setLanguage('en');
+    return renderPage(UsersPage, [
+      [sessionKey, session],
+      [managedUsersKey, users],
+      [invitesKey, invites],
+      [serversKey, []],
+      [areasKey, []],
+      [zoneAssignmentsKey, assignments],
+    ]);
+  };
+
+  it('shows the name as text; the button Edit of the row opens the panel', async () => {
+    await render();
     expect(screen.queryByRole('button', { name: 'nyx' })).toBeNull();
+    const row = screen.getByRole('row', { name: /nyx/ });
+    expect(within(row).getByText('nyx').closest('button')).toBeNull();
+    const edit = within(row).getByRole('button', { name: 'Edit nyx' });
+    expect(edit.textContent).toBe('Edit');
+    expect(edit.closest('td')?.className).toContain('whitespace-nowrap');
+    fireEvent.click(edit);
+    expect(screen.getByRole('complementary', { name: /nyx/ })).toBeTruthy();
+  });
+
+  it('no button on the page looks like a link', async () => {
+    const { container } = await render();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit nyx' }));
+    for (const b of container.querySelectorAll('button')) {
+      expect(b.className).not.toMatch(/underline|text-accent(\s|$)/);
+    }
+  });
+
+  it('an invitation shows Approve as its button and Withdraw only in the menu, as danger', async () => {
+    const post = vi.spyOn(api, 'POST').mockResolvedValue({
+      data: {},
+      response: new Response('{}', { status: 200 }),
+    } as never);
+    await render([
+      {
+        id: 'i3',
+        created_by: 'u1',
+        role: 'supporter',
+        created_at: earlier,
+        expires_at: later,
+        status: 'pending_approval',
+      },
+    ]);
+    const [row] = screen.getAllByTestId('invite') as [HTMLElement];
+    expect(within(row).queryByRole('button', { name: 'Withdraw' })).toBeNull();
+    const approve = within(row).getByRole('button', { name: 'Approve' });
+    expect(approve.closest('td')?.className).toContain('whitespace-nowrap');
+    fireEvent.keyDown(within(row).getByRole('button', { name: 'More actions' }), {
+      key: 'Enter',
+    });
+    const items = await screen.findAllByRole('menuitem');
+    expect(items.map((i) => i.textContent)).toEqual(['Withdraw']);
+    expect(items[0]?.className).toContain('text-danger');
+    fireEvent.keyDown(items[0] as HTMLElement, { key: 'Escape' });
+    fireEvent.click(approve);
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith('/invites/{id}/approve', {
+        params: { path: { id: 'i3' } },
+      }),
+    );
+  });
+
+  it('removing is a danger button, in the bar of the selection and in the panel', async () => {
+    await render();
+    fireEvent.click(screen.getByRole('checkbox', { name: /nyx/ }));
+    const bar = screen.getByRole('toolbar');
+    expect(within(bar).getByRole('button', { name: /^Remove/ }).className).toContain('bg-danger');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit nyx' }));
+    const panel = screen.getByRole('complementary', { name: /nyx/ });
+    expect(within(panel).getByRole('button', { name: /^Remove/ }).className).toContain('bg-danger');
   });
 });
