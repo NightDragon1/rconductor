@@ -8,6 +8,7 @@ import { invitesKey, managedUsersKey } from '@/api/users';
 import { areasKey, zoneAssignmentsKey } from '@/api/zones';
 import { renderPage, setLanguage, unmarked } from '@/test/render';
 import { api } from '@/api/client';
+import { formatDateTime } from '@/lib/datetime';
 import { UsersPage } from './Users';
 
 const now = new Date().toISOString();
@@ -287,6 +288,77 @@ describe('open invitations in the user list (UI-008)', () => {
     const [foreign, own] = rows();
     expect(within(foreign).queryByRole('button', { name: 'Withdraw' })).toBeNull();
     expect(within(own).getByRole('button', { name: 'Withdraw' })).not.toBeNull();
+  });
+});
+
+// An invitation bound to an account the server admin could not see shows
+// only its username, picture, "invited" and the expiry until it accepts
+// (ROLE-016, F-RC4-1, FB-20); he can withdraw it.
+describe('invitation bound to an account (ROLE-016, FB-20)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+  const expires = new Date(Date.now() + 7 * 86400_000).toISOString();
+  const bound = {
+    id: 'i7',
+    created_by: 'a',
+    role: 'moderator',
+    created_at: now,
+    expires_at: expires,
+    status: 'claimed',
+    zone_ids: ['z1'],
+    claimed_by: 'u7',
+    claimed_pseudonym: 'ghost',
+  };
+
+  it('shows username, picture, invited and expiry, nothing more', async () => {
+    setLanguage('en');
+    URL.createObjectURL = vi.fn(() => 'blob:ghost');
+    URL.revokeObjectURL = vi.fn();
+    const fetch = vi.fn(async () => new Response(new Blob(['x']), { status: 200 }));
+    vi.stubGlobal('fetch', fetch);
+    await renderPage(UsersPage, [
+      [sessionKey, session],
+      [managedUsersKey, users],
+      [invitesKey, [bound]],
+      [serversKey, []],
+      [areasKey, []],
+      [zoneAssignmentsKey, assignments],
+    ]);
+    const [row] = screen.getAllByTestId('invite') as [HTMLElement];
+    expect(row.textContent).toContain('ghost');
+    expect(row.textContent).toContain('invited');
+    expect(row.textContent).toContain(`expires ${formatDateTime(expires)}`);
+    expect(row.textContent).not.toContain('Invitation open');
+    expect(row.textContent).not.toContain('never');
+    expect(row.textContent).not.toContain('@');
+    await waitFor(() => expect(row.querySelector('img')?.getAttribute('src')).toBe('blob:ghost'));
+    expect(String(fetch.mock.calls[0]?.[0])).toContain('/users/u7/avatar');
+  });
+
+  it('withdraws it after the question', async () => {
+    setLanguage('en');
+    const del = vi.spyOn(api, 'DELETE').mockResolvedValue({
+      data: undefined,
+      response: new Response(null, { status: 204 }),
+    } as never);
+    await renderPage(UsersPage, [
+      [sessionKey, session],
+      [managedUsersKey, users],
+      [invitesKey, [bound]],
+      [serversKey, []],
+      [areasKey, []],
+      [zoneAssignmentsKey, assignments],
+    ]);
+    const [row] = screen.getAllByTestId('invite') as [HTMLElement];
+    fireEvent.click(within(row).getByRole('button', { name: 'Withdraw' }));
+    expect(screen.getByRole('dialog').textContent).toContain('Withdraw the invitation?');
+    expect(del).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Withdraw' }));
+    await waitFor(() =>
+      expect(del).toHaveBeenCalledWith('/invites/{id}', { params: { path: { id: 'i7' } } }),
+    );
   });
 });
 
