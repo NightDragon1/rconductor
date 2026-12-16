@@ -45,7 +45,7 @@ test('every role lands on its overview (UI-002, FB-11)', async ({ page, state })
     await expect(page.getByRole('region', { name: 'Needs attention' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Latest messages' })).toBeVisible();
     const yours = page.getByRole('region', { name: 'Your servers' });
-    await expect(yours.getByRole('link', { name: 'All servers →' })).toHaveAttribute(
+    await expect(yours.getByRole('link', { name: 'All consoles', exact: true })).toHaveAttribute(
       'href',
       /consoles$/,
     );
@@ -84,6 +84,7 @@ test('the overview names every problem with a link (UI-003, FB-11)', async ({ pa
   const row = (name: string) => notices.filter({ hasText: name });
   await expect(notices).toHaveCount(4);
   await expect(row('creative')).toContainText('restarts again and again');
+  await expect(row('creative')).toContainText(/since \d{1,2} [A-Z][a-z]{2} \d{4}, \d\d:\d\d/);
   await expect(row('creative').getByRole('link')).toHaveAttribute(
     'href',
     new RegExp(`consoles/${state.servers.creative}$`),
@@ -91,12 +92,17 @@ test('the overview names every problem with a link (UI-003, FB-11)', async ({ pa
   await expect(row('arena')).toContainText('RCON password rejected · container running');
   await expect(row('host-2')).toContainText('agent disconnected');
   await expect(row('host-2').getByRole('link')).toHaveAttribute('href', /admin\/agents#/);
+  await expect(row('locked')).toContainText('account locked');
   await expect(row('locked').getByRole('link')).toHaveAttribute(
     'href',
     new RegExp(`admin/users#${state.locked_user_id}$`),
   );
+  // The whole row is the link, no "Open …" beside it (FB-24).
+  await expect(notices.getByRole('link')).toHaveCount(4);
+  await expect(page.getByRole('link', { name: /^Open / })).toHaveCount(0);
+  await expect(tile('Unread messages').getByRole('link')).toHaveCount(0);
   // The jump leads to the object.
-  await row('arena').getByRole('link', { name: 'Open server' }).click();
+  await row('arena').getByRole('link').click();
   await expect(page).toHaveURL(new RegExp(`consoles/${state.servers.arena}(/console)?$`));
 });
 

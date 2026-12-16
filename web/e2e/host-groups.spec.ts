@@ -32,7 +32,8 @@ test.describe('host groups on', () => {
     try {
       await page.goto('admin/agents');
       const row = page.getByRole('row').filter({ hasText: 'host-1' });
-      await row.getByRole('button', { name: 'Display name' }).click();
+      await row.getByRole('button', { name: 'More actions' }).click();
+      await page.getByRole('menuitem', { name: 'Set display name' }).click();
       const dialog = page.getByRole('dialog');
       // Too long: the backend refuses, the dialog says so.
       await dialog.getByLabel('Display name').fill('x'.repeat(65));
