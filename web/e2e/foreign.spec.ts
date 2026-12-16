@@ -194,7 +194,12 @@ test('hostile names on the commands page read as plain names (SEC-006)', async (
 test('a hostile container name is plain text in the picker (SEC-006)', async ({ page, state }) => {
   await login(page, 'admin', secret(state, 'admin'));
   await page.goto('admin/servers');
-  await page.getByRole('button', { name: 'hostile' }).first().click();
+  await page
+    .getByRole('row')
+    .filter({ hasText: 'hostile' })
+    .first()
+    .getByRole('button', { name: 'Edit' })
+    .click();
   const select = page.getByLabel('Container');
   await expect(select.locator('option', { hasText: '<script>' })).toHaveCount(1);
   await expect(select.locator('script')).toHaveCount(0);

@@ -261,6 +261,13 @@ describe('audit as a table from 1024 px (O6)', () => {
     expect(table.querySelector('pre')).toBeNull();
   });
 
+  // Details is the main action of a row, in the fixed actions column (FB-24).
+  it('keeps Details in the actions column', async () => {
+    await render('en');
+    const details = screen.getByRole('button', { name: 'Details' });
+    expect(details.closest('td')?.className).toContain('w-44');
+  });
+
   it('has no text outside the language files (NFR-007)', async () => {
     const { container } = await render('xx');
     fireEvent.click(screen.getByRole('button', { name: /Details/ }));
