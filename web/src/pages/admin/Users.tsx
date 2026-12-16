@@ -23,7 +23,8 @@ import { roleOf } from '@/nav';
 import { OwnedObjects } from '@/pages/admin/OwnedObjects';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { UserPicture } from '@/components/UserCombobox';
-import { DataTable, rowButton, type Column } from '@/components/layout/DataTable';
+import { DataTable, actionsColumn, rowButton, type Column } from '@/components/layout/DataTable';
+import { RowMenu } from '@/components/layout/RowMenu';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatDateTime } from '@/lib/datetime';
@@ -294,11 +295,7 @@ export function UsersPage() {
       header: t('login.pseudonym'),
       cell: (r) =>
         'user' in r ? (
-          <button
-            type="button"
-            className="flex items-center gap-2 font-mono hover:underline"
-            onClick={() => guard(() => setOpen(r.user.id))}
-          >
+          <span className="flex items-center gap-2 font-mono">
             <span
               className="flex size-7 items-center justify-center rounded-full bg-surface-raised text-hint lg:size-5 lg:text-[0.625rem]"
               aria-hidden
@@ -306,7 +303,7 @@ export function UsersPage() {
               {initials(r.user.pseudonym)}
             </span>
             <bdi>{r.user.pseudonym}</bdi>
-          </button>
+          </span>
         ) : (
           <span className="font-medium">{inviteTitle(r.invite)}</span>
         ),
@@ -356,33 +353,47 @@ export function UsersPage() {
             </span>
           );
         const i = r.invite;
-        return (
-          <>
-            <span className={over(i) ? 'text-muted' : 'text-warn'}>{inviteState(i)}</span>
-            {mayApprove(i) && !over(i) && (
-              <Button
-                variant="quiet"
-                size="sm"
-                className={cn('ml-2', rowButton)}
-                onClick={() => void approve(i)}
-              >
-                {t('admin.approveInvite')}
-              </Button>
-            )}
-            {mayWithdraw(i) && (
-              <Button
-                variant="quiet"
-                size="sm"
-                className={cn('ml-2', rowButton)}
-                onClick={() => setWithdrawing(i)}
-              >
-                {t('admin.withdraw')}
-              </Button>
-            )}
-          </>
-        );
+        return <span className={over(i) ? 'text-muted' : 'text-warn'}>{inviteState(i)}</span>;
       },
     },
+    // The main action of a row is a button, the rest in its menu (FB-24,
+    // D-300): Edit opens a user's panel, Approve an invitation waiting.
+    actionsColumn(<span className="sr-only">{t('admin.actions')}</span>, (r) => {
+      if ('user' in r)
+        return (
+          <Button
+            variant="secondary"
+            size="sm"
+            className={rowButton}
+            aria-label={t('admin.editName', { name: r.user.pseudonym })}
+            onClick={() => guard(() => setOpen(r.user.id))}
+          >
+            {t('admin.edit')}
+          </Button>
+        );
+      const i = r.invite;
+      return (
+        <span className="inline-flex items-center gap-2">
+          {mayApprove(i) && !over(i) && (
+            <Button
+              variant="secondary"
+              size="sm"
+              className={rowButton}
+              onClick={() => void approve(i)}
+            >
+              {t('admin.approveInvite')}
+            </Button>
+          )}
+          <RowMenu
+            items={
+              mayWithdraw(i)
+                ? [{ label: t('admin.withdraw'), danger: true, onSelect: () => setWithdrawing(i) }]
+                : []
+            }
+          />
+        </span>
+      );
+    }),
   ];
 
   return (
@@ -471,12 +482,7 @@ export function UsersPage() {
             <Button variant="secondary" size="sm" onClick={() => void unlock()}>
               {t('admin.unlock')}
             </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              className="border-danger text-danger"
-              onClick={() => setRemoving(true)}
-            >
+            <Button variant="danger" size="sm" onClick={() => setRemoving(true)}>
               {t('admin.remove')}
             </Button>
           </div>

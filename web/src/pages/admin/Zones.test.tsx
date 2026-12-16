@@ -268,3 +268,30 @@ describe('the old model is gone (UI-028)', () => {
     expect(entryFor('/admin/zones')?.key).toBe('zones');
   });
 });
+
+// The menu of a zone (FB-24, D-302): its items in a "···" menu, Delete as
+// danger and only after the question.
+describe('zone menu (FB-24)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('marks Delete as danger and asks before it deletes', async () => {
+    setLanguage('en');
+    const del = vi.spyOn(api, 'DELETE');
+    await renderPage(ZonesPage, data());
+    fireEvent.click(screen.getByRole('tab', { name: 'Zones by area' }));
+    const trigger = await screen.findByRole('button', { name: 'Zone PvP settings' });
+    expect(trigger.textContent).toBe('···');
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    const items = await screen.findAllByRole('menuitem');
+    expect(items.map((i) => i.textContent)).toEqual([
+      'Rename and say prefix',
+      'Invite to this zone',
+      'Delete zone',
+    ]);
+    expect(items[2]?.className).toContain('text-danger');
+    expect(items[0]?.className).not.toContain('text-danger');
+    fireEvent.click(items[2] as HTMLElement);
+    expect(await screen.findByRole('dialog', { name: 'Delete zone PvP?' })).toBeTruthy();
+    expect(del).not.toHaveBeenCalled();
+  });
+});
