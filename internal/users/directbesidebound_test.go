@@ -75,3 +75,35 @@ func TestDirectAssignOfSeenAccountRecordsLastZone(t *testing.T) {
 		t.Error("the end of a plain assignment did not record its zone")
 	}
 }
+
+// TestInviteBesideBoundKeepsLastZone (ROLE-014 Rev 3, ROLE-016, F-RC4-1,
+// FB-20): the same through an invitation bound to u1 (POST /invites with
+// user_id): it keeps the last zone, and so does the assignment its accept
+// creates.
+func TestInviteBesideBoundKeepsLastZone(t *testing.T) {
+	f := newZoneFixture(t)
+	iv := newInvites(t, f.fixture)
+	ctx := context.Background()
+	f.exec(`INSERT INTO zones (id, area_key, name, created_at) VALUES ('zw', ?, 'W', 't')`, f.ids["za"])
+	foreignUnassigned(t, f)
+	_, first, err := iv.AssignOrInvite(ctx, f.as("za"), AssignmentInput{UserID: f.ids["u1"], ZoneID: "zz", Role: perm.Moderator, CommandListID: "lp"})
+	if err != nil || first == nil {
+		t.Fatalf("bound invitation = %+v, %v", first, err)
+	}
+	if err := iv.Accept(ctx, f.as("u1"), first.ID); err != nil {
+		t.Fatal(err)
+	}
+	inv, _, err := iv.CreateInZones(ctx, f.as("za"), ZoneInviteInput{Role: perm.Moderator, ZoneIDs: []string{"zw"}, CommandListID: "lp", UserID: f.ids["u1"]})
+	if err != nil {
+		t.Fatalf("second bound invitation: %v", err)
+	}
+	if !inv.KeepLastZone {
+		t.Error("the invitation to an account seen only through a bound assignment does not keep the last zone")
+	}
+	if err := iv.Accept(ctx, f.as("u1"), inv.ID); err != nil {
+		t.Fatal(err)
+	}
+	if n := f.count(`SELECT count(*) FROM assignments WHERE user_id = ? AND keep_last_zone = 0`, f.ids["u1"]); n != 0 {
+		t.Errorf("%d assignments of u1 without the mark, want 0", n)
+	}
+}
