@@ -79,7 +79,7 @@ export function MultiCommand({
                   <Button
                     key={g.id}
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     onClick={() => setPicked((p) => new Set([...p, ...g.server_ids]))}
                   >

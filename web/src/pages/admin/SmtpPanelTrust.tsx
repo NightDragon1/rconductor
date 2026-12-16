@@ -152,7 +152,7 @@ export function TrustSection({ smtp, choice, onChoice, readOnly, seen, onSeen, o
           </label>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             disabled={off('url') || !url.trim().startsWith('https://')}
             onClick={() => void fetchCA()}
           >
@@ -185,7 +185,7 @@ export function TrustSection({ smtp, choice, onChoice, readOnly, seen, onSeen, o
           )}
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             className="self-start"
             disabled={off('pin')}
             onClick={() => void probe()}

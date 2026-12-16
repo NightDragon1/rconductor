@@ -10,7 +10,7 @@ import { useAreas, useZones } from '@/api/zones';
 import { commandListsKey, outcome, useCommandLists, type CommandList } from '@/api/users';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ActionBar } from '@/components/layout/ActionBar';
-import { DataTable } from '@/components/layout/DataTable';
+import { actionsColumn, DataTable, rowButton } from '@/components/layout/DataTable';
 import { Field } from '@/components/layout/Field';
 import { RequiredLegend } from '@/components/layout/RequiredLegend';
 import { Button } from '@/components/ui/button';
@@ -110,7 +110,7 @@ function ListPanel({
         <h2 className="wrap-anywhere md:truncate text-section-title font-semibold">
           <bdi>{draft.name}</bdi>
         </h2>
-        <Button variant="ghost" size="sm" aria-label={t('admin.closePanel')} onClick={onClose}>
+        <Button variant="quiet" size="sm" aria-label={t('admin.closePanel')} onClick={onClose}>
           <X aria-hidden className="size-4" />
         </Button>
       </div>
@@ -159,23 +159,19 @@ function ListPanel({
                 />
               ),
             },
-            {
-              key: 'remove',
-              header: '',
-              className: 'w-8',
-              cell: (e) => (
-                <button
-                  type="button"
-                  className="text-muted hover:text-danger"
-                  aria-label={t('admin.removeItem', { name: e.path })}
-                  onClick={() =>
-                    change({ ...draft, entries: draft.entries.filter((_, j) => j !== e.i) })
-                  }
-                >
-                  <X aria-hidden className="size-4" />
-                </button>
-              ),
-            },
+            actionsColumn<CommandList['entries'][number] & { i: number }>('', (e) => (
+              <Button
+                variant="quiet"
+                size="sm"
+                className={rowButton}
+                aria-label={t('admin.removeItem', { name: e.path })}
+                onClick={() =>
+                  change({ ...draft, entries: draft.entries.filter((_, j) => j !== e.i) })
+                }
+              >
+                <X aria-hidden className="size-4" />
+              </Button>
+            )),
           ]}
         />
       )}
@@ -199,7 +195,7 @@ function ListPanel({
               <option key={c} value={c} />
             ))}
           </datalist>
-          <Button type="submit" variant="outline">
+          <Button type="submit" variant="secondary">
             {t('lists.add')}
           </Button>
         </form>
@@ -215,7 +211,7 @@ function ListPanel({
       <ActionBar>
         {!readOnly && (
           <Button
-            variant="outline"
+            variant="secondary"
             className="mr-auto border-danger text-danger"
             onClick={() => setRemoving(true)}
           >
@@ -224,7 +220,7 @@ function ListPanel({
         )}
         {conflict && (
           <Button
-            variant="outline"
+            variant="secondary"
             onClick={async () => {
               const fresh = (await lists.refetch()).data?.find((x) => x.id === list.id);
               if (fresh) {
@@ -416,15 +412,7 @@ export function CommandListsPage() {
               {
                 key: 'name',
                 header: t('lists.name'),
-                cell: (l) => (
-                  <button
-                    type="button"
-                    className="hover:underline"
-                    onClick={() => guard(() => setOpen(l.id))}
-                  >
-                    <bdi>{l.name}</bdi>
-                  </button>
-                ),
+                cell: (l) => <bdi>{l.name}</bdi>,
               },
               {
                 key: 'area',
@@ -446,6 +434,17 @@ export function CommandListsPage() {
                 cell: (l) =>
                   t('lists.passableCount', { count: l.entries.filter((e) => e.passable).length }),
               },
+              // The name is text; Edit opens the details (FB-24, D-300).
+              actionsColumn<CommandList>('', (l) => (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className={rowButton}
+                  onClick={() => guard(() => setOpen(l.id))}
+                >
+                  {t('lists.edit')}
+                </Button>
+              )),
             ]}
           />
         )}

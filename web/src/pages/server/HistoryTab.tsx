@@ -94,7 +94,7 @@ export function HistoryTab() {
       )}
       {history.hasNextPage && (
         <Button
-          variant="outline"
+          variant="secondary"
           className="self-start"
           disabled={history.isFetchingNextPage}
           onClick={() => void history.fetchNextPage()}

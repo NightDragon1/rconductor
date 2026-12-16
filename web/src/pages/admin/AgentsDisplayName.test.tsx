@@ -37,6 +37,16 @@ const data = () =>
 
 afterEach(() => vi.restoreAllMocks());
 
+// setName opens "Set display name" from the row menu (FB-24).
+async function setName() {
+  screen.getByRole('button', { name: 'More actions' }).focus();
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Enter' });
+  await screen.findByRole('menu');
+  const item = screen.getByRole('menuitem', { name: 'Set display name' });
+  await waitFor(() => expect(document.activeElement).toBe(item));
+  fireEvent.keyDown(item, { key: 'Enter' });
+}
+
 // The RCON admin sets the display name of a host (UI-021, D-089); the
 // backend's refusal shows, empty removes it.
 describe('display name of a host', () => {
@@ -50,8 +60,8 @@ describe('display name of a host', () => {
     const row = screen.getByRole('row', { name: /host-1/ });
     expect(row.textContent).toContain('Rack <b>1</b>');
     expect(row.querySelector('b')).toBeNull();
-    fireEvent.click(within(row).getByRole('button', { name: 'Display name' }));
-    const dialog = screen.getByRole('dialog');
+    await setName();
+    const dialog = await screen.findByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText('Display name'), { target: { value: '  ' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() =>
@@ -69,8 +79,8 @@ describe('display name of a host', () => {
       response: new Response(null, { status: 400 }),
     } as never);
     await renderPage(AgentsPage, data());
-    fireEvent.click(screen.getByRole('button', { name: 'Display name' }));
-    const dialog = screen.getByRole('dialog');
+    await setName();
+    const dialog = await screen.findByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText('Display name'), {
       target: { value: 'x'.repeat(65) },
     });

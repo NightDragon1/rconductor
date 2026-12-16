@@ -92,7 +92,7 @@ export function PasswordConfirmDialog({
           <FormError text={error} />
           <div className="flex justify-end gap-2">
             <DialogClose asChild>
-              <Button type="button" variant="ghost">
+              <Button type="button" variant="quiet">
                 {t('passwordConfirm.cancel')}
               </Button>
             </DialogClose>

@@ -141,7 +141,7 @@ export function AdminColumns({
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
-              variant="ghost"
+              variant="quiet"
               size="icon"
               aria-label={t('zones.actionsFor', { name: s.name })}
             >

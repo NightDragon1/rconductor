@@ -72,7 +72,11 @@ test('O6 host and ports per role on the server pages (UI-005, UI-006)', async ({
     await page.goto('admin/servers');
     await expect(page.getByRole('heading', { name: 'Manage servers', level: 1 })).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Address' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'survival', exact: true }).click();
+    await page
+      .getByRole('row')
+      .filter({ has: page.getByText('survival', { exact: true }) })
+      .getByRole('button', { name: 'Edit' })
+      .click();
     const panel = page.getByRole('complementary', { name: 'Details of survival' });
     await expect(panel.getByLabel('Name')).toBeVisible();
     await expect(panel.getByLabel('Host')).toHaveCount(0);

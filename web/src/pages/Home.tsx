@@ -14,6 +14,7 @@ import { useInvites } from '@/api/users';
 import { useZoneAssignments } from '@/api/zones';
 import { ForeignText } from '@/components/ForeignText';
 import { PageHeader } from '@/components/PageHeader';
+import { LinkList, type LinkListItem } from '@/components/layout/LinkList';
 import { Section } from '@/components/layout/Section';
 import { ago, useNow } from '@/lib/format';
 import { cardStatus, summaryOf, toneOf, type CardStatus } from '@/lib/status';
@@ -22,8 +23,8 @@ import { roleOf } from '@/nav';
 import { formatDateTime } from '@/lib/datetime';
 
 // The pages the overview leads to; the router builds them from the navigation.
-const agentsPage: string = '/admin/agents';
-const usersPage: string = '/admin/users';
+const agentsPage = '/admin/agents' as LinkListItem['to'];
+const usersPage = '/admin/users' as LinkListItem['to'];
 const messagesPage: string = '/messages';
 const yoursMax = 8;
 const latestMax = 3;
@@ -59,13 +60,17 @@ function Tile({
 // Rows are the lines of a list in a Section, a line between them.
 const row = 'border-t border-border py-2.5 text-body';
 
+// A notice is one row of "Needs attention"; the whole row is the link to
+// its object (FB-24).
 interface Notice {
   key: string;
   tone: 'warn' | 'danger' | 'muted';
   name: ReactNode;
   text: string;
   time?: string;
-  link: ReactNode;
+  to: LinkListItem['to'];
+  params?: LinkListItem['params'];
+  hash?: string;
 }
 
 const link = 'tap text-accent underline';
@@ -122,11 +127,6 @@ export function HomePage() {
     ? (invites.data ?? []).filter((i) => i.status === 'pending_approval' && i.created_by !== myId)
     : [];
   const waiting = waitingAssignments.length + waitingInvites.length;
-  const review = (hash?: string) => (
-    <Link to={usersPage} hash={hash} className={link}>
-      {t('landing.review')}
-    </Link>
-  );
 
   const notices: Notice[] = [
     ...failing.map(([s, st]) => ({
@@ -134,15 +134,9 @@ export function HomePage() {
       tone: toneOf[st] === 'warn' ? ('warn' as const) : ('danger' as const),
       name: <bdi>{s.name}</bdi>,
       text: reason(t, s, st),
-      time:
-        st === 'restartLoop' && s.runtime?.container?.started_at
-          ? t('health.at', { time: formatDateTime(s.runtime.container.started_at) })
-          : t('health.since', { time: formatDateTime(s.status_since) }),
-      link: (
-        <Link to="/consoles/$serverId" params={{ serverId: s.id }} className={link}>
-          {t('health.openServer')}
-        </Link>
-      ),
+      time: t('health.since', { time: formatDateTime(s.status_since) }),
+      to: '/consoles/$serverId' as const,
+      params: { serverId: s.id },
     })),
     ...(rconAdmin ? gone : []).map((a) => ({
       key: `agent-${a.id}`,
@@ -152,36 +146,31 @@ export function HomePage() {
       time: a.last_seen_at
         ? t('health.since', { time: formatDateTime(a.last_seen_at) })
         : undefined,
-      link: (
-        <Link to={agentsPage} hash={a.id} className={link}>
-          {t('health.openAgents')}
-        </Link>
-      ),
+      to: agentsPage,
+      hash: a.id,
     })),
     ...(rconAdmin ? (users.data ?? []).filter((u) => u.disabled) : []).map((u) => ({
       key: `user-${u.id}`,
       tone: 'muted' as const,
       name: <bdi>{u.pseudonym}</bdi>,
       text: t('health.userLocked'),
-      link: (
-        <Link to={usersPage} hash={u.id} className={link}>
-          {t('health.openUser')}
-        </Link>
-      ),
+      to: usersPage,
+      hash: u.id,
     })),
     ...waitingAssignments.map((a) => ({
       key: `assignment-${a.id}`,
       tone: 'warn' as const,
       name: <bdi>{a.zone_name ?? ''}</bdi>,
       text: t('landing.assignmentWaits', { role: t(`role.${a.role}`) }),
-      link: review(a.user_id),
+      to: usersPage,
+      hash: a.user_id,
     })),
     ...waitingInvites.map((i) => ({
       key: `invite-${i.id}`,
       tone: 'warn' as const,
       name: t('landing.invite'),
       text: t('landing.inviteWaits', { role: t(`role.${i.role}`) }),
-      link: review(),
+      to: usersPage,
     })),
     ...(me.data?.pending_email
       ? [
@@ -190,11 +179,7 @@ export function HomePage() {
             tone: 'muted' as const,
             name: <bdi>{me.data.pending_email}</bdi>,
             text: t('landing.emailWaits'),
-            link: (
-              <Link to="/profile" className={link}>
-                {t('landing.myProfile')}
-              </Link>
-            ),
+            to: '/profile' as const,
           },
         ]
       : []),
@@ -231,42 +216,38 @@ export function HomePage() {
             sub={t('landing.waitingSub')}
           />
         )}
-        <Tile
-          label={t('landing.unread')}
-          value={String(messages.data?.unread ?? 0)}
-          sub={
-            <Link to={messagesPage} className={link}>
-              {t('landing.allMessages')}
-            </Link>
-          }
-        />
+        <Tile label={t('landing.unread')} value={String(messages.data?.unread ?? 0)} />
       </div>
 
       <Section title={t('landing.attention')}>
         {notices.length === 0 ? (
           <p className="text-body text-muted">{t('landing.nothing')}</p>
         ) : (
-          <ul>
-            {notices.map((n) => (
-              <li key={n.key} className={cn('flex flex-wrap items-baseline gap-x-3 gap-y-1', row)}>
-                {/* On a phone the time and the link wrap below the text. */}
-                <div className="flex min-w-0 flex-1 basis-64 items-baseline gap-x-3">
-                  <span
-                    className={cn('size-2 shrink-0 self-center rounded-full', dot[n.tone])}
-                    aria-hidden
-                  />
-                  <span className="min-w-0 wrap-anywhere md:truncate font-mono font-semibold">
-                    {n.name}
+          <LinkList
+            label={t('landing.attention')}
+            items={notices.map((n) => ({
+              key: n.key,
+              to: n.to,
+              params: n.params,
+              hash: n.hash,
+              children: (
+                // On a phone the time wraps below the text.
+                <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span className="flex min-w-0 flex-1 basis-64 items-baseline gap-x-3">
+                    <span
+                      className={cn('size-2 shrink-0 self-center rounded-full', dot[n.tone])}
+                      aria-hidden
+                    />
+                    <span className="min-w-0 wrap-anywhere md:truncate font-mono font-semibold">
+                      {n.name}
+                    </span>
+                    <span className="min-w-0 text-muted">{n.text}</span>
                   </span>
-                  <span className="min-w-0 text-muted">{n.text}</span>
-                </div>
-                <div className="ml-5 flex items-baseline gap-x-3 sm:ml-auto">
-                  {n.time && <span className="text-muted">{n.time}</span>}
-                  {n.link}
-                </div>
-              </li>
-            ))}
-          </ul>
+                  {n.time && <span className="ml-5 text-muted sm:ml-auto">{n.time}</span>}
+                </span>
+              ),
+            }))}
+          />
         )}
       </Section>
 

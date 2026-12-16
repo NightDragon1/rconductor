@@ -34,7 +34,7 @@ export function ActionBar({
       {children}
       {unsaved && (
         <>
-          <Button type="button" variant="outline" disabled={none} onClick={onDiscard}>
+          <Button type="button" variant="secondary" disabled={none} onClick={onDiscard}>
             {t('layout.discard')}
           </Button>
           <Button type="button" disabled={none} onClick={onSave}>

@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { agentsKey, profilesKey, serversKey } from '@/api/servers';
 import { sessionKey } from '@/api/session';
@@ -66,15 +66,17 @@ const data: [readonly unknown[], unknown][] = [
   [['settings'], { values: { 'agents.fingerprint_pairing': false }, etag: '"e"' }],
 ];
 // Data, not texts: names, addresses, versions and fingerprints; the * of
-// a required field is a mark.
+// a required field and the ··· of a row menu are marks.
 const isData =
-  /^(\*|mc|main|Minecraft|mc\.lan:25575|host-1|host-3|1\.0\.0|SHA256:abc|SHA256:def|aria-label=.*|title=SHA256:.*)$/;
+  /^(\*|···|mc|main|Minecraft|mc\.lan:25575|host-1|host-3|1\.0\.0|SHA256:abc|SHA256:def|aria-label=.*|title=SHA256:.*)$/;
 
 describe('servers and agents', () => {
   it('servers page has no text outside the language files (NFR-007)', async () => {
     setLanguage('xx');
     const { container } = await renderPage(ServersAdminPage, data);
-    fireEvent.click(screen.getByRole('button', { name: 'mc' }));
+    fireEvent.click(
+      within(screen.getByRole('row', { name: /mc/ })).getAllByRole('button')[0] as HTMLElement,
+    );
     expect(unmarked(container).filter((s) => !isData.test(s))).toEqual([]);
   });
 

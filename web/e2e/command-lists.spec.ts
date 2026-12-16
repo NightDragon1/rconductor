@@ -13,7 +13,7 @@ const sadminArea = /^sadmin( \+ \S+)* \(.*\bcore\b.*\)$/;
 const uniq = (p: string) => `${p}-${Date.now() % 1000000}-${Math.floor(Math.random() * 1000)}`;
 
 const row = (page: Page, name: string) =>
-  page.getByRole('row').filter({ has: page.getByRole('button', { name, exact: true }) });
+  page.getByRole('row').filter({ has: page.getByText(name, { exact: true }) });
 
 async function create(page: Page, name: string) {
   await page.getByLabel('Name of a new list').fill(name);
@@ -38,6 +38,11 @@ test('the RCON admin creates a list in the area he chooses (FB-1)', async ({ pag
   const name = uniq('Mods');
   await create(page, name);
   await expect(row(page, name).getByRole('cell').nth(1)).toHaveText(sadminArea);
+  // The name is no button; Edit is the main action of the row (D-300).
+  await expect(row(page, name).getByRole('button', { name, exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Close the details' }).click();
+  await row(page, name).getByRole('button', { name: 'Edit' }).click();
+  await expect(page.getByRole('complementary', { name: `Details of ${name}` })).toBeVisible();
 });
 
 test('a server admin with one area creates without a choice (FB-1)', async ({ page, state }) => {

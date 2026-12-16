@@ -42,13 +42,17 @@ export async function renderPage(
   return Object.assign(r, { qc });
 }
 
+// symbols are visible texts that are no words: the "···" of a RowMenu,
+// named by its aria-label (FB-24).
+const symbols = new Set(['···']);
+
 // unmarked lists visible texts and labels without the test-language mark.
 export function unmarked(el: HTMLElement): string[] {
   const out: string[] = [];
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     const s = n.textContent?.trim() ?? '';
-    if (s && !s.includes('⟦')) out.push(s);
+    if (s && !s.includes('⟦') && !symbols.has(s)) out.push(s);
   }
   for (const e of el.querySelectorAll('[aria-label],[title],[placeholder]')) {
     for (const a of ['aria-label', 'title', 'placeholder']) {

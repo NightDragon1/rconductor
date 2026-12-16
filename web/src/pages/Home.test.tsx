@@ -195,21 +195,32 @@ describe('overview', () => {
     // The other one's assignment and invitation; not his own, not an open one.
     expect(within(tile('Waiting for you')).getByText('2')).toBeTruthy();
     expect(within(tile('Unread messages')).getByText('4')).toBeTruthy();
-    const links = within(attention())
-      .getAllByRole('link')
-      .map((a) => [a.textContent, a.getAttribute('href')]);
-    expect(links).toEqual([
-      ['Open server', '/consoles/s2'],
-      ['Open agents', '/admin/agents#a2'],
-      ['Open user', '/admin/users#u1'],
-      ['Review', '/admin/users#user-as1'],
-      ['Review', '/admin/users'],
-      ['My profile', '/profile'],
-    ]);
+    // FB-24: every row is the link to its object, no "Open …" beside it.
     const rows = within(attention()).getAllByRole('listitem');
+    expect(rows.map((r) => within(r).getByRole('link').getAttribute('href'))).toEqual([
+      '/consoles/s2',
+      '/admin/agents#a2',
+      '/admin/users#u1',
+      '/admin/users#user-as1',
+      '/admin/users',
+      '/profile',
+    ]);
+    for (const r of rows) {
+      expect(within(r).getAllByRole('link')).toHaveLength(1);
+      expect(within(r).getByRole('link').textContent).toBe(r.textContent);
+    }
+    for (const name of [/^Open /, /^Review$/, /^My profile$/]) {
+      expect(within(attention()).queryByText(name)).toBeNull();
+    }
     expect(rows[0]?.textContent).toContain('restarts again and again');
+    // The restart loop says since when like every other line (FB-24).
+    expect(rows[0]?.textContent).toMatch(/since \d{1,2} [A-Z][a-z]{2} \d{4}, \d\d:\d\d$/);
+    expect(rows[2]?.textContent).toContain('kiwiaccount locked');
     expect(rows[3]?.textContent).toContain('SurvivalSupporter assignment waits for approval');
     expect(rows[5]?.textContent).toContain('me@example.orgwaits for confirmation');
+    // "All messages" only once, in the latest messages (FB-24).
+    expect(within(tile('Unread messages')).queryByRole('link')).toBeNull();
+    expect(screen.getAllByRole('link', { name: 'All messages' })).toHaveLength(1);
   });
 
   it('shows the latest messages and the servers as links', async () => {
@@ -234,7 +245,7 @@ describe('overview', () => {
         .getAllByRole('link')
         .map((a) => [a.textContent, a.getAttribute('href')]),
     ).toEqual([
-      ['All servers →', '/consoles'],
+      ['All consoles', '/consoles'],
       ['alpha', '/consoles/s1'],
       ['beta', '/consoles/s2'],
     ]);
@@ -277,8 +288,12 @@ describe('overview', () => {
     await renderPage(HomePage, adminData('server_admin'));
     expect(tiles()).toEqual(['Servers', 'Waiting for you', 'Unread messages']);
     expect(within(attention()).queryByText('agent disconnected')).toBeNull();
-    expect(within(attention()).queryByText('locked')).toBeNull();
-    expect(within(attention()).getAllByRole('link', { name: 'Review' })).toHaveLength(2);
+    expect(within(attention()).queryByText('account locked')).toBeNull();
+    expect(
+      within(attention())
+        .getAllByRole('link')
+        .filter((a) => a.getAttribute('href')?.startsWith('/admin/users')),
+    ).toHaveLength(2);
   });
 
   for (const role of ['moderator', 'supporter', 'member']) {
@@ -292,7 +307,11 @@ describe('overview', () => {
         [meKey, { id: 'u0', pseudonym: 'me' }],
       ]);
       expect(tiles()).toEqual(['Servers', 'Unread messages']);
-      expect(within(attention()).queryByRole('link', { name: 'Review' })).toBeNull();
+      expect(
+        within(attention())
+          .queryAllByRole('link')
+          .filter((a) => a.getAttribute('href')?.startsWith('/admin/users')),
+      ).toHaveLength(0);
       const asked = get.mock.calls.map((c) => c[0]);
       for (const path of ['/agents', '/users', '/assignments', '/invites']) {
         expect(asked).not.toContain(path);

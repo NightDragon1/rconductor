@@ -73,7 +73,7 @@ export function Shell() {
         <Brand collapsed={collapsed} />
         <Navigation collapsed={collapsed} />
         <Button
-          variant="ghost"
+          variant="quiet"
           className={cn('mx-2 mb-2', collapsed ? 'px-0' : 'justify-start')}
           onClick={toggle}
           aria-label={t(collapsed ? 'nav.expand' : 'nav.collapse')}
@@ -91,7 +91,7 @@ export function Shell() {
         <header className="flex items-center gap-2 border-b border-border bg-surface px-2 md:hidden">
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label={t('nav.menu')}>
+              <Button variant="quiet" size="icon" aria-label={t('nav.menu')}>
                 <Menu aria-hidden />
               </Button>
             </SheetTrigger>
@@ -290,7 +290,7 @@ function UserBlock({ collapsed }: { collapsed: boolean }) {
         )}
       </Link>
       <Button
-        variant="ghost"
+        variant="quiet"
         size="icon"
         aria-label={themeLabel}
         title={themeLabel}
@@ -307,7 +307,7 @@ function UserBlock({ collapsed }: { collapsed: boolean }) {
         </p>
       )}
       <Button
-        variant="ghost"
+        variant="quiet"
         size="icon"
         aria-label={t('nav.logout')}
         title={t('nav.logout')}

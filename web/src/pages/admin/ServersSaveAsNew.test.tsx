@@ -190,7 +190,9 @@ describe('Save as New in the server dialog (UI-017)', () => {
     setLanguage('en');
     await page('server_admin');
     expect(screen.queryByRole('button', { name: 'New server' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'old' }));
+    fireEvent.click(
+      within(screen.getByRole('row', { name: /old/ })).getByRole('button', { name: 'Edit' }),
+    );
     expect(panel()).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save as New' })).toBeNull();
   });

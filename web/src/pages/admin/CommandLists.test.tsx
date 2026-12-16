@@ -130,3 +130,26 @@ describe('command lists and their area (FB-1)', () => {
     expect(post).not.toHaveBeenCalled();
   });
 });
+
+// A list's name is plain text; the row's main action Edit opens its
+// details, and an entry's remove sits in a fixed actions column (FB-24,
+// D-300).
+describe('list rows (FB-24)', () => {
+  it('opens a list with Edit, not by its name', async () => {
+    setLanguage('en');
+    const { container } = await page([annaBen, carl]);
+    expect(screen.queryByRole('button', { name: 'Mods' })).toBeNull();
+    const row = screen.getByRole('row', { name: /Mods/ });
+    const edit = within(row).getByRole('button', { name: 'Edit' });
+    expect(edit.closest('td')?.className).toContain('w-44');
+    expect(within(row).getAllByRole('button')).toHaveLength(1);
+    fireEvent.click(edit);
+    const panel = screen.getByRole('complementary', { name: 'Details of Mods' });
+    const remove = within(panel).getByRole('button', { name: 'Remove kick' });
+    expect(remove.closest('td')?.className).toContain('w-44');
+    fireEvent.click(remove);
+    expect(within(panel).queryByRole('button', { name: 'Remove kick' })).toBeNull();
+    for (const b of container.querySelectorAll('button'))
+      expect(b.className).not.toMatch(/underline|text-accent(?!-)/);
+  });
+});

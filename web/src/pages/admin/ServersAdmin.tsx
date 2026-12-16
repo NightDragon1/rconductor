@@ -13,7 +13,7 @@ import { outcome } from '@/api/users';
 import type { components } from '@/api/schema';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ActionBar } from '@/components/layout/ActionBar';
-import { DataTable } from '@/components/layout/DataTable';
+import { actionsColumn, DataTable, rowButton } from '@/components/layout/DataTable';
 import { Field } from '@/components/layout/Field';
 import { RequiredLegend } from '@/components/layout/RequiredLegend';
 import { Button } from '@/components/ui/button';
@@ -285,7 +285,7 @@ function ServerPanel({
         <h2 className="wrap-anywhere md:truncate text-section-title font-semibold">
           <bdi>{server?.name ?? t('servers.new')}</bdi>
         </h2>
-        <Button variant="ghost" size="sm" aria-label={t('admin.closePanel')} onClick={onClose}>
+        <Button variant="quiet" size="sm" aria-label={t('admin.closePanel')} onClick={onClose}>
           <X aria-hidden className="size-4" />
         </Button>
       </div>
@@ -491,7 +491,7 @@ function ServerPanel({
                 />
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="quiet"
                   size="sm"
                   disabled={off}
                   aria-label={t('admin.removeItem', { name: String(p.port) })}
@@ -504,7 +504,7 @@ function ServerPanel({
             {!off && (
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 className="self-start"
                 onClick={() =>
@@ -525,7 +525,7 @@ function ServerPanel({
             {canEdit && server && (
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 className="mr-auto border-danger text-danger"
                 onClick={() => setRemoving(true)}
               >
@@ -538,14 +538,14 @@ function ServerPanel({
               </Button>
             )}
             {canEdit && made && !conflict && (
-              <Button type="button" variant="outline" disabled={pending} onClick={createAgain}>
+              <Button type="button" variant="secondary" disabled={pending} onClick={createAgain}>
                 {t('servers.saveAsNew')}
               </Button>
             )}
             {canEdit && !conflict && (
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 disabled={testing || !d.host.trim()}
                 onClick={() => void testConnection()}
               >
@@ -555,7 +555,7 @@ function ServerPanel({
             {conflict && (
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 onClick={async () => {
                   const fresh = (
                     await qc.fetchQuery({
@@ -708,13 +708,7 @@ export function ServersAdminPage({ tabs }: { tabs?: ReactNode } = {}) {
                 header: t('servers.name'),
                 cell: (s) => (
                   <>
-                    <button
-                      type="button"
-                      className="font-mono hover:underline"
-                      onClick={() => guard(() => setOpen({ kind: 'server', id: s.id }))}
-                    >
-                      <bdi>{s.name}</bdi>
-                    </button>
+                    <bdi className="font-mono">{s.name}</bdi>
                     {s.credentials && s.credentials !== 'ok' && (
                       <span className="ml-2 text-hint text-warn">
                         {t(`servers.credentialsShort.${s.credentials}`)}
@@ -747,6 +741,17 @@ export function ServersAdminPage({ tabs }: { tabs?: ReactNode } = {}) {
                 cell: (s) => <bdi>{s.container_name ?? ''}</bdi>,
               },
               { key: 'zone', header: t('servers.zone'), cell: (s) => <bdi>{zoneName(s)}</bdi> },
+              // The name is text; Edit opens the details (FB-24, D-300).
+              actionsColumn<Server>('', (s) => (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className={rowButton}
+                  onClick={() => guard(() => setOpen({ kind: 'server', id: s.id }))}
+                >
+                  {t(canEdit || canEditProfiles ? 'servers.edit' : 'servers.view')}
+                </Button>
+              )),
             ]}
           />
         )}
@@ -830,7 +835,7 @@ function CertificateBlock({
           {canTrust && (
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="sm"
               className="self-start"
               onClick={() => onTrust(seen.fingerprint)}

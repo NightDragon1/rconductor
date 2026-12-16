@@ -288,13 +288,13 @@ export function ProfilePage() {
               if (f) setPicture({ file: f, url: URL.createObjectURL(f) });
             }}
           />
-          <Button type="button" variant="outline" size="sm" onClick={() => file.current?.click()}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => file.current?.click()}>
             {t('profile.changePicture')}
           </Button>
           {((m?.has_avatar && picture !== 'remove') || (picture && picture !== 'remove')) && (
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => setPicture(m?.has_avatar ? 'remove' : null)}
             >
@@ -374,10 +374,15 @@ export function ProfilePage() {
               })}
             </p>
             <div className="flex gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => void resend()}>
+              <Button type="button" variant="secondary" size="sm" onClick={() => void resend()}>
                 {t('profile.resend')}
               </Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => void cancelChange()}>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => void cancelChange()}
+              >
                 {t('profile.cancelChange')}
               </Button>
             </div>
@@ -406,7 +411,7 @@ export function ProfilePage() {
               />
               <Button
                 type="button"
-                variant="ghost"
+                variant="quiet"
                 size="sm"
                 aria-label={t('admin.removeItem', { name: k })}
                 onClick={() => setContacts(rows.filter((_, j) => j !== i))}
@@ -422,7 +427,7 @@ export function ProfilePage() {
           </datalist>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="self-start"
             onClick={() => setContacts([...rows, ['', '']])}

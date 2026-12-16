@@ -171,10 +171,14 @@ for (const theme of ['dark', 'light']) {
       await login(page, 'admin', secret(state, 'admin'));
       await expect(page.getByRole('navigation').first()).toBeVisible();
       await page.goto('admin/users');
-      await page.getByRole('button', { name: 'mod', exact: true }).click();
+      await page.getByRole('button', { name: 'Edit mod', exact: true }).click();
       await check(page, theme, 'open user row');
       await page.goto('servers/manage');
-      await page.getByRole('button', { name: 'arena', exact: true }).click();
+      await page
+        .getByRole('row')
+        .filter({ has: page.getByText('arena', { exact: true }) })
+        .getByRole('button', { name: 'Edit' })
+        .click();
       await check(page, theme, 'open server row');
     });
 

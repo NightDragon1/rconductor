@@ -471,7 +471,7 @@ function SettingsForm({ group, showHelp }: { group: Group | null; showHelp: bool
           {conflict && (
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={async () => {
                 await qc.invalidateQueries({ queryKey: settingsKey });
                 reset();

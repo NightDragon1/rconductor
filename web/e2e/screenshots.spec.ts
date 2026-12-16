@@ -129,9 +129,9 @@ for (const [user, width, name] of [
     } else if (user === 'admin') {
       await page.getByRole('checkbox', { name: 'Select mod', exact: true }).check();
       await page.getByRole('checkbox', { name: 'Select mod2', exact: true }).check();
-      await page.getByRole('button', { name: 'mod', exact: true }).click();
+      await page.getByRole('button', { name: 'Edit mod', exact: true }).click();
     } else {
-      await page.getByRole('button', { name: 'sup', exact: true }).click();
+      await page.getByRole('button', { name: 'Edit sup', exact: true }).click();
     }
     await page.waitForTimeout(300);
     await shoot(page, name);
@@ -155,7 +155,13 @@ for (const [user, path, open, name] of [
     await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
     await page.goto(path);
     await page.waitForLoadState('networkidle');
-    if (open) await page.getByRole('button', { name: open, exact: true }).first().click();
+    if (open)
+      await page
+        .getByRole('row')
+        .filter({ has: page.getByText(open, { exact: true }) })
+        .first()
+        .getByRole('button', { name: 'Edit' })
+        .click();
     await page.waitForTimeout(300);
     await shoot(page, name);
   });

@@ -20,6 +20,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ActionBar } from '@/components/layout/ActionBar';
 import { Field } from '@/components/layout/Field';
 import { RequiredLegend } from '@/components/layout/RequiredLegend';
+import { RowMenu } from '@/components/layout/RowMenu';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -158,28 +159,14 @@ export function AreaZones({
                   {z.is_unassigned ? label : <bdi>{label}</bdi>}
                 </h2>
                 {!z.is_unassigned && !phone && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={t('zones.zoneSettings', { name: z.name })}
-                      >
-                        <MoreHorizontal aria-hidden className="size-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent>
-                      <DropdownMenuItem onSelect={() => setEdit(z)}>
-                        {t('zones.edit')}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => onInvite(z.id)}>
-                        {t('zones.inviteHere')}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => setRemove(z)}>
-                        {t('zones.delete')}
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  <RowMenu
+                    label={t('zones.zoneSettings', { name: z.name })}
+                    items={[
+                      { label: t('zones.edit'), onSelect: () => setEdit(z) },
+                      { label: t('zones.inviteHere'), onSelect: () => onInvite(z.id) },
+                      { label: t('zones.delete'), danger: true, onSelect: () => setRemove(z) },
+                    ]}
+                  />
                 )}
               </div>
               {!z.is_unassigned && (
@@ -201,7 +188,7 @@ export function AreaZones({
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
-                        variant="ghost"
+                        variant="quiet"
                         size="icon"
                         aria-label={t('zones.actionsFor', { name: serverName(id) })}
                       >
@@ -351,7 +338,7 @@ function ZoneDialog({
           </p>
         )}
         <ActionBar>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="quiet" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button disabled={!name.trim()} onClick={() => void save()}>
