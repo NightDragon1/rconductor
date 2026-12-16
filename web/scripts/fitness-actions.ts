@@ -31,12 +31,33 @@ function check(file: string) {
     const { line } = sf.getLineAndCharacterOfPosition(n.getStart());
     findings.push(`actions ${relative(root, file)}:${line + 1} ${what}`);
   };
-  // styled tells whether a string in a class expression is a link style.
-  const styled = (n: ts.Node): boolean => {
-    if (ts.isStringLiteralLike(n)) {
-      return n.text.split(/\s+/).some((c) => linkStyle.has(c.slice(c.lastIndexOf(':') + 1)));
+  // The constants of the file: a class may come from one (const link =
+  // 'tap underline').
+  const consts = new Map<string, ts.Expression>();
+  const collect = (n: ts.Node) => {
+    if (ts.isVariableDeclarationList(n) && (n.flags & ts.NodeFlags.Const) !== 0) {
+      for (const d of n.declarations) {
+        if (ts.isIdentifier(d.name) && d.initializer) consts.set(d.name.text, d.initializer);
+      }
     }
-    return ts.forEachChild(n, (c) => (styled(c) ? true : undefined)) ?? false;
+    ts.forEachChild(n, collect);
+  };
+  collect(sf);
+  const linkClass = (text: string) =>
+    text.split(/\s+/).some((c) => linkStyle.has(c.slice(c.lastIndexOf(':') + 1)));
+  // styled tells whether a class expression holds a link style: in a
+  // string, in the fixed text of a template or in a constant it names.
+  const styled = (n: ts.Node, seen = new Set<string>()): boolean => {
+    if (ts.isStringLiteralLike(n) || ts.isTemplateLiteralToken(n)) return linkClass(n.text);
+    if (ts.isIdentifier(n)) {
+      const parent = n.parent;
+      const isName = parent && ts.isPropertyAccessExpression(parent) && parent.name === n;
+      const init = consts.get(n.text);
+      if (isName || !init || seen.has(n.text)) return false;
+      seen.add(n.text);
+      return styled(init, seen);
+    }
+    return ts.forEachChild(n, (c) => (styled(c, seen) ? true : undefined)) ?? false;
   };
   const element = (tag: ts.JsxTagNameExpression, attrs: ts.JsxAttributes, n: ts.Node) => {
     const name = tag.getText(sf);
