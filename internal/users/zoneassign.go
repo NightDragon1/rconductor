@@ -851,7 +851,9 @@ func (s *Service) leaveArea(ctx context.Context, req Request, area string, notic
 	if err != nil {
 		return err
 	}
-	if err := q.StartCountdownIfUnassigned(ctx, sqlitedb.StartCountdownIfUnassignedParams{
+	// The countdown keeps a last zone recorded from an earlier assignment
+	// (ROLE-017, F-RC4-1).
+	if err := q.StartCountdownKeepZone(ctx, sqlitedb.StartCountdownKeepZoneParams{
 		Now: sql.NullString{String: s.Now().Format(store.TimeLayout), Valid: true}, UserID: req.Actor.ID,
 	}); err != nil {
 		return err
