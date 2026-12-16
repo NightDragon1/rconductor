@@ -104,6 +104,9 @@ type swapManager struct {
 	logs     *lockedBuf
 	statusMu sync.Mutex
 	changes  []Status
+	// mismatched gets a signal per change to cert_mismatch, sent by
+	// OnStatus, which certMismatch calls after its log line.
+	mismatched chan struct{}
 }
 
 func newSwapManager(t *testing.T, s *swapServer, token, fp string) *swapManager {
@@ -112,13 +115,16 @@ func newSwapManager(t *testing.T, s *swapServer, token, fp string) *swapManager 
 		"h1": {ID: "h1", Name: "sf", Protocol: httpapi.Protocol, Addr: s.Listener.Addr().String(), Password: logging.Secret(token), Usable: true,
 			Fingerprint: fp, Dialect: "satisfactory", Parallel: 4},
 	}}
-	sm := &swapManager{logs: &lockedBuf{}}
+	sm := &swapManager{logs: &lockedBuf{}, mismatched: make(chan struct{}, 16)}
 	sm.Manager = New(rcon.Registry{httpapi.Protocol: httpapi.Adapter{}}, src, logging.New(sm.logs, "panel", config.Log{Format: "json"}).Module("rcon"),
 		Options{ProbeInterval: 50 * time.Millisecond, MaxBackoff: 100 * time.Millisecond, IdleProbe: time.Hour,
 			OnStatus: func(_ string, st Status) {
 				sm.statusMu.Lock()
 				sm.changes = append(sm.changes, st)
 				sm.statusMu.Unlock()
+				if st == CertMismatch {
+					sm.mismatched <- struct{}{}
+				}
 			}})
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(func() { cancel(); sm.Wait() })
@@ -142,6 +148,19 @@ func (sm *swapManager) mismatchChanges() int {
 		}
 	}
 	return n
+}
+
+// mismatchLogged waits for the next change to cert_mismatch to be logged
+// and reported: certMismatch sets the status first and logs and reports
+// after it, so a test that sees the status may come before both. The
+// signal comes from OnStatus, after the log line; no polling.
+func (sm *swapManager) mismatchLogged(t *testing.T) {
+	t.Helper()
+	select {
+	case <-sm.mismatched:
+	case <-time.After(10 * time.Second):
+		t.Fatal("cert_mismatch not reported")
+	}
 }
 
 func (sm *swapManager) waitFor(t *testing.T, cond func() bool, what string) {
@@ -192,6 +211,7 @@ func TestCertSwapDuringConnectionC46(t *testing.T) {
 	if st, _ := m.Status("h1"); st != CertMismatch {
 		t.Errorf("status right after the refused command: %s, want %s", st, CertMismatch)
 	}
+	sm.mismatchLogged(t)
 	if n := events(); n != 1 {
 		t.Errorf("server.cert.mismatch events = %d, want 1", n)
 	}
@@ -229,6 +249,7 @@ func TestCertSwapDuringConnectionC46(t *testing.T) {
 	if st, _ := m.Status("h1"); st != CertMismatch {
 		t.Errorf("status after the second swap: %s", st)
 	}
+	sm.mismatchLogged(t)
 	if n := events(); n != 2 {
 		t.Errorf("server.cert.mismatch events after a new mismatch = %d, want 2", n)
 	}
@@ -280,6 +301,7 @@ func TestCertSwapIdleConnectionC46(t *testing.T) {
 	if _, err := sm.Execute(ctx, "h1", "hello"); !errors.Is(err, ErrUnavailable) && !errors.Is(err, rcon.ErrCertMismatch) {
 		t.Errorf("further command: %v", err)
 	}
+	sm.mismatchLogged(t)
 	if n := sm.events(); n != 1 {
 		t.Errorf("server.cert.mismatch events = %d, want 1", n)
 	}
