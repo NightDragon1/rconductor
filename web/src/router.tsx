@@ -206,6 +206,9 @@ async function roleOnServer(context: { queryClient: QueryClient }, serverId: str
   const s = await sessionRoute(context);
   const role = s ? roleOf(s) : undefined;
   if (role !== 'server_admin') return role;
+  // A server outside the scope does not exist (Design 3.1); it is not asked.
+  const list = await context.queryClient.ensureQueryData(serversQuery);
+  if (!list.some((x) => x.id === serverId)) throw notFound();
   const allowed = await context.queryClient.ensureQueryData(allowedCommandsQuery(serverId));
   return roleHere(role, allowed.free_input);
 }
