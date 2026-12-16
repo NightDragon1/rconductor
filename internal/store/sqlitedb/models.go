@@ -45,6 +45,7 @@ type Assignment struct {
 	AssignedBy          string
 	CreatedAt           string
 	Version             int64
+	KeepLastZone        int64
 }
 
 type AuditLog struct {
@@ -150,6 +151,7 @@ type Invite struct {
 	CommandListID       sql.NullString
 	MayManageSupporters int64
 	ClaimedBy           sql.NullString
+	KeepLastZone        int64
 }
 
 type InviteZone struct {

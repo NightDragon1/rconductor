@@ -31,7 +31,7 @@ func TestAssignmentCandidatesAPI(t *testing.T) {
 	if code != http.StatusOK || json.Unmarshal([]byte(body), &list) != nil || len(list.Items) != 1 {
 		t.Fatalf("search = %d %s", code, body)
 	}
-	if keys := slices.Sorted(maps.Keys(list.Items[0])); !slices.Equal(keys, []string{"has_avatar", "id", "pseudonym"}) ||
+	if keys := slices.Sorted(maps.Keys(list.Items[0])); !slices.Equal(keys, []string{"has_avatar", "id", "invite", "pseudonym"}) ||
 		list.Items[0]["pseudonym"] != "Mod" || list.Items[0]["id"] != f.userID {
 		t.Errorf("hit = %v", list.Items[0])
 	}

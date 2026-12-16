@@ -1056,7 +1056,10 @@ type Assignment struct {
 type AssignmentCandidate struct {
 	HasAvatar bool               `json:"has_avatar"`
 	Id        openapi_types.UUID `json:"id"`
-	Pseudonym string             `json:"pseudonym"`
+
+	// Invite The caller could not see the account before (ROLE-016): he invites it instead of assigning it (F-RC4-1).
+	Invite    bool   `json:"invite"`
+	Pseudonym string `json:"pseudonym"`
 }
 
 // AssignmentCandidateList defines model for AssignmentCandidateList.
@@ -1480,7 +1483,10 @@ type HostGroup struct {
 
 // Invite defines model for Invite.
 type Invite struct {
-	ClaimedBy           *openapi_types.UUID `json:"claimed_by,omitempty"`
+	ClaimedBy *openapi_types.UUID `json:"claimed_by,omitempty"`
+
+	// ClaimedPseudonym Username of the account the invitation is bound to; nothing else of it until it accepts (ROLE-016 Rev 3, F-RC4-1).
+	ClaimedPseudonym    *string             `json:"claimed_pseudonym,omitempty"`
 	CommandListId       *openapi_types.UUID `json:"command_list_id,omitempty"`
 	CreatedAt           time.Time           `json:"created_at"`
 	CreatedBy           openapi_types.UUID  `json:"created_by"`
@@ -1511,6 +1517,9 @@ type InviteCreate struct {
 	Role           Role                `json:"role"`
 	TemplateUserId *openapi_types.UUID `json:"template_user_id,omitempty"`
 
+	// UserId An existing account from the field "Existing user" the invitation is bound to (F-RC4-1); needs zone_ids.
+	UserId *openapi_types.UUID `json:"user_id,omitempty"`
+
 	// ZoneIds Zones of one area (ROLE-015); the invitation moves with them (M-8).
 	ZoneIds *[]openapi_types.UUID `json:"zone_ids,omitempty"`
 }
@@ -1519,11 +1528,11 @@ type InviteCreate struct {
 type InviteCreated struct {
 	Invite Invite `json:"invite"`
 
-	// Token Shown only once; stored only as hash.
-	Token string `json:"token"`
+	// Token Shown only once; stored only as hash. Absent for an invitation bound to an account.
+	Token *string `json:"token,omitempty"`
 
-	// Url Link for the invitee; the token is in the fragment, so it reaches no server log.
-	Url string `json:"url"`
+	// Url Link for the invitee; the token is in the fragment, so it reaches no server log. Absent for an invitation bound to an account.
+	Url *string `json:"url,omitempty"`
 }
 
 // InviteList defines model for InviteList.
@@ -7118,6 +7127,20 @@ func (response CreateAssignment201JSONResponse) VisitCreateAssignmentResponse(w 
 	return err
 }
 
+type CreateAssignment202JSONResponse Invite
+
+func (response CreateAssignment202JSONResponse) VisitCreateAssignmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CreateAssignment400ApplicationProblemPlusJSONResponse struct {
 	BadRequestApplicationProblemPlusJSONResponse
 }
@@ -8844,6 +8867,22 @@ func (response CreateInvite404ApplicationProblemPlusJSONResponse) VisitCreateInv
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateInvite409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateInvite409ApplicationProblemPlusJSONResponse) VisitCreateInviteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
