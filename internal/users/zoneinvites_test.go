@@ -155,7 +155,7 @@ func TestRedeemZoneInvite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	iv.now = func() time.Time { return time.Now().Add(DefaultInviteLifetime + time.Hour) }
+	iv.now = func() time.Time { return f.svc.Now().Add(DefaultInviteLifetime + time.Hour) }
 	if _, err := iv.Claim(ctx, f.as("u1"), late); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("claim of an expired link: %v", err)
 	}

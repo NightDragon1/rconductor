@@ -1603,7 +1603,7 @@ export interface paths {
         put?: never;
         /**
          * Bind an open invitation to the signed-in account (D-123).
-         * @description Unknown, expired, used, waiting and foreign invitations get the same 404.
+         * @description Unknown, expired, used, waiting and foreign invitations get the same 404. An account with an assignment or an open invitation in a zone of it gets 409 already_assigned (D-280).
          */
         post: operations["claimInvite"];
         delete?: never;
@@ -6098,6 +6098,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     listUnassignedUsers: {

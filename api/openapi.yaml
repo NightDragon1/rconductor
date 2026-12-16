@@ -2999,7 +2999,7 @@ paths:
     post:
       operationId: claimInvite
       summary: Bind an open invitation to the signed-in account (D-123).
-      description: Unknown, expired, used, waiting and foreign invitations get the same 404.
+      description: Unknown, expired, used, waiting and foreign invitations get the same 404. An account with an assignment or an open invitation in a zone of it gets 409 already_assigned (D-280).
       tags: [invites]
       requestBody:
         required: true
@@ -3020,6 +3020,8 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /users/unassigned:
     get:
       operationId: listUnassignedUsers
