@@ -569,7 +569,7 @@ func (c *zoneCopy) write(ctx context.Context, q *sqlitedb.Queries, a Actor, now 
 		}
 		if err := q.InsertAssignmentCopy(ctx, sqlitedb.InsertAssignmentCopyParams{ID: id, UserID: x.UserID, ZoneID: c.id,
 			Role: x.Role, CommandListID: x.CommandListID, MayManageSupporters: x.MayManageSupporters, Status: x.Status,
-			AssignedBy: a.UserID, CreatedAt: now}); err != nil {
+			AssignedBy: a.UserID, CreatedAt: now, KeepLastZone: x.KeepLastZone}); err != nil {
 			return err
 		}
 	}

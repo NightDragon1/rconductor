@@ -71,16 +71,17 @@ SELECT z.say_prefix FROM servers s JOIN zones z ON z.id = s.zone_id AND z.delete
 WHERE s.id = ?;
 
 -- name: ListZoneAssignmentRows :many
-SELECT id, user_id, role, command_list_id, may_manage_supporters, status FROM assignments WHERE zone_id = ? ORDER BY id;
+SELECT id, user_id, role, command_list_id, may_manage_supporters, status, keep_last_zone FROM assignments WHERE zone_id = ? ORDER BY id;
 
 -- name: DeleteZoneAssignment :exec
 -- An assignment that ends with a change of the structure (M-6, M-12).
 DELETE FROM assignments WHERE id = ?;
 
 -- name: InsertAssignmentCopy :exec
--- The copy of an assignment in a new zone (M-3 copy).
-INSERT INTO assignments (id, user_id, zone_id, role, command_list_id, may_manage_supporters, status, assigned_by, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+-- The copy of an assignment in a new zone (M-3 copy), with its mark to
+-- keep the last zone (D-282).
+INSERT INTO assignments (id, user_id, zone_id, role, command_list_id, may_manage_supporters, status, assigned_by, created_at, keep_last_zone)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: ListAssignmentListAreas :many
 -- Every assignment with the area of its zone and its list (M-9).
