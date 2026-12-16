@@ -2,19 +2,30 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // The sizes of the topology in px (FB-15): one width for every node, the
-// heights of panel, host and server cards, the gap between the rows, the
-// gap of the servers in a column, and the gap between hosts, which shrinks
-// from maxGap down to minGap before the row scrolls.
+// height of the panel, one text line of a node, the gap between its lines
+// and its padding with the border, the gap between the rows, the gap of
+// the servers in a column, and the gap between hosts, which shrinks from
+// maxGap down to minGap before the row scrolls.
 export const topologySizes = {
   nodeWidth: 240,
   panelHeight: 64,
-  hostHeight: 104,
-  serverHeight: 40,
+  line: 20,
+  lineGap: 2,
+  frame: 18,
   rowGap: 48,
   serverGap: 8,
   maxGap: 64,
   minGap: 16,
 };
+
+// nodeHeight is the height of a host or server node with the given number
+// of text lines (FB-22): the node follows its content.
+export const nodeHeight = (lines: number, s = topologySizes) =>
+  s.frame + lines * s.line + Math.max(0, lines - 1) * s.lineGap;
+
+// Column is one host of the row: the height of its node and those of its
+// servers, top down.
+export type Column = { host: number; servers: number[] };
 
 export type Box = { x: number; y: number; width: number; height: number };
 export type Line = { x1: number; y1: number; x2: number; y2: number };
@@ -30,16 +41,16 @@ export type TopologyLayout = {
 
 // layoutTopology places the panel on top, its hosts in one row centred
 // below it and the servers of each host straight below their host (FB-15,
-// UI-010). servers holds the number of servers per host in the order of
-// the row; available is the width of the view. The result depends on
+// UI-010). columns holds the node heights of each host and its servers in
+// the order of the row (FB-22); available is the width of the view. The result depends on
 // these two only, so the same data always give the same picture; it is
 // wider than the view when the row does not fit with the minimum gap.
 export function layoutTopology(
-  servers: number[],
+  columns: Column[],
   available: number,
   s = topologySizes,
 ): TopologyLayout {
-  const n = servers.length;
+  const n = columns.length;
   const w = s.nodeWidth;
   const free = n > 1 ? (available - n * w) / (n - 1) : 0;
   const gap = n > 1 ? Math.min(s.maxGap, Math.max(s.minGap, free)) : 0;
@@ -52,19 +63,19 @@ export function layoutTopology(
   const left = mid - row / 2;
   const lines: Line[] = [];
   let height = s.panelHeight;
-  const hosts = servers.map((count, i) => {
-    const box = { x: left + i * (w + gap), y: top, width: w, height: s.hostHeight };
+  const hosts = columns.map((col, i) => {
+    const box = { x: left + i * (w + gap), y: top, width: w, height: col.host };
     const cx = box.x + w / 2;
     // With one host the line runs straight down; with several it drops to
     // the bar, which joins the first and the last host.
     if (n > 1) lines.push({ x1: cx, y1: bus, x2: cx, y2: top });
-    let y = top + s.hostHeight;
+    let y = top + col.host;
     const list: Box[] = [];
-    for (let k = 0; k < count; k++) {
-      const srv = { x: box.x, y: y + s.serverGap, width: w, height: s.serverHeight };
+    for (const h of col.servers) {
+      const srv = { x: box.x, y: y + s.serverGap, width: w, height: h };
       lines.push({ x1: cx, y1: y, x2: cx, y2: srv.y });
       list.push(srv);
-      y = srv.y + s.serverHeight;
+      y = srv.y + h;
     }
     height = Math.max(height, y);
     return { box, servers: list };

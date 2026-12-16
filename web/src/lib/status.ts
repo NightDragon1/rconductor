@@ -136,3 +136,12 @@ export function loadOf(s: Server): Load | undefined {
     },
   };
 }
+
+// ServerFacts are status, tone, since when and load of a server, derived
+// once for its card on the overview and its node in the topology (FB-22).
+export type ServerFacts = { status: CardStatus; tone: Tone; since?: string; load?: Load };
+
+export function serverFacts(s: Server): ServerFacts {
+  const status = cardStatus(s);
+  return { status, tone: toneOf[status], since: sinceOf(s), load: loadOf(s) };
+}

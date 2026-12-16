@@ -4,7 +4,8 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { agentsKey, serversKey, type Server } from '@/api/servers';
 import { sessionKey } from '@/api/session';
-import { layoutTopology } from '@/lib/topology';
+import { formatDateTime } from '@/lib/datetime';
+import { layoutTopology, nodeHeight } from '@/lib/topology';
 import { renderPage, setLanguage, unmarked } from '@/test/render';
 import { TopologyPage } from './Topology';
 
@@ -153,10 +154,10 @@ describe('topology (UI-010)', () => {
     expect(alpha.className).toContain('font-mono');
     const card = alpha.parentElement as HTMLElement;
     expect(card.className).toContain('border-l-ok');
-    expect(within(card).getByText('· running').className).toContain('text-ok');
+    expect(within(card).getByText('running').className).toContain('text-ok');
     const gamma = within(hosts()).getByRole('link', { name: 'gamma' }).parentElement as HTMLElement;
     expect(gamma.className).toContain('border-l-danger');
-    expect(within(gamma).getByText('· offline').className).toContain('text-danger');
+    expect(within(gamma).getByText('offline').className).toContain('text-danger');
   });
 
   it('colours each server status by its tone (UI-004)', async () => {
@@ -187,7 +188,9 @@ describe('topology (UI-010)', () => {
       ['x', 'stopped', 'muted'],
     ]) {
       const card = within(hosts()).getByRole('link', { name: id }).parentElement as HTMLElement;
-      expect(within(card).getByText(`· ${status}`).className).toContain(`text-${tone}`);
+      // A fault says since when it holds (D-249), like on the card.
+      const line = within(card).getByText(new RegExp(`^${status}( · since .+)?$`));
+      expect(line.className).toContain(`text-${tone}`);
       expect(card.className).toContain(tone === 'muted' ? 'border-l-border' : `border-l-${tone}`);
     }
   });
@@ -201,7 +204,10 @@ describe('topology (UI-010)', () => {
     expect(agentLink('a1').textContent).not.toContain('older');
     expect(agentLink('a1').className).toContain('border-l-ok');
     expect(screen.getAllByText('Agent older than panel')).toHaveLength(1);
-    expect(document.body.textContent).not.toMatch(/CPU|RAM|Major version/);
+    // Load values only at the servers; the host load comes later (FB-22).
+    for (const b of branches())
+      expect(b.firstElementChild?.textContent).not.toMatch(/CPU|RAM|Major version/);
+    expect(document.body.textContent).not.toMatch(/Major version/);
   });
 
   it('counts the servers of each host in its card (FB-15)', async () => {
@@ -220,8 +226,17 @@ describe('topology (UI-010)', () => {
   it('places panel, hosts and servers by the layout function (FB-15)', async () => {
     setLanguage('en');
     await renderPage(TopologyPage, data('rcon_admin'));
-    // jsdom has no width: the layout of the bare row, hosts in their order.
-    const l = layoutTopology([1, 1, 1], 0);
+    // jsdom has no width: the layout of the bare row, hosts in their order;
+    // the heights follow the lines of each node (FB-22): host 1 has no
+    // warning, host 2 one, the servers with container data carry a load line.
+    const l = layoutTopology(
+      [
+        { host: nodeHeight(3), servers: [nodeHeight(3)] },
+        { host: nodeHeight(4), servers: [nodeHeight(3)] },
+        { host: nodeHeight(2), servers: [nodeHeight(2)] },
+      ],
+      0,
+    );
     const at = (el: Element) => {
       const st = (el as HTMLElement).style;
       return [st.left, st.top];
@@ -232,6 +247,13 @@ describe('topology (UI-010)', () => {
       px(l.panel.y),
     ]);
     expect(branches().map(at)).toEqual(l.hosts.map((h) => [px(h.box.x), px(h.box.y)]));
+    const height = (el: Element | null | undefined) => (el as HTMLElement).style.height;
+    expect(branches().map((b) => height(b.firstElementChild))).toEqual(
+      l.hosts.map((h) => px(h.box.height)),
+    );
+    expect(branches().map((b) => height(b.querySelector('ul > li')))).toEqual(
+      l.hosts.map((h) => px(h.servers[0]?.height ?? 0)),
+    );
     // Nothing to drag, nothing kept: the order comes from the data alone.
     expect(document.querySelector('[draggable="true"]')).toBeNull();
   });
@@ -267,6 +289,62 @@ describe('topology (UI-010)', () => {
       expect(page).not.toContain('Connected from');
       unmount();
     }
+  });
+
+  it.each(['rcon_admin', 'server_admin'])(
+    'gives the %s status with since and the load at each server like the card (FB-22)',
+    async (role) => {
+      setLanguage('en');
+      const started = '2026-12-01T08:00:00Z';
+      const gb = 2 ** 30;
+      const one = (id: string, c: Record<string, unknown>): Server => ({
+        ...(servers[0] as Server),
+        id,
+        name: id,
+        runtime: {
+          kind: 'runtime',
+          server_id: id,
+          container: { ...container(true), started_at: started, ...c },
+        },
+      });
+      const list = [
+        one('calm', { cpu_percent: 38, mem_bytes: 5 * gb, mem_limit: 8 * gb }),
+        one('busy', { cpu_percent: 95, mem_bytes: 7.5 * gb, mem_limit: 8 * gb }),
+        one('down', { state: 'exited', cpu_percent: 1, mem_bytes: gb, mem_limit: 8 * gb }),
+      ];
+      await renderPage(TopologyPage, [
+        [sessionKey, session(role)],
+        [serversKey, list],
+        [agentsKey, agents],
+      ]);
+      const node = (id: string) =>
+        within(hosts()).getByRole('link', { name: id }).parentElement as HTMLElement;
+      const fact = (id: string, name: 'CPU' | 'RAM') =>
+        within(node(id)).getByText(name).parentElement as HTMLElement;
+      // Status · since when it runs, with its tone.
+      const calm = within(node('calm')).getByText(`running · since ${formatDateTime(started)}`);
+      expect(calm.className).toContain('text-ok');
+      expect(fact('calm', 'CPU').textContent).toBe('CPU38 %');
+      expect(fact('calm', 'RAM').textContent).toBe('RAM5.0 / 8.0 GB');
+      expect(fact('calm', 'CPU').querySelector('svg')).not.toBeNull();
+      expect(fact('calm', 'RAM').querySelector('svg')).not.toBeNull();
+      expect(fact('calm', 'CPU').className).not.toContain('text-warn');
+      // The threshold turns value and icon to the warning colour (D-238).
+      expect(fact('busy', 'CPU').className).toContain('text-warn');
+      expect(fact('busy', 'RAM').className).toContain('text-warn');
+      // Stopped: no since, a dash for each value.
+      expect(within(node('down')).getByText('stopped')).toBeTruthy();
+      expect(node('down').textContent).not.toContain('since');
+      expect(fact('down', 'CPU').textContent).toBe('CPU–');
+      expect(fact('down', 'RAM').textContent).toBe('RAM–');
+    },
+  );
+
+  it('has no since and no load at a server without container data (FB-22)', async () => {
+    setLanguage('en');
+    await renderPage(TopologyPage, data('rcon_admin'));
+    const gamma = within(hosts()).getByRole('link', { name: 'gamma' }).parentElement as HTMLElement;
+    expect(gamma.textContent).toBe('gammaoffline');
   });
 
   it('has no text outside the language files (NFR-007)', async () => {

@@ -9,8 +9,15 @@ import { useAgents, type Agent, type Server } from '@/api/servers';
 import { useSession } from '@/api/session';
 import { ForeignText } from '@/components/ForeignText';
 import { byAgent } from '@/lib/hostgroups';
-import { cardStatus, toneOf, type Tone } from '@/lib/status';
-import { agentOlder, layoutTopology, type Box, type TopologyLayout } from '@/lib/topology';
+import { serverFacts, type Tone } from '@/lib/status';
+import {
+  agentOlder,
+  layoutTopology,
+  nodeHeight,
+  type Box,
+  type TopologyLayout,
+} from '@/lib/topology';
+import { LoadLine, StatusLine } from '@/components/ServerFacts';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/PageHeader';
 
@@ -35,7 +42,7 @@ const agentsPage: string = '/admin/agents';
 // RCD_AGENT_ADDR); the session does not carry the configured ones.
 const panelPorts = { web: ':8080', agents: ':8443' };
 
-type Column = TopologyLayout['hosts'][number];
+type Placed = TopologyLayout['hosts'][number];
 
 const box =
   'absolute flex flex-col gap-0.5 overflow-hidden rounded-md border bg-surface px-3 py-2 text-body';
@@ -43,26 +50,30 @@ const box =
 // place puts a node where the layout function says (FB-15).
 const place = (b: Box) => ({ left: b.x, top: b.y, width: b.width, height: b.height });
 
+// serverLines is the number of text lines of a server node: name and
+// status, and the load where the server has container data (FB-22).
+const serverLines = (s: Server) => (serverFacts(s).load ? 3 : 2);
+
 // ServerNodes are the servers of a host as small cards like on the
-// overview: the status colour on the left edge and in the status; their
-// places are relative to the host column.
-function ServerNodes({ servers, column }: { servers: Server[]; column: Column }) {
-  const { t } = useTranslation();
+// overview: the status colour on the left edge, the status with since when
+// and the load as on the card (FB-22); their places are relative to the
+// host column.
+function ServerNodes({ servers, column }: { servers: Server[]; column: Placed }) {
   return (
     <ul>
       {column.servers.map((b, i) => {
         const s = servers[i];
         if (!s) return null;
-        const status = cardStatus(s);
-        const tone = toneOf[status];
+        const facts = serverFacts(s);
         return (
           <li
             key={s.id}
-            data-status={status}
+            data-status={facts.status}
             style={place({ ...b, x: 0, y: b.y - column.box.y })}
             className={cn(
-              'absolute flex items-center gap-x-1 overflow-hidden rounded-md border border-l-4 border-border bg-surface px-3 text-body hover:bg-surface-raised has-[a:focus-visible]:bg-surface-raised',
-              edge[tone],
+              box,
+              'border-l-4 border-border hover:bg-surface-raised has-[a:focus-visible]:bg-surface-raised',
+              edge[facts.tone],
             )}
           >
             <Link
@@ -72,9 +83,8 @@ function ServerNodes({ servers, column }: { servers: Server[]; column: Column })
             >
               <bdi>{s.name}</bdi>
             </Link>
-            <span className={cn('shrink-0', text[tone])}>
-              {t('topology.sep')} {t(`status.${status}`)}
-            </span>
+            <StatusLine facts={facts} className="truncate" />
+            <LoadLine facts={facts} className="flex-nowrap gap-x-3" />
           </li>
         );
       })}
@@ -187,9 +197,19 @@ export function TopologyPage({ tabs }: { tabs?: ReactNode } = {}) {
     all,
     new Map([...agents.values()].map((a) => [a.id, a.display_name])),
   );
-  const counts = hosts.map((h) => h.servers.length);
-  if (rest.length > 0) counts.push(rest.length);
-  const layout = layoutTopology(counts, width);
+  // The heights of the nodes follow their lines (FB-22): a host has name,
+  // agent and count, and the warning line only for an older agent.
+  const older = (id: string) => {
+    const a = agents.get(id);
+    return a ? agentOlder(a.version, panelVersion) : false;
+  };
+  const columns = hosts.map((h) => ({
+    host: nodeHeight(older(h.agentId) ? 4 : 3),
+    servers: h.servers.map((s) => nodeHeight(serverLines(s))),
+  }));
+  if (rest.length > 0)
+    columns.push({ host: nodeHeight(2), servers: rest.map((s) => nodeHeight(serverLines(s))) });
+  const layout = layoutTopology(columns, width);
   let unnamed = 0;
   return (
     <div className="flex flex-col gap-section">
