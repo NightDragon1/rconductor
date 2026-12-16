@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { expect, login, secret, test } from './fixtures';
+import { expect, login, rcd, secret, test } from './fixtures';
 
 // The screenshot overview for the review before a release candidate: every
 // page each role reaches, in dark and bright, on a desktop and a phone.
@@ -97,6 +97,58 @@ for (const [user, label] of roles) {
     }
   });
 }
+
+// The topology with more than one host (FB-22): a server on the second
+// agent of the stack for the time of the pictures, as RCON admin.
+test('overview topology with several hosts', async ({ page, state }) => {
+  await login(page, 'admin', secret(state, 'admin'));
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  const headers = { ...rcd, Origin: new URL(state.base_url).origin };
+  const outpost = await (
+    await page.request.get(`api/v1/servers/${state.servers.outpost}`, { headers: rcd })
+  ).json();
+  const created = await page.request.post('api/v1/servers', {
+    data: {
+      name: 'second-host',
+      profile_ids: outpost.profile_ids,
+      host: outpost.host,
+      port: outpost.port,
+      password: 'e2e-rcon',
+      agent_id: state.legacy_agent_id,
+      container_name: 'mc-legacy',
+    },
+    headers,
+  });
+  expect(created.status()).toBe(201);
+  const id = (await created.json()).id as string;
+  try {
+    for (const [device, width, height] of devices) {
+      await page.setViewportSize({ width, height });
+      await page.goto('consoles/topology');
+      await expect(page.locator('li[data-status]').first()).toBeVisible();
+      await page.waitForLoadState('networkidle');
+      for (const [theme, name] of themes) {
+        await page.evaluate((t) => {
+          document.documentElement.dataset.theme = t;
+          localStorage.setItem('rcd.design', t);
+        }, theme);
+        await page.waitForTimeout(300);
+        const file = `admin/consoles-topology-hosts-${device}-${theme}.png`;
+        mkdirSync(`${dir}/admin`, { recursive: true });
+        await page.screenshot({ path: `${dir}/${file}`, fullPage: true });
+        shots.push({
+          role: 'RCON admin',
+          page: 'consoles-topology-hosts',
+          device,
+          theme: name,
+          file,
+        });
+      }
+    }
+  } finally {
+    await page.request.delete(`api/v1/servers/${id}`, { headers });
+  }
+});
 
 test.afterAll(() => {
   if (!shots.length) return;

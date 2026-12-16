@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Link } from '@tanstack/react-router';
 import { TriangleAlert } from 'lucide-react';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLiveServers } from '@/api/live-servers';
 import { useAgents, type Agent, type Server } from '@/api/servers';
@@ -64,31 +64,43 @@ function ServerNodes({ servers, column }: { servers: Server[]; column: Placed })
       {column.servers.map((b, i) => {
         const s = servers[i];
         if (!s) return null;
-        const facts = serverFacts(s);
-        return (
-          <li
-            key={s.id}
-            data-status={facts.status}
-            style={place({ ...b, x: 0, y: b.y - column.box.y })}
-            className={cn(
-              box,
-              'border-l-4 border-border hover:bg-surface-raised has-[a:focus-visible]:bg-surface-raised',
-              edge[facts.tone],
-            )}
-          >
-            <Link
-              to="/consoles/$serverId"
-              params={{ serverId: s.id }}
-              className="tap truncate font-mono after:absolute after:inset-0 hover:underline"
-            >
-              <bdi>{s.name}</bdi>
-            </Link>
-            <StatusLine facts={facts} className="truncate" />
-            <LoadLine facts={facts} className="flex-nowrap gap-x-3" />
-          </li>
-        );
+        return <ServerNode key={s.id} server={s} box={{ ...b, x: 0, y: b.y - column.box.y }} />;
       })}
     </ul>
+  );
+}
+
+// ServerNode is one server of a column. The whole node is the link to the
+// server, so it is one tap target at its own height (UI-012) and the lines
+// keep their place on a phone (FB-22); the name names the link, the status
+// describes it.
+function ServerNode({ server: s, box: b }: { server: Server; box: Box }) {
+  const id = useId();
+  const facts = serverFacts(s);
+  return (
+    <li
+      data-status={facts.status}
+      style={place(b)}
+      className={cn(
+        box,
+        'group border-l-4 border-border p-0 hover:bg-surface-raised has-[a:focus-visible]:bg-surface-raised',
+        edge[facts.tone],
+      )}
+    >
+      <Link
+        to="/consoles/$serverId"
+        params={{ serverId: s.id }}
+        aria-labelledby={`${id}-name`}
+        aria-describedby={`${id}-status`}
+        className="flex h-full min-w-0 flex-col gap-0.5 px-3 py-2"
+      >
+        <bdi id={`${id}-name`} className="truncate font-mono group-hover:underline">
+          {s.name}
+        </bdi>
+        <StatusLine id={`${id}-status`} facts={facts} className="truncate" title />
+        <LoadLine facts={facts} className="flex-nowrap gap-x-3" />
+      </Link>
+    </li>
   );
 }
 
@@ -122,7 +134,19 @@ function HostNode({
   const body = (
     <>
       <span className="truncate font-semibold">{name}</span>
-      <span className="truncate text-muted">
+      <span
+        className="truncate text-muted"
+        title={[
+          t('topology.agent'),
+          agent?.version,
+          t('topology.sep'),
+          t(`topology.state.${state}`),
+          t('topology.sep'),
+          t('topology.servers', { count }),
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      >
         {t('topology.agent')}{' '}
         {agent && (
           <>

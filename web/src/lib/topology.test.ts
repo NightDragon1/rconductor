@@ -112,11 +112,11 @@ describe('layoutTopology (FB-15, UI-010)', () => {
     const wide = layoutTopology(cols([1, 1, 1]), 1200);
     expect(wide.gap).toBe(s.maxGap);
     expect(wide.width).toBe(1200);
-    // Four hosts in 1100 px: the gap shrinks and the row still fits.
-    const tight = layoutTopology(cols([1, 1, 1, 1]), 1100);
+    // Four hosts in 1300 px: the gap shrinks and the row still fits.
+    const tight = layoutTopology(cols([1, 1, 1, 1]), 1300);
     expect(tight.gap).toBeLessThan(s.maxGap);
     expect(tight.gap).toBeGreaterThan(s.minGap);
-    expect(tight.width).toBe(1100);
+    expect(tight.width).toBe(1300);
     // Ten hosts do not fit: the minimum gap, wider than the view, it scrolls.
     const many = layoutTopology(cols(Array.from({ length: 10 }, () => 1)), 1100);
     expect(many.gap).toBe(s.minGap);

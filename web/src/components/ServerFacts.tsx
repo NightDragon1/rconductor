@@ -16,12 +16,30 @@ const text: Record<Tone, string> = {
 
 // StatusLine is the status of a server in its tone, with since when it
 // holds where known (FB-15, D-249); card and topology node share it (FB-22).
-export function StatusLine({ facts, className }: { facts: ServerFacts; className?: string }) {
+// With title the full line stays readable where it is cut (FB-13).
+export function StatusLine({
+  facts,
+  className,
+  id,
+  title,
+}: {
+  facts: ServerFacts;
+  className?: string;
+  id?: string;
+  title?: boolean;
+}) {
   const { t } = useTranslation();
   const status = t(`status.${facts.status}`);
+  const line = facts.since
+    ? t('card.statusSince', { status, date: formatDateTime(facts.since) })
+    : status;
   return (
-    <p className={cn('text-body', text[facts.tone], className)}>
-      {facts.since ? t('card.statusSince', { status, date: formatDateTime(facts.since) }) : status}
+    <p
+      id={id}
+      title={title ? line : undefined}
+      className={cn('text-body', text[facts.tone], className)}
+    >
+      {line}
     </p>
   );
 }
