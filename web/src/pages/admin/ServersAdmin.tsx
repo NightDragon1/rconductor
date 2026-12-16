@@ -13,7 +13,7 @@ import { outcome } from '@/api/users';
 import type { components } from '@/api/schema';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ActionBar } from '@/components/layout/ActionBar';
-import { DataTable } from '@/components/layout/DataTable';
+import { actionsColumn, DataTable, rowButton } from '@/components/layout/DataTable';
 import { Field } from '@/components/layout/Field';
 import { RequiredLegend } from '@/components/layout/RequiredLegend';
 import { Button } from '@/components/ui/button';
@@ -708,13 +708,7 @@ export function ServersAdminPage({ tabs }: { tabs?: ReactNode } = {}) {
                 header: t('servers.name'),
                 cell: (s) => (
                   <>
-                    <button
-                      type="button"
-                      className="font-mono hover:underline"
-                      onClick={() => guard(() => setOpen({ kind: 'server', id: s.id }))}
-                    >
-                      <bdi>{s.name}</bdi>
-                    </button>
+                    <bdi className="font-mono">{s.name}</bdi>
                     {s.credentials && s.credentials !== 'ok' && (
                       <span className="ml-2 text-hint text-warn">
                         {t(`servers.credentialsShort.${s.credentials}`)}
@@ -747,6 +741,17 @@ export function ServersAdminPage({ tabs }: { tabs?: ReactNode } = {}) {
                 cell: (s) => <bdi>{s.container_name ?? ''}</bdi>,
               },
               { key: 'zone', header: t('servers.zone'), cell: (s) => <bdi>{zoneName(s)}</bdi> },
+              // The name is text; Edit opens the details (FB-24, D-300).
+              actionsColumn<Server>('', (s) => (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className={rowButton}
+                  onClick={() => guard(() => setOpen({ kind: 'server', id: s.id }))}
+                >
+                  {t(canEdit || canEditProfiles ? 'servers.edit' : 'servers.view')}
+                </Button>
+              )),
             ]}
           />
         )}
