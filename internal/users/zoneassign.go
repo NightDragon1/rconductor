@@ -386,6 +386,31 @@ func (s *Service) seenBefore(ctx context.Context, q *sqlitedb.Queries, v viewer,
 	return len(areas) == 0, err
 }
 
+// boundOnly reports whether the caller sees an account only through
+// assignments that keep its last zone (F-RC4-1, D-298): what he gives it
+// next keeps the last zone as well, so it never takes the place of the
+// zone the account had before.
+func (s *Service) boundOnly(ctx context.Context, q *sqlitedb.Queries, req Request, u sqlitedb.GetUserRow) (bool, error) {
+	v, err := s.viewerOf(ctx, q, req)
+	if err != nil || v.all {
+		return false, err
+	}
+	rows, bound := v.rows[:0:0], false
+	for _, r := range v.rows {
+		if r.UserID == u.ID && r.KeepLastZone == 1 {
+			bound = true
+			continue
+		}
+		rows = append(rows, r)
+	}
+	if !bound {
+		return false, nil
+	}
+	v.rows = rows
+	seen, err := s.seenBefore(ctx, q, v, u)
+	return !seen, err
+}
+
 // errInviteInstead says that CreateAssignment would name an account the
 // caller could not see before: it gets an invitation (F-RC4-1).
 var errInviteInstead = errors.New("the account gets an invitation instead of an assignment")
@@ -442,10 +467,15 @@ func (s *Service) CreateAssignment(ctx context.Context, req Request, in Assignme
 	if err := s.stillHolds(ctx, q, req, z.ID, z.AreaKey, r); err != nil {
 		return ZoneAssignment{}, err
 	}
-	if _, ok, direct, err := s.assignable(ctx, q, req, in.UserID, r.manage); err != nil {
+	target, ok, direct, err = s.assignable(ctx, q, req, in.UserID, r.manage)
+	if err != nil {
 		return ZoneAssignment{}, err
 	} else if !ok || !direct {
 		return ZoneAssignment{}, ErrConflict
+	}
+	keep, err := s.boundOnly(ctx, q, req, target)
+	if err != nil {
+		return ZoneAssignment{}, err
 	}
 	status, err := statusIn(ctx, q, r, z.AreaKey, StatusActive)
 	if err != nil {
@@ -463,6 +493,7 @@ func (s *Service) CreateAssignment(ctx context.Context, req Request, in Assignme
 	if err := q.InsertZoneAssignment(ctx, sqlitedb.InsertZoneAssignmentParams{
 		ID: id, UserID: in.UserID, ZoneID: z.ID, Role: string(in.Role), CommandListID: in.CommandListID,
 		MayManageSupporters: boolInt(in.MayManageSupporters), Status: status, AssignedBy: req.Actor.ID, CreatedAt: store.Now(),
+		KeepLastZone: boolInt(keep),
 	}); err != nil {
 		return ZoneAssignment{}, assignError(err)
 	}

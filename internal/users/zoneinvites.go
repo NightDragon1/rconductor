@@ -237,7 +237,8 @@ func (iv *Invites) bindable(ctx context.Context, q *sqlitedb.Queries, req Reques
 // user what decides it: the account may still be named, is no server
 // admin of the area and is neither assigned nor invited open in any of
 // the zones (409, D-280). keep is set when the caller could not see the
-// account before (D-282).
+// account before (D-282) or sees it only through such an assignment
+// (D-298).
 func (iv *Invites) bindTx(ctx context.Context, q *sqlitedb.Queries, req Request, user, area string, zoneIDs []string, now time.Time) (keep bool, err error) {
 	s := iv.users
 	u, ok, direct, err := s.assignable(ctx, q, req, user, true)
@@ -255,7 +256,10 @@ func (iv *Invites) bindTx(ctx context.Context, q *sqlitedb.Queries, req Request,
 			return false, err
 		}
 	}
-	return !direct, nil
+	if !direct {
+		return true, nil
+	}
+	return s.boundOnly(ctx, q, req, u)
 }
 
 // AssignOrInvite assigns a user to a zone as CreateAssignment does; an
