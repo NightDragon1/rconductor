@@ -5,8 +5,9 @@ import { expect, login, secret, test } from './fixtures';
 
 // "Invite or assign" › "Existing user" (ROLE-014 Rev 3, ROLE-016 Rev 3,
 // FB-20): a server admin finds a moderator of a foreign area with the
-// keyboard and assigns him in his own zone; a zone where he is shows
-// greyed out; the 409 of a server admin of the area reads as such.
+// keyboard and invites him into his own zone (F-RC4-1); once he accepts,
+// the zone shows greyed out; the 409 of a server admin of the area reads
+// as such.
 
 const password = 'E2e-Member-Password-20!';
 
@@ -160,6 +161,20 @@ test('a server admin assigns a moderator of a foreign area with the keyboard (FB
   await dialog.getByRole('button', { name: 'Assign' }).click();
   await expect(dialog.getByRole('status')).toHaveText('Assigned.');
   await sp.keyboard.press('Escape');
+
+  // He could not see the moderator before: the moderator got an
+  // invitation (F-RC4-1) and accepts it.
+  const mp = await (await browser.newContext({ baseURL: state.base_url })).newPage();
+  await login(mp, mod.name, password);
+  await expect(mp.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+  const mine = await api<{ invites: { id: string; zone_ids: string[] }[] }>(
+    mp,
+    'GET',
+    '/me/assignments',
+  );
+  const inv = mine.body.invites.find((i) => i.zone_ids.includes(own.zone.id));
+  expect(inv).toBeDefined();
+  expect((await api(mp, 'POST', `/me/invites/${inv?.id}/accept`)).status).toBe(200);
 
   // Chosen again, the zone where he is now is greyed out.
   dialog = await openExistingUser(sp);
