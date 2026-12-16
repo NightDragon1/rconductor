@@ -9,7 +9,8 @@ import { outcome } from '@/api/users';
 import type { components } from '@/api/schema';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ActionBar } from '@/components/layout/ActionBar';
-import { DataTable, rowButton, type Column } from '@/components/layout/DataTable';
+import { actionsColumn, DataTable, rowButton, type Column } from '@/components/layout/DataTable';
+import { RowMenu, type RowMenuItem } from '@/components/layout/RowMenu';
 import { Field } from '@/components/layout/Field';
 import { CopyButton } from '@/components/CopyButton';
 import { Button } from '@/components/ui/button';
@@ -22,9 +23,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { reasonText } from '@/lib/admin';
+import { copyText } from '@/lib/clipboard';
 import { ago, useNow } from '@/lib/format';
 import { usePhone } from '@/lib/phone';
-import { cn } from '@/lib/utils';
 import { Card, Cards } from './Cards';
 import { PhoneNote } from './PhoneNote';
 import { ForeignText } from '@/components/ForeignText';
@@ -178,6 +179,31 @@ export function AgentsPage() {
     setMessage(r.ok ? { ok: true, text: done } : { ok: false, text: reasonText(t, r) });
     void qc.invalidateQueries({ queryKey: agentsKey });
   };
+  // copyFingerprint copies the full value; without a secure context it
+  // selects the value in the row and asks for Ctrl+C.
+  const copyFingerprint = async (a: Agent) => {
+    const el = document.getElementById(a.id)?.querySelector<HTMLElement>('[data-fingerprint]');
+    const r = await copyText(a.fingerprint, el ?? null);
+    setMessage({
+      ok: true,
+      text: r === 'copied' ? t('agents.fingerprintCopied', { name: a.name }) : t('copy.pressCtrlC'),
+    });
+  };
+  const menu = (a: Agent): RowMenuItem[] => [
+    ...(a.status !== 'revoked'
+      ? [{ label: t('agents.displayNameEdit'), onSelect: () => setNaming(a) }]
+      : []),
+    { label: t('agents.copyFingerprint'), onSelect: () => void copyFingerprint(a) },
+    ...(a.status !== 'revoked'
+      ? [
+          {
+            label: t(a.status === 'pending' ? 'agents.reject' : 'agents.revoke'),
+            onSelect: () => setRevoke(a),
+            danger: true,
+          },
+        ]
+      : []),
+  ];
   const toggleFingerprint = () =>
     act(
       'settings',
@@ -207,7 +233,7 @@ export function AgentsPage() {
     {
       key: 'name',
       header: t('agents.name'),
-      className: 'font-mono',
+      className: 'font-mono whitespace-nowrap',
       cell: (a) => <ForeignText text={a.name} />,
     },
     {
@@ -224,21 +250,23 @@ export function AgentsPage() {
     {
       key: 'version',
       header: t('agents.version'),
-      className: 'font-mono',
+      className: 'font-mono whitespace-nowrap',
       cell: (a) => <bdi>{a.version}</bdi>,
     },
     { key: 'host', header: t('agents.dockerHost'), cell: (a) => <DockerHost agent={a} /> },
     {
       key: 'display',
       header: t('agents.displayName'),
-      cell: (a) => a.display_name && <ForeignText text={a.display_name} />,
+      cell: (a) =>
+        a.display_name ? <ForeignText text={a.display_name} /> : t('agents.noDisplayName'),
     },
     {
       key: 'fingerprint',
       header: t('agents.fingerprint'),
       cell: (a) => (
         <span
-          className="block max-w-56 font-mono text-hint wrap-anywhere md:truncate"
+          data-fingerprint
+          className="block max-w-40 truncate font-mono text-hint"
           title={a.fingerprint}
         >
           {a.fingerprint}
@@ -248,51 +276,32 @@ export function AgentsPage() {
     {
       key: 'seen',
       header: t('agents.lastSeen'),
-      className: 'text-muted',
+      className: 'whitespace-nowrap text-muted',
       cell: (a) => (a.last_seen_at ? ago(t, a.last_seen_at, now) : ''),
     },
-    {
-      key: 'actions',
-      header: '',
-      className: 'text-right',
-      cell: (a) => (
-        <>
-          {a.status !== 'revoked' && (
-            <Button variant="quiet" size="sm" className={rowButton} onClick={() => setNaming(a)}>
-              {t('agents.displayNameEdit')}
-            </Button>
-          )}
-          {a.status === 'pending' && (
-            <Button
-              size="sm"
-              className={rowButton}
-              onClick={() =>
-                void act(
-                  a.id,
-                  async () =>
-                    must(
-                      await api.POST('/agents/{id}/approve', { params: { path: { id: a.id } } }),
-                    ),
-                  t('agents.approved', { name: a.name }),
-                )
-              }
-            >
-              {t('agents.approve')}
-            </Button>
-          )}
-          {a.status !== 'revoked' && (
-            <Button
-              variant="quiet"
-              size="sm"
-              className={cn('ml-2 text-danger', rowButton)}
-              onClick={() => setRevoke(a)}
-            >
-              {t(a.status === 'pending' ? 'agents.reject' : 'agents.revoke')}
-            </Button>
-          )}
-        </>
-      ),
-    },
+    actionsColumn('', (a) => (
+      <>
+        {a.status === 'pending' && (
+          <Button
+            size="sm"
+            className={rowButton}
+            onClick={() =>
+              void act(
+                a.id,
+                async () =>
+                  must(await api.POST('/agents/{id}/approve', { params: { path: { id: a.id } } })),
+                t('agents.approved', { name: a.name }),
+              )
+            }
+          >
+            {t('agents.approve')}
+          </Button>
+        )}
+        <span className="ml-2">
+          <RowMenu items={menu(a)} />
+        </span>
+      </>
+    )),
   ];
   return (
     <div className="flex flex-col gap-4">
