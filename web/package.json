@@ -16,7 +16,7 @@
     "test": "vitest run",
     "gen:api": "openapi-typescript ../api/openapi.yaml -o src/api/schema.d.ts",
     "e2e": "playwright test",
-    "fitness": "node scripts/fitness-render.ts && sh scripts/fitness-render-test.sh && node scripts/fitness-dates.ts"
+    "fitness": "node scripts/fitness-render.ts && sh scripts/fitness-render-test.sh && node scripts/fitness-dates.ts && node scripts/fitness-actions.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "7.0.12",

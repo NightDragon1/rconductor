@@ -289,6 +289,8 @@ jobs:
       - run: sh scripts/fitness-render-test.sh
       # One date format (UI-001, FB-14): only src/lib/datetime.ts formats dates.
       - run: node scripts/fitness-dates.ts
+      # An action is a button, a target a link (UI-012, FB-24).
+      - run: node scripts/fitness-actions.ts
       - name: API types are up to date
         run: |
           node node_modules/openapi-typescript/bin/cli.js --redocly scripts/fitness-render-redocly.yaml \
