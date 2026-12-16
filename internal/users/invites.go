@@ -75,7 +75,7 @@ type Invites struct {
 
 // NewInvites returns the invitation service.
 func NewInvites(users *Service, h *password.Hasher) *Invites {
-	return &Invites{users: users, hasher: h, now: time.Now}
+	return &Invites{users: users, hasher: h, now: users.Now}
 }
 
 // EnsureDefaults stores the default user settings unless they exist.

@@ -415,6 +415,22 @@ func (q *Queries) ServerExists(ctx context.Context, id string) (int64, error) {
 	return count, err
 }
 
+const setLastZone = `-- name: SetLastZone :exec
+UPDATE users SET last_zone_id = ?1 WHERE id = ?2
+`
+
+type SetLastZoneParams struct {
+	ZoneID sql.NullString
+	UserID string
+}
+
+// The zone of an ended assignment becomes the last zone of its account,
+// also while other assignments remain (F-RC4-1, FB-20).
+func (q *Queries) SetLastZone(ctx context.Context, arg SetLastZoneParams) error {
+	_, err := q.db.ExecContext(ctx, setLastZone, arg.ZoneID, arg.UserID)
+	return err
+}
+
 const startCountdownIfUnassigned = `-- name: StartCountdownIfUnassigned :exec
 UPDATE users SET unassigned_since = ?1, deletion_mails_sent = 0, last_zone_id = ?2
 WHERE users.id = ?3 AND role <> 'rcon_admin' AND is_emergency = 0 AND unassigned_since IS NULL
@@ -447,8 +463,9 @@ type StartCountdownKeepZoneParams struct {
 	UserID string
 }
 
-// The same for an assignment from an invitation to an account its admin
-// could not see before: the last zone stays (F-RC4-1, D-282).
+// The countdown with the last zone as it is: after SetLastZone, or for an
+// assignment from an invitation to an account its admin could not see
+// before, whose zone is never recorded (F-RC4-1, D-282).
 func (q *Queries) StartCountdownKeepZone(ctx context.Context, arg StartCountdownKeepZoneParams) error {
 	_, err := q.db.ExecContext(ctx, startCountdownKeepZone, arg.Now, arg.UserID)
 	return err

@@ -598,6 +598,9 @@ func (s *Service) UpdateAssignment(ctx context.Context, req Request, id string, 
 		if err := adminOfArea(next.UserID, next.AreaKey); err != nil {
 			return ZoneAssignment{}, err
 		}
+		if err := notBooked(ctx, q, next.UserID, next.ZoneID, s.Now()); err != nil {
+			return ZoneAssignment{}, err
+		}
 	}
 	if err := q.UpdateZoneAssignment(ctx, sqlitedb.UpdateZoneAssignmentParams{
 		Role: string(next.Role), ZoneID: next.ZoneID, CommandListID: next.CommandListID,
@@ -637,17 +640,18 @@ func removeAssignmentTx(ctx context.Context, q *sqlitedb.Queries, a ZoneAssignme
 	return startCountdown(ctx, q, a, now)
 }
 
-// startCountdown starts the countdown of the user of an assignment that
-// ended or waits, if he holds no role any more: with its zone as his last
-// one, unless the assignment keeps the last zone (F-RC4-1, D-282).
+// startCountdown records the zone of an assignment that ended or waits as
+// the last zone of its user, also when he keeps other assignments, unless
+// the assignment keeps the last zone (F-RC4-1, D-282, FB-20); the
+// countdown starts if he holds no role any more.
 func startCountdown(ctx context.Context, q *sqlitedb.Queries, a ZoneAssignment, now time.Time) error {
-	at := sql.NullString{String: now.Format(store.TimeLayout), Valid: true}
-	if a.KeepLastZone {
-		return q.StartCountdownKeepZone(ctx, sqlitedb.StartCountdownKeepZoneParams{Now: at, UserID: a.UserID})
+	if !a.KeepLastZone {
+		if err := q.SetLastZone(ctx, sqlitedb.SetLastZoneParams{ZoneID: sql.NullString{String: a.ZoneID, Valid: true}, UserID: a.UserID}); err != nil {
+			return err
+		}
 	}
-	return q.StartCountdownIfUnassigned(ctx, sqlitedb.StartCountdownIfUnassignedParams{
-		Now: at, ZoneID: sql.NullString{String: a.ZoneID, Valid: true}, UserID: a.UserID,
-	})
+	at := sql.NullString{String: now.Format(store.TimeLayout), Valid: true}
+	return q.StartCountdownKeepZone(ctx, sqlitedb.StartCountdownKeepZoneParams{Now: at, UserID: a.UserID})
 }
 
 // DeleteAssignment removes an assignment the caller manages (D-141); the

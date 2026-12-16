@@ -39,8 +39,14 @@ WHERE users.id = sqlc.arg(user_id) AND role <> 'rcon_admin' AND is_emergency = 0
   AND NOT EXISTS (SELECT 1 FROM server_admins sa WHERE sa.user_id = users.id)
   AND NOT EXISTS (SELECT 1 FROM assignments a WHERE a.user_id = users.id AND a.status = 'active');
 
--- The same for an assignment from an invitation to an account its admin
--- could not see before: the last zone stays (F-RC4-1, D-282).
+-- The zone of an ended assignment becomes the last zone of its account,
+-- also while other assignments remain (F-RC4-1, FB-20).
+-- name: SetLastZone :exec
+UPDATE users SET last_zone_id = sqlc.arg(zone_id) WHERE id = sqlc.arg(user_id);
+
+-- The countdown with the last zone as it is: after SetLastZone, or for an
+-- assignment from an invitation to an account its admin could not see
+-- before, whose zone is never recorded (F-RC4-1, D-282).
 -- name: StartCountdownKeepZone :exec
 UPDATE users SET unassigned_since = sqlc.arg(now), deletion_mails_sent = 0
 WHERE users.id = sqlc.arg(user_id) AND role <> 'rcon_admin' AND is_emergency = 0 AND unassigned_since IS NULL

@@ -8973,6 +8973,22 @@ func (response ClaimInvite404ApplicationProblemPlusJSONResponse) VisitClaimInvit
 	return err
 }
 
+type ClaimInvite409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ClaimInvite409ApplicationProblemPlusJSONResponse) VisitClaimInviteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RedeemInviteRequestObject struct {
 	Body *RedeemInviteJSONRequestBody
 }

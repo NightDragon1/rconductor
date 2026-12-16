@@ -427,7 +427,19 @@ func (iv *Invites) Claim(ctx context.Context, req Request, token string) (Invite
 			return Invite{}, err
 		}
 		defer func() { _ = tx.Rollback() }()
-		n, err := sqlitedb.New(tx).ClaimZoneInvite(ctx, sqlitedb.ClaimZoneInviteParams{ClaimedBy: sql.NullString{String: req.Actor.ID, Valid: true}, ID: row.ID})
+		q := sqlitedb.New(tx)
+		// An open invitation or an assignment in a zone of it blocks the
+		// claim as any other booking (409, D-280).
+		zs, err := inviteZones(ctx, q)
+		if err != nil {
+			return Invite{}, err
+		}
+		for _, z := range zs[row.ID] {
+			if err := notBooked(ctx, q, req.Actor.ID, z, iv.now()); err != nil {
+				return Invite{}, err
+			}
+		}
+		n, err := q.ClaimZoneInvite(ctx, sqlitedb.ClaimZoneInviteParams{ClaimedBy: sql.NullString{String: req.Actor.ID, Valid: true}, ID: row.ID})
 		if err != nil {
 			return Invite{}, err
 		}
@@ -571,8 +583,10 @@ func (iv *Invites) Decline(ctx context.Context, req Request, id string) error {
 	return tx.Commit()
 }
 
-// ownInvites are the invitations the caller claimed and has not answered.
+// ownInvites are the invitations the caller claimed and has not answered
+// and that have not expired.
 func (s *Service) ownInvites(ctx context.Context, req Request) ([]Invite, error) {
+	now := s.Now()
 	rows, err := s.st.Queries.ListZoneInvites(ctx)
 	if err != nil {
 		return nil, err
@@ -583,8 +597,11 @@ func (s *Service) ownInvites(ctx context.Context, req Request) ([]Invite, error)
 	}
 	out := []Invite{}
 	for _, r := range rows {
-		if r.ClaimedBy.String == req.Actor.ID && r.Status.String == InviteClaimed {
-			out = append(out, toZoneInvite(sqlitedb.GetZoneInviteRow(r), zs[r.ID]))
+		if r.ClaimedBy.String != req.Actor.ID || r.Status.String != InviteClaimed {
+			continue
+		}
+		if inv := toZoneInvite(sqlitedb.GetZoneInviteRow(r), zs[r.ID]); inv.ExpiresAt.After(now) {
+			out = append(out, inv)
 		}
 	}
 	return out, nil
