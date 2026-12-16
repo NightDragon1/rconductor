@@ -134,7 +134,7 @@ are written like `24h`, `15m`, `30s`.
 | `auth.recovery_per_hour` (new in 1.1) | number | 3 | 1 to 100 | recovery requests per user and per client address (IPv6 per /64) and hour; while the table of client addresses is full, all new addresses share one such limit |
 | `auth.recovery_workers` (new in 1.1) | number | 4 | 1 to 64 | recovery requests worked on at the same time in the background |
 | `auth.recovery_queue` (new in 1.1) | number | 100 | 1 to 10000 | recovery requests waiting in the background; further ones are dropped with the same answer and logged as `auth.recovery.dropped` |
-| `auth.email_confirm_failures_per_hour` (new in 1.4) | number | 10 | 1 and up | failed tries per client address and hour on the public page that confirms an email address; a valid link never counts; then the page answers 429 |
+| `auth.email_confirm_failures_per_hour` (new in 1.4) | number | 10 | 1 to 100 | failed tries per client address and hour on the public page that confirms an email address; a valid link never counts; then the page answers 429 |
 | `smtp.timeout` (new in 1.1) | duration | 10s | 1s to 5m | longest time for one mail, from connecting to the end |
 | `smtp.test_per_minute` (new in 1.1) | number | 5 | 1 to 60 | test mails per user and minute |
 | `users.candidates_per_minute` (new in 1.4) | number | 60 | 1 to 600 | searches for an existing user to assign, per user and minute |
