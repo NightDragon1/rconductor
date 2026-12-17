@@ -487,6 +487,7 @@ export function MemberConsole() {
             own={ownCommands(buf, me)}
             busy={send.isPending}
             onSend={send.mutate}
+            offline={server.status !== 'connected'}
           />
           <div className="border-t border-border px-4 py-2.5">
             <Link
