@@ -225,7 +225,7 @@ export function SystemLogPage() {
         {items.length > 0 && (
           <ol className="h-[60vh] min-h-72 overflow-auto px-3 py-2 font-mono text-hint">
             {items.map((e, i) => (
-              <li key={e.id ?? i} className="flex gap-2 py-0.5">
+              <li key={e.id ?? i} className="flex gap-2 py-0.5 max-md:flex-wrap">
                 {e.time && (
                   <time dateTime={e.time} className="shrink-0 text-muted">
                     {formatDateTime(e.time)}

@@ -450,6 +450,8 @@
     "logs": "Logs",
     "filter": "Filter …",
     "filterLabel": "Filter the console",
+    "placeholder": "Command …",
+    "notConnected": "RCON is not connected – commands will not be sent",
     "timeline": "Timeline",
     "jump": "Go to {{what}}",
     "logLines": "Log lines",

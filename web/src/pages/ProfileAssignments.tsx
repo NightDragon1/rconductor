@@ -179,7 +179,7 @@ export function ProfileAssignmentsPage() {
         />
       )}
       {data && data.admin_areas.length > 0 && me.data && (
-        <label className="flex items-start gap-2 text-body">
+        <label className="flex items-start gap-2 text-body max-md:min-h-11">
           <input
             type="checkbox"
             className="mt-1"

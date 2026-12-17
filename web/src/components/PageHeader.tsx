@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 // place of the tab bar. Title row and description have a fixed height; a
 // longer text ends in an ellipsis and keeps its full text in the title
 // attribute, so the tab bar stands at one height on every tab and page.
+// On a phone the description wraps and shows in full (FB-26).
 // Further lines (counts, notes) follow below the tab bar.
 export function PageHeader({
   title,
@@ -43,7 +44,7 @@ export function PageHeader({
       <div
         data-page-description
         title={text(description, descriptionText)}
-        className="h-head-line truncate text-body text-muted"
+        className="text-body text-muted max-md:wrap-anywhere md:h-head-line md:truncate"
       >
         {description}
       </div>

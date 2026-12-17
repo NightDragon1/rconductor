@@ -208,7 +208,7 @@ export function AdminColumns({
         aria-label={title}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => drop(e, admin)}
-        className={`flex w-64 shrink-0 flex-col gap-2 rounded-lg border bg-surface p-card ${
+        className={`flex w-64 shrink-0 flex-col max-md:w-auto gap-2 rounded-lg border bg-surface p-card ${
           admin === null ? 'border-dashed border-control' : 'border-border'
         }`}
       >
@@ -226,7 +226,10 @@ export function AdminColumns({
       <p className="text-body text-muted">
         {t(phone ? 'zones.adminsHintPhone' : 'zones.adminsHint')}
       </p>
-      <div data-scrolls className="flex items-start gap-4 overflow-x-auto pb-2">
+      <div
+        data-scrolls
+        className="flex items-start gap-4 overflow-x-auto pb-2 max-md:flex-col max-md:items-stretch max-md:overflow-visible"
+      >
         {column(null)}
         {columns.map((a) => column(a))}
       </div>

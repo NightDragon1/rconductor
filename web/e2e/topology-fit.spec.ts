@@ -28,8 +28,10 @@ test('a desktop shows the whole status and agent line of each node (FB-22)', asy
   expect(cut).toEqual([]);
 });
 
-test('a phone keeps the status line inside its server node (FB-22)', async ({ page }) => {
-  await topology(page, 390, 844);
+// A phone shows the cards instead (FB-26); the narrowest view with a
+// topology is the next one up.
+test('a narrow view keeps the status line inside its server node (FB-22)', async ({ page }) => {
+  await topology(page, 768, 844);
   const out = await page.evaluate(() =>
     Array.from(document.querySelectorAll('li[data-status]')).flatMap((li) => {
       const node = li.getBoundingClientRect();

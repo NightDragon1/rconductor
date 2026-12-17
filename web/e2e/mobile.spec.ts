@@ -274,9 +274,11 @@ test('member console: input like the admin console, one card open, players (Desi
 // used would be a change.
 const reading = /^(Close the details)$/;
 
-async function readsOnly(page: Page, extra: RegExp = /^$/) {
+async function readsOnly(page: Page, extra: RegExp = /^$/, note = true) {
   await page.waitForLoadState('networkidle');
-  await expect(page.getByText('Read-only on a phone')).toBeVisible();
+  const hint = page.getByText('Read-only on a phone');
+  if (note) await expect(hint).toBeVisible();
+  else await expect(hint).toHaveCount(0);
   const main = page.getByRole('main');
   await expect(main.getByRole('table')).toHaveCount(0);
   for (const e of await main.getByRole('button').all()) {
@@ -294,9 +296,10 @@ test('the administration reads on a phone (UI-012)', async ({ page, state }) => 
   await enter(page, state, 'admin');
 
   // Zones read on a phone; only a server card moves with "Move to …"
-  // (D-128). No zone settings, no deleting.
+  // (D-128), so there is no note that the page only reads (FB-26). No
+  // zone settings, no deleting.
   await page.goto('admin/zones');
-  await readsOnly(page, /^Actions for /);
+  await readsOnly(page, /^Actions for /, false);
   await expect(page.getByRole('button', { name: /settings$/ })).toHaveCount(0);
 
   await page.goto('admin/command-lists');

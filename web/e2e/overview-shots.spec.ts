@@ -89,7 +89,8 @@ test('overview topology with several hosts', async ({ page, state }) => {
   expect(created.status()).toBe(201);
   const id = (await created.json()).id as string;
   try {
-    for (const [device, width, height] of devices) {
+    // A phone has no topology, only the cards (FB-26).
+    for (const [device, width, height] of devices.filter(([d]) => d === 'desktop')) {
       await page.setViewportSize({ width, height });
       await page.goto('consoles/topology');
       await expect(page.locator('li[data-status]').first()).toBeVisible();

@@ -55,22 +55,33 @@ const inspect = (page: Page): Promise<Report> =>
     const small: string[] = [];
     for (const e of Array.from(document.querySelectorAll(controls))) {
       if (!shown(e) || e.matches(':disabled,[aria-disabled=true],input[type=hidden]')) continue;
-      const r = e.getBoundingClientRect();
+      // A box in a label is tapped by its label.
+      const r = (e.matches('input') ? (e.closest('label') ?? e) : e).getBoundingClientRect();
       if (r.width < 44 || r.height < 44)
         small.push(`${label(e)} ${Math.round(r.width)}x${Math.round(r.height)}`);
     }
-    // A group is a wrapping row or a grid with two or more children that
-    // are buttons or hold only buttons, as a wrapper of a few of them.
+    // A group is a wrapping row or a grid of two or more children that are
+    // all buttons, fields or wrappers of buttons only; a row that mixes
+    // text and buttons, as the head of a console block, is none.
     const button = 'button:not([role=tab]):not([role=switch]), a.inline-flex.justify-center';
     const groups: string[] = [];
     for (const p of Array.from(document.querySelectorAll('body *'))) {
       const css = getComputedStyle(p);
       const wraps = css.display.endsWith('flex') && css.flexWrap === 'wrap';
       if (!(wraps || css.display.endsWith('grid')) || !shown(p)) continue;
-      const items = Array.from(p.children).filter(
-        (c) => shown(c) && (c.matches(button) || c.querySelector(button) !== null),
-      );
-      if (items.length < 2) continue;
+      const items = Array.from(p.children).filter(shown);
+      const wrapper = (c: Element) => {
+        const inner = Array.from(c.children).filter(shown);
+        return inner.length > 0 && inner.every((x) => x.matches(button));
+      };
+      const item = (c: Element) =>
+        c.matches(button) || c.matches('input,select,textarea') || wrapper(c);
+      if (
+        items.length < 2 ||
+        !items.every(item) ||
+        !items.some((c) => !c.matches('input,select,textarea'))
+      )
+        continue;
       const boxes = items.map((c) => c.getBoundingClientRect());
       const rows: DOMRect[][] = [];
       for (const b of [...boxes].sort((x, y) => x.top - y.top || x.left - y.left)) {

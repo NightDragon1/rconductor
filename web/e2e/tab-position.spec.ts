@@ -36,10 +36,8 @@ const same = (tops: Record<string, number>) => {
   return Object.fromEntries(Object.keys(tops).map((p) => [p, first]));
 };
 
-for (const [view, size] of [
-  ['desktop', { width: 1280, height: 800 }],
-  ['phone', { width: 390, height: 844 }],
-] as const) {
+// On a phone the description wraps (FB-26), so the tab bar follows it.
+for (const [view, size] of [['desktop', { width: 1280, height: 800 }]] as const) {
   test(`the tab bar stands at one height on every page with tabs (${view}, FB-13)`, async ({
     page,
     state,
@@ -73,7 +71,8 @@ test('a long description stays one line, its full text in the title (FB-13)', as
   page,
   state,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  // The narrowest view above a phone; on a phone it wraps (FB-26).
+  await page.setViewportSize({ width: 768, height: 844 });
   await login(page, 'admin', secret(state, 'admin'));
   await page.goto('admin/servers');
   const line = page.locator('[data-page-description]');
@@ -86,4 +85,19 @@ test('a long description stays one line, its full text in the title (FB-13)', as
   }));
   expect(height).toBeLessThanOrEqual(lineHeight + 1);
   expect(title).toBe(text);
+});
+
+test('on a phone a long description wraps and shows in full (FB-26)', async ({ page, state }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, 'admin', secret(state, 'admin'));
+  await page.goto('profile');
+  const line = page.locator('[data-page-description]');
+  await expect(line).toBeVisible();
+  const { height, lineHeight, cut } = await line.evaluate((e) => ({
+    height: e.getBoundingClientRect().height,
+    lineHeight: parseFloat(getComputedStyle(e).lineHeight),
+    cut: e.scrollWidth > e.clientWidth,
+  }));
+  expect(height).toBeGreaterThan(lineHeight + 1);
+  expect(cut).toBe(false);
 });

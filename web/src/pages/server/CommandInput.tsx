@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { missingSlash, suggest } from '@/lib/console';
+import { usePhone } from '@/lib/phone';
 import { cn } from '@/lib/utils';
 
 // SlashHint warns before sending when every command of the server starts
@@ -32,6 +33,7 @@ export function CommandInput({
   own,
   busy,
   onSend,
+  offline = false,
 }: {
   value: string;
   onChange: (text: string) => void;
@@ -41,8 +43,12 @@ export function CommandInput({
   own: string[];
   busy: boolean;
   onSend: (command: string) => void;
+  // offline says above the input on a phone that RCON is not connected
+  // (FB-26).
+  offline?: boolean;
 }) {
   const { t } = useTranslation();
+  const phone = usePhone();
   const [focus, setFocus] = useState(false);
   const suggestions = focus ? suggest(paths, value) : [];
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -102,10 +108,16 @@ export function CommandInput({
           ))}
         </ul>
       )}
+      {phone && offline && (
+        <p role="status" className="mb-2 text-body text-danger">
+          {t('console.notConnected')}
+        </p>
+      )}
       <div className="flex gap-2">
         <Input
           className="flex-1 font-mono"
           aria-label={t('console.input')}
+          placeholder={phone ? t('console.placeholder') : undefined}
           autoComplete="off"
           spellCheck={false}
           value={value}
