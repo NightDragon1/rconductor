@@ -218,7 +218,8 @@ export function UsersPage() {
       else n.add(id);
       return n;
     });
-  const select = 'h-9 max-md:h-11 rounded-md border border-control bg-surface px-2 text-body';
+  const select =
+    'h-9 max-md:h-11 max-md:w-full rounded-md border border-control bg-surface px-2 text-body';
   const locked = list.filter((u) => u.disabled).length;
   const pendingInvites = (invites.data ?? []).filter(
     (i) => !i.used_at && answerable(i) && Date.parse(i.expires_at) > now,

@@ -62,7 +62,8 @@ export function AuditPage() {
         ? session.user.pseudonym
         : (users.data?.find((u) => u.id === id)?.pseudonym ?? '');
   const serverName = (id?: string) => servers.data?.find((s) => s.id === id)?.name ?? '';
-  const select = 'h-9 max-md:h-11 rounded-md border border-control bg-surface px-2 text-body';
+  const select =
+    'h-9 max-md:h-11 max-md:w-full rounded-md border border-control bg-surface px-2 text-body';
   const wide = useWide();
   const [shownPayload, setShownPayload] = useState<Set<string>>(new Set());
   const hasPayload = (p: unknown) =>
@@ -84,7 +85,7 @@ export function AuditPage() {
     <div className="flex flex-col gap-4">
       <PageHeader title={t('nav.audit')} description={t('audit.explain')} />
       <div className="flex flex-wrap items-end gap-3">
-        <div>
+        <div className="max-md:w-full">
           <Field label={t('audit.kind')}>
             {(c) => (
               <select
@@ -103,7 +104,7 @@ export function AuditPage() {
             )}
           </Field>
         </div>
-        <div>
+        <div className="max-md:w-full">
           <Field label={t('audit.server')}>
             {(c) => (
               <select

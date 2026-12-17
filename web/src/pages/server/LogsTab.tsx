@@ -139,7 +139,7 @@ export function LogsView({ server }: { server: Server }) {
           </label>
           <select
             id={opId}
-            className="h-9 rounded-md border border-control bg-surface px-2 text-body max-md:h-11"
+            className="h-9 rounded-md border border-control bg-surface px-2 text-body max-md:h-11 max-md:w-full"
             value={op}
             onChange={(e) => setOp(e.target.value as LogOp)}
           >

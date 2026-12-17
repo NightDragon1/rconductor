@@ -29,7 +29,7 @@ import { usePhone } from '@/lib/phone';
 import { Card, Cards } from './Cards';
 import { PhoneNote } from './PhoneNote';
 import { ForeignText } from '@/components/ForeignText';
-import { DockerHost } from '@/components/DockerHost';
+import { DockerHost, dockerHostParts } from '@/components/DockerHost';
 import { PageHeader } from '@/components/PageHeader';
 
 type Token = components['schemas']['AgentToken'];
@@ -366,7 +366,10 @@ export function AgentsPage() {
                       : t(`agents.status.${a.status}`),
                 },
                 { label: t('agents.version'), value: <bdi className="font-mono">{a.version}</bdi> },
-                { label: t('agents.dockerHost'), value: <DockerHost agent={a} /> },
+                {
+                  label: t('agents.dockerHost'),
+                  value: dockerHostParts(a).any ? <DockerHost agent={a} /> : '',
+                },
                 {
                   label: t('agents.displayName'),
                   value: a.display_name ? <ForeignText text={a.display_name} /> : '',

@@ -66,7 +66,10 @@ export function Card({
         {facts.map((f) => (
           <div key={f.label} className="contents">
             <dt className="text-muted">{f.label}</dt>
-            <dd className={cn('wrap-anywhere', f.className)}>{f.value}</dd>
+            <dd className={cn('wrap-anywhere', f.className)}>
+              {/* A missing value reads "–" (FB-26). */}
+              {f.value === '' || f.value == null ? '–' : f.value}
+            </dd>
           </div>
         ))}
       </dl>

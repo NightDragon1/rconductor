@@ -300,7 +300,7 @@ function AdminConsole() {
         size="sm"
         aria-pressed={tracks[key]}
         onClick={() => flip(key)}
-        className={tracks[key] ? 'border-accent' : 'text-muted'}
+        className={cn('flex-1 px-2', tracks[key] ? 'border-accent' : 'text-muted')}
       >
         {label}
       </Button>

@@ -16,6 +16,9 @@ type Report = {
   cut: string[];
   small: string[];
   groups: string[];
+  narrow: string[];
+  broken: string[];
+  empty: string[];
 };
 
 // inspect measures the page in the browser.
@@ -99,8 +102,44 @@ const inspect = (page: Page): Promise<Report> =>
       const same = (xs: number[]) => Math.max(...xs) - Math.min(...xs) <= 1;
       if (!same(lefts) && !same(rights)) groups.push(`${name}: rows aligned differently`);
     }
+    // Fields take the full width: a select narrower than the main column
+    // stands beside others instead.
+    const narrow: string[] = [];
+    const main = document.querySelector('main');
+    const css = main ? getComputedStyle(main) : null;
+    const inner =
+      main && css
+        ? main.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight)
+        : 0;
+    for (const e of Array.from(document.querySelectorAll('main select')))
+      if (shown(e) && e.getBoundingClientRect().width < 0.85 * inner)
+        narrow.push(`${label(e)} ${Math.round(e.getBoundingClientRect().width)}`);
+    // A short word, as a name, is never split over two lines.
+    const broken: string[] = [];
+    for (const e of Array.from(document.querySelectorAll('main *'))) {
+      const text = e.childElementCount === 0 ? (e.textContent ?? '').trim() : '';
+      if (!text || /\s/.test(text) || text.length > 24 || !shown(e)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(e);
+      const lines = new Set(Array.from(range.getClientRects()).map((r) => Math.round(r.top)));
+      if (lines.size > 1) broken.push(label(e));
+    }
+    // A value that is missing reads "–", not an empty space.
+    const empty = Array.from(document.querySelectorAll('main dd'))
+      .filter((e) => shown(e.closest('dl') ?? e) && (e.textContent ?? '').trim() === '')
+      .map((e) => label(e.previousElementSibling ?? e));
     const d = document.documentElement;
-    return { scroll: d.scrollWidth, width: d.clientWidth, outside, cut, small, groups };
+    return {
+      scroll: d.scrollWidth,
+      width: d.clientWidth,
+      outside,
+      cut,
+      small,
+      groups,
+      narrow,
+      broken,
+      empty,
+    };
   });
 
 async function check(page: Page, path: string) {
@@ -111,6 +150,9 @@ async function check(page: Page, path: string) {
   expect.soft(r.cut, `${path}: cut off`).toEqual([]);
   expect.soft(r.small, `${path}: tap targets below 44 px`).toEqual([]);
   expect.soft(r.groups, `${path}: button groups`).toEqual([]);
+  expect.soft(r.narrow, `${path}: fields narrower than the page`).toEqual([]);
+  expect.soft(r.broken, `${path}: words split over lines`).toEqual([]);
+  expect.soft(r.empty, `${path}: empty values`).toEqual([]);
   await expect
     .soft(page.getByRole('tab', { name: 'Topology' }), `${path}: topology tab`)
     .toHaveCount(0);
@@ -156,4 +198,15 @@ test('the topology leads to the cards on a phone (FB-26)', async ({ page, state 
   await page.goto('consoles/topology');
   await expect(page).toHaveURL(/\/consoles$/);
   await check(page, 'consoles/topology');
+});
+
+test('the tracks of the console stand in one row on a phone (FB-26)', async ({ page, state }) => {
+  await login(page, 'admin', secret(state, 'admin'));
+  await page.goto(`consoles/${state.servers.survival}/console`);
+  const group = page.getByRole('group', { name: 'Tracks' });
+  const tops = await group
+    .getByRole('button')
+    .evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().top)));
+  expect(tops.length).toBe(3);
+  expect(new Set(tops).size).toBe(1);
 });
