@@ -237,3 +237,23 @@ test('a scope change reaches an open page, the session stays (D-044, AUTH-006)',
   await expect(page).not.toHaveURL(/login/);
   await admin.close();
 });
+
+// On a desktop the name of a notice stays beside its text, shortened if
+// need be; only a phone wraps the row (FB-26).
+test('a notice keeps name and text in one row on a desktop (FB-26)', async ({ page, state }) => {
+  await page.setViewportSize({ width: 800, height: 900 });
+  await login(page, 'admin', secret(state, 'admin'));
+  const list = page.getByRole('list', { name: 'Needs attention' });
+  await expect(list.getByRole('listitem').first()).toBeVisible();
+  const rows = await list.getByRole('link').evaluateAll((links) =>
+    links.map((a) => {
+      const name = a.querySelector('.font-mono');
+      const text = name?.nextElementSibling;
+      return name && text
+        ? Math.abs(name.getBoundingClientRect().top - text.getBoundingClientRect().top) < 4
+        : false;
+    }),
+  );
+  expect(rows.length).toBeGreaterThan(0);
+  expect(rows.every(Boolean), JSON.stringify(rows)).toBe(true);
+});
