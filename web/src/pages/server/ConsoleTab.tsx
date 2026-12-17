@@ -25,7 +25,6 @@ import { playerRule } from '@/lib/commandform';
 import { isAdmin, stripCodes } from '@/lib/serverpage';
 import { type Formatting } from '@/lib/formatting';
 import { usePhone } from '@/lib/phone';
-import { cardStatus } from '@/lib/status';
 import { cn } from '@/lib/utils';
 import { CommandInput } from './CommandInput';
 import { MemberConsole } from './CommandsTab';
@@ -495,7 +494,7 @@ function AdminConsole() {
           own={own}
           busy={send.isPending}
           onSend={onSend}
-          offline={cardStatus(server) === 'rconError'}
+          offline={server.status !== 'connected'}
         />
       </section>
       {multiOpen && <MultiCommand current={id} open onClose={() => setMultiOpen(false)} />}
