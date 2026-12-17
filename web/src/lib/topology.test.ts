@@ -39,8 +39,8 @@ describe('layoutTopology (FB-15, UI-010)', () => {
     const h = nth(l.hosts, 0);
     expect(center(h.box)).toBe(center(l.panel));
     expect(h.box.y).toBeGreaterThanOrEqual(l.panel.y + l.panel.height);
-    // Every line runs straight down: no horizontal part.
-    for (const line of l.lines) expect(line.x1).toBe(line.x2);
+    // No cross bar: above the host every line runs straight down.
+    for (const line of l.lines) if (line.y1 < h.box.y) expect(line.x1).toBe(line.x2);
   });
 
   it.each([2, 3])('centres %i hosts in a row below the panel', (n) => {
@@ -57,7 +57,7 @@ describe('layoutTopology (FB-15, UI-010)', () => {
     expect(l.lines.some((x) => x.y1 === x.y2 && x.x1 !== x.x2)).toBe(true);
   });
 
-  it.each([1, 2, 3])('keeps %i hosts and their servers apart, servers straight below', (n) => {
+  it.each([1, 2, 3])('keeps %i hosts and their servers apart, servers indented below', (n) => {
     const l = layoutTopology(cols(Array.from({ length: n }, () => 3)), 1200);
     const all = boxes(l);
     for (let i = 0; i < all.length; i++)
@@ -67,7 +67,8 @@ describe('layoutTopology (FB-15, UI-010)', () => {
       expect(h.servers).toHaveLength(3);
       let top = h.box.y + h.box.height;
       for (const srv of h.servers) {
-        expect(center(srv)).toBe(center(h.box));
+        expect(srv.x).toBe(h.box.x + 44);
+        expect(srv.width).toBe(h.box.width - 20);
         expect(srv.y).toBeGreaterThanOrEqual(top);
         top = srv.y + srv.height;
       }
@@ -103,6 +104,55 @@ describe('layoutTopology (FB-15, UI-010)', () => {
     }
   });
 
+  // FB-25: below each host a comb, not a chain. One trunk at Host.x + 20
+  // from the host down to the middle of its last server, one branch per
+  // server from the trunk to its left edge at its middle; no line between
+  // two servers and none down from the middle of the host.
+  it.each([1, 2, 3])('draws %i hosts with a comb of their servers (FB-25)', (n) => {
+    const input: Column[] = Array.from({ length: n }, (_, i) => ({
+      host: nodeHeight(i % 2 === 0 ? 3 : 4),
+      servers: [nodeHeight(3), nodeHeight(2), nodeHeight(3)].slice(0, i + 1),
+    }));
+    input.push({ host: nodeHeight(2), servers: [] });
+    const l = layoutTopology(input, 1200);
+    const mid = (b: Box) => b.y + b.height / 2;
+    const vertical = l.lines.filter((x) => x.x1 === x.x2);
+    let expected = l.hosts.length === 1 ? 1 : l.hosts.length + 2;
+    for (const h of l.hosts) {
+      const stem = h.box.x + 20;
+      const bottom = h.box.y + h.box.height;
+      const trunks = vertical.filter((x) => x.x1 === stem && x.y1 === bottom);
+      // No line runs down from the middle of the host.
+      expect(l.lines.filter((x) => x.x1 === center(h.box) && x.y1 >= bottom)).toEqual([]);
+      if (h.servers.length === 0) {
+        expect(trunks).toEqual([]);
+        continue;
+      }
+      expected += 1 + h.servers.length;
+      expect(trunks).toHaveLength(1);
+      expect(nth(trunks, 0).y2).toBe(mid(nth(h.servers, h.servers.length - 1)));
+      for (const srv of h.servers) {
+        expect(srv.x).toBe(h.box.x + 44);
+        expect(srv.width).toBe(h.box.width - 20);
+        const branches = l.lines.filter(
+          (x) => x.y1 === mid(srv) && x.y2 === mid(srv) && x.x1 === stem && x.x2 === srv.x,
+        );
+        expect(branches).toHaveLength(1);
+      }
+      // No line between two servers.
+      const all = l.hosts.flatMap((c) => c.servers);
+      for (const a of all)
+        for (const b of all)
+          expect(
+            l.lines.some(
+              (x) =>
+                x.y1 === a.y + a.height && x.y2 === b.y && x.x1 >= a.x && x.x1 <= a.x + a.width,
+            ),
+          ).toBe(false);
+    }
+    expect(l.lines).toHaveLength(expected);
+  });
+
   it('makes a node as high as its lines (FB-22)', () => {
     expect(nodeHeight(3)).toBeGreaterThan(nodeHeight(2));
     expect(nodeHeight(4) - nodeHeight(3)).toBe(nodeHeight(3) - nodeHeight(2));
@@ -112,15 +162,16 @@ describe('layoutTopology (FB-15, UI-010)', () => {
     const wide = layoutTopology(cols([1, 1, 1]), 1200);
     expect(wide.gap).toBe(s.maxGap);
     expect(wide.width).toBe(1200);
-    // Four hosts in 1300 px: the gap shrinks and the row still fits.
-    const tight = layoutTopology(cols([1, 1, 1, 1]), 1300);
+    // Four hosts in 1400 px: the gap shrinks and the row still fits.
+    const tight = layoutTopology(cols([1, 1, 1, 1]), 1400);
     expect(tight.gap).toBeLessThan(s.maxGap);
     expect(tight.gap).toBeGreaterThan(s.minGap);
-    expect(tight.width).toBe(1300);
+    expect(tight.width).toBe(1400);
     // Ten hosts do not fit: the minimum gap, wider than the view, it scrolls.
     const many = layoutTopology(cols(Array.from({ length: 10 }, () => 1)), 1100);
     expect(many.gap).toBe(s.minGap);
-    expect(many.width).toBe(10 * s.nodeWidth + 9 * s.minGap);
+    // Each column holds the 24 px the servers stand out on the right (FB-25).
+    expect(many.width).toBe(10 * s.nodeWidth + 9 * (s.minGap + 24) + 2 * 24);
     expect(many.width).toBeGreaterThan(1100);
     expect(center(many.panel)).toBe(many.width / 2);
   });
@@ -128,8 +179,8 @@ describe('layoutTopology (FB-15, UI-010)', () => {
   it('is deterministic and needs no width to lay out', () => {
     expect(layoutTopology(cols([2, 0, 1]), 900)).toEqual(layoutTopology(cols([2, 0, 1]), 900));
     const none = layoutTopology(cols([1]), 0);
-    expect(none.width).toBe(s.nodeWidth);
-    expect(none.panel.x).toBe(0);
+    expect(none.width).toBe(s.nodeWidth + 2 * 24);
+    expect(none.panel.x).toBe(24);
     expect(layoutTopology([], 500).hosts).toEqual([]);
   });
 });

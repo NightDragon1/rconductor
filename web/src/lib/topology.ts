@@ -5,7 +5,10 @@
 // height of the panel, one text line of a node, the gap between its lines
 // and its padding with the border, the gap between the rows, the gap of
 // the servers in a column, and the gap between hosts, which shrinks from
-// maxGap down to minGap before the row scrolls.
+// maxGap down to minGap before the row scrolls. Below a host its trunk
+// stands trunk px inside its left edge, the servers start indent px right
+// of that edge and are narrow px narrower than the host (FB-25), so they
+// stand out indent - narrow px on the right.
 export const topologySizes = {
   nodeWidth: 300,
   panelHeight: 64,
@@ -16,6 +19,9 @@ export const topologySizes = {
   serverGap: 8,
   maxGap: 64,
   minGap: 16,
+  trunk: 20,
+  indent: 44,
+  narrow: 20,
 };
 
 // nodeHeight is the height of a host or server node with the given number
@@ -40,8 +46,9 @@ export type TopologyLayout = {
 };
 
 // layoutTopology places the panel on top, its hosts in one row centred
-// below it and the servers of each host straight below their host (FB-15,
-// UI-010). columns holds the node heights of each host and its servers in
+// below it and the servers of each host below their host as a comb: one
+// trunk from the host down to its last server, one branch to each server
+// (FB-15, FB-25, UI-010). columns holds the node heights of each host and its servers in
 // the order of the row (FB-22); available is the width of the view. The result depends on
 // these two only, so the same data always give the same picture; it is
 // wider than the view when the row does not fit with the minimum gap.
@@ -52,10 +59,13 @@ export function layoutTopology(
 ): TopologyLayout {
   const n = columns.length;
   const w = s.nodeWidth;
-  const free = n > 1 ? (available - n * w) / (n - 1) : 0;
+  // out is what the servers stand out right of their host; every column
+  // keeps it, and the row keeps it on both sides to stay centred.
+  const out = s.indent - s.narrow;
+  const free = n > 1 ? (available - 2 * out - n * w) / (n - 1) - out : 0;
   const gap = n > 1 ? Math.min(s.maxGap, Math.max(s.minGap, free)) : 0;
-  const row = n * w + Math.max(0, n - 1) * gap;
-  const width = Math.max(available, row, w);
+  const row = n * w + Math.max(0, n - 1) * (gap + out);
+  const width = Math.max(available, row + 2 * out, w + 2 * out);
   const mid = width / 2;
   const panel = { x: mid - w / 2, y: 0, width: w, height: s.panelHeight };
   const top = s.panelHeight + s.rowGap;
@@ -64,19 +74,23 @@ export function layoutTopology(
   const lines: Line[] = [];
   let height = s.panelHeight;
   const hosts = columns.map((col, i) => {
-    const box = { x: left + i * (w + gap), y: top, width: w, height: col.host };
+    const box = { x: left + i * (w + gap + out), y: top, width: w, height: col.host };
     const cx = box.x + w / 2;
     // With one host the line runs straight down; with several it drops to
     // the bar, which joins the first and the last host.
     if (n > 1) lines.push({ x1: cx, y1: bus, x2: cx, y2: top });
+    const stem = box.x + s.trunk;
     let y = top + col.host;
     const list: Box[] = [];
     for (const h of col.servers) {
-      const srv = { x: box.x, y: y + s.serverGap, width: w, height: h };
-      lines.push({ x1: cx, y1: y, x2: cx, y2: srv.y });
+      const srv = { x: box.x + s.indent, y: y + s.serverGap, width: w - s.narrow, height: h };
+      const at = srv.y + h / 2;
+      lines.push({ x1: stem, y1: at, x2: srv.x, y2: at });
       list.push(srv);
       y = srv.y + h;
     }
+    const last = list[list.length - 1];
+    if (last) lines.push({ x1: stem, y1: top + col.host, x2: stem, y2: last.y + last.height / 2 });
     height = Math.max(height, y);
     return { box, servers: list };
   });
