@@ -64,7 +64,13 @@ function ServerNodes({ servers, column }: { servers: Server[]; column: Placed })
       {column.servers.map((b, i) => {
         const s = servers[i];
         if (!s) return null;
-        return <ServerNode key={s.id} server={s} box={{ ...b, x: 0, y: b.y - column.box.y }} />;
+        return (
+          <ServerNode
+            key={s.id}
+            server={s}
+            box={{ ...b, x: b.x - column.box.x, y: b.y - column.box.y }}
+          />
+        );
       })}
     </ul>
   );
