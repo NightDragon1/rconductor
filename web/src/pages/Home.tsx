@@ -233,12 +233,12 @@ export function HomePage() {
               children: (
                 // On a phone the time wraps below the text.
                 <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <span className="flex min-w-0 flex-1 basis-64 items-baseline gap-x-3">
+                  <span className="flex min-w-0 flex-1 basis-64 flex-wrap items-baseline gap-x-3">
                     <span
                       className={cn('size-2 shrink-0 self-center rounded-full', dot[n.tone])}
                       aria-hidden
                     />
-                    <span className="min-w-0 wrap-anywhere md:truncate font-mono font-semibold">
+                    <span className="min-w-0 wrap-break-word md:truncate font-mono font-semibold">
                       {n.name}
                     </span>
                     <span className="min-w-0 text-muted">{n.text}</span>

@@ -48,7 +48,8 @@ function failText(t: TFunction, e: unknown, agent = false): string {
   return why ? t('systemLog.failedWith', { reason: why }) : t('systemLog.failed');
 }
 
-const field = 'h-9 rounded-md border border-control bg-surface px-2 text-body max-md:h-11';
+const field =
+  'h-9 rounded-md border border-control bg-surface px-2 text-body max-md:h-11 max-md:w-full';
 
 // SystemLogPage shows the system log of the panel and, on demand, the log
 // of an agent, for the RCON admin only (UI-025, D-091); the export
@@ -133,7 +134,7 @@ export function SystemLogPage() {
         </p>
       </PageHeader>
       <div className="flex flex-wrap items-end gap-3">
-        <div>
+        <div className="max-md:w-full">
           <Field label={t('systemLog.source')}>
             {(c) => (
               <select
@@ -152,7 +153,7 @@ export function SystemLogPage() {
             )}
           </Field>
         </div>
-        <div>
+        <div className="max-md:w-full">
           <Field label={t('systemLog.level')}>
             {(c) => (
               <select
@@ -170,7 +171,7 @@ export function SystemLogPage() {
             )}
           </Field>
         </div>
-        <div>
+        <div className="max-md:w-full">
           <Field label={t('systemLog.period')}>
             {(c) => (
               <select
