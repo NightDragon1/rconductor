@@ -140,7 +140,10 @@ export function AreaZones({
           {error}
         </p>
       )}
-      <div data-scrolls className="flex items-start gap-4 overflow-x-auto pb-2">
+      <div
+        data-scrolls
+        className="flex items-start gap-4 overflow-x-auto pb-2 max-md:flex-col max-md:items-stretch max-md:overflow-visible"
+      >
         {own.map((z) => {
           const label = z.is_unassigned ? t('zones.unassigned') : z.name;
           const people = assignments.filter((a) => a.zone_id === z.id);
@@ -150,7 +153,7 @@ export function AreaZones({
               aria-label={t('zones.preview.zone', { name: label })}
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => drop(e, z)}
-              className={`flex w-72 shrink-0 flex-col gap-2 rounded-lg border bg-surface p-card ${
+              className={`flex w-72 shrink-0 flex-col max-md:w-auto gap-2 rounded-lg border bg-surface p-card ${
                 z.is_unassigned ? 'border-dashed border-control' : 'border-border'
               }`}
             >

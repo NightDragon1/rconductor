@@ -8,7 +8,8 @@ import { useManagedUsers } from '@/api/users';
 import { useAreas, useServerAdmins, useZoneAssignments, useZones } from '@/api/zones';
 import { PageHeader } from '@/components/PageHeader';
 import { usePhone } from '@/lib/phone';
-import { PhoneNote } from './PhoneNote';
+import { tabLook } from '@/components/tabLook';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { InviteAssignDialog } from './InviteAssign';
 import { AdminColumns } from './ZonesAdmins';
@@ -48,9 +49,9 @@ export function ZonesPage() {
           )
         }
       />
-      {/* A phone reads; only a server moves with "Move to …" (D-128). */}
-      <PhoneNote />
-      <div role="tablist" aria-label={t('zones.title')} className="flex flex-wrap gap-1">
+      {/* A phone moves a server with "Move to …" (D-128); no note that it
+          only reads (FB-26). */}
+      <div role="tablist" aria-label={t('zones.title')} {...tabRow(phone)}>
         {rcon && (
           <TabButton active={tab === 'admins'} onClick={() => setTab('admins')}>
             {t('zones.tabAdmins')}
@@ -71,7 +72,7 @@ export function ZonesPage() {
       {tab === 'areas' && (
         <>
           {list.length > 1 && (
-            <div role="tablist" aria-label={t('zones.area')} className="flex flex-wrap gap-1">
+            <div role="tablist" aria-label={t('zones.area')} {...tabRow(phone)}>
               {list.map((a) => (
                 <TabButton
                   key={a.key}
@@ -110,6 +111,11 @@ export function ZonesPage() {
   );
 }
 
+// tabRow is the row of the views; on a phone it is the tab bar (FB-14,
+// FB-26) and scrolls sideways like it.
+const tabRow = (phone: boolean) =>
+  phone ? { className: tabLook.bar, 'data-scrolls': '' } : { className: 'flex flex-wrap gap-1' };
+
 function TabButton({
   active,
   onClick,
@@ -119,15 +125,20 @@ function TabButton({
   onClick: () => void;
   children: React.ReactNode;
 }) {
+  const phone = usePhone();
   return (
     <button
       type="button"
       role="tab"
       aria-selected={active}
       onClick={onClick}
-      className={`min-h-11 rounded-md border px-3 text-body ${
-        active ? 'border-accent bg-surface-raised font-semibold' : 'border-border text-muted'
-      }`}
+      className={
+        phone
+          ? cn('min-h-11 text-body', tabLook.tab, active && tabLook.open)
+          : `min-h-11 rounded-md border px-3 text-body ${
+              active ? 'border-accent bg-surface-raised font-semibold' : 'border-border text-muted'
+            }`
+      }
     >
       {children}
     </button>

@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { mkdirSync, writeFileSync } from 'node:fs';
-import type { Page } from '@playwright/test';
 import { expect, login, rcd, secret, test } from './fixtures';
+import { pagesOf } from './pages';
 
 // The screenshot overview for the review before a release candidate: every
 // page each role reaches, in dark and bright, on a desktop and a phone.
@@ -29,39 +29,6 @@ test.skip(!process.env.OVERVIEW, 'only with OVERVIEW=1');
 test.describe.configure({ timeout: 600_000 });
 
 const shots: { role: string; page: string; device: string; theme: string; file: string }[] = [];
-
-// pagesOf reads the links of the navigation and of the tabs of Servers,
-// My profile and the first server page.
-async function pagesOf(page: Page, base: string): Promise<string[]> {
-  const hrefs = async () =>
-    page.evaluate(() =>
-      Array.from(document.querySelectorAll('nav a[href], [role="tablist"] a[href]')).map(
-        (a) => new URL((a as HTMLAnchorElement).href).pathname,
-      ),
-    );
-  const found = new Set<string>(await hrefs());
-  for (const extra of ['consoles', 'profile']) {
-    await page.goto(extra);
-    await page.waitForLoadState('networkidle');
-    for (const h of await hrefs()) found.add(h);
-  }
-  await page.goto('consoles');
-  await page.waitForLoadState('networkidle');
-  const server = page.locator('main a[href*="/consoles/"]').filter({ hasNotText: /^$/ });
-  const ids = (
-    await server.evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href))
-  ).filter((h) => /\/consoles\/[0-9a-f-]{36}/.test(h));
-  if (ids.length) {
-    await page.goto(new URL(ids[0]).pathname);
-    await page.waitForLoadState('networkidle');
-    for (const h of await hrefs()) found.add(h);
-  }
-  const prefix = base === '/' ? '/' : `${base}/`;
-  return [...found]
-    .filter((p) => p.startsWith(prefix))
-    .map((p) => p.slice(prefix.length))
-    .sort();
-}
 
 const slug = (p: string) =>
   p === '' ? 'overview' : p.replace(/[0-9a-f-]{36}/g, 'server').replace(/\//g, '-');
@@ -122,7 +89,8 @@ test('overview topology with several hosts', async ({ page, state }) => {
   expect(created.status()).toBe(201);
   const id = (await created.json()).id as string;
   try {
-    for (const [device, width, height] of devices) {
+    // A phone has no topology, only the cards (FB-26).
+    for (const [device, width, height] of devices.filter(([d]) => d === 'desktop')) {
       await page.setViewportSize({ width, height });
       await page.goto('consoles/topology');
       await expect(page.locator('li[data-status]').first()).toBeVisible();

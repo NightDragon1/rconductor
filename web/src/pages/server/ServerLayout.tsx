@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Link, Outlet } from '@tanstack/react-router';
-import { ChevronLeft, Star } from 'lucide-react';
+import { Star } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   useAgents,
@@ -19,7 +19,6 @@ import { TabBar } from '@/components/TabBar';
 import { useServer } from '@/api/live-servers';
 import { useZones } from '@/api/zones';
 import { decimal, gib, span, useNow } from '@/lib/format';
-import { usePhone } from '@/lib/phone';
 import { topProfile } from '@/lib/profiles';
 import { agentCan, isAdmin, stripCodes, tabsFor } from '@/lib/serverpage';
 import { cardStatus, toneOf, type Tone } from '@/lib/status';
@@ -83,7 +82,6 @@ function FavoriteStar({ id }: { id: string }) {
 function Head({ server, role }: { server: Server; role?: string }) {
   const { t, i18n } = useTranslation();
   const now = useNow();
-  const phone = usePhone();
   const admin = isAdmin(role);
   const profiles = useProfiles();
   const agents = useAgents(role === 'rcon_admin' && !!server.agent_id);
@@ -105,21 +103,12 @@ function Head({ server, role }: { server: Server; role?: string }) {
         edge[tone],
       )}
     >
-      {phone && (
-        <Link
-          to="/consoles"
-          aria-label={t('nav.consoles')}
-          title={t('nav.consoles')}
-          className="flex size-11 shrink-0 items-center justify-center rounded-md border border-control"
-        >
-          <ChevronLeft aria-hidden className="size-5" />
-        </Link>
-      )}
       <div className="flex min-w-0 flex-col gap-2 max-md:flex-1">
         <div className="flex flex-wrap items-center gap-3 max-md:gap-x-2 max-md:gap-y-0">
           {admin && <FavoriteStar id={server.id} />}
           <span className={cn('flex items-center gap-1.5 text-body', text[tone])}>
-            <span className={cn('size-2 rounded-full', dot[tone])} aria-hidden />
+            {/* On a phone the edge shows the status, the path stands above (FB-26). */}
+            <span className={cn('size-2 rounded-full max-md:hidden', dot[tone])} aria-hidden />
             {status === 'running' && c?.started_at
               ? t('server.runningSince', { span: span(t, now - Date.parse(c.started_at)) })
               : t(`status.${status}`)}
@@ -212,11 +201,13 @@ export function ServerLayout() {
         titleText={server.name}
         description={
           <nav aria-label={t('server.breadcrumb')}>
-            {/* On a phone the back arrow of the head links to Servers. */}
-            <Link to="/consoles" className="underline max-md:hidden">
+            {/* The path leads back, on a phone too: there is no back arrow (FB-26). */}
+            <Link
+              to="/consoles"
+              className="underline max-md:inline-flex max-md:min-h-11 max-md:items-center"
+            >
               {t('nav.consoles')}
             </Link>
-            <span className="md:hidden">{t('nav.consoles')}</span>
             {group && (
               <>
                 {' / '}

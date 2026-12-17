@@ -24,6 +24,8 @@ import {
 import { playerRule } from '@/lib/commandform';
 import { isAdmin, stripCodes } from '@/lib/serverpage';
 import { type Formatting } from '@/lib/formatting';
+import { usePhone } from '@/lib/phone';
+import { cardStatus } from '@/lib/status';
 import { cn } from '@/lib/utils';
 import { CommandInput } from './CommandInput';
 import { MemberConsole } from './CommandsTab';
@@ -247,6 +249,7 @@ function AdminConsole() {
   const [older, setOlder] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [multiOpen, setMultiOpen] = useState(false);
+  const phone = usePhone();
   const scroller = useRef<HTMLDivElement>(null);
   // Logs flow only while their track is shown (G2, UI-009).
   const { buf, send, loadOlder, history } = useConsoleFeed(id, hasAgent && tracks.logs);
@@ -287,19 +290,70 @@ function AdminConsole() {
     });
 
   if (!server) return null;
-  const track = (key: keyof Tracks, label: string, dot: string) => (
-    <button
-      type="button"
-      aria-pressed={tracks[key]}
-      onClick={() => setAllTracks((a) => ({ ...a, [id]: { ...tracks, [key]: !tracks[key] } }))}
-      className={cn(
-        'flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-body max-md:min-h-11',
-        tracks[key] ? 'border-accent text-text' : 'border-control text-muted',
-      )}
-    >
-      <span className={cn('size-2 rounded-full', dot)} aria-hidden />
-      {label}
-    </button>
+  const flip = (key: keyof Tracks) =>
+    setAllTracks((a) => ({ ...a, [id]: { ...tracks, [key]: !tracks[key] } }));
+  // On a phone the tracks are toggle buttons in one group, not pills
+  // (FB-24, FB-26).
+  const track = (key: keyof Tracks, label: string, dot: string) =>
+    phone ? (
+      <Button
+        variant="secondary"
+        size="sm"
+        aria-pressed={tracks[key]}
+        onClick={() => flip(key)}
+        className={tracks[key] ? 'border-accent' : 'text-muted'}
+      >
+        {label}
+      </Button>
+    ) : (
+      <button
+        type="button"
+        aria-pressed={tracks[key]}
+        onClick={() => flip(key)}
+        className={cn(
+          'flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-body max-md:min-h-11',
+          tracks[key] ? 'border-accent text-text' : 'border-control text-muted',
+        )}
+      >
+        <span className={cn('size-2 rounded-full', dot)} aria-hidden />
+        {label}
+      </button>
+    );
+  const trackList = (
+    <>
+      {track('own', t('console.own'), markerClass.own)}
+      {track('others', t('console.others'), markerClass.others)}
+      {hasAgent && track('logs', t('console.logs'), markerClass.log)}
+    </>
+  );
+  const palette = (
+    <CommandPalette
+      serverId={id}
+      onUse={(command) => {
+        setInput(command);
+        setWalk(-1);
+      }}
+    />
+  );
+  const templates = (
+    <Button variant="secondary" size="sm" onClick={() => setTemplatesOpen(true)}>
+      {t('templates.title')}
+    </Button>
+  );
+  const several = (
+    <Button variant="secondary" size="sm" onClick={() => setMultiOpen(true)}>
+      {t('multi.open')}
+    </Button>
+  );
+  const filterField = (
+    <Input
+      type="search"
+      className="w-full sm:w-56"
+      placeholder={t('console.filter')}
+      aria-label={t('console.filterLabel')}
+      value={filter}
+      onChange={(e) => setFilter(e.target.value)}
+    />
   );
 
   return (
@@ -309,37 +363,34 @@ function AdminConsole() {
         aria-label={t('server.tab.console')}
         className="flex flex-col rounded-lg border border-border bg-surface"
       >
-        <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
-          <div className="flex max-w-full flex-wrap items-center gap-2">
-            <span className="text-body text-muted max-md:hidden">{t('console.tracks')}</span>
-            {track('own', t('console.own'), markerClass.own)}
-            {track('others', t('console.others'), markerClass.others)}
-            {hasAgent && track('logs', t('console.logs'), markerClass.log)}
+        {phone ? (
+          // On a phone: the tracks in one row, the tools as a grid of equal
+          // width, the filter in full width (FB-26).
+          <div className="flex flex-col gap-2 border-b border-border p-3">
+            <div role="group" aria-label={t('console.tracks')} className="flex flex-wrap gap-2">
+              {trackList}
+            </div>
+            <div className="grid grid-cols-3 gap-2 [&>button]:w-full [&>button]:px-2 [&>button]:leading-tight [&>button]:whitespace-normal">
+              {palette}
+              {templates}
+              {several}
+            </div>
+            {filterField}
           </div>
-          <div className="ml-auto flex flex-wrap gap-2">
-            <CommandPalette
-              serverId={id}
-              onUse={(command) => {
-                setInput(command);
-                setWalk(-1);
-              }}
-            />
-            <Button variant="secondary" size="sm" onClick={() => setTemplatesOpen(true)}>
-              {t('templates.title')}
-            </Button>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
+            <div className="flex max-w-full flex-wrap items-center gap-2">
+              <span className="text-body text-muted max-md:hidden">{t('console.tracks')}</span>
+              {trackList}
+            </div>
+            <div className="ml-auto flex flex-wrap gap-2">
+              {palette}
+              {templates}
+            </div>
+            {several}
+            {filterField}
           </div>
-          <Button variant="secondary" size="sm" onClick={() => setMultiOpen(true)}>
-            {t('multi.open')}
-          </Button>
-          <Input
-            type="search"
-            className="w-full sm:w-56"
-            placeholder={t('console.filter')}
-            aria-label={t('console.filterLabel')}
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-          />
-        </div>
+        )}
         <div className="flex min-h-0">
           {/* The timeline is hidden on a phone (Design 6.1). */}
           <nav
@@ -444,6 +495,7 @@ function AdminConsole() {
           own={own}
           busy={send.isPending}
           onSend={onSend}
+          offline={cardStatus(server) === 'rconError'}
         />
       </section>
       {multiOpen && <MultiCommand current={id} open onClose={() => setMultiOpen(false)} />}

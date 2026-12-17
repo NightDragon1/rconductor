@@ -19,12 +19,13 @@ describe('PageHeader', () => {
     expect(screen.getByRole('button', { name: 'Pair' })).toBeTruthy();
   });
 
+  // On a phone it wraps instead (FB-26), only from md on is it one line.
   it('keeps the description to one line of fixed height with its full text in the title', () => {
     const long = 'A description far longer than any phone is wide. '.repeat(5);
     render(<PageHeader title="Servers" description={long} />);
     const line = screen.getByText(long.trim());
-    expect(line.className).toContain('h-head-line');
-    expect(line.className).toContain('truncate');
+    expect(line.className).toContain('md:h-head-line');
+    expect(line.className).toContain('md:truncate');
     expect(line.getAttribute('title')).toBe(long);
   });
 

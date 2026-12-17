@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Link } from '@tanstack/react-router';
+import { tabLook } from '@/components/tabLook';
 import { cn } from '@/lib/utils';
 
 export interface Tab {
@@ -9,9 +10,7 @@ export interface Tab {
   params?: Record<string, string>;
 }
 
-const base =
-  'border-b-2 border-transparent px-4 py-2.5 whitespace-nowrap text-muted hover:text-text';
-const open = 'border-accent! text-text! font-semibold';
+const { bar, tab: base, open } = tabLook;
 
 // TabBar is the one tab bar of every page with tabs (D-216): its own row
 // below the page title with a line underneath, the open tab underlined in
@@ -31,12 +30,7 @@ export function TabBar({
   exact?: boolean;
 }) {
   return (
-    <div
-      role="tablist"
-      aria-label={label}
-      data-scrolls
-      className="flex shrink-0 gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--color-border)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-    >
+    <div role="tablist" aria-label={label} data-scrolls className={bar}>
       {tabs.map((tab) => {
         const selected = current === undefined ? undefined : tab.to === current;
         return (
