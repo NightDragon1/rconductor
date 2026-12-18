@@ -5,17 +5,18 @@
 ### New
 - Rights per server: server admins are set per server; servers with the same admins form an area, split into zones with an own say prefix; moderators and supporters get an assignment per zone; changes work at once (ROLE-001, ROLE-003, ROLE-004, ROLE-011 to ROLE-014, ROLE-019, CMD-020).
 - Zones page: drag servers to server admins or between zones, with a preview of every effect before anything is saved (ROLE-012, ROLE-013, UI-026).
-- One dialog Invite or assign; an existing account answers an invitation under My profile, Assignments; invitations that wait for approval are released with Approve by a server admin of the area, never by their maker (ROLE-015, UI-027, UI-028, ROLE-014).
+- One dialog Invite or assign; Existing user searches the accounts you may assign, also across areas, and an account you cannot see gets an invitation; it is answered under My profile, Assignments; invitations that wait for approval are released with Approve by a server admin of the area, never by their maker (ROLE-014 to ROLE-016, UI-027, UI-028).
 - An account without assignment has no rights; a banner and mails name the day it is deleted (90 days by default); the list Unassigned shows them (ROLE-016, ROLE-017).
-- Overview is a start page per role: tiles, Needs attention, Latest messages, Your servers (UI-010, UI-003).
-- Mail server certificates: trust a public CA, an uploaded or fetched root CA, or pin an unknown certificate; the test mail names the cause (NFR-017).
+- Moderators and supporters have the tab Console: free input, but only commands of their own command list run; a refused command shows its reason (CMD-002, CMD-003).
+- Overview is a start page per role: tiles, Needs attention, Latest messages, Your servers; mail server certificates: trust a public CA, an uploaded or fetched root CA, or pin the server's certificate; the test mail names the cause (UI-002, UI-003, UI-010, NFR-017).
 
 ### Changed
-- Server groups, user groups and the page Groups are gone; the first start rebuilds the rights after the backup, all or nothing, see docs/user/roles.md (ROLE-018, UI-028).
+- Update from 1.3: server groups, user groups and the page Groups are gone; the first start rebuilds the rights into areas, zones and assignments once, after the backup, all or nothing; check the zones afterwards, see docs/user/roles.md, Updating from 1.3 (ROLE-018, UI-028).
 - Only the RCON admin locks, deletes and resets accounts; server admins and moderators remove assignments in their zones; command lists belong to an area and have a field Area (ROLE-014, ROLE-016).
-- Servers has the tabs Cards, Topology and Manage servers; the menu entry Topology is gone (ROLE-013, UI-010, UI-028).
-- My profile: one block Account details saved together; the password is asked only when needed; you can change your own username, then wait `accounts.username_change_interval`; a new mail address counts after a button on a confirmation page that needs no sign-in, with Resend link and Cancel change (AUTH-009, AUTH-012).
-- API: /server-groups and /user-groups are gone; new /areas, /zones, /server-admins, /assignments; changes need If-Match, a stale version is 409 (ROLE-011 to ROLE-019).
+- Servers is now Consoles with the tabs Cards and Topology; Manage servers is under Administration; the menu entry Topology is gone; old addresses lead to the new pages (UI-010, UI-011, UI-028).
+- One look across the interface: one page head, shared tables, fields and buttons, one date format, marked required fields, a brighter dark design; cards and topology show since when and the load; the topology stands top down with the servers below their host; on a phone pages fit without sideways scrolling and the topology is not shown (UI-001, UI-004, UI-006, UI-010, UI-012).
+- My profile: first and last name apart; one block Account details saved together; you can change your own username, then wait `accounts.username_change_interval`; a new mail address counts after a button on a confirmation page that needs no sign-in (AUTH-009, AUTH-012).
+- API: /server-groups and /user-groups are gone; new /areas, /zones, /server-admins, /assignments; first_name and last_name replace real_name; changes need If-Match, a stale version is 409 (AUTH-009, ROLE-011 to ROLE-019).
 
 ### Fixed
 - Escape sequences of the terminal in log lines are removed before masking (UI-022).
