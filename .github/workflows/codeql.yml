@@ -14,8 +14,10 @@ on:
 permissions:
   contents: read
 
+# One group per commit: a group per branch keeps only one waiting run, so
+# every push while an analysis ran cancelled the run before it.
 concurrency:
-  group: codeql-${{ github.ref }}
+  group: codeql-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -42,6 +44,13 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.language == 'go' && 'autobuild' || 'none' }}
+          # The analysis covers the shipped code, not the tests.
+          config: |
+            paths-ignore:
+              - "**/*_test.go"
+              - acceptance
+              - "web/**/*.test.*"
+              - web/e2e
       - uses: github/codeql-action/autobuild@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
         if: matrix.language == 'go'
       - uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
