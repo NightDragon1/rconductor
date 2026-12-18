@@ -290,6 +290,7 @@ Cards, the command page and the console work fully. The side bar becomes a menu 
 server actions move to a menu in the head. The administration only reads, with three
 exceptions for emergencies: lock, unlock and ending sessions, each with a dialog.
 (new in 1.4) Under Zones, **Move to …** in the card menu also works on a phone.
+(changed in 1.4) The tab Topology is not shown on a phone; its address leads to Cards.
 
 ## Text from game servers
 
