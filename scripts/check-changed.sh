@@ -29,16 +29,6 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY G
 # The secret check runs on every branch.
 if lint; then scripts/check-secrets.sh; fi
 
-# On a wip/* branch only formatting and the secret check run; the tests of
-# work in progress come with the pull request that finishes it.
-if [[ "$(scripts/hook-scope.sh commit)" == wip ]]; then
-  if lint; then
-    mapfile -t files <<<"$staged"
-    scripts/check-format.sh "${files[@]}"
-  fi
-  echo "wip branch: tests left out"
-  exit 0
-fi
 go_dirs=$(printf '%s\n' "$staged" | grep -E '\.go$' | grep -v '/testdata/' | xargs -r -n1 dirname | sort -u | sed 's|^|./|' || true)
 web_files=$(printf '%s\n' "$staged" | grep -E '^web/.*\.(ts|tsx)$' | sed 's|^web/||' || true)
 

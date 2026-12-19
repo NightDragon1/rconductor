@@ -125,6 +125,9 @@ jobs:
     if: github.event_name == 'push'
     needs: version
     uses: ./.github/workflows/ci.yml
+    secrets:
+      DOCKERHUB_PULL_USERNAME: ${{ secrets.DOCKERHUB_PULL_USERNAME }}
+      DOCKERHUB_PULL_TOKEN: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
     # PR size in ci.yml asks for it; that job runs only on pull requests.
     permissions:
       contents: read
