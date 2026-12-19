@@ -7,6 +7,7 @@
 # hand; the pictures and an index.html are the artifact
 # screenshot-overview.
 name: Screenshots
+run-name: "[Screenshots, manual] - Every page of each role"
 
 on:
   workflow_dispatch:
