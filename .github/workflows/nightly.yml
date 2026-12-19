@@ -12,8 +12,12 @@
 #   - watchdog: cancels workflow runs that are in progress, queued or
 #     waiting for more than 60 minutes. Runs of release.yml are left out
 #     (filtered by its name "Release"); they wait for the approval of the
-#     environment.
+#     environment. The field name of a run is name: of the workflow, never
+#     its run-name (display_title).
 name: Nightly
+run-name: >-
+  ${{ github.event_name == 'schedule' && format('[Nightly, Run {0}] - Full CI, Minecraft versions, image scan, watchdog', github.run_number)
+  || '[Nightly, manual] - Full CI, Minecraft versions, image scan, watchdog' }}
 
 on:
   schedule:
@@ -33,10 +37,6 @@ jobs:
     secrets:
       DOCKERHUB_PULL_USERNAME: ${{ secrets.DOCKERHUB_PULL_USERNAME }}
       DOCKERHUB_PULL_TOKEN: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
-    # PR size in ci.yml asks for it; that job runs only on pull requests.
-    permissions:
-      contents: read
-      pull-requests: write
 
   minecraft-versions:
     name: Minecraft tellraw (${{ matrix.version }})

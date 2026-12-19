@@ -7,6 +7,7 @@
 # release, which holds the Docker Hub login. A release candidate is refused:
 # it never changes the description of the released version.
 name: Docker Hub description
+run-name: ${{ format('[Docker Hub description, manual] - Descriptions of {0}', inputs.version) }}
 on:
   workflow_dispatch:
     inputs:

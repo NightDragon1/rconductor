@@ -1,0 +1,90 @@
+# SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Size and title of a pull request (PRJ-005); not a required check and never
+# red. A workflow of its own, because it is the only one that needs
+# pull-requests: write: release.yml and nightly.yml call ci.yml and grant it
+# contents: read only. A fork pull request gets the warnings only: its token
+# cannot label.
+name: Size
+run-name: >-
+  ${{ format('[Size, PR {0}] - Counting changed lines and title', github.event.pull_request.number) }}
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: size-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  size:
+    name: PR size and title
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-26.04' }}
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # scripts/pr-size.sh counts the changed lines without generated files
+      # (.github/core-paths.yml) and sets the label over-limit above 400
+      # lines, with a warning.
+      - name: Count and label
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          set -uo pipefail
+          files=$RUNNER_TEMP/files.tsv out=$RUNNER_TEMP/size.out
+          if ! gh api --paginate "repos/$GH_REPO/pulls/$PR/files" \
+            --jq '.[] | [.status, .additions, .deletions, .filename, (.previous_filename // "")] | @tsv' >"$files"; then
+            echo "::warning::file list not readable, size unknown"
+            exit 0
+          fi
+          gh pr view "$PR" --json labels --jq '.labels[].name' |
+            scripts/pr-size.sh .github/core-paths.yml "$files" >"$out" || true
+          lines=$(sed -n 's/^lines=//p' "$out")
+          size=$(sed -n 's/^size=//p' "$out")
+          mapfile -t args < <(grep -E '^--(add|remove)-label$|^over-limit' "$out")
+          if [ "$FORK" != true ] && [ "${#args[@]}" -gt 0 ]; then
+            gh pr edit "$PR" "${args[@]}" || echo "::warning::labels not set"
+          fi
+          echo "changed lines without generated files: ${lines:-unknown} (limit 400)" >>"$GITHUB_STEP_SUMMARY"
+          if [ "$size" = over ]; then
+            echo "::warning::$lines changed lines without generated files (limit 400): split it or give the reason in the PR text"
+          fi
+          exit 0
+      # The title becomes the squash commit title: type(scope): what, at most
+      # 128 characters, the core in the first 50. Violation: label
+      # title-format and a warning. The title comes in by env only, never
+      # into the script text.
+      - name: Title
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|docs|chore|ci|refactor|test|perf|build|revert)(\([a-z0-9._/-]+\))?!?: .+$'
+          len=${#TITLE}
+          echo "title, $len characters: $TITLE"
+          bad=
+          [[ "$TITLE" =~ $pattern ]] || bad="not type(scope): what"
+          [ "$len" -le 128 ] || bad="${bad:+$bad, }$len characters, over 128"
+          if [ -n "$bad" ]; then
+            echo "::warning::pull request title: $bad"
+            if [ "$FORK" != true ]; then
+              gh pr edit "$PR" --add-label title-format >/dev/null || echo "::warning::label not set"
+            fi
+          fi
+          if [ "$len" -gt 50 ]; then
+            echo "::notice::$len characters: the core of the title belongs in the first 50 characters"
+          fi

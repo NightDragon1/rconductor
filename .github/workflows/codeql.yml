@@ -5,6 +5,9 @@
 # Its own workflow, because it needs security-events: write, which the
 # callers of ci.yml (release, nightly) do not grant.
 name: CodeQL
+run-name: >-
+  ${{ github.event_name == 'push' && '[CodeQL, main] - Go, TypeScript and workflows'
+  || '[CodeQL, manual] - Go, TypeScript and workflows' }}
 
 on:
   push:
