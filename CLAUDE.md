@@ -16,8 +16,8 @@ für RCON-fähige Spieleserver. Lizenz GNU AGPL-3.0.
   shadcn/ui mit Tailwind, i18next (Englisch). Statisch ins Panel-Binary eingebettet.
 - Logging: log/slog. Jedes prüfrelevante Ereignis als JSON-Zeile mit festem
   Ereigniscode (internal/logging). Neue Codes nur ergänzen, nie umbenennen.
-- Jede Codeänderung nennt die Anforderungs-ID(s) in der Commit-Nachricht,
-  z. B. "feat(cmd): Token-Pfad-Abgleich (CMD-004)".
+- PR title: type(scope): what, English, max. 128 characters, core in the first 50, no IDs.
+  IDs in the first line of the PR text.
 
 ## Repository-Struktur
 - cmd/panel, cmd/agent   Einstiegspunkte
