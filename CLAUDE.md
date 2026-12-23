@@ -61,6 +61,7 @@ für RCON-fähige Spieleserver. Lizenz GNU AGPL-3.0.
   Pre-Commit-Hook. Vor jedem Push: scripts/check.sh --no-tests (golangci-lint, ESLint,
   Prettier, generierter Code, ohne Tests), über den Pre-Push-Hook; make check bleibt
   vollständig und manuell; einmal je Klon aktivieren mit git config core.hooksPath .githooks.
+- Prüfungen nicht abschwächen: make guard stoppt es; Ausnahme nur mit Trailer "Guard-Allow: <Grund>".
 - Tests lokal gezielt:
   - Während eines Teilschritts nur betroffene Tests: go test der geänderten
     Pakete, vitest related, playwright --grep auf die betroffenen Specs.

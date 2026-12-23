@@ -141,6 +141,9 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: scripts/expected-red.sh range "$BASE" "$HEAD"
+      # A change that weakens the checks needs the trailer Guard-Allow.
+      - if: github.event_name == 'pull_request'
+        run: make guard
 
   scripts:
     name: Script tests
@@ -162,6 +165,7 @@ jobs:
       - run: scripts/format-hook-test.sh
       - run: scripts/hook-checks-test.sh
       - run: scripts/expected-red-test.sh
+      - run: scripts/check-guard-test.sh
       - run: scripts/check-secrets-test.sh
       - run: scripts/script-isolation-test.sh
       - run: scripts/pr-size-test.sh

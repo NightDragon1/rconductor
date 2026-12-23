@@ -14,7 +14,7 @@ SQLC_VERSION := 1.31.1
 SQLC ?= sqlc
 export CGO_ENABLED := 0
 
-.PHONY: audit image smoke upgrade scan all build web panel agent images test test-integration integration-tests test-minecraft test-e2e measure-login measure-panel lint vuln generate check check-push stubs
+.PHONY: acceptance guard audit image smoke upgrade scan all build web panel agent images test test-integration integration-tests test-minecraft test-e2e measure-login measure-panel lint vuln generate check check-push stubs
 
 all: lint test web build
 
@@ -97,6 +97,14 @@ measure-login:
 # MODE=body, picture, read, all or hold, see scripts/measure-panel.sh.
 measure-panel:
 	scripts/measure-panel.sh $(MODE) $(SECONDS)
+
+# Stops a change that weakens the checks (scripts/check-guard.sh).
+guard:
+	scripts/check-guard.sh
+
+# The acceptance tests; needs the images of make images.
+acceptance:
+	scripts/acceptance-run.sh -v
 
 # Full gate by hand; the pre-push hook runs check-push.
 check:

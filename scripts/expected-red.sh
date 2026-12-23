@@ -44,6 +44,9 @@ check() { # what, values, files
   return "$bad"
 }
 
+# Sourced (scripts/check-guard.sh reads is_test): only the definitions.
+[ "${BASH_SOURCE[0]}" = "$0" ] || return 0
+
 case "${1:-}" in
   staged)
     vals=$(values <"$2")
