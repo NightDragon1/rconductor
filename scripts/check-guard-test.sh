@@ -76,6 +76,7 @@ n.sh|# shellcheck ${dis}able=SC2016|# shellcheck ${dis}able=SC2016 # expands lat
 LIST
 echo "Use //${no}lint" >notes.md; staged 0 - "directive in a document"
 sed -i '2s/two()/zwei()/' src/old.go; staged 0 - "line with an old directive changed"
+# shellcheck disable=SC2016 # a sed script, nothing to expand
 sed -i -e '2{h;d}' -e '${p;x}' src/old.go; staged 0 - "line with an old directive moved"
 
 sed -i 3d tests/a_test.go; staged 0 "warning assertion-removed tests/a_test.go:3" "check line removed"
