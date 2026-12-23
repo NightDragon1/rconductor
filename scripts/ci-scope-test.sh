@@ -132,6 +132,17 @@ expect "push to main: stage3" false "$(tier push refs/heads/main stage3)"
 expect "push to a branch: stage2" false "$(tier push refs/heads/x stage2)"
 expect "nightly: stage3" true "$(tier schedule refs/heads/main stage3)"
 expect "tag: stage2" true "$(tier push refs/tags/v1.4 stage2)"
+expect "push to maint: stage2" true "$(tier push refs/heads/maint/1.4.1 stage2)"
+expect "push to maint: stage3" true "$(tier push refs/heads/maint/1.4.1 stage3)"
+# A maintenance run runs in full: a docs change there is code all the same.
+expect "push to maint: code" true "$(tier push refs/heads/maint/1.4.1 code)"
+expect "push to maint: maintenance" 1 "$(tier push refs/heads/maint/1.4.1 maintenance)"
+expect "tag X.Y.Z: maintenance" 1 "$(tier push refs/tags/v1.4.1 maintenance)"
+expect "tag X.Y: no maintenance" "" "$(tier push refs/tags/v1.4 maintenance)"
+expect "release candidate: no maintenance" "" "$(tier push refs/tags/v1.5-rc1 maintenance)"
+expect "push to main: no maintenance" "" "$(tier push refs/heads/main maintenance)"
+expect "pull request: no maintenance" "" "$(tier pull_request refs/pull/1/merge maintenance)"
+expect "pull request from maint: maintenance" 1 "$(HEAD_REF=maint/1.4.1 tier pull_request refs/pull/1/merge maintenance)"
 
 [ "$fails" -eq 0 ] || exit 1
 echo "ci scope ok"

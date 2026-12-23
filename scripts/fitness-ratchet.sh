@@ -6,10 +6,16 @@
 # the base commit does not have, in tools/fitness/exceptions.txt (rule and
 # symbol) and in tools/fitness/secret-destinations.txt (package). Fails
 # closed: a base that cannot be read, or a list missing at the base, is an
-# error, not a pass.
+# error, not a pass. The first push of a maintenance branch has no base (all
+# zeros): there the last final release tag is the base (needs all tags).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 base=${1:?base commit}
+if [[ "$base" =~ ^0+$ && "${GITHUB_REF:-}" == refs/heads/maint/* ]]; then
+  base=$(git tag -l 'v*' | sed -nE '/^v[0-9]+\.[0-9]+(\.[1-9][0-9]*)?$/p' | sort -V | tail -n 1)
+  [ -n "$base" ] || { echo "no final release tag: the lists cannot be compared" >&2; exit 1; }
+  echo "first push of ${GITHUB_REF#refs/heads/}: comparing with $base"
+fi
 if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
   echo "base commit $base not found: the lists cannot be compared" >&2
   exit 1
