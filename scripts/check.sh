@@ -32,6 +32,9 @@ go tool -modfile=tools/go.mod golangci-lint run ./...
 step SPDX headers
 scripts/check-spdx.sh
 
+step guard
+scripts/check-guard.sh
+
 step release scripts
 scripts/release-test.sh
 scripts/third-party-go-test.sh
@@ -43,6 +46,7 @@ scripts/deny-rules-test.sh
 scripts/format-hook-test.sh
 scripts/hook-checks-test.sh
 scripts/expected-red-test.sh
+scripts/check-guard-test.sh
 scripts/check-secrets-test.sh
 scripts/script-isolation-test.sh
 scripts/pr-size-test.sh

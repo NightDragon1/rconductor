@@ -22,7 +22,7 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid
 repo=$tmp/repo log=$tmp/calls
 mkdir -p "$repo/scripts" "$repo/.githooks" "$repo/internal/a" "$repo/web/src" "$repo/web/e2e" "$repo/acceptance"
-cp "$src/scripts/expected-red.sh" "$repo/scripts/"
+cp "$src/scripts/expected-red.sh" "$src/scripts/check-guard.sh" "$repo/scripts/"
 cp "$src/.githooks/pre-commit" "$src/.githooks/commit-msg" "$repo/.githooks/"
 printf '#!/bin/sh\necho "check-changed $*" >>"%s"\n' "$log" > "$repo/scripts/check-changed.sh"
 chmod +x "$repo/scripts/"*.sh "$repo/.githooks/"*
@@ -71,6 +71,14 @@ expect "malformed trailer" 1 "$(commit $'test(a): z\n\nExpected-Red: soon' inter
 git -C "$repo" reset -q
 expect "trailer word in the body only" 0 "$(commit $'test(a): w\n\nExpected-Red: FB-1 comes later\n\nSigned-off-by: x <x@example.invalid>' internal/a/a_test.go)"
 expect "trailer word in the body only: tests run" 1 "$(grep -c '^check-changed test$' "$log")"
+
+# The guard runs for an expected red commit too.
+git -C "$repo" reset -q --hard
+before=$(git -C "$repo" rev-parse HEAD)
+git -C "$repo" rm -q internal/a/a_test.go
+expect "red commit deleting a test" 1 "$(commit "$red")"
+expect "red commit deleting a test: guard" 1 "$(grep -c '^guard: red test-deleted internal/a/a_test.go:1$' "$tmp/out")"
+expect "red commit deleting a test: nothing committed" "$before" "$(git -C "$repo" rev-parse HEAD)"
 
 # The CI check over a pull request.
 range() { (cd "$repo" && scripts/expected-red.sh range "$1" HEAD >/dev/null 2>&1) && echo 0 || echo 1; }

@@ -5,9 +5,12 @@
 # The tests of the staged changes run here, where the message is known: a
 # commit with the trailer Expected-Red and test files only skips them
 # ("red test first", D-269); the trailer with other files stops the commit.
-# Lint and formatting ran in the pre-commit hook.
+# Lint and formatting ran in the pre-commit hook. Before that the guard stops
+# a change that weakens the checks (scripts/check-guard.sh), on every commit,
+# also an expected red one.
 set -euo pipefail
 root=$(git rev-parse --show-toplevel)
+GUARD_MESSAGE=$1 GUARD_INDEX=${GIT_INDEX_FILE:-} "$root/scripts/check-guard.sh"
 rc=0
 "$root/scripts/expected-red.sh" staged "$1" || rc=$?
 case "$rc" in
