@@ -22,7 +22,8 @@ const Unknown = "unknown"
 
 // Version is the release version, set via
 // -ldflags "-X github.com/NightDragon1/rconductor/internal/buildinfo.Version=1.0".
-// Versions have two parts, the first is the major version (D-047).
+// A release is X.Y, X.Y-rcN or, for a maintenance release, X.Y.Z; the first
+// part is the major version.
 var Version = "0.0.0-dev"
 
 // Commit is the Git commit of the build, set via -ldflags "-X .../buildinfo.Commit=<sha>".

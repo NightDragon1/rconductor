@@ -37,7 +37,7 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          out=$(scripts/release-version.sh "v$VERSION")
+          out=$(scripts/release-version.sh --form "v$VERSION")
           if printf '%s\n' "$out" | grep -qx 'rc=true'; then
             echo "::error::$VERSION is a release candidate; its run leaves the description alone"
             exit 1

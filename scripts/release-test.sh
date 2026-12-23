@@ -2,26 +2,33 @@
 # SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Checks the release scripts (D-047, PRJ-003): which tag gives which image
-# tags, and that a test version never gets a major or latest tag.
+# Checks the release scripts (PRJ-003): which tag gives which image tags,
+# that no pre-release gets a moving tag and no release a latest tag, and that
+# a maintenance release never goes back.
 set -eu
 cd "$(dirname "$0")/.."
+# No git setting of the caller reaches the throwaway repository below.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR GIT_PREFIX
 GHCR=ghcr.io/x HUB=docker.io/x
 export GHCR HUB
 fails=0
 expect() { # what, want, got
   [ "$2" = "$3" ] || { echo "$1: want [$2], got [$3]" >&2; fails=$((fails + 1)); }
 }
-field() { scripts/release-version.sh "$1" | sed -n "s/^$2=//p"; }
+field() { scripts/release-version.sh --form "$1" | sed -n "s/^$2=//p"; }
 
-expect "v1.0 tags" "1.0 1" "$(field v1.0 tags)"
-expect "v1.12 tags" "1.12 1" "$(field v1.12 tags)"
-expect "v2.0 tags" "2.0 2" "$(field v2.0 tags)"
+expect "v1.0 tags" "1.0 1.0.x 1.x" "$(field v1.0 tags)"
+expect "v1.12 tags" "1.12 1.12.x 1.x" "$(field v1.12 tags)"
+expect "v2.0 tags" "2.0 2.0.x 2.x" "$(field v2.0 tags)"
+expect "v1.4.1 tags" "1.4.1 1.4.x 1.x" "$(field v1.4.1 tags)"
+expect "v1.4.12 tags" "1.4.12 1.4.x 1.x" "$(field v1.4.12 tags)"
+expect "v1.4.1 version" 1.4.1 "$(field v1.4.1 version)"
+expect "v1.4.1 prerelease" false "$(field v1.4.1 prerelease)"
 expect "v1.0 prerelease" false "$(field v1.0 prerelease)"
 expect "v0.9 tags" 0.9 "$(field v0.9 tags)"
 expect "v0.9 prerelease" true "$(field v0.9 prerelease)"
+expect "v0.9.1 tags" 0.9.1 "$(field v0.9.1 tags)"
 expect "v0.10 tags" 0.10 "$(field v0.10 tags)"
-expect "v1.1 tags" "1.1 1" "$(field v1.1 tags)"
 expect "v1.1 rc" false "$(field v1.1 rc)"
 expect "v1.1-rc1 tags" 1.1-rc1 "$(field v1.1-rc1 tags)"
 expect "v1.1-rc1 prerelease" true "$(field v1.1-rc1 prerelease)"
@@ -29,22 +36,64 @@ expect "v1.1-rc1 rc" true "$(field v1.1-rc1 rc)"
 expect "v1.10-rc12 tags" 1.10-rc12 "$(field v1.10-rc12 tags)"
 expect "v1.10-rc12 version" 1.10-rc12 "$(field v1.10-rc12 version)"
 
-for tag in v1.0.0 1.0 v1 latest v0 v1.1-rc v1.1rc1 v1.1-rc1a v1.1-rc0 v1.1-RC1 v1.1-rc01 1.1-rc1; do
-  if scripts/release-version.sh "$tag" >/dev/null 2>&1; then
+for tag in v1.0.0 v1.0.01 v1.0.1.1 v1.0.1-rc1 1.0 v1 latest v0 v1.1-rc v1.1rc1 v1.1-rc1a v1.1-rc0 v1.1-RC1 v1.1-rc01 1.1-rc1; do
+  if scripts/release-version.sh --form "$tag" >/dev/null 2>&1; then
     echo "$tag: must be refused" >&2
     fails=$((fails + 1))
   fi
 done
 # A tag over two lines is refused, also when its first line is valid.
-if scripts/release-version.sh "$(printf 'v1.0\nlatest')" >/dev/null 2>&1; then
+if scripts/release-version.sh --form "$(printf 'v1.0\nlatest')" >/dev/null 2>&1; then
   echo "two-line tag: must be refused" >&2
   fails=$((fails + 1))
 fi
 
+# The checks of a final version, in a throwaway repository: its CHANGELOG
+# section and, for X.Y.Z, its predecessor and no higher release.
+rv=$PWD/scripts/release-version.sh
+repo=$(mktemp -d)
+git -C "$repo" init -q
+git -C "$repo" -c user.name=test -c user.email=test@example.invalid -c commit.gpgsign=false \
+  commit -q --allow-empty -m test
+printf '## %s\n' 1.4 1.4.1 1.4.2 1.4.3 1.5 1.5.1 >"$repo/CHANGELOG.md"
+# releases TAG...: exactly these tags exist.
+releases() {
+  git -C "$repo" tag -l | xargs -r git -C "$repo" tag -d >/dev/null
+  for t in "$@"; do git -C "$repo" -c tag.gpgsign=false -c tag.forceSignAnnotated=false tag "$t"; done
+}
+final() { # tag, wanted text of the output
+  out=$(cd "$repo" && "$rv" "$1" 2>&1) || out="refused: $out"
+  case $out in
+    *"$2"*) ;;
+    *) echo "$1: want [$2], got [$out]" >&2; fails=$((fails + 1)) ;;
+  esac
+}
+releases v1.4
+final v1.4 'tags=1.4 1.4.x 1.x'
+final v1.4.1 'tags=1.4.1 1.4.x 1.x'
+final v1.6 "refused: no section '## 1.6'"
+final v1.6-rc1 'rc=true'
+final v0.9 'tags=0.9'
+releases
+final v1.4.1 'predecessor v1.4 is missing'
+releases v1.4
+final v1.4.2 'predecessor v1.4.1 is missing'
+releases v1.4 v1.4.1 v1.4.2 v1.5-rc1
+final v1.4.2 'version=1.4.2' # the own tag and a candidate are no higher release
+releases v1.4 v1.4.1 v1.5
+final v1.4.2 'higher release v1.5'
+releases v1.4 v1.4.1 v1.4.2 v1.4.3
+final v1.4.2 'higher release v1.4.3'
+releases v1.5 v2.0
+final v1.5.1 'higher release v2.0'
+releases v1.4 v1.5
+final v1.5.1 'tags=1.5.1 1.5.x 1.x'
+rm -rf "$repo"
+
 images=$(scripts/release-images.sh panel "$(field v0.9 tags)" | grep -v EOF)
 expect "v0.9 images" "ghcr.io/x/rconductor-panel:0.9 docker.io/x/rconductor-panel:0.9" "$(echo $images)"
 images=$(scripts/release-images.sh agent "$(field v1.0 tags)" | grep -v EOF | wc -l)
-expect "v1.0 image count" 4 "$(echo $images)"
+expect "v1.0 image count" 6 "$(echo $images)"
 
 expect "notes of a test version" "Testversion vor 1.0" "$(scripts/release-notes.sh 0.9 true | head -n 1)"
 expect "known issues of a test version" "## Known issues" "$(scripts/release-notes.sh 0.9 true | sed -n 3p)"
@@ -118,6 +167,7 @@ for v in $(hub 1.1 agent | sed -n 's/^| `\(RCD_[A-Z_]*\|DOCKER_GID\)`.*/\1/p'); 
   grep -q "\`$v\`" docs/user/configuration.md || { echo "agent overview names $v, which docs/user/configuration.md lacks" >&2; fails=$((fails + 1)); }
 done
 expect "overview of 1.0 has no double blank line" 0 "$(hub 1.0 panel | awk 'p == "" && $0 == "" { n++ } { p = $0 } END { print n + 0 }')"
+expect "short panel 1.4.1" "RCONductor panel – web panel for RCON game servers." "$(hub --short 1.4.1 panel)"
 for bad in "1.0 web" "1.0.0 panel" "v1.0 panel" "latest agent"; do
   # shellcheck disable=SC2086 # split on purpose
   if hub $bad >/dev/null 2>&1; then
@@ -160,12 +210,16 @@ verify() { # tag, tags in the registry, faults
   WORLD=$world PATH="$world:$PATH" scripts/release-verify.sh "$1" >/dev/null 2>&1
 }
 verify v0.10 0.10 "" || { echo "verify: a good test version failed" >&2; fails=$((fails + 1)); }
-verify v1.0 "1.0 1" "" || { echo "verify: a good release failed" >&2; fails=$((fails + 1)); }
+verify v1.0 "1.0 1.0.x 1.x" "" || { echo "verify: a good release failed" >&2; fails=$((fails + 1)); }
+verify v1.4.1 "1.4.1 1.4.x 1.x 1.4=sha256:old 1=sha256:old" "" ||
+  { echo "verify: a good maintenance release failed" >&2; fails=$((fails + 1)); }
 verify v1.1-rc1 1.1-rc1 "" || { echo "verify: a good release candidate failed" >&2; fails=$((fails + 1)); }
-# The usual case: an earlier release holds the major tag, which stays.
-verify v1.1-rc2 "1.1-rc2 1=sha256:old 1.0=sha256:old" "" ||
+# The usual case: an earlier release holds the moving tags, which stay. The
+# old tag 1 is not looked at.
+verify v1.1-rc2 "1.1-rc2 1=sha256:old 1.x=sha256:old 1.0.x=sha256:old" "" ||
   { echo "verify: a release candidate next to an earlier release failed" >&2; fails=$((fails + 1)); }
-for bad in "v1.1-rc1|1.1-rc1 1.1|" "v1.1-rc1|1.1-rc1 1|" "v1.1-rc2|1.1-rc2 1=sha256:old 1.1=sha256:old|" "v1.1-rc1|1.1-rc1 latest|" "v1.1-rc1||" "v0.10|0.10 latest|" "v0.10|0.10 0|" "v0.10|0.10 1|" "v1.0|1.0|" "v0.10|0.10|bad-arm64" "v0.10|0.10|wrong-sbom"; do
+verify v0.10 "0.10 1" "" || { echo "verify: the old tag 1 must not count" >&2; fails=$((fails + 1)); }
+for bad in "v1.1-rc1|1.1-rc1 1.1|" "v1.1-rc1|1.1-rc1 1.x|" "v1.1-rc1|1.1-rc1 1.1.x|" "v1.1-rc2|1.1-rc2 1.1=sha256:old|" "v1.1-rc1|1.1-rc1 latest|" "v1.1-rc1||" "v0.10|0.10 latest|" "v0.10|0.10 0.x|" "v0.10|0.10 0.10.x|" "v1.0|1.0|" "v1.0|1.0 1.0.x|" "v1.0|1.0 1.0.x 1.x=sha256:old|" "v1.0|1.0 1.0.x 1.x latest|" "v0.10|0.10|bad-arm64" "v0.10|0.10|wrong-sbom"; do
   tag=${bad%%|*} rest=${bad#*|}
   if verify "$tag" "${rest%%|*}" "${rest#*|}"; then
     echo "verify: must fail: $bad" >&2
