@@ -36,6 +36,7 @@ case $url in
   *'/issues?'*page=1) cat "$FAKE/issues" ;;
   *'/pulls?'*page=1) cat "$FAKE/pulls" ;;
   */issues/7) echo '{"body":"old"}' ;;
+  */issues/9) cat "$FAKE/dashboard" ;;
   # Forgejo lists a scheduled run with event=push: event=schedule finds nothing there.
   */actions/*event=schedule*) if [[ "$url" == *api.github.com* ]]; then echo '{"workflow_runs":[{"status":"success","html_url":"gh"}]}'
     else echo '{"workflow_runs":[]}'; fi ;;
@@ -46,7 +47,10 @@ SH
 cat >"$tmp/bin/grype" <<'SH'
 #!/bin/sh
 for target; do :; done
-case $target in dir:*) find "${target#dir:}" -type l >>"$FAKE/links" ;; esac
+case $target in
+  dir:*) find "${target#dir:}" -type l >>"$FAKE/links" ;;
+  *) [ ! -f "$FAKE/grype-image" ] || { cat "$FAKE/grype-image"; exit 0; } ;;
+esac
 cat "$FAKE/grype"
 echo CVE-STDERR >&2
 SH
@@ -67,13 +71,19 @@ mkdir -p .github/workflows
 ln -s /etc outside
 printf '          # renovate: datasource=github-release-attachments depName=x/y\n          VERSION: v1.0.0\n' \
   >.github/workflows/ci.yml
+# devtool only for development; shared also in the second lock file, there shipped.
+mkdir -p web tool
+jq -n '{lockfileVersion: 3, packages: {"": {}, "node_modules/devtool": {dev: true}, "node_modules/@scope/devlib": {dev: true},
+  "node_modules/shipped": {}, "node_modules/shipped/node_modules/devtwice": {}, "node_modules/devtwice": {dev: true},
+  "node_modules/shared": {dev: true}, "node_modules/maybe": {devOptional: true}}}' >web/package-lock.json
+jq -n '{lockfileVersion: 3, packages: {"": {}, "node_modules/shared": {}}}' >tool/package-lock.json
 git add -A
 git -c user.name=test -c user.email=test@example.org -c commit.gpgsign=false commit -qm test
 git -c tag.gpgsign=false -c tag.forceSignAnnotated=false tag v1.4
 fails=0
 
-match() { jq -n --arg n "$1" --arg s "$2" --arg id "$3" \
-  '{artifact: {name: $n, version: "1.0"}, vulnerability: {id: $id, severity: "High",
+match() { jq -n --arg n "$1" --arg s "$2" --arg id "$3" --arg type "${4:-go-module}" \
+  '{artifact: {name: $n, version: "1.0", type: $type}, vulnerability: {id: $id, severity: "High",
     fix: {state: $s, versions: (if $s == "fixed" then ["1.1"] else [] end)}}}'; }
 # world: a released v1.4, nothing due, one vulnerability without a fix.
 world() {
@@ -85,7 +95,7 @@ world() {
   : >"$FAKE/writes"
   : >"$FAKE/pulled"
   : >"$FAKE/links"
-  rm -f "$FAKE/unpullable"
+  rm -f "$FAKE/unpullable" "$FAKE/grype-image"
 }
 check() { # NAME CONDITION...
   local name=$1; shift
@@ -162,7 +172,7 @@ match fixpkg fixed CVE-FIXED | jq -s '{matches: .}' >"$FAKE/grype"
 jq '. + [{state: "open", title: "Update small", head: {ref: "renovate/c"}, labels: [],
   body: "| [smalldep](u) | `1.0` -> `1.1` |"}]' "$FAKE/pulls" >"$FAKE/p" && mv "$FAKE/p" "$FAKE/pulls"
 run --issue
-section() { sed -n 's/^POST issues //p' "$FAKE/writes" | jq -r .body | awk -v m="$1" '/^## Major/ { on = 1 } on == m' | grep -qF -- "$2"; }
+section() { grep -qF -- "$2" < <(sed -n 's/^POST issues //p' "$FAKE/writes" | jq -r .body | awk -v m="$1" '/^## Major/ { on = 1 } on == m'); }
 check due-section-has-minor section 0 '`smalldep`'
 check due-section-has-fix section 0 '`fixpkg`'
 check major-section-heading wrote '## Major updates (not due)'
@@ -197,8 +207,8 @@ digits_row='| [digitdep](u) | final | digest | `1234567` → `7654321` |'
 plain_row='| [golang.org/x/exp](u) | [`2336eda` → `af1bfc2`](u) | x | x |'
 due_section() { sed -n 's/^POST issues //p' "$FAKE/writes" | jq -r .body | awk '/^## / { off = 1 } !off'; }
 digest_section() { sed -n 's/^POST issues //p' "$FAKE/writes" | jq -r .body | awk '/^## / { on = 0 } /^## Digest updates \(not due\)/ { on = 1 } on'; }
-in_due() { due_section | grep -qF -- "$1"; }
-in_digest() { digest_section | grep -qF -- "$1"; }
+in_due() { grep -qF -- "$1" < <(due_section); }
+in_digest() { grep -qF -- "$1" < <(digest_section); }
 
 for state in open closed; do
   world
@@ -261,6 +271,81 @@ world; echo "$issue" >"$FAKE/issues"
 pr closed "Update base images" "$digest_row" | prs
 run --issue
 check digest-only-closes wrote 'PATCH issues/7 {"state":"closed"}'
+
+# npm packages only for development: never due, with or without a vulnerability.
+# Rows with the type or the link of npm; names as in the lock files of the tag.
+npm_row() { echo "| [$1](u) | [\`$2\` → \`$3\`](https://renovatebot.com/diffs/npm/x/1/2) | ![age](u) |"; }
+of() { grep -qF -- "$2" < <(sed -n 's/^POST issues //p' "$FAKE/writes" | jq -r .body |
+  awk -v h="## $1 (not due)" '/^## / { on = ($0 == h) } on'); }
+dev='Development packages'
+for state in open closed; do
+  world
+  { pr $state "Update web dependencies" "$(npm_row devtool 1.0 1.1)
+| [@scope/devlib](u) | devDependencies | major | \`1.0\` → \`2.0\` |"
+    pr $state "Update dependency devtool to v1.2 [security]" "$(npm_row devtool 1.0 1.2)"; } | prs
+  run --issue
+  check "dev-only-$state-no-issue" no_writes
+  check "dev-only-$state-nothing-due" has 'nothing due for v1.4'
+  check "dev-only-$state-section" has "## $dev (not due)"
+  check "dev-only-$state-update" has '| `devtool` | `1.0` | `1.1` |'
+  check "dev-only-$state-security" has '| `devtool` | `1.0` | `1.2` |'
+  check "dev-only-$state-major" has '| `@scope/devlib` | `1.0` | `2.0` |'
+  check "dev-only-$state-one-section" hasnt '## Major'
+done
+world; echo "$issue" >"$FAKE/issues"; pr open "Update web dependencies" "$(npm_row devtool 1.0 1.1)" | prs
+run --issue
+check dev-only-closes wrote 'PATCH issues/7 {"state":"closed"}'
+
+# In doubt due: shipped, in one lock file shipped, unknown, or not from npm.
+world
+{ pr open "Update web dependencies" "$(for p in devtool shipped devtwice shared maybe unknown; do npm_row $p 1.0 1.1; done)"
+  pr open "Update base images" '| [devtool](u) | stage | minor | `3.0` → `3.1` |'
+  pr open "Update dependency devtool to v1.3" ""; } | prs
+run --issue
+check dev-beside-due of "$dev" '| `devtool` | `1.0` | `1.1` |'
+check dev-not-in-due not in_due '| `devtool` | `1.0`'
+for p in shipped devtwice shared maybe unknown; do check "in-doubt-due $p" in_due "| \`$p\` |"; done
+check in-doubt-due-other-source in_due '| `devtool` | `3.0` | `3.1` |'
+check in-doubt-due-title-only in_due 'Update dependency devtool to v1.3'
+
+# The scan of the sources: a development package only as type npm. The images
+# have no findings here; what an image holds stays due.
+world; echo '{"matches":[]}' >"$FAKE/grype-image"
+{ match devtool fixed CVE-DEV npm; match @scope/devlib fixed CVE-DEV go-module; match shipped fixed CVE-S npm; } |
+  jq -s '{matches: .}' >"$FAKE/grype"
+run --issue
+check dev-scan-hint of "$dev" '| `devtool` | `1.0` | `1.1` |'
+check dev-scan-not-due not in_due '`devtool`'
+check dev-scan-other-type-due in_due '`@scope/devlib`'
+check dev-scan-shipped-due in_due '`shipped`'
+world; match devtool fixed CVE-DEV npm | jq -s '{matches: .}' >"$FAKE/grype-image"; run --issue
+check dev-package-in-the-image-due in_due '| `devtool` | `1.0` | `1.1` |'
+
+# Waiting time of Renovate: only its dashboard knows these updates.
+# dashboard LOGIN: the issue of Renovate with one waiting update of each kind.
+dashboard() {
+  jq -n --arg by "$1" '[{number: 9, title: "Dependency Dashboard", user: {login: $by}}]' >"$FAKE/issues"
+  jq -n '{body: "## Awaiting Schedule\n\n - [ ] <!-- unschedule-branch=renovate/s -->Update scheduled to v2.1\n
+## Pending Status Checks\n\nText.\n\n - [ ] <!-- unpend-branch=renovate/x -->chore(deps): update dependency x/y to v1.1.0
+ - [ ] <!-- unpend-branch=renovate/g -->Update group (`@scope/a`, `b`)
+ - [ ] <!-- unpend-branch=renovate/o -->[Update opened to v3.1](../pull/3)\n\n## Open\n\n - [ ] <!-- rebase-branch=renovate/p -->Update later"}' >"$FAKE/dashboard"
+}
+waiting='Updates in the waiting time of Renovate'
+for by in renovate 'renovate[bot]'; do
+  world; dashboard "$by"; echo v1.1.0 >"$FAKE/latest"; run --issue
+  check "waiting-no-issue $by" no_writes
+  check "waiting-section $by" has "## $waiting (not due)"
+  check "waiting-pinned-tool $by" has '| `chore(deps): update dependency x/y to v1.1.0` | `-` | `-` |'
+  check "waiting-pinned-tool-once $by" hasnt '| `x/y` |'
+  check "waiting-group $by" has '| `Update group (@scope/a, b)` |'
+  for other in scheduled opened later; do check "waiting-only $other $by" hasnt "$other"; done
+done
+world; dashboard renovate; echo v1.1.01 >"$FAKE/latest"; run --issue
+check waiting-other-version-due in_due '| `x/y` | `v1.0.0` | `v1.1.01` |'
+check waiting-beside-due of "$waiting" 'Update group'
+world; dashboard somebody; echo v1.1.0 >"$FAKE/latest"; run --issue
+check waiting-only-from-renovate in_due '| `x/y` | `v1.0.0` | `v1.1.0` |'
+check waiting-nothing-from-others hasnt 'Update group'
 
 world; run
 check forgejo-finds-the-nightly-run has 'last nightly run: success u'

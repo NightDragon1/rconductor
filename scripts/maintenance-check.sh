@@ -15,6 +15,10 @@
 # Nor are digest updates (same version, only a new or first pinned digest) of
 # open and merged pull requests. Both are listed beside due updates (fixed
 # vulnerabilities stay due, also when the fix is a major or a new digest).
+# Listed the same way: updates of npm packages that are only for development,
+# with or without a vulnerability (a package that the build bundles belongs in
+# dependencies, not in devDependencies), and updates in the waiting time of
+# Renovate (minimumReleaseAge), which have no pull request yet.
 # The issue and CI logs are public:
 # vulnerabilities without a fix appear only in a local run by hand.
 # Needs curl, jq, git with the release tags, and for the scans grype and docker.
@@ -51,16 +55,16 @@ trap 'rm -rf "$tmp"' EXIT
 get() { curl -fsS --retry 2 -H @"$tmp/auth" "$api/$1"; }
 send() { curl -fsS -X "$1" -H @"$tmp/auth" -H 'Content-Type: application/json' --data-binary @- "$api/$2" >/dev/null; }
 
-# Number of the open issue with the fixed title, empty if there is none.
-find_issue() {
+# Number of the open issue with this title, empty if there is none.
+find_issue() { # title, login of the author (regular expression, default anybody)
   local page=1 list query='issues?state=open&per_page=100'
   # Forgejo only: on GitHub type= selects an issue type and would hide the issue.
   [ $forge = github ] || query='issues?state=open&type=issues&limit=50'
   while :; do
     list=$(get "$query&page=$page") || return 1
     [ "$(jq length <<<"$list")" != 0 ] || return 0
-    number=$(jq -r --arg t "$title" \
-      '[.[] | select(.title == $t and .pull_request == null) | .number] | min // empty' <<<"$list")
+    number=$(jq -r --arg t "$1" --arg by "${2:-}" '[.[] | select(.title == $t and .pull_request == null and
+      ((.user.login // "") | test($by))) | .number] | min // empty' <<<"$list")
     if [ -n "$number" ]; then echo "$number"; return 0; fi
     page=$((page + 1))
   done
@@ -71,7 +75,7 @@ close_issue() { # number, comment
 }
 
 if [ "$mode" = close ]; then
-  issue=$(find_issue) || die "cannot read the issues"
+  issue=$(find_issue "$title") || die "cannot read the issues"
   if [ -z "$issue" ]; then echo "no open issue '$title'"; exit 0; fi
   close_issue "$issue" "Released $2."
   echo "closed issue $issue"
@@ -86,26 +90,64 @@ tag=$(jq -r '.[] | select(.draft | not) | .tag_name' <<<"$releases" |
 if [ -z "$tag" ]; then echo "no final release yet, nothing to check"; exit 0; fi
 since=$(jq -r --arg t "$tag" '.[] | select(.tag_name == $t) | .published_at // .created_at' <<<"$releases")
 echo "last final release: $tag ($since)"
-due=$tmp/due major=$tmp/major digest=$tmp/digest unfixed=$tmp/unfixed
-: >"$due"; : >"$major"; : >"$digest"; : >"$unfixed"
+# rows: kind (due, major, digest, dev, waiting), package, current, target.
+rows=$tmp/rows unfixed=$tmp/unfixed dev=$tmp/dev-names pending=$tmp/pending
+: >"$rows"; : >"$unfixed"; : >"$dev"; : >"$pending"
 major_of() { sed -nE 's/^[v^~>=< ]*([0-9]+)(\.[0-9]+)*([-+].*)?$/\1/p' <<<"$1"; }
 
+# npm packages only for development: every entry of the name in the lock files
+# of the tag is marked "dev". In doubt (another lock file or format) none is.
+dev_names() {
+  local other
+  other=$(find "$tmp/src" -type f \( -name yarn.lock -o -name pnpm-lock.yaml -o -name 'bun.lock*' -o -name npm-shrinkwrap.json \))
+  [ -z "$other" ] || return 0
+  find "$tmp/src" -type f -name package-lock.json -exec cat {} + | jq -rs '
+    if all(.[]; .packages) then
+      [.[].packages | to_entries[] | select(.key | contains("node_modules/")) | .value as $v
+       | (.key | sub(".*node_modules/"; "")), ($v.name // empty) | {name: ., dev: ($v.dev == true)}]
+      | group_by(.name)[] | select(all(.[]; .dev)) | .[0].name
+    else empty end' >"$dev" 2>/dev/null || : >"$dev"
+}
+
+# Updates in the waiting time, from the dashboard issue of Renovate: one title
+# per line. An entry with a pull request is judged by that pull request.
+pending_updates() {
+  local board
+  board=$(find_issue "Dependency Dashboard" '^renovate(\[bot\])?$') || return 0
+  [ -n "$board" ] || return 0
+  get "issues/$board" | jq -r '.body // ""' | tr -d '\r`' | awk '
+    /^## / { on = ($0 == "## Pending Status Checks"); next }
+    on && sub(/^ *- \[.\] *<!-- unpend-branch=[^>]*-->/, "") && !/^\[/' >"$pending" || : >"$pending"
+}
+is_pending() { # package, version
+  local line
+  while IFS= read -r line; do [[ " $line " != *" $1 to v${2#v} "* ]] || return 0; done <"$pending"
+  return 1
+}
+
 # scan TARGET: package, installed, fixed version; the rest goes to $unfixed.
+# Only a finding in the sources can be a development package: what the image
+# holds is shipped.
 scan() {
   if ! command -v grype >/dev/null; then missed "grype is not installed, $1 not scanned"; return; fi
   # No stderr: a public log gets nothing from the scanner itself.
   if ! grype -q -o json "$1" >"$tmp/scan.json" 2>/dev/null; then missed "grype failed on $1"; return; fi
-  jq -r '.matches[] | select(.vulnerability.fix.state == "fixed") |
-    [.artifact.name, .artifact.version, (.vulnerability.fix.versions | join(" or "))] | @tsv' "$tmp/scan.json" >>"$due"
+  jq -r --arg target "$1" --rawfile dev "$dev" '($dev | split("\n")) as $dev |
+    .matches[] | select(.vulnerability.fix.state == "fixed") |
+    [if ($target | startswith("dir:")) and .artifact.type == "npm" and (.artifact.name | IN($dev[])) then "dev" else "due" end,
+     .artifact.name, .artifact.version, (.vulnerability.fix.versions | join(" or "))] | @tsv' "$tmp/scan.json" >>"$rows"
   jq -r '.matches[] | select(.vulnerability.fix.state != "fixed") |
     [.artifact.name, .artifact.version, .vulnerability.id, .vulnerability.severity] | @tsv' "$tmp/scan.json" >>"$unfixed"
 }
 
+pending_updates
+sed 's/$/\t-\t-/; s/^/waiting\t/' "$pending" >>"$rows"
 if git rev-parse -q --verify "$tag^{commit}" >/dev/null; then
   mkdir "$tmp/src"
   git archive "$tag" | tar -x -C "$tmp/src"
   # A link in an old tag could lead the scan out of the extracted tree.
   find "$tmp/src" -type l -delete
+  dev_names
   scan "dir:$tmp/src"
   # Tools pinned in the workflows of the release tag (comments for Renovate).
   for f in "$tmp"/src/.github/workflows/*.yml "$tmp"/src/.forgejo/workflows/*.yml; do
@@ -118,9 +160,10 @@ if git rev-parse -q --verify "$tag^{commit}" >/dev/null; then
       sed -n 's#^[Ll]ocation:.*/releases/tag/##p') || latest=
     if [ -z "$latest" ]; then missed "no latest release of $dep"; continue; fi
     if [ "$latest" != "$current" ] && [ "$(printf '%s\n' "$current" "$latest" | sort -V | tail -n 1)" = "$latest" ]; then
-      list=$due
-      [ "$(major_of "$current")" = "$(major_of "$latest")" ] || list=$major
-      printf '%s\t%s\t%s\n' "$dep" "$current" "$latest" >>"$list"
+      ! is_pending "$dep" "$latest" || continue   # already listed as waiting
+      kind=due
+      [ "$(major_of "$current")" = "$(major_of "$latest")" ] || kind=major
+      printf '%s\t%s\t%s\t%s\n' "$kind" "$dep" "$current" "$latest" >>"$rows"
     fi
   done <"$tmp/pins"
 else
@@ -140,7 +183,6 @@ for name in $images; do
 done
 
 # Renovate pull requests: open, or merged since the release.
-: >"$tmp/prs"
 page=1
 while :; do
   if ! prs=$(get "pulls?state=all&per_page=100&limit=50&page=$page"); then missed "cannot read the pull requests"; break; fi
@@ -149,7 +191,8 @@ while :; do
   # title. Digest: the table says so; without that column both sides are digests,
   # without a table the title ends in one. Open and major (another first number,
   # or without a table a title such as "... to v5" or "... (major)"): marked major.
-  jq -r --arg since "$since" '
+  # Development package: a row about npm (type or link) with a name from $dev.
+  jq -r --arg since "$since" --rawfile dev "$dev" '($dev | split("\n")) as $dev |
     def first: (capture("^[v^~>=< ]*(?<n>[0-9]+)(\\.[0-9]+)*([-+].*)?$") | .n) // null;
     def hex: test("^([0-9a-f]{7}|[0-9a-f]{40}|(sha256:)?[0-9a-f]{64})$");
     def when: sub("\\.[0-9]+"; "") |
@@ -164,17 +207,19 @@ while :; do
        | . as $line
        | capture("^\\| *\\[?(?<p>[^]|( ]+).*(->|→) *`(?<b>[^`]+)`")
        | .a = (($line | capture("`(?<a>[^`]+)` *(->|→)") | .a) // "-")
+       | .dev = (($line | test("/npm/|\\| *devDependencies *\\|")) and (.p | IN($dev[])))
        | .digest = (($line | test("\\| *(digest|pinDigest) *\\|")) or
                     (.b | hex) and (($line | test("\\| *pin *\\|")) or (.a | hex)))] as $rows
     | if ($rows | length) > 0
-      then $rows[] | [if .digest then "digest"
+      then $rows[] | [if .dev then "dev"
+                      elif .digest then "digest"
                       elif (.a | first) as $a | (.b | first) as $b | $a != null and $b != null and $a != $b then "major"
                       else "due" end, .p, .a, .b]
       else [if $pr.title | test("( digest to [0-9a-f]+| to [0-9a-f]{7})( \\[security\\])?$") then "digest"
             elif $pr.title | test("\\(major\\)| to v?[0-9]+( \\[security\\])?$") then "major"
             else "due" end, $pr.title, "-", "-"] end
     | .[0] = (if .[0] == "major" and $pr.state != "open" then "due" else .[0] end)
-    | @tsv' <<<"$prs" >>"$tmp/prs"
+    | @tsv' <<<"$prs" >>"$rows"
   page=$((page + 1))
 done
 
@@ -192,24 +237,24 @@ for wf in ci nightly; do
   fi
 done
 
-awk -F'\t' -v OFS='\t' '$1 == "due" { print $2, $3, $4 }' "$tmp/prs" >>"$due"
-awk -F'\t' -v OFS='\t' '$1 == "major" { print $2, $3, $4 }' "$tmp/prs" >>"$major"
-awk -F'\t' -v OFS='\t' '$1 == "digest" { print $2, $3, $4 }' "$tmp/prs" >>"$digest"
-sort -u -o "$due" "$due"
-sort -u -o "$major" "$major"
-sort -u -o "$digest" "$digest"
+# table KIND: its rows, empty without any.
 # Backticks: package names such as @scope/name must not mention anybody.
 table() {
-  [ -s "$1" ] || return 0
-  printf '| Package | Current | Target |\n|---|---|---|\n'
-  awk -F'\t' '{ gsub(/[|`]/, " "); printf "| `%s` | `%s` | `%s` |\n", $1, $2, $3 }' "$1"
+  sort -u "$rows" | awk -F'\t' -v kind="$1" '$1 != kind { next }
+    !n++ { print "| Package | Current | Target |\n|---|---|---|" }
+    { gsub(/[|`]/, " "); printf "| `%s` | `%s` | `%s` |\n", $2, $3, $4 }'
 }
-updates=$(table "$due")
-# section TITLE FILE: the table under its heading, empty without rows.
-section() { [ ! -s "$2" ] || printf '## %s (not due)\n\n%s\n' "$1" "$(table "$2")"; }
-majors=$(section "Major updates" "$major")
-digests=$(section "Digest updates" "$digest")
-others=$majors${majors:+${digests:+$'\n\n'}}$digests
+updates=$(table due)
+others=
+while IFS='|' read -r kind heading; do
+  list=$(table "$kind")
+  [ -z "$list" ] || others=$others${others:+$'\n\n'}"## $heading (not due)"$'\n\n'$list
+done <<'KINDS'
+major|Major updates
+digest|Digest updates
+dev|Development packages
+waiting|Updates in the waiting time of Renovate
+KINDS
 if [ -n "$updates" ]; then
   body="Updates due for the last final release $tag.
 
@@ -234,7 +279,7 @@ fi
 
 [ "$mode" = --issue ] || exit 0
 [ -n "${TOKEN:-}" ] || die "TOKEN is not set"
-issue=$(find_issue) || die "cannot read the issues"
+issue=$(find_issue "$title") || die "cannot read the issues"
 if [ -n "$body" ]; then
   if [ -z "$issue" ]; then
     jq -n --arg t "$title" --arg b "$body" '{title: $t, body: $b}' | send POST issues
