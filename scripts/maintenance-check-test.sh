@@ -183,6 +183,85 @@ world; echo rconductor-agent >"$FAKE/unpullable"; echo "$issue" >"$FAKE/issues";
 check missing-image-is-reported has 'image rconductor-agent of v1.4 is not readable'
 check missing-image-keeps-the-issue no_writes
 
+# Digest updates (same version, new or first pinned digest): open or merged,
+# never due on their own. Rows as Renovate writes them.
+# pr STATE TITLE BODY; merged pull requests were merged after the release.
+pr() { jq -n --arg s "$1" --arg t "$2" --arg b "$3" '{state: $s, title: $t, body: $b, labels: [],
+  head: {ref: "renovate/x"}, merged_at: (if $s == "closed" then "2026-01-10T11:30:00Z" else null end)}'; }
+prs() { jq -s . >"$FAKE/pulls"; }
+digest_row='| [node](u) | stage | digest | `e6bedef` → `a74d637` |'
+pin_rows='| [actions/pinned](u) | action | pinDigest |  → `3d3c42e` |
+| [actions/tagged](u) | action | pinDigest | `v4` → `b4ffde6` |'
+digits_row='| [digitdep](u) | final | digest | `1234567` → `7654321` |'
+# The table of merge-confidence has no column for the kind of update.
+plain_row='| [golang.org/x/exp](u) | [`2336eda` → `af1bfc2`](u) | x | x |'
+due_section() { sed -n 's/^POST issues //p' "$FAKE/writes" | jq -r .body | awk '/^## / { off = 1 } !off'; }
+digest_section() { sed -n 's/^POST issues //p' "$FAKE/writes" | jq -r .body | awk '/^## / { on = 0 } /^## Digest updates \(not due\)/ { on = 1 } on'; }
+in_due() { due_section | grep -qF -- "$1"; }
+in_digest() { digest_section | grep -qF -- "$1"; }
+
+for state in open closed; do
+  world
+  { pr $state "Update base images" "$digest_row
+$pin_rows
+$digits_row"; pr $state "Update Go modules" "$plain_row"; } | prs
+  run --issue
+  check "digest-only-$state-no-issue" no_writes
+  check "digest-only-$state-nothing-due" has 'nothing due for v1.4'
+  out=$("$script" 2>&1)
+  check "digest-only-$state-section" has '## Digest updates (not due)'
+  for row in '| `node` | `e6bedef` | `a74d637` |' '| `actions/pinned` | `-` | `3d3c42e` |' \
+    '| `actions/tagged` | `v4` | `b4ffde6` |' '| `digitdep` | `1234567` | `7654321` |' \
+    '| `golang.org/x/exp` | `2336eda` | `af1bfc2` |'; do
+    check "digest-only-$state-lists $row" has "$row"
+  done
+  check "digest-only-$state-no-major" hasnt '## Major'
+done
+
+world
+pr open "Update base images" "$digest_row
+| [smalldep](u) | stage | minor | \`1.0\` → \`1.1\` |" | prs
+run --issue
+check digest-and-minor-due in_due '`smalldep`'
+check digest-and-minor-digest-apart in_digest '`node`'
+check digest-and-minor-not-due not in_due '`node`'
+
+# Version and digest change together: counts as the version update it is.
+world
+pr open "Update base images" '| [bothdep](u) | stage | patch | `1.27.4-trixie` → `1.27.5-trixie` |
+| [bigdep](u) | action | major | `v4` → `v5` |' | prs
+match fixpkg fixed CVE-FIXED | jq -s '{matches: .}' >"$FAKE/grype"
+run --issue
+check version-and-digest-due in_due '`bothdep`'
+check version-and-digest-major wrote '## Major updates (not due)'
+check version-and-digest-no-digest-section hasnt '## Digest'
+
+# A fixed vulnerability stays due, whatever the digest does.
+world
+pr open "Update base images" "$digest_row" | prs
+match fixpkg fixed CVE-FIXED | jq -s '{matches: .}' >"$FAKE/grype"
+run --issue
+check digest-and-fix-due in_due '`fixpkg`'
+
+# Without a table only the title tells.
+for state in open closed; do
+  world
+  { pr $state "chore(deps): update golang:1.27.3-trixie docker digest to af1bfc2" ""
+    pr $state "chore(deps): update node.js to e6bedef [security]" ""
+    pr $state "chore(deps): pin actions/checkout action to 1234567" ""; } | prs
+  run --issue
+  check "digest-title-only-$state-no-issue" no_writes
+  out=$("$script" 2>&1)
+  check "digest-title-only-$state-section" has '## Digest updates (not due)'
+  check "digest-title-only-$state-digits" has 'action to 1234567'
+  check "digest-title-only-$state-no-major" hasnt '## Major'
+done
+
+world; echo "$issue" >"$FAKE/issues"
+pr closed "Update base images" "$digest_row" | prs
+run --issue
+check digest-only-closes wrote 'PATCH issues/7 {"state":"closed"}'
+
 world; run
 check forgejo-finds-the-nightly-run has 'last nightly run: success u'
 world; GITHUB_SERVER_URL=https://github.com run
