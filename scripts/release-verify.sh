@@ -3,9 +3,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Checks a published release from the outside, so that T13 holds for every
-# release (SEC-013, D-047): in both registries each image has its tags and no
-# other moving tag (a release candidate creates no minor tag and does not
-# move the major tag); index and each platform digest are signed and attested,
+# release (SEC-013): in both registries each image has its tags, no latest,
+# and a pre-release (release candidate or 0.x) is on no moving tag X.Y.x or
+# X.x (a release candidate also creates no tag X.Y). The old tag "1", which
+# no release sets any more, is not looked at. Index and each platform digest are signed and attested,
 # and the SBOM of a platform lists only packages of that platform. Reports
 # every fault and fails at the end. Needs GHCR, HUB, cosign, docker and jq.
 #
@@ -22,7 +23,8 @@ if [ "${1:-}" = --digest ]; then
   set -- v0.0
 fi
 [ $# -eq 1 ] || { echo "usage: release-verify.sh TAG" >&2; exit 2; }
-out=$(scripts/release-version.sh "$1")
+# --form: also an older release can be checked, by hand and without all tags.
+out=$(scripts/release-version.sh --form "$1")
 tags=$(printf '%s\n' "$out" | sed -n 's/^tags=//p')
 prerelease=$(printf '%s\n' "$out" | sed -n 's/^prerelease=//p')
 rc=$(printf '%s\n' "$out" | sed -n 's/^rc=//p')
@@ -39,6 +41,15 @@ digest_of() { docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "
 absent() {
   if answer=$(digest_of "$1" 2>&1); then
     fault "$1 exists"
+  elif ! printf '%s' "$answer" | grep -qiE 'not found|manifest unknown'; then
+    fault "$1: no answer: $answer"
+  fi
+}
+
+# not_on fails if the tag points to the index; a missing tag is fine.
+not_on() { # ref index
+  if answer=$(digest_of "$1" 2>&1); then
+    [ "$answer" != "$2" ] || fault "$1 points to the pre-release"
   elif ! printf '%s' "$answer" | grep -qiE 'not found|manifest unknown'; then
     fault "$1: no answer: $answer"
   fi
@@ -103,17 +114,11 @@ for registry in "$GHCR" "$HUB"; do
       index=$digest
     done
     absent "$image:latest"
-    if [ "$rc" = true ]; then
-      # A release candidate never moves a tag of a release: its minor tag
-      # does not exist yet, and the major tag, which an earlier release
-      # holds, is not the candidate.
-      absent "$image:$base"
-      if [ -n "$index" ] && major_digest=$(digest_of "$image:${base%%.*}" 2>/dev/null); then
-        [ "$major_digest" != "$index" ] || fault "$image:${base%%.*} points to the release candidate"
-      fi
-    elif [ "$prerelease" = true ]; then
-      absent "$image:0"
-      absent "$image:1"
+    # A release candidate comes before its release: no tag X.Y yet.
+    [ "$rc" = false ] || absent "$image:$base"
+    if [ "$prerelease" = true ] && [ -n "$index" ]; then
+      not_on "$image:$(printf '%s\n' "$base" | cut -d. -f1,2).x" "$index"
+      not_on "$image:${base%%.*}.x" "$index"
     fi
     [ -n "$index" ] || continue
     check_index "$image" "$index"
