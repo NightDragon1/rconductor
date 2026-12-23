@@ -9,14 +9,16 @@
 #     version runs in ci.yml;
 #   - image scan of panel and agent (amd64) with Grype, failing on high and
 #     critical findings that have a fix, and an SBOM of each image;
+#   - maintenance check: what is due for the last final release; keeps the
+#     issue "Maintenance: updates due" (scripts/maintenance-check.sh);
 #   - watchdog: cancels workflow runs that are in progress, queued or
 #     waiting for more than 60 minutes. Runs of release.yml are left out;
 #     they wait for the approval of the environment. The filter goes by the
 #     field path, because the field name of a run carries its run-name.
 name: Nightly
 run-name: >-
-  ${{ github.event_name == 'schedule' && format('[Nightly, Run {0}] - Full CI, Minecraft versions, image scan, watchdog', github.run_number)
-  || '[Nightly, manual] - Full CI, Minecraft versions, image scan, watchdog' }}
+  ${{ github.event_name == 'schedule' && format('[Nightly, Run {0}] - Full CI, Minecraft versions, image scan, maintenance check, watchdog', github.run_number)
+  || '[Nightly, manual] - Full CI, Minecraft versions, image scan, maintenance check, watchdog' }}
 
 on:
   schedule:
@@ -135,6 +137,57 @@ jobs:
           severity-cutoff: high
           only-fixed: true
           output-format: table
+
+  # What is due for the last final release (not main). Only this job writes
+  # issues; pull requests and workflow runs it reads only.
+  maintenance:
+    name: Maintenance check
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      actions: read
+    concurrency:
+      group: maintenance-check
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the tag of the release
+      # Pulls from Docker Hub count against the account, not the shared
+      # anonymous limit of the runner's address (HTTP 429). Without the
+      # secrets (a fork) the pulls stay anonymous.
+      - name: Docker Hub sign-in check
+        id: hub
+        env:
+          HUB_TOKEN: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+        run: echo "set=${HUB_TOKEN:+true}" >> "$GITHUB_OUTPUT"
+      - if: steps.hub.outputs.set == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_PULL_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+      # Grype as release archive, pinned by checksum, like gitleaks.
+      - name: Grype
+        env:
+          # renovate: datasource=github-release-attachments depName=anchore/grype
+          VERSION: v0.124.0
+          SHA256: eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe
+        run: |
+          set -euo pipefail
+          bin=$RUNNER_TEMP/bin; mkdir -p "$bin"
+          tgz=$RUNNER_TEMP/grype.tar.gz
+          curl -fsSL --retry 3 -o "$tgz" \
+            "https://github.com/anchore/grype/releases/download/$VERSION/grype_${VERSION#v}_linux_amd64.tar.gz"
+          echo "$SHA256  $tgz" | sha256sum --strict -c -
+          tar -xzf "$tgz" -C "$bin" grype
+          echo "$bin" >> "$GITHUB_PATH"
+      - env:
+          TOKEN: ${{ github.token }}
+        run: scripts/maintenance-check.sh --issue
 
   watchdog:
     name: Watchdog

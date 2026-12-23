@@ -51,6 +51,7 @@ scripts/check-acceptance-sums.sh
 scripts/release-attest-test.sh
 scripts/check-git-config-test.sh
 scripts/lockfile-packages-test.sh
+scripts/maintenance-check-test.sh
 
 step generated code
 go generate ./...

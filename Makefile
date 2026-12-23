@@ -14,7 +14,7 @@ SQLC_VERSION := 1.31.1
 SQLC ?= sqlc
 export CGO_ENABLED := 0
 
-.PHONY: all build web panel agent images test test-integration integration-tests test-minecraft test-e2e measure-login measure-panel lint vuln generate check check-push stubs
+.PHONY: audit image smoke upgrade scan all build web panel agent images test test-integration integration-tests test-minecraft test-e2e measure-login measure-panel lint vuln generate check check-push stubs
 
 all: lint test web build
 
@@ -40,6 +40,35 @@ AGENT_IMAGE ?= rconductor-agent:dev
 images:
 	docker buildx build --load --target panel --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg BUILD_DATE=$(BUILD_DATE) -t $(PANEL_IMAGE) .
 	docker buildx build --load --target agent --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg BUILD_DATE=$(BUILD_DATE) -t $(AGENT_IMAGE) .
+
+# Targets of a maintenance run (maint/** and tags X.Y.Z, the CI sets
+# MAINTENANCE=1), each for panel and agent. audit: findings are never red on a
+# maintenance run and CI logs show no list (scripts/audit.sh). scan: never red,
+# CI logs show only findings with a fix (scripts/scan.sh).
+export MAINTENANCE
+AUDIT = rc=0; go tool -modfile=tools/go.mod govulncheck -tags integration,minecraft ./... || rc=1; (cd web && npm audit --omit=dev) || rc=1; exit $$rc
+export AUDIT
+
+audit:
+	@scripts/audit.sh
+
+image: images
+
+# Both images start: the panel answers, the agent prints its version.
+smoke:
+	scripts/smoke.sh $(PANEL_IMAGE) $(AGENT_IMAGE)
+
+# The last final release (no tag that contains HEAD) with data, moved to the
+# local images (test/upgrade/run.sh).
+UPGRADE_FROM ?= $(shell git tag -l 'v*' --no-contains HEAD 2>/dev/null | sed -nE 's/^v([0-9]+\.[0-9]+(\.[1-9][0-9]*)?)$$/\1/p' | sort -V | tail -n 1)
+UPGRADE_REPO ?= docker.io/nightdragon1
+
+upgrade:
+	@test -n "$(UPGRADE_FROM)" || { echo "upgrade: no final release tag (git fetch --tags)" >&2; exit 1; }
+	test/upgrade/run.sh $(UPGRADE_REPO)/rconductor-panel:$(UPGRADE_FROM) $(UPGRADE_REPO)/rconductor-agent:$(UPGRADE_FROM) $(PANEL_IMAGE) $(AGENT_IMAGE)
+
+scan:
+	@scripts/scan.sh $(PANEL_IMAGE) $(AGENT_IMAGE)
 
 test-integration: images integration-tests
 

@@ -11,6 +11,9 @@
 #      main: codeql.yml)
 #   3. nightly.yml, manual and tags: arm64 images, Minecraft, the long tests
 #      and everything else regardless of paths
+# A maintenance branch maint/X.Y.Z runs stages 2 and 3. On a maintenance run
+# (maint/**, a tag X.Y.Z) the audit is not red (MAINTENANCE, Makefile) and,
+# as on a manual run, the job Update test and scan runs.
 # Minecraft also runs in stage 2 when RCON or profiles change. A change of documentation alone runs only Scope, SPDX and
 # the collecting jobs (PRJ-005); skipped jobs count as passed for the
 # ruleset, so there is no paths filter on the workflow. release.yml calls this before publishing; images are only
@@ -24,19 +27,19 @@
 # precedence over the variable; release.yml passes a fixed GitHub-hosted
 # runner.
 # run-name in every workflow: [<workflow>, <target>] - <content>; target is
-# PR <n>, main, the tag, Run <run_number> or manual. A called workflow keeps
-# the caller's name. Push to main: fixed text, because head_commit.message
+# PR <n>, the branch, the tag, Run <run_number> or manual. A called workflow
+# keeps the caller's name. Push to main or maint/**: fixed text, because head_commit.message
 # brings the whole body into the name, and expressions cannot cut its first
 # line.
 name: CI
 run-name: >-
   ${{ github.event_name == 'pull_request' && format('[CI, PR {0}] - {1}', github.event.pull_request.number, github.event.pull_request.title)
-  || github.event_name == 'push' && '[CI, main] - Lint, tests, acceptance, images'
+  || github.event_name == 'push' && format('[CI, {0}] - Lint, tests, acceptance, images', github.ref_name)
   || '[CI, manual] - Lint, tests, acceptance, images' }}
 
 on:
   push:
-    branches: [main]
+    branches: [main, "maint/**"]
   pull_request:
   workflow_dispatch:
   workflow_call:
@@ -75,6 +78,7 @@ jobs:
       minecraft: ${{ steps.scope.outputs.minecraft }}
       sqlc: ${{ steps.scope.outputs.sqlc }}
       code: ${{ steps.scope.outputs.code }}
+      maintenance: ${{ steps.scope.outputs.maintenance }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -85,6 +89,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_REF: ${{ github.head_ref }}
         run: scripts/ci-scope.sh | tee -a "$GITHUB_OUTPUT"
 
   spdx:
@@ -123,7 +128,8 @@ jobs:
       - run: go -C tools test ./fitness
       - run: go -C tools run ./fitness -dir ..
       # Scheduled and manual runs have no base to compare the list with, nor
-      # a tag push (the release calls this workflow): its before is zero.
+      # a tag push (the release calls this workflow): its before is zero. So is
+      # the before of a new maint/** branch: the script takes the last release.
       - if: (github.event_name == 'pull_request' || github.event_name == 'push') && github.ref_type != 'tag'
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -169,6 +175,7 @@ jobs:
       - run: scripts/check-git-config-test.sh
       - run: scripts/lockfile-packages-test.sh
       - run: scripts/third-party-go-test.sh
+      - run: scripts/maintenance-check-test.sh
 
   go-lint:
     name: Go lint
@@ -274,6 +281,8 @@ jobs:
     if: needs.scope.outputs.code == 'true'
     runs-on: ${{ inputs.runner || vars.CI_RUNNER || 'ubuntu-26.04' }}
     timeout-minutes: 15
+    env:
+      MAINTENANCE: ${{ needs.scope.outputs.maintenance }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -284,7 +293,12 @@ jobs:
           cache-dependency-path: |
             go.sum
             tools/go.sum
-      - run: go tool -modfile=tools/go.mod govulncheck -tags integration,minecraft ./...
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      # govulncheck and npm audit of the web packages.
+      - run: make audit
 
   web:
     name: Web lint, test and build
@@ -468,12 +482,13 @@ jobs:
           fetch-depth: 0
       - name: gitleaks
         env:
-          VERSION: 8.30.1
+          # renovate: datasource=github-release-attachments depName=gitleaks/gitleaks
+          VERSION: v8.30.1
           SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
         run: |
           tgz=$RUNNER_TEMP/gitleaks.tar.gz
           curl -fsSL --retry 3 -o "$tgz" \
-            "https://github.com/gitleaks/gitleaks/releases/download/v$VERSION/gitleaks_${VERSION}_linux_x64.tar.gz"
+            "https://github.com/gitleaks/gitleaks/releases/download/$VERSION/gitleaks_${VERSION#v}_linux_x64.tar.gz"
           echo "$SHA256  $tgz" | sha256sum --strict -c -
           tar -xzf "$tgz" -C "$RUNNER_TEMP" gitleaks
       - name: Scan
@@ -655,3 +670,57 @@ jobs:
       - run: make test-minecraft
         env:
           MINECRAFT_ACCEPT_EULA: "true"
+
+  # Both images started, updated from the last final release with data and
+  # scanned: on a maintenance run and by hand, not on pull requests and not on
+  # every push to main.
+  upgrade:
+    name: Update test and scan
+    needs: scope
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (needs.scope.outputs.maintenance == '1' && github.event_name != 'pull_request')
+    runs-on: ${{ inputs.runner || vars.CI_RUNNER || 'ubuntu-26.04' }}
+    timeout-minutes: 45
+    env:
+      MAINTENANCE: ${{ needs.scope.outputs.maintenance }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # tags: the version of the images and the last release
+      # Pulls from Docker Hub count against the account, not the shared
+      # anonymous limit of the runner's address (HTTP 429). Without the
+      # secrets (a fork) the pulls stay anonymous.
+      - name: Docker Hub sign-in check
+        id: hub
+        env:
+          HUB_TOKEN: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+        run: echo "set=${HUB_TOKEN:+true}" >> "$GITHUB_OUTPUT"
+      - if: steps.hub.outputs.set == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_PULL_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # Grype as release archive, pinned by checksum, like gitleaks.
+      - name: Grype
+        env:
+          # renovate: datasource=github-release-attachments depName=anchore/grype
+          VERSION: v0.124.0
+          SHA256: eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe
+        run: |
+          set -euo pipefail
+          bin=$RUNNER_TEMP/bin; mkdir -p "$bin"
+          tgz=$RUNNER_TEMP/grype.tar.gz
+          curl -fsSL --retry 3 -o "$tgz" \
+            "https://github.com/anchore/grype/releases/download/$VERSION/grype_${VERSION#v}_linux_amd64.tar.gz"
+          echo "$SHA256  $tgz" | sha256sum --strict -c -
+          tar -xzf "$tgz" -C "$bin" grype
+          echo "$bin" >> "$GITHUB_PATH"
+      - run: make image
+      - run: make -k smoke upgrade scan

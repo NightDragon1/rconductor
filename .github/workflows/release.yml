@@ -262,6 +262,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      issues: write # closes the maintenance issue
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -281,3 +282,11 @@ jobs:
           flag=--latest
           [ "$PRERELEASE" = true ] && flag=--prerelease
           gh release create "$TAG" sbom/*.spdx.json --verify-tag --title "$VERSION" --notes-file notes.md "$flag"
+      - name: Close the maintenance issue
+        if: needs.version.outputs.rc != 'true'
+        env:
+          TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          scripts/maintenance-check.sh close "$VERSION" ||
+            echo "::warning::maintenance issue not closed"

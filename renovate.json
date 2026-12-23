@@ -17,6 +17,16 @@
   },
   "labels": ["dependencies"],
   "postUpdateOptions": ["gomodTidy"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Release tools pinned in the workflows: VERSION (the release tag) and SHA256 of the asset",
+      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+VERSION: (?<currentValue>\\S+)\\s+SHA256: (?<currentDigest>[a-f0-9]{64})"
+      ]
+    }
+  ],
   "packageRules": [
     {
       "description": "Go modules of the panel and agent, including the tools module",

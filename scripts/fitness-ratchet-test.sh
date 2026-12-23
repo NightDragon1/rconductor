@@ -8,6 +8,8 @@
 set -euo pipefail
 # A hook sets these; the throwaway repository must not reach the caller.
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_PREFIX
+# The CI sets it; the cases below set it themselves.
+unset GITHUB_REF
 src=$(cd "$(dirname "$0")" && pwd)/fitness-ratchet.sh
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -44,6 +46,18 @@ printf '# head\ninternal/auth # reason\ninternal/web # new\n' >tools/fitness/sec
 expect "a new secret destination" 1 "$base"
 git checkout -q -- tools/fitness/secret-destinations.txt
 expect "an unknown base" 1 "0000000000000000000000000000000000000000"
+zero=0000000000000000000000000000000000000000
+export GITHUB_REF=refs/heads/maint/1.4.1
+expect "maint without a release tag" 1 "$zero"
+git -c tag.gpgsign=false -c tag.forceSignAnnotated=false tag v1.4
+expect "a new maint branch compares with the release" 0 "$zero"
+printf '# head\ncmd internal/a # reason\ncmd internal/c # new\n' >tools/fitness/exceptions.txt
+expect "a new exception on a new maint branch" 1 "$zero"
+git checkout -q -- tools/fitness/exceptions.txt
+export GITHUB_REF=refs/heads/other
+expect "no base on another branch" 1 "$zero"
+unset GITHUB_REF
+git tag -d v1.4 >/dev/null
 git rm -q tools/fitness/secret-destinations.txt
 git commit -qm "no list"
 nolist=$(git rev-parse HEAD)
