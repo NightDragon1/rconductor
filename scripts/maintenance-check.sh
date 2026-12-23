@@ -12,8 +12,10 @@
 # and newer releases of the tools pinned in the workflows of the tag. The last
 # CI and nightly run are reported, not due. Major updates of open pull requests
 # and of pinned tools are not due either: a release may leave one out on purpose.
-# They are listed beside due updates (fixed vulnerabilities stay due, also when
-# the fix is a major). The issue and CI logs are public:
+# Nor are digest updates (same version, only a new or first pinned digest) of
+# open and merged pull requests. Both are listed beside due updates (fixed
+# vulnerabilities stay due, also when the fix is a major or a new digest).
+# The issue and CI logs are public:
 # vulnerabilities without a fix appear only in a local run by hand.
 # Needs curl, jq, git with the release tags, and for the scans grype and docker.
 # TOKEN (the job token; needed to write) is read from the environment. Server
@@ -84,8 +86,8 @@ tag=$(jq -r '.[] | select(.draft | not) | .tag_name' <<<"$releases" |
 if [ -z "$tag" ]; then echo "no final release yet, nothing to check"; exit 0; fi
 since=$(jq -r --arg t "$tag" '.[] | select(.tag_name == $t) | .published_at // .created_at' <<<"$releases")
 echo "last final release: $tag ($since)"
-due=$tmp/due major=$tmp/major unfixed=$tmp/unfixed
-: >"$due"; : >"$major"; : >"$unfixed"
+due=$tmp/due major=$tmp/major digest=$tmp/digest unfixed=$tmp/unfixed
+: >"$due"; : >"$major"; : >"$digest"; : >"$unfixed"
 major_of() { sed -nE 's/^[v^~>=< ]*([0-9]+)(\.[0-9]+)*([-+].*)?$/\1/p' <<<"$1"; }
 
 # scan TARGET: package, installed, fixed version; the rest goes to $unfixed.
@@ -144,10 +146,12 @@ while :; do
   if ! prs=$(get "pulls?state=all&per_page=100&limit=50&page=$page"); then missed "cannot read the pull requests"; break; fi
   [ "$(jq length <<<"$prs")" != 0 ] || break
   # One line per row "| name ... | `old` -> `new` |" of the Renovate table, else the
-  # title. Open and major (another first number, or without a table a title such
-  # as "... to v5" or "... (major)"): marked major.
+  # title. Digest: the table says so; without that column both sides are digests,
+  # without a table the title ends in one. Open and major (another first number,
+  # or without a table a title such as "... to v5" or "... (major)"): marked major.
   jq -r --arg since "$since" '
     def first: (capture("^[v^~>=< ]*(?<n>[0-9]+)(\\.[0-9]+)*([-+].*)?$") | .n) // null;
+    def hex: test("^([0-9a-f]{7}|[0-9a-f]{40}|(sha256:)?[0-9a-f]{64})$");
     def when: sub("\\.[0-9]+"; "") |
       capture("^(?<t>[^Z+]{19})(Z|(?<s>[+-])(?<h>[0-9]{2}):(?<m>[0-9]{2}))$") |
       (.t + "Z" | fromdateiso8601) -
@@ -157,11 +161,19 @@ while :; do
     | select(.state == "open" or (.merged_at != null and (.merged_at | when) > ($since | when)))
     | . as $pr
     | [(.body // "") | split("\n")[]
-       | capture("^\\| *\\[?(?<p>[^]|( ]+).*`(?<a>[^`]+)` *(->|→) *`(?<b>[^`]+)`")] as $rows
+       | . as $line
+       | capture("^\\| *\\[?(?<p>[^]|( ]+).*(->|→) *`(?<b>[^`]+)`")
+       | .a = (($line | capture("`(?<a>[^`]+)` *(->|→)") | .a) // "-")
+       | .digest = (($line | test("\\| *(digest|pinDigest) *\\|")) or
+                    (.b | hex) and (($line | test("\\| *pin *\\|")) or (.a | hex)))] as $rows
     | if ($rows | length) > 0
-      then $rows[] | [((.a | first) as $a | (.b | first) as $b | $a != null and $b != null and $a != $b), .p, .a, .b]
-      else [($pr.title | test("\\(major\\)| to v?[0-9]+( \\[security\\])?$")), $pr.title, "-", "-"] end
-    | .[0] = (if .[0] and $pr.state == "open" then "major" else "due" end)
+      then $rows[] | [if .digest then "digest"
+                      elif (.a | first) as $a | (.b | first) as $b | $a != null and $b != null and $a != $b then "major"
+                      else "due" end, .p, .a, .b]
+      else [if $pr.title | test("( digest to [0-9a-f]+| to [0-9a-f]{7})( \\[security\\])?$") then "digest"
+            elif $pr.title | test("\\(major\\)| to v?[0-9]+( \\[security\\])?$") then "major"
+            else "due" end, $pr.title, "-", "-"] end
+    | .[0] = (if .[0] == "major" and $pr.state != "open" then "due" else .[0] end)
     | @tsv' <<<"$prs" >>"$tmp/prs"
   page=$((page + 1))
 done
@@ -182,8 +194,10 @@ done
 
 awk -F'\t' -v OFS='\t' '$1 == "due" { print $2, $3, $4 }' "$tmp/prs" >>"$due"
 awk -F'\t' -v OFS='\t' '$1 == "major" { print $2, $3, $4 }' "$tmp/prs" >>"$major"
+awk -F'\t' -v OFS='\t' '$1 == "digest" { print $2, $3, $4 }' "$tmp/prs" >>"$digest"
 sort -u -o "$due" "$due"
 sort -u -o "$major" "$major"
+sort -u -o "$digest" "$digest"
 # Backticks: package names such as @scope/name must not mention anybody.
 table() {
   [ -s "$1" ] || return 0
@@ -191,16 +205,17 @@ table() {
   awk -F'\t' '{ gsub(/[|`]/, " "); printf "| `%s` | `%s` | `%s` |\n", $1, $2, $3 }' "$1"
 }
 updates=$(table "$due")
-majors=$(table "$major")
-[ -z "$majors" ] || majors="## Major updates (not due)
-
-$majors"
+# section TITLE FILE: the table under its heading, empty without rows.
+section() { [ ! -s "$2" ] || printf '## %s (not due)\n\n%s\n' "$1" "$(table "$2")"; }
+majors=$(section "Major updates" "$major")
+digests=$(section "Digest updates" "$digest")
+others=$majors${majors:+${digests:+$'\n\n'}}$digests
 if [ -n "$updates" ]; then
   body="Updates due for the last final release $tag.
 
-$updates${majors:+
+$updates${others:+
 
-$majors}
+$others}
 
 Details: run \`scripts/maintenance-check.sh\` locally."
   [ "$incomplete" = 0 ] || body="$body
@@ -209,7 +224,7 @@ Some sources could not be read, the list may be incomplete."
 else
   body=
   echo "nothing due for $tag"
-  [ -z "$majors" ] || printf '\n%s\n' "$majors"
+  [ -z "$others" ] || printf '\n%s\n' "$others"
 fi
 # Only for a person at a terminal, never in a public log or the issue.
 if [ "$mode" = report ] && [ -z "${CI:-}${GITHUB_ACTIONS:-}" ] && [ -s "$unfixed" ]; then
