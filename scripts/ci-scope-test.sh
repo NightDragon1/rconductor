@@ -144,5 +144,38 @@ expect "push to main: no maintenance" "" "$(tier push refs/heads/main maintenanc
 expect "pull request: no maintenance" "" "$(tier pull_request refs/pull/1/merge maintenance)"
 expect "pull request from maint: maintenance" 1 "$(HEAD_REF=maint/1.4.1 tier pull_request refs/pull/1/merge maintenance)"
 
+# A documentation push to main ends early only on a green commit. A stub of
+# curl answers with the file $stub/answer, or fails without it.
+stub=$(mktemp -d)
+trap 'rm -rf "$repo" "$stub"' EXIT
+mkdir "$stub/bin"
+printf '#!/bin/sh\nexec cat "%s/answer"\n' "$stub" >"$stub/bin/curl"
+chmod 755 "$stub/bin/curl"
+main() { # event, ref, output
+  (cd "$repo" && PATH="$stub/bin:$PATH" REPO=o/r EVENT=$1 REF=$2 BASE=$base sh "$scope" 2>/dev/null) | sed -n "s/^$3=//p"
+}
+runs() { printf '{"total_count":%s,"check_runs":[%s]}' "$1" "$2" >"$stub/answer"; }
+ok='{"conclusion":"success"},{"conclusion":"skipped"}'
+change "docs on main" <<'EOF'
+echo more >>docs/index.md
+EOF
+runs 2 "$ok"
+expect "docs on a green main: code" false "$(main push refs/heads/main code)"
+runs 3 "$ok,{\"conclusion\":\"failure\"}"
+for o in code e2e minecraft sqlc; do
+  expect "docs on a red main: $o" true "$(main push refs/heads/main "$o")"
+done
+expect "docs in a pull request, red base: code" false "$(main pull_request refs/pull/1/merge code)"
+runs 3 "$ok,{\"conclusion\":null}"
+expect "docs on an unfinished main: code" true "$(main push refs/heads/main code)"
+runs 3 "$ok,{\"conclusion\":\"cancelled\"}"
+expect "docs on a cancelled main: code" true "$(main push refs/heads/main code)"
+runs 0 ""
+expect "docs on main without checks: code" true "$(main push refs/heads/main code)"
+runs 101 "$ok"
+expect "docs on main, checks beyond one page: code" true "$(main push refs/heads/main code)"
+rm "$stub/answer"
+expect "docs on main, no answer: code" true "$(main push refs/heads/main code)"
+
 [ "$fails" -eq 0 ] || exit 1
 echo "ci scope ok"
