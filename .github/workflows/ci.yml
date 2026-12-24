@@ -180,6 +180,7 @@ jobs:
       - run: scripts/lockfile-packages-test.sh
       - run: scripts/third-party-go-test.sh
       - run: scripts/maintenance-check-test.sh
+      - run: scripts/shipped-test.sh
 
   go-lint:
     name: Go lint
@@ -343,6 +344,8 @@ jobs:
       - run: node node_modules/prettier/bin/prettier.cjs --check .
       - run: node node_modules/vitest/vitest.mjs run --config vite.config.ts
       - run: sh ../scripts/web-build.sh
+      # No package of devDependencies in the shipped UI.
+      - run: make -C .. shipped
       # The image builds the UI the same way; Dockerfile and .dockerignore
       # change only together with the checksum of the core script.
       - run: sh ../scripts/check-dockerfile.sh ..

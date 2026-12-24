@@ -321,16 +321,21 @@ check dev-scan-shipped-due in_due '`shipped`'
 world; match devtool fixed CVE-DEV npm | jq -s '{matches: .}' >"$FAKE/grype-image"; run --issue
 check dev-package-in-the-image-due in_due '| `devtool` | `1.0` | `1.1` |'
 
-# Waiting time of Renovate: only its dashboard knows these updates.
-# dashboard LOGIN: the issue of Renovate with one waiting update of each kind.
+# Held back by Renovate, in the waiting time or by the schedule: only its
+# dashboard knows these updates.
+# dashboard LOGIN: the issue of Renovate with updates of each kind.
 dashboard() {
   jq -n --arg by "$1" '[{number: 9, title: "Dependency Dashboard", user: {login: $by}}]' >"$FAKE/issues"
-  jq -n '{body: "## Awaiting Schedule\n\n - [ ] <!-- unschedule-branch=renovate/s -->Update scheduled to v2.1\n
+  jq -n '{body: "## Awaiting Schedule\n\nText.\n\n - [ ] <!-- unschedule-branch=renovate/s -->Update scheduled to v2.1
+ - [ ] <!-- unschedule-branch=renovate/y -->chore(deps): update dependency x/y to v1.3.0
+ - [ ] <!-- unschedule-branch=renovate/q -->[Update opened to v3.2](../pull/4)
+ - [ ] <!-- create-all-awaiting-schedule-prs -->Create all at once\n
 ## Pending Status Checks\n\nText.\n\n - [ ] <!-- unpend-branch=renovate/x -->chore(deps): update dependency x/y to v1.1.0
  - [ ] <!-- unpend-branch=renovate/g -->Update group (`@scope/a`, `b`)
  - [ ] <!-- unpend-branch=renovate/o -->[Update opened to v3.1](../pull/3)\n\n## Open\n\n - [ ] <!-- rebase-branch=renovate/p -->Update later"}' >"$FAKE/dashboard"
 }
 waiting='Updates in the waiting time of Renovate'
+scheduled='Updates awaiting their schedule in Renovate'
 for by in renovate 'renovate[bot]'; do
   world; dashboard "$by"; echo v1.1.0 >"$FAKE/latest"; run --issue
   check "waiting-no-issue $by" no_writes
@@ -338,14 +343,23 @@ for by in renovate 'renovate[bot]'; do
   check "waiting-pinned-tool $by" has '| `chore(deps): update dependency x/y to v1.1.0` | `-` | `-` |'
   check "waiting-pinned-tool-once $by" hasnt '| `x/y` |'
   check "waiting-group $by" has '| `Update group (@scope/a, b)` |'
-  for other in scheduled opened later; do check "waiting-only $other $by" hasnt "$other"; done
+  check "scheduled-section $by" has "## $scheduled (not due)"
+  check "scheduled-update $by" has '| `Update scheduled to v2.1` | `-` | `-` |'
+  for other in opened later 'at once'; do check "held-back-only $other $by" hasnt "$other"; done
+  world; dashboard "$by"; echo v1.3.0 >"$FAKE/latest"; run --issue
+  check "scheduled-no-issue $by" no_writes
+  check "scheduled-pinned-tool $by" has '| `chore(deps): update dependency x/y to v1.3.0` | `-` | `-` |'
+  check "scheduled-pinned-tool-once $by" hasnt '| `x/y` |'
 done
 world; dashboard renovate; echo v1.1.01 >"$FAKE/latest"; run --issue
 check waiting-other-version-due in_due '| `x/y` | `v1.0.0` | `v1.1.01` |'
 check waiting-beside-due of "$waiting" 'Update group'
+check scheduled-beside-due of "$scheduled" 'Update scheduled to v2.1'
+check scheduled-not-waiting not of "$waiting" 'Update scheduled to v2.1'
 world; dashboard somebody; echo v1.1.0 >"$FAKE/latest"; run --issue
 check waiting-only-from-renovate in_due '| `x/y` | `v1.0.0` | `v1.1.0` |'
 check waiting-nothing-from-others hasnt 'Update group'
+check scheduled-nothing-from-others hasnt 'Update scheduled'
 
 world; run
 check forgejo-finds-the-nightly-run has 'last nightly run: success u'

@@ -56,6 +56,7 @@ scripts/release-attest-test.sh
 scripts/check-git-config-test.sh
 scripts/lockfile-packages-test.sh
 scripts/maintenance-check-test.sh
+scripts/shipped-test.sh
 
 step generated code
 go generate ./...
@@ -72,6 +73,7 @@ fi
 
 step web
 (cd web && npm run -s lint && npm run -s format:check)
+make -s shipped
 if $tests; then
   (cd web && npm run -s test)
 fi
