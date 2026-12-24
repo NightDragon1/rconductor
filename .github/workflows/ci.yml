@@ -15,7 +15,8 @@
 # (maint/**, a tag X.Y.Z) the audit is not red (MAINTENANCE, Makefile) and,
 # as on a manual run, the job Update test and scan runs.
 # Minecraft also runs in stage 2 when RCON or profiles change. A change of documentation alone runs only Scope, SPDX and
-# the collecting jobs (PRJ-005); skipped jobs count as passed for the
+# the collecting jobs (PRJ-005), on main only if the checks of the commit
+# before are green; skipped jobs count as passed for the
 # ruleset, so there is no paths filter on the workflow. release.yml calls this before publishing; images are only
 # built here, never pushed.
 #
@@ -90,6 +91,9 @@ jobs:
           REF: ${{ github.ref }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD_REF: ${{ github.head_ref }}
+          REPO: ${{ github.repository }}
+          API: ${{ github.api_url }}
+          TOKEN: ${{ github.token }}
         run: scripts/ci-scope.sh | tee -a "$GITHUB_OUTPUT"
 
   spdx:

@@ -21,6 +21,9 @@
 # Every changed path counts as it is: names come NUL-separated and
 # unquoted, a moved file with its old and its new path. A path outside the
 # known top-level entries, or a diff that fails, turns every stage on.
+# A documentation push to main ends early only on top of a commit whose checks
+# are green (REPO, API and TOKEN from the workflow). On a red, unfinished or
+# unknown commit everything runs, or a text change would turn a red main green.
 # Needs EVENT, REF, BASE and HEAD_REF from the workflow.
 set -eu
 export LC_ALL=C
@@ -36,6 +39,14 @@ DOCS='(\.md$|^docs/|^assets/|^LICENSE|^\.github/ISSUE_TEMPLATE/)'
 DOCTESTED='^(README\.md|docs/user/configuration\.md|docs/user/technical\.md|assets/logo/.*|deploy/dockerhub/overview-.*\.md)$'
 # Paths that need none of these stages.
 NONE='^(acceptance/|\.claude/|\.github/|\.githooks/|deploy/|docs/|scripts/|tools/|\.dockerignore$|\.editorconfig$|\.gitattributes$|\.gitignore$|\.golangci\.yml$|CHANGELOG\.md$|CLAUDE\.md$|CONTRIBUTING\.md$|Dockerfile$|LICENSE$|README\.md$|SECURITY\.md$|THIRD_PARTY_NOTICES\.md$|renovate\.json$)'
+
+# The checks of BASE are complete and none of them failed.
+base_green() {
+  checks=$(curl -fsS --max-time 20 ${TOKEN:+-H "Authorization: Bearer $TOKEN"} \
+    "${API:-https://api.github.com}/repos/${REPO:-}/commits/$BASE/check-runs?per_page=100") || return 1
+  printf '%s\n' "$checks" | jq -e '.total_count > 0 and .total_count <= 100 and
+    all(.check_runs[]; .conclusion == "success" or .conclusion == "skipped" or .conclusion == "neutral")' >/dev/null
+}
 
 case "$EVENT:$REF" in
   schedule:* | workflow_dispatch:* | *:refs/tags/v* | push:refs/heads/maint/*) stage2=true stage3=true ;;
@@ -70,6 +81,10 @@ if [ "$stage3" = false ] && git cat-file -e "${BASE:-none}^{commit}" 2>/dev/null
       grep -vE "$DOCS" "$tmp/paths" >/dev/null || rc=$?
       if [ "$rc" -eq 1 ]; then
         code=$(due "$DOCTESTED")
+        if [ "$code" = false ] && [ "$EVENT:$REF" = push:refs/heads/main ] && ! base_green; then
+          echo "ci-scope: the commit before is not green, everything runs" >&2
+          e2e=true minecraft=true sqlc=true code=true
+        fi
       fi
     fi
   fi
