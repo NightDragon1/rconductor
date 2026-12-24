@@ -77,7 +77,7 @@ fi
 
 # The common set of the project template.
 for p in 'git push --force*' 'git push -f*' 'git push * --force*' 'git push * -f*' \
-  'git push * --delete *' 'git push --mirror*' 'git commit * --no-verify*' \
+  'git push * --delete*' 'git push * :**' 'git push * +*' 'git push --mirror*' 'git commit * --no-verify*' \
   'git push * --no-verify*' 'gh auth token*' 'gh auth status --show-token*' 'gh repo delete *' \
   'gh release delete *' 'gh secret *' 'gh ruleset *' 'sudo *'; do
   has deny "Bash($p)"
@@ -89,6 +89,7 @@ done
 for p in 'gh api -X *' 'git -c *' 'bash -c *' 'sh -c *'; do
   has ask "Bash($p)"
 done
+has deny 'Edit(./acceptance/SHA256SUMS)'
 # Sub-agents only through the project definitions.
 for a in fork general-purpose claude claude-code-guide Explore Plan statusline-setup web-fetch; do
   has deny "Agent($a)"
@@ -114,6 +115,23 @@ denied 'git push origin renovate/go-1.x'
 denied 'git push -u origin HEAD:renovate/x'
 denied 'git commit -m x --no-verify'
 denied 'git push origin main --no-verify'
+denied 'git push --no-verify origin main'
+denied 'git push --delete origin feature'
+denied 'git push -d origin feature'
+denied 'git push origin -d feature'
+denied 'git push origin :feature'
+denied 'git push origin +main'
+denied 'git push origin --mirror'
+denied 'git commit --no-verify -m x'
+denied 'git commit -n -m x'
+denied 'git commit -m x -n'
+denied 'git commit -nm x'
+denied 'git commit -anm x'
+denied 'git -C . push --force origin main'
+denied 'git -C . push origin :feature'
+denied 'git -C . commit -m x --no-verify'
+denied 'rm -rf ../other'
+denied 'docker system prune -af'
 denied 'gh auth token'
 denied 'gh auth status --show-token'
 denied 'gh repo delete x/y --yes'
@@ -149,6 +167,10 @@ allowed 'git push origin HEAD:refs/heads/topic'
 allowed 'git push -n origin main'
 allowed 'git commit -m msg'
 allowed 'git commit --amend --no-edit'
+allowed 'git -C . push origin feat/x'
+allowed 'git -C . commit -m msg'
+allowed 'make sums-add'
+allowed 'rm -rf build'
 allowed 'git config --get remote.origin.url'
 allowed 'git config core.hooksPath .githooks'
 allowed 'gh pr create --fill'

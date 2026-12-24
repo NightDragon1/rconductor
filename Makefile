@@ -14,7 +14,7 @@ SQLC_VERSION := 1.31.1
 SQLC ?= sqlc
 export CGO_ENABLED := 0
 
-.PHONY: acceptance guard audit shipped image smoke upgrade scan all build web panel agent images test test-integration integration-tests test-minecraft test-e2e measure-login measure-panel lint vuln generate check check-push stubs
+.PHONY: acceptance sums-add guard audit shipped image smoke upgrade scan all build web panel agent images test test-integration integration-tests test-minecraft test-e2e measure-login measure-panel lint vuln generate check check-push stubs
 
 all: lint test web build
 
@@ -114,6 +114,10 @@ guard:
 # The acceptance tests; needs the images of make images.
 acceptance:
 	scripts/acceptance-run.sh -v
+
+# Lists new acceptance tests in acceptance/SHA256SUMS; a changed one is up to the reviewer.
+sums-add:
+	scripts/sums-add.sh $(FILES)
 
 # Full gate by hand; the pre-push hook runs check-push.
 check:

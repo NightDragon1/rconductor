@@ -170,6 +170,7 @@ jobs:
       - run: scripts/script-isolation-test.sh
       - run: scripts/pr-size-test.sh
       - run: scripts/check-acceptance-sums-test.sh
+      - run: scripts/sums-add-test.sh
       - run: scripts/check-spdx-test.sh
       - run: scripts/check-tool-origin-test.sh
       - run: scripts/check-dockerfile-test.sh

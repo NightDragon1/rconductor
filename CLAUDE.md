@@ -55,7 +55,8 @@ für RCON-fähige Spieleserver. Lizenz GNU AGPL-3.0.
 
 ## Tests und Prüfung
 - Go: go test ./..., Integrationstests mit testcontainers-go.
-- Abnahmetests: scripts/acceptance-run.sh; nach Änderung acceptance/SHA256SUMS neu.
+- Abnahmetests: scripts/acceptance-run.sh; neue trägt make sums-add in acceptance/SHA256SUMS ein. Die Datei
+  ist gesperrt: die Prüfsumme eines geänderten oder entfernten Tests trägt der Prüfer ein.
 - Oberfläche: Vitest, Abläufe mit Playwright.
 - Vor jedem Commit: Lint und Tests der geänderten Pakete (Go mit -race), über den
   Pre-Commit-Hook. Vor jedem Push: scripts/check.sh --no-tests (golangci-lint, ESLint,
