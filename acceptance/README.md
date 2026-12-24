@@ -23,6 +23,5 @@ Environment of the tests:
 
 Every file here except `README.md` and `SHA256SUMS` is listed with its
 SHA-256 in `SHA256SUMS`. `scripts/check-acceptance-sums.sh` fails when a file
-is missing, extra or changed. After a change of a test:
-
-    cd acceptance && sha256sum $(find . -type f ! -name SHA256SUMS ! -name README.md | sed 's|^\./||' | sort) > SHA256SUMS
+is missing, extra or changed. `make sums-add` lists new files and never changes a
+line that is there: the checksum of a changed or removed test is up to the reviewer.

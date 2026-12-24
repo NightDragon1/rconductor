@@ -51,6 +51,7 @@ scripts/check-secrets-test.sh
 scripts/script-isolation-test.sh
 scripts/pr-size-test.sh
 scripts/check-acceptance-sums-test.sh
+scripts/sums-add-test.sh
 scripts/check-acceptance-sums.sh
 scripts/release-attest-test.sh
 scripts/check-git-config-test.sh
