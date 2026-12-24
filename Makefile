@@ -14,7 +14,7 @@ SQLC_VERSION := 1.31.1
 SQLC ?= sqlc
 export CGO_ENABLED := 0
 
-.PHONY: acceptance guard audit image smoke upgrade scan all build web panel agent images test test-integration integration-tests test-minecraft test-e2e measure-login measure-panel lint vuln generate check check-push stubs
+.PHONY: acceptance guard audit shipped image smoke upgrade scan all build web panel agent images test test-integration integration-tests test-minecraft test-e2e measure-login measure-panel lint vuln generate check check-push stubs
 
 all: lint test web build
 
@@ -51,6 +51,15 @@ export AUDIT
 
 audit:
 	@scripts/audit.sh
+
+# No npm package only for development in the shipped UI (scripts/shipped.sh);
+# needs npm ci in web/.
+SHIPPED = cd web && node scripts/bundled-modules.ts
+SHIPPED_LOCK = web/package-lock.json
+export SHIPPED SHIPPED_LOCK
+
+shipped:
+	@scripts/shipped.sh
 
 image: images
 

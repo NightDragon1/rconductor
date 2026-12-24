@@ -17,8 +17,9 @@
 # vulnerabilities stay due, also when the fix is a major or a new digest).
 # Listed the same way: updates of npm packages that are only for development,
 # with or without a vulnerability (a package that the build bundles belongs in
-# dependencies, not in devDependencies), and updates in the waiting time of
-# Renovate (minimumReleaseAge), which have no pull request yet.
+# dependencies, not in devDependencies; make shipped checks it), and updates that
+# Renovate holds back without a pull request: in the waiting time
+# (minimumReleaseAge) or awaiting their schedule.
 # The issue and CI logs are public:
 # vulnerabilities without a fix appear only in a local run by hand.
 # Needs curl, jq, git with the release tags, and for the scans grype and docker.
@@ -90,9 +91,9 @@ tag=$(jq -r '.[] | select(.draft | not) | .tag_name' <<<"$releases" |
 if [ -z "$tag" ]; then echo "no final release yet, nothing to check"; exit 0; fi
 since=$(jq -r --arg t "$tag" '.[] | select(.tag_name == $t) | .published_at // .created_at' <<<"$releases")
 echo "last final release: $tag ($since)"
-# rows: kind (due, major, digest, dev, waiting), package, current, target.
-rows=$tmp/rows unfixed=$tmp/unfixed dev=$tmp/dev-names pending=$tmp/pending
-: >"$rows"; : >"$unfixed"; : >"$dev"; : >"$pending"
+# rows: kind (due, major, digest, dev, waiting, scheduled), package, current, target.
+rows=$tmp/rows unfixed=$tmp/unfixed dev=$tmp/dev-names held=$tmp/held
+: >"$rows"; : >"$unfixed"; : >"$dev"; : >"$held"
 major_of() { sed -nE 's/^[v^~>=< ]*([0-9]+)(\.[0-9]+)*([-+].*)?$/\1/p' <<<"$1"; }
 
 # npm packages only for development: every entry of the name in the lock files
@@ -109,19 +110,19 @@ dev_names() {
     else empty end' >"$dev" 2>/dev/null || : >"$dev"
 }
 
-# Updates in the waiting time, from the dashboard issue of Renovate: one title
+# Updates that Renovate holds back, from its dashboard issue: kind and title, one
 # per line. An entry with a pull request is judged by that pull request.
-pending_updates() {
+held_updates() {
   local board
   board=$(find_issue "Dependency Dashboard" '^renovate(\[bot\])?$') || return 0
   [ -n "$board" ] || return 0
   get "issues/$board" | jq -r '.body // ""' | tr -d '\r`' | awk '
-    /^## / { on = ($0 == "## Pending Status Checks"); next }
-    on && sub(/^ *- \[.\] *<!-- unpend-branch=[^>]*-->/, "") && !/^\[/' >"$pending" || : >"$pending"
+    /^## / { kind = $0 == "## Pending Status Checks" ? "waiting" : $0 == "## Awaiting Schedule" ? "scheduled" : ""; next }
+    kind != "" && sub(/^ *- \[.\] *<!-- (unpend|unschedule)-branch=[^>]*-->/, "") && !/^\[/ { print kind "\t" $0 }' >"$held" || : >"$held"
 }
-is_pending() { # package, version
+is_held() { # package, version
   local line
-  while IFS= read -r line; do [[ " $line " != *" $1 to v${2#v} "* ]] || return 0; done <"$pending"
+  while IFS= read -r line; do [[ " ${line#*$'\t'} " != *" $1 to v${2#v} "* ]] || return 0; done <"$held"
   return 1
 }
 
@@ -140,8 +141,8 @@ scan() {
     [.artifact.name, .artifact.version, .vulnerability.id, .vulnerability.severity] | @tsv' "$tmp/scan.json" >>"$unfixed"
 }
 
-pending_updates
-sed 's/$/\t-\t-/; s/^/waiting\t/' "$pending" >>"$rows"
+held_updates
+sed 's/$/\t-\t-/' "$held" >>"$rows"
 if git rev-parse -q --verify "$tag^{commit}" >/dev/null; then
   mkdir "$tmp/src"
   git archive "$tag" | tar -x -C "$tmp/src"
@@ -160,7 +161,7 @@ if git rev-parse -q --verify "$tag^{commit}" >/dev/null; then
       sed -n 's#^[Ll]ocation:.*/releases/tag/##p') || latest=
     if [ -z "$latest" ]; then missed "no latest release of $dep"; continue; fi
     if [ "$latest" != "$current" ] && [ "$(printf '%s\n' "$current" "$latest" | sort -V | tail -n 1)" = "$latest" ]; then
-      ! is_pending "$dep" "$latest" || continue   # already listed as waiting
+      ! is_held "$dep" "$latest" || continue   # already listed as held back
       kind=due
       [ "$(major_of "$current")" = "$(major_of "$latest")" ] || kind=major
       printf '%s\t%s\t%s\t%s\n' "$kind" "$dep" "$current" "$latest" >>"$rows"
@@ -254,6 +255,7 @@ major|Major updates
 digest|Digest updates
 dev|Development packages
 waiting|Updates in the waiting time of Renovate
+scheduled|Updates awaiting their schedule in Renovate
 KINDS
 if [ -n "$updates" ]; then
   body="Updates due for the last final release $tag.
