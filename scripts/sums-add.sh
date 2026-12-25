@@ -5,7 +5,7 @@
 # Adds new files of acceptance/ to acceptance/SHA256SUMS (make sums-add, NFR-019).
 #   sums-add.sh [<file>...]   names relative to acceptance/; default: every file but README.md
 # It only adds lines. A listed file keeps its line: once it has changed or is gone,
-# this script and check-acceptance-sums.sh fail until the reviewer has confirmed the
+# this script and check-acceptance-sums.sh fail until the supervisor has confirmed the
 # change. .claude/settings.json keeps Claude Code from writing the list in any other way.
 set -euo pipefail
 cd "$(dirname "$0")/../acceptance"
@@ -14,7 +14,7 @@ die() { echo "sums-add: $*" >&2; exit 1; }
 
 touch "$list"
 if [ -s "$list" ] && ! sha256sum --quiet --strict -c "$list"; then
-  die "a listed file has changed or is gone; its checksum is up to the reviewer, nothing added"
+  die "a listed file has changed or is gone; its checksum is up to the supervisor, nothing added"
 fi
 if [ $# -eq 0 ]; then
   mapfile -t files < <(find . -type f ! -name "$list" ! -name README.md | sed 's|^\./||' | LC_ALL=C sort)
