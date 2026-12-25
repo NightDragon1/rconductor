@@ -4,8 +4,8 @@
 #
 # Do the moving image tags point to the right release?  image-tags.sh IMAGE...
 # IMAGE is registry/namespace/name without a tag. For every final release from 1.0 on
-# (v* tags of the work tree, fetch-depth: 0): X.Y.x is the highest X.Y.Z, X.x the
-# highest X.Y.Z of X, latest the highest of all (scripts/release-version.sh). Only
+# (v* tags of the work tree, fetch-depth: 0): X.Y.x is the highest X.Y.Z, X.x and X
+# the highest X.Y.Z of X, latest the highest of all (scripts/release-version.sh). Only
 # versions whose image exists count: a release may still run or have failed.
 # A tag on another image is an error, a missing one a warning: releases before this
 # rule have none. Changes nothing. Needs docker buildx; reads anonymously or with the
@@ -35,7 +35,7 @@ for repo in "$@"; do
   declare -A want=() # moving tag: version; the highest comes first and stays
   for v in "${found[@]}"; do
     IFS=. read -r x y _ <<<"$v"
-    for t in "$x.$y.x" "$x.x" latest; do [ -n "${want[$t]:-}" ] || want[$t]=$v; done
+    for t in "$x.$y.x" "$x.x" "$x" latest; do [ -n "${want[$t]:-}" ] || want[$t]=$v; done
   done
   while read -r t; do
     [ -n "$t" ] || continue

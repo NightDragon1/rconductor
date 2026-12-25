@@ -139,12 +139,11 @@ one, are in [deploy/compose](https://github.com/NightDragon1/rconductor/tree/mai
 | --- | --- |
 | `1.4` or `1.4.1` | exactly this release, never moves |
 | `1.4.x` | the newest release of the series 1.4, with its fixes |
-| `1.x` | the newest release of version 1 |
+| `1.x` or `1` | the newest release of version 1 |
 | `latest` | the newest release of all; it also moves to a new major version, so better use `1.x` |
 
-`X.Y.x`, `1.x` and `latest` exist from the first release after 1.4 on; until then use the
-exact version. The old tag `1` stays on 1.4 and does not move any more. Release
-candidates have only their exact tag.
+`X.Y.x`, `1.x` and `latest` exist from the first release after 1.4 on; until then use `1`
+or the exact version. Release candidates have only their exact tag.
 
 ## Important variables
 

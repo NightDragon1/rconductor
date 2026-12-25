@@ -4,10 +4,10 @@
 #
 # Checks a published release from the outside, so that T13 holds for every
 # release (SEC-013): in both registries each image has the tag of the version,
-# and a pre-release (release candidate or 0.x) is on no moving tag X.Y.x, X.x
+# and a pre-release (release candidate or 0.x) is on no moving tag X.Y.x, X.x, X
 # or latest (a release candidate also creates no tag X.Y). Whether the moving
-# tags are on the right release checks scripts/image-tags.sh. The old tag "1", which
-# no release sets any more, is not looked at. Index and each platform digest are signed and attested,
+# tags are on the right release checks scripts/image-tags.sh.
+# Index and each platform digest are signed and attested,
 # and the SBOM of a platform lists only packages of that platform. Reports
 # every fault and fails at the end. Needs GHCR, HUB, cosign, docker and jq.
 #
@@ -119,6 +119,7 @@ for registry in "$GHCR" "$HUB"; do
     if [ "$prerelease" = true ] && [ -n "$index" ]; then
       not_on "$image:$(printf '%s\n' "$base" | cut -d. -f1,2).x" "$index"
       not_on "$image:${base%%.*}.x" "$index"
+      not_on "$image:${base%%.*}" "$index"
       not_on "$image:latest" "$index"
     fi
     [ -n "$index" ] || continue

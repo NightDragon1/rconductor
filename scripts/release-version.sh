@@ -6,7 +6,7 @@
 # Versions: X.Y, the release candidate X.Y-rcN and the maintenance release
 # X.Y.Z (Z >= 1). tags= names the image tags: the version itself, which is
 # never moved, and for a final version from 1.0 on the moving tags: X.Y.x,
-# X.x only without a higher final release in X, latest only without a higher
+# X.x and its older short form X only without a higher final release in X, latest only without a higher
 # one at all (newest=true). So 1.4.1 after 1.5 moves only 1.4.x. A test version 0.x and a release candidate v1.1-rc1 get only their
 # version and are pre-releases; a release candidate also leaves the Docker
 # Hub description alone (rc=true).
@@ -68,7 +68,7 @@ if [ "$form" = false ] && [ "$rc" = false ]; then
   esac
   if [ "$prerelease" = false ]; then
     [ "$(highest "$(escaped "$line")(\\.|\$)")" != "$version" ] || tags="$tags $line.x"
-    [ "$(highest "$major\\.")" != "$version" ] || tags="$tags $major.x"
+    [ "$(highest "$major\\.")" != "$version" ] || tags="$tags $major.x $major"
     [ "$newest" = false ] || tags="$tags latest"
   fi
 fi

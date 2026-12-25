@@ -4,7 +4,7 @@
 # A tag v1.0, or v1.0.1 for a maintenance release, publishes signed multi-arch
 # images to ghcr.io and Docker Hub (D-040, PRJ-004) and then the GitHub release
 # with notes from CHANGELOG.md and the SBOMs (PRJ-003). Image tags: the version
-# and the moving tags 1.0.x, 1.x and latest, which never go back to an older
+# and the moving tags 1.0.x, 1.x, 1 and latest, which never go back to an older
 # release (scripts/release-version.sh, checked by scripts/image-tags.sh). A tag v0.9 is
 # a test version: only the image tag 0.9, a pre-release and a fixed text. A tag
 # v1.1-rc1 is a release candidate: only the image tag 1.1-rc1, signed like a

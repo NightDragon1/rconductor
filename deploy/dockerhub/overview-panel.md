@@ -20,10 +20,10 @@ socket.
 
 ![Architecture: browser, reverse proxy, panel on 8080; the agent connects to the panel's agent port 8443 over TLS and reaches only labelled containers through the Docker socket; the panel talks to game servers over RCON or an HTTPS API](https://raw.githubusercontent.com/NightDragon1/rconductor/main/assets/architecture.svg)
 
-Tags: `{version}` is exactly this release and never moves. `1.x` is the newest
-release of version 1, `X.Y.x` (such as `1.4.x`) the newest one of a series, with its
+Tags: `{version}` is exactly this release and never moves. `1.x`, or short
+`1`, is the newest release of version 1, `X.Y.x` (such as `1.4.x`) the newest one of a series, with its
 fixes, and `latest` the newest of all; it also moves to a new major version, so
-better use `1.x`. The old tag `1` does not move any more. Only the two newest series
+better use `1.x`. Only the two newest series
 are checked for vulnerabilities, so use the newest release.
 
 <!-- quick start of README.md -->

@@ -69,8 +69,8 @@ final() { # tag, wanted text of the output
   esac
 }
 releases v1.4
-final v1.4 'tags=1.4 1.4.x 1.x latest'
-final v1.4.1 'tags=1.4.1 1.4.x 1.x latest'
+final v1.4 'tags=1.4 1.4.x 1.x 1 latest'
+final v1.4.1 'tags=1.4.1 1.4.x 1.x 1 latest'
 final v1.4.1 'newest=true'
 final v1.6 "refused: no section '## 1.6'"
 final v1.6-rc1 'rc=true'
@@ -92,11 +92,11 @@ final v1.4 'tags=1.4
 releases v1.4 v1.4.1 v1.4.2 v1.4.3
 final v1.4.2 'higher release v1.4.3'
 releases v1.5 v2.0
-final v1.5.1 'tags=1.5.1 1.5.x 1.x
+final v1.5.1 'tags=1.5.1 1.5.x 1.x 1
 '
-final v2.0 'tags=2.0 2.0.x 2.x latest'
+final v2.0 'tags=2.0 2.0.x 2.x 2 latest'
 releases v1.4 v1.5
-final v1.5.1 'tags=1.5.1 1.5.x 1.x latest'
+final v1.5.1 'tags=1.5.1 1.5.x 1.x 1 latest'
 releases v1.4 v1.40
 final v1.4.1 'tags=1.4.1 1.4.x
 '
@@ -226,12 +226,11 @@ verify v1.0 "1.0 1.0.x 1.x latest" "" || { echo "verify: a good release failed" 
 verify v1.4.1 "1.4.1 1.4.x 1.x 1.4=sha256:old 1=sha256:old" "" ||
   { echo "verify: a good maintenance release failed" >&2; fails=$((fails + 1)); }
 verify v1.1-rc1 1.1-rc1 "" || { echo "verify: a good release candidate failed" >&2; fails=$((fails + 1)); }
-# The usual case: an earlier release holds the moving tags, which stay. The
-# old tag 1 is not looked at.
+# The usual case: an earlier release holds the moving tags, which stay.
 verify v1.1-rc2 "1.1-rc2 1=sha256:old 1.x=sha256:old 1.0.x=sha256:old latest=sha256:old" "" ||
   { echo "verify: a release candidate next to an earlier release failed" >&2; fails=$((fails + 1)); }
-verify v0.10 "0.10 1" "" || { echo "verify: the old tag 1 must not count" >&2; fails=$((fails + 1)); }
-for bad in "v1.1-rc1|1.1-rc1 1.1|" "v1.1-rc1|1.1-rc1 1.x|" "v1.1-rc1|1.1-rc1 1.1.x|" "v1.1-rc2|1.1-rc2 1.1=sha256:old|" "v1.1-rc1|1.1-rc1 latest|" "v1.1-rc1||" "v0.10|0.10 latest|" "v0.10|0.10 0.x|" "v0.10|0.10 0.10.x|" "v1.0|1.x latest|" "v0.10|0.10|bad-arm64" "v0.10|0.10|wrong-sbom"; do
+verify v0.10 "0.10 1" "" || { echo "verify: the tag 1 is none of 0.x" >&2; fails=$((fails + 1)); }
+for bad in "v1.1-rc1|1.1-rc1 1.1|" "v1.1-rc1|1.1-rc1 1.x|" "v1.1-rc1|1.1-rc1 1.1.x|" "v1.1-rc2|1.1-rc2 1.1=sha256:old|" "v1.1-rc1|1.1-rc1 latest|" "v1.1-rc1||" "v0.10|0.10 latest|" "v0.10|0.10 0.x|" "v0.10|0.10 0.10.x|" "v1.0|1.x latest|" "v1.1-rc1|1.1-rc1 1|" "v0.10|0.10|bad-arm64" "v0.10|0.10|wrong-sbom"; do
   tag=${bad%%|*} rest=${bad#*|}
   if verify "$tag" "${rest%%|*}" "${rest#*|}"; then
     echo "verify: must fail: $bad" >&2
