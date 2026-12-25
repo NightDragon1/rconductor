@@ -57,6 +57,7 @@ scripts/release-attest-test.sh
 scripts/check-git-config-test.sh
 scripts/lockfile-packages-test.sh
 scripts/maintenance-check-test.sh
+scripts/rc-cleanup-test.sh
 scripts/shipped-test.sh
 
 step generated code

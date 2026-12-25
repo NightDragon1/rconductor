@@ -185,6 +185,7 @@ jobs:
       - run: scripts/lockfile-packages-test.sh
       - run: scripts/third-party-go-test.sh
       - run: scripts/maintenance-check-test.sh
+      - run: scripts/rc-cleanup-test.sh
       - run: scripts/shipped-test.sh
 
   go-lint:
