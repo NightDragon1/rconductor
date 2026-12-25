@@ -68,8 +68,9 @@ smoke:
 	scripts/smoke.sh $(PANEL_IMAGE) $(AGENT_IMAGE)
 
 # The last final release (no tag that contains HEAD) with data, moved to the
-# local images (test/upgrade/run.sh).
-UPGRADE_FROM ?= $(shell git tag -l 'v*' --no-contains HEAD 2>/dev/null | sed -nE 's/^v([0-9]+\.[0-9]+(\.[1-9][0-9]*)?)$$/\1/p' | sort -V | tail -n 1)
+# local images (test/upgrade/run.sh). On a maintenance run only releases this
+# state comes from: 1.4.3 updates from 1.4.2, also when there is a 1.5.
+UPGRADE_FROM ?= $(shell git tag -l 'v*' $(if $(filter 1,$(MAINTENANCE)),--merged HEAD) --no-contains HEAD 2>/dev/null | sed -nE 's/^v([0-9]+\.[0-9]+(\.[1-9][0-9]*)?)$$/\1/p' | sort -V | tail -n 1)
 UPGRADE_REPO ?= docker.io/nightdragon1
 
 upgrade:

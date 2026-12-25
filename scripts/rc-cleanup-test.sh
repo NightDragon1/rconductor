@@ -6,12 +6,13 @@
 # and local registry (logins, pages, signatures). Cases per registry: list changes
 # nothing; delete removes exactly the RCs that are final and only their parts, and every
 # image that stays keeps its platforms and signatures; a second run finds nothing; an
-# unreadable registry is left out. Also: missing or wrong login, no image.
+# unreadable registry is left out. Also: missing or wrong login, no image. ghcr.io: orphans
+# go, also without any RC; new ones and what a tagged image needs indirectly stay.
 # Never calls a real service. Needs python3.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 python3 -I - "$here/rc-cleanup.sh" <<'PY'
-import json, hashlib, threading, subprocess, re, os, sys, tempfile, base64
+import json, hashlib, threading, subprocess, re, os, sys, tempfile, base64, time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 
@@ -59,6 +60,21 @@ def world():
     r.image("13rc", "1.3-rc1", shared=sh)
     r.image("2", "2.0")
     r.image("2rc", "2.0-rc1")  # image final, no release
+    # A signature of a signature: only an indirect way leads to it.
+    top = r.t["sha256-" + r.t["1.0"][7:]]
+    deep = r.put({"sig": "deep"})
+    r.put({"manifests": [{"digest": deep}], "for": top}, "sha256-" + top[7:])
+    # Attached by the field subject only, and one more attached to that one.
+    sub = r.put({"cfg": "attached", "subject": {"digest": r.t["1.0"]}})
+    sub2 = r.put({"cfg": "attached", "subject": {"digest": sub}})
+    W["deep"] = {deep, r.t["sha256-" + top[7:]], sub, sub2}
+    # Orphans: a whole image without a tag, and the signature of an image that is gone.
+    before = set(r.m)
+    r.image("lost")
+    gone = r.put({"sig": "gone"})
+    r.put({"manifests": [{"digest": gone}]}, "sha256-" + "ab" * 32)
+    W["orphans"] = set(r.m) - before
+    W["new"] = {r.put({"cfg": "release running"})}
     W["repo"] = r
     W["rel"] = [
         {"id": i, "tag_name": t, "draft": bool(dr)}
@@ -159,6 +175,9 @@ class H(BaseHTTPRequestHandler):
                             {
                                 "id": ids[d],
                                 "name": d,
+                                "updated_at": time.strftime(
+                                    "%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - (3600 if d in W["new"] else 90000))
+                                ),
                                 "metadata": {"container": {"tags": [t for t, x in r.t.items() if x == d]}},
                             }
                             for d in sorted(r.m)
@@ -256,18 +275,38 @@ for k in ("ghcr", "hub", "reg"):
     assert norm() == KEEP, (k, norm() ^ KEEP)
     intact()
     assert {x["tag_name"] for x in W["rel"] if "rc" in x["tag_name"]} == {"v1.2-rc1", "v2.0-rc1"}
-    sig = [t for t in W["repo"].t if t.startswith("sha256-") and "sha256:" + t[7:] not in W["repo"].m]
+    lost = {"sha256-" + d[7:] for d in W["orphans"]} | {"sha256-" + "ab" * 32} if k != "ghcr" else set()
+    sig = [t for t in W["repo"].t if t.startswith("sha256-") and "sha256:" + t[7:] not in W["repo"].m and t not in lost]
     assert not sig, (k, sig)
-    if k == "ghcr":  # nothing orphaned: every manifest is reachable
-        r = W["repo"]
-        reach = set(r.t.values())
-        [reach.update(c["digest"] for c in json.loads(r.m[d]).get("manifests", [])) for d in list(reach)]
-        assert set(r.m) == reach
+    r = W["repo"]
+    assert W["deep"] <= set(r.m) and W["new"] <= set(r.m), k
+    if k == "ghcr":
+        assert not W["orphans"] & set(r.m)
+        reach, n = set(r.t.values()), 0
+        while len(reach) != n:  # nothing orphaned: every manifest is reachable
+            n = len(reach)
+            for d in list(reach):
+                reach.update(c["digest"] for c in json.loads(r.m[d]).get("manifests", []))
+        assert set(r.m) == reach | W["new"] | W["deep"]
+        assert "less than a day" in o, o
     c, o = run("delete", k, fresh=False)
     assert c == 0 and "Deleting: 0" in o and not W["log"], o
     c, o = run("delete", k, fail="(HEAD|GET) .*/manifests/1.0.x|sha256:")
     assert c == 1 and not [x for x in W["log"] if "releases" not in x], o
     print("ok:", k)
+c, o = run("list", "ghcr")
+assert o.count("orphan") == len(W["orphans"]) + 1, o
+# Orphans without any RC; a part that cannot be read stops everything in this repository.
+W = world()
+W["repo"].t = {t: d for t, d in W["repo"].t.items() if "-rc" not in t or t == "1.1-rc2"}
+W["rel"] = [x for x in W["rel"] if "-rc" not in x["tag_name"]]
+ALL = set(W["repo"].m)
+c, o = run("delete", "ghcr", fresh=False)
+assert c == 0 and not W["orphans"] & set(W["repo"].m) and W["deep"] <= set(W["repo"].m), o
+intact()
+leaf = next(iter(world()["deep"]))
+c, o = run("delete", "ghcr", fail="manifests/" + leaf)
+assert c == 1 and not [x for x in W["log"] if "releases" not in x], o
 c, o = run("delete", "reg", REGISTRY_PASSWORD="")
 assert c == 1 and "FAIL" in o and "1.0-rc1" in norm()
 c, o = run("delete", "hub", HUB_TOKEN="x")

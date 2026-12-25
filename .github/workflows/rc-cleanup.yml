@@ -3,7 +3,8 @@
 #
 # Removes the release candidates of versions that are final: releases and images
 # (GitHub: ghcr.io and Docker Hub; Forgejo: Docker Hub with the variable
-# PUBLISH_FROM_FORGEJO). Rules: scripts/rc-cleanup.sh. Git tags stay.
+# PUBLISH_FROM_FORGEJO), and on ghcr.io orphans, parts that no tagged image needs.
+# Rules: scripts/rc-cleanup.sh. Git tags stay.
 # Images in the local registry stay too, the owner deletes them by hand: a login that
 # may delete there would be a secret every workflow of every repo could read.
 # Manual only, from main, never while a release runs. Without "delete" it only lists.
@@ -11,7 +12,7 @@
 # Forgejo has no approval, there only the owner and claude-mcp, as for final tags.
 # Logins: the token of the job and DOCKERHUB_TOKEN (Read, Write, Delete).
 name: RC cleanup
-run-name: "[RC cleanup, manual] - ${{ inputs.delete && 'Deleting' || 'Listing' }} old release candidates"
+run-name: "[RC cleanup, manual] - ${{ inputs.delete && 'Deleting' || 'Listing' }} old release candidates and orphans"
 on:
   workflow_dispatch:
     inputs:

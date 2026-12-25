@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Checks the release scripts (PRJ-003): which tag gives which image tags,
-# that no pre-release gets a moving tag and no release a latest tag, and that
-# a maintenance release never goes back.
+# that no pre-release gets a moving tag, and that a maintenance release takes no
+# moving tag back.
 set -eu
 cd "$(dirname "$0")/.."
 # No git setting of the caller reaches the throwaway repository below.
@@ -17,11 +17,11 @@ expect() { # what, want, got
 }
 field() { scripts/release-version.sh --form "$1" | sed -n "s/^$2=//p"; }
 
-expect "v1.0 tags" "1.0 1.0.x 1.x" "$(field v1.0 tags)"
-expect "v1.12 tags" "1.12 1.12.x 1.x" "$(field v1.12 tags)"
-expect "v2.0 tags" "2.0 2.0.x 2.x" "$(field v2.0 tags)"
-expect "v1.4.1 tags" "1.4.1 1.4.x 1.x" "$(field v1.4.1 tags)"
-expect "v1.4.12 tags" "1.4.12 1.4.x 1.x" "$(field v1.4.12 tags)"
+expect "v1.0 tags" "1.0" "$(field v1.0 tags)"
+expect "v1.12 tags" "1.12" "$(field v1.12 tags)"
+expect "v2.0 tags" "2.0" "$(field v2.0 tags)"
+expect "v1.4.1 tags" "1.4.1" "$(field v1.4.1 tags)"
+expect "v1.4.12 tags" "1.4.12" "$(field v1.4.12 tags)"
 expect "v1.4.1 version" 1.4.1 "$(field v1.4.1 version)"
 expect "v1.4.1 prerelease" false "$(field v1.4.1 prerelease)"
 expect "v1.0 prerelease" false "$(field v1.0 prerelease)"
@@ -55,7 +55,7 @@ repo=$(mktemp -d)
 git -C "$repo" init -q
 git -C "$repo" -c user.name=test -c user.email=test@example.invalid -c commit.gpgsign=false \
   commit -q --allow-empty -m test
-printf '## %s\n' 1.4 1.4.1 1.4.2 1.4.3 1.5 1.5.1 >"$repo/CHANGELOG.md"
+printf '## %s\n' 1.3.1 1.4 1.4.1 1.4.2 1.4.3 1.40 1.5 1.5.1 2.0 >"$repo/CHANGELOG.md"
 # releases TAG...: exactly these tags exist.
 releases() {
   git -C "$repo" tag -l | xargs -r git -C "$repo" tag -d >/dev/null
@@ -69,8 +69,9 @@ final() { # tag, wanted text of the output
   esac
 }
 releases v1.4
-final v1.4 'tags=1.4 1.4.x 1.x'
-final v1.4.1 'tags=1.4.1 1.4.x 1.x'
+final v1.4 'tags=1.4 1.4.x 1.x latest'
+final v1.4.1 'tags=1.4.1 1.4.x 1.x latest'
+final v1.4.1 'newest=true'
 final v1.6 "refused: no section '## 1.6'"
 final v1.6-rc1 'rc=true'
 final v0.9 'tags=0.9'
@@ -80,19 +81,30 @@ releases v1.4
 final v1.4.2 'predecessor v1.4.1 is missing'
 releases v1.4 v1.4.1 v1.4.2 v1.5-rc1
 final v1.4.2 'version=1.4.2' # the own tag and a candidate are no higher release
-releases v1.4 v1.4.1 v1.5
-final v1.4.2 'higher release v1.5'
+# The series before the newest: only its own moving tag.
+releases v1.3 v1.4 v1.4.1 v1.5
+final v1.4.2 'tags=1.4.2 1.4.x
+'
+final v1.4.2 'newest=false'
+final v1.3.1 'only the two newest series'
+final v1.4 'tags=1.4
+'
 releases v1.4 v1.4.1 v1.4.2 v1.4.3
 final v1.4.2 'higher release v1.4.3'
 releases v1.5 v2.0
-final v1.5.1 'higher release v2.0'
+final v1.5.1 'tags=1.5.1 1.5.x 1.x
+'
+final v2.0 'tags=2.0 2.0.x 2.x latest'
 releases v1.4 v1.5
-final v1.5.1 'tags=1.5.1 1.5.x 1.x'
+final v1.5.1 'tags=1.5.1 1.5.x 1.x latest'
+releases v1.4 v1.40
+final v1.4.1 'tags=1.4.1 1.4.x
+'
 rm -rf "$repo"
 
 images=$(scripts/release-images.sh panel "$(field v0.9 tags)" | grep -v EOF)
 expect "v0.9 images" "ghcr.io/x/rconductor-panel:0.9 docker.io/x/rconductor-panel:0.9" "$(echo $images)"
-images=$(scripts/release-images.sh agent "$(field v1.0 tags)" | grep -v EOF | wc -l)
+images=$(scripts/release-images.sh agent "1.0 1.0.x 1.x" | grep -v EOF | wc -l)
 expect "v1.0 image count" 6 "$(echo $images)"
 
 expect "notes of a test version" "Testversion vor 1.0" "$(scripts/release-notes.sh 0.9 true | head -n 1)"
@@ -139,7 +151,7 @@ for v in 0.10 1.0; do
   [ "$len" -le 25000 ] || { echo "overview $v: $len characters, over 25000" >&2; fails=$((fails + 1)); }
 done
 expect "a test version has no line of stable tags" 0 "$(hub 0.10 agent | grep -c '^Tags: ')"
-expect "overview of 1.0 names the tags" 1 "$(hub 1.0 panel | grep -c '^Tags: `1` (newest 1.x)')"
+expect "overview of 1.0 names the tags" 1 "$(hub 1.0 panel | grep -c '^Tags: `1.0` is exactly this release')"
 if hub 1.0 panel | grep -qi -e pre-release -e '^>'; then
   echo "the overview of 1.0 must not carry the pre-release notice" >&2
   fails=$((fails + 1))
@@ -149,7 +161,7 @@ fi
 # names its own and the wiki page for a separate host (PRJ-004).
 for kind in panel agent; do
   t=$(hub 1.1 $kind)
-  for part in "## Quick start" "in your LAN or behind a VPN" "## Links" "https://github.com/NightDragon1/rconductor/wiki" "## Important variables" 'such as `1.1`'; do
+  for part in "## Quick start" "in your LAN or behind a VPN" "## Links" "https://github.com/NightDragon1/rconductor/wiki" "## Important variables" '`1.1` is exactly this release'; do
     printf '%s\n' "$t" | grep -qF "$part" || { echo "overview $kind 1.1 lacks: $part" >&2; fails=$((fails + 1)); }
   done
   expect "overview $kind has no placeholder left" 0 "$(printf '%s\n' "$t" | grep -c '{version}')"
@@ -210,16 +222,16 @@ verify() { # tag, tags in the registry, faults
   WORLD=$world PATH="$world:$PATH" scripts/release-verify.sh "$1" >/dev/null 2>&1
 }
 verify v0.10 0.10 "" || { echo "verify: a good test version failed" >&2; fails=$((fails + 1)); }
-verify v1.0 "1.0 1.0.x 1.x" "" || { echo "verify: a good release failed" >&2; fails=$((fails + 1)); }
+verify v1.0 "1.0 1.0.x 1.x latest" "" || { echo "verify: a good release failed" >&2; fails=$((fails + 1)); }
 verify v1.4.1 "1.4.1 1.4.x 1.x 1.4=sha256:old 1=sha256:old" "" ||
   { echo "verify: a good maintenance release failed" >&2; fails=$((fails + 1)); }
 verify v1.1-rc1 1.1-rc1 "" || { echo "verify: a good release candidate failed" >&2; fails=$((fails + 1)); }
 # The usual case: an earlier release holds the moving tags, which stay. The
 # old tag 1 is not looked at.
-verify v1.1-rc2 "1.1-rc2 1=sha256:old 1.x=sha256:old 1.0.x=sha256:old" "" ||
+verify v1.1-rc2 "1.1-rc2 1=sha256:old 1.x=sha256:old 1.0.x=sha256:old latest=sha256:old" "" ||
   { echo "verify: a release candidate next to an earlier release failed" >&2; fails=$((fails + 1)); }
 verify v0.10 "0.10 1" "" || { echo "verify: the old tag 1 must not count" >&2; fails=$((fails + 1)); }
-for bad in "v1.1-rc1|1.1-rc1 1.1|" "v1.1-rc1|1.1-rc1 1.x|" "v1.1-rc1|1.1-rc1 1.1.x|" "v1.1-rc2|1.1-rc2 1.1=sha256:old|" "v1.1-rc1|1.1-rc1 latest|" "v1.1-rc1||" "v0.10|0.10 latest|" "v0.10|0.10 0.x|" "v0.10|0.10 0.10.x|" "v1.0|1.0|" "v1.0|1.0 1.0.x|" "v1.0|1.0 1.0.x 1.x=sha256:old|" "v1.0|1.0 1.0.x 1.x latest|" "v0.10|0.10|bad-arm64" "v0.10|0.10|wrong-sbom"; do
+for bad in "v1.1-rc1|1.1-rc1 1.1|" "v1.1-rc1|1.1-rc1 1.x|" "v1.1-rc1|1.1-rc1 1.1.x|" "v1.1-rc2|1.1-rc2 1.1=sha256:old|" "v1.1-rc1|1.1-rc1 latest|" "v1.1-rc1||" "v0.10|0.10 latest|" "v0.10|0.10 0.x|" "v0.10|0.10 0.10.x|" "v1.0|1.x latest|" "v0.10|0.10|bad-arm64" "v0.10|0.10|wrong-sbom"; do
   tag=${bad%%|*} rest=${bad#*|}
   if verify "$tag" "${rest%%|*}" "${rest#*|}"; then
     echo "verify: must fail: $bad" >&2
@@ -288,8 +300,9 @@ expect "publish has no matrix" 0 "$(printf '%s\n' "$pub" | grep -c 'matrix')"
 expect "publish order" "release-attest.sh release-verify.sh release-tag.sh" \
   "$(echo $(printf '%s\n' "$pub" | grep -oE 'scripts/release-(attest|verify|tag)\.sh' | sed 's|scripts/||' | uniq))"
 
-# The Docker Hub step is skipped for a release candidate.
-expect "describe skips a release candidate" 1 "$(grep -c "if: github.event_name == 'push' && needs.version.outputs.rc != 'true'" .github/workflows/release.yml)"
+# The Docker Hub step runs only for the newest final release: not for a release
+# candidate, not for a maintenance release of the series before.
+expect "describe only for the newest release" 1 "$(grep -c "if: github.event_name == 'push' && needs.version.outputs.newest == 'true'" .github/workflows/release.yml)"
 
 # C4 (regression test): scripts/dockerhub-describe.sh, which the release run
 # and the description workflow both call, stops before Docker Hub hears of

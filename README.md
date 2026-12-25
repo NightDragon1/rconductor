@@ -23,6 +23,10 @@ agent per game host; the panel never touches the Docker socket.
 Run it only in your LAN or behind a VPN. The web port speaks plain HTTP; TLS
 is the job of a reverse proxy. Never publish the RCON port of a game server.
 
+> Use the newest release. Only the two newest version series are checked for
+> vulnerabilities: the newest one gets every fix, the one before it only fixes for high
+> and critical ones. Older releases are not checked any more and get no fixes.
+
 <p align="center">
   <img src="assets/architecture.svg" alt="Browser to reverse proxy to the panel on port 8080; the agent on each game host connects to the panel's agent port 8443 over TLS and reaches only labelled containers through the Docker socket; the panel talks to game servers over RCON or an HTTPS API" width="820">
 </p>
@@ -31,7 +35,8 @@ is the job of a reverse proxy. Never publish the RCON port of a game server.
 
 Images: `docker.io/nightdragon1/rconductor-panel` and `rconductor-agent`, for amd64
 and arm64. The same images are on ghcr.io: use `ghcr.io/nightdragon1/` instead.
-Use the exact version such as `1.3`, or `1` for the newest 1.x.
+Use the exact version such as `1.4`; the moving tags such as `1.x` are explained in the
+README under Image tags.
 
 ### How to run – A: docker run
 
@@ -127,6 +132,19 @@ one, are in [deploy/compose](https://github.com/NightDragon1/rconductor/tree/mai
 2. Under **Agents**, **Pair an agent**, **Make token**; give the token to the agent and start it.
 3. Give your game containers the label `rconductor.manage=true`; the agent manages only those.
 4. Under **Servers**, tab **Manage servers**, **New server**: name, game profile, host, RCON port and password.
+
+## Image tags
+
+| Tag | Points to |
+| --- | --- |
+| `1.4` or `1.4.1` | exactly this release, never moves |
+| `1.4.x` | the newest release of the series 1.4, with its fixes |
+| `1.x` | the newest release of version 1 |
+| `latest` | the newest release of all; it also moves to a new major version, so better use `1.x` |
+
+`X.Y.x`, `1.x` and `latest` exist from the first release after 1.4 on; until then use the
+exact version. The old tag `1` stays on 1.4 and does not move any more. Release
+candidates have only their exact tag.
 
 ## Important variables
 

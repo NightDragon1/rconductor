@@ -1,7 +1,12 @@
 # Security policy
 
-RCONductor is under development; there is no released version yet. Reports
-apply to the current state of `main`.
+## Supported versions
+
+| Release | Vulnerabilities checked | Fixes |
+| --- | --- | --- |
+| newest | every night | all |
+| newest of the version series before | every night | high and critical ones |
+| older | no | none: update to a newer release |
 
 ## Reporting a vulnerability
 

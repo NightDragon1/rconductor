@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Removes the release candidates of this project whose version is final:
+# Removes the release candidates of this project whose version is final, and on ghcr.io
+# the orphans, parts that no tagged image needs:
 #   rc-cleanup.sh list|delete        (list changes nothing)
 # Called by the workflow rc-cleanup.yml on GitHub and Forgejo.
 # Rule: X.Y-rcN goes only if the release vX.Y exists, and an image X.Y-rcN only if the
@@ -11,6 +12,9 @@
 # image its signature tags (sha256-<digest>) and on ghcr.io its untagged parts, only if
 # no image that stays refers to them. Git tags stay, and so do drafts, final versions,
 # moving tags, and an RC tag on the same image as a tag that stays.
+# Orphans on ghcr.io: untagged versions and signature tags that no tagged image reaches
+# and that are attached to none (subject), last changed over a day ago; a release pushes its images untagged first. Docker Hub
+# does not list untagged parts.
 # A registry that cannot be read completely is left out; exit 1.
 # Environment:
 #   API, TOKEN, GITHUB_REPOSITORY  API of the forge, token of the job, owner/name
@@ -60,6 +64,7 @@ bearer() { printf 'header = %s' "$(quoted "Authorization: Bearer $1")"; }
 http() { # method url [json]: sets code; $work/body, $work/head
   local -a how=(-X "$1")
   if [ "$1" = HEAD ]; then how=(-I); fi
+  case $1 in GET | HEAD) how+=(--retry 2 --retry-delay 1) ;; esac
   if [ $# -ge 3 ]; then how+=(-H 'Content-Type: application/json' --data-binary @-); fi
   : >"$work/body"
   : >"$work/head"
@@ -126,22 +131,28 @@ children() { # tag or digest: the manifests an index lists; nothing for a single
   jq -r '.manifests[]?.digest' "$work/body"
 }
 sig_tags='^sha256-[0-9a-f]{64}'
-closure() { # digests on stdin: they, their platforms, and the signatures attached to all of these
-  local d x t c
-  while read -r d; do
+closure() { # digests on stdin: all they need: platforms, signatures, and what these need in turn
+  local d t c
+  local -a todo
+  local -A seen=()
+  mapfile -t todo
+  while [ "${#todo[@]}" -gt 0 ]; do
+    d=${todo[-1]}
+    unset 'todo[-1]'
+    if [ -n "${seen[$d]:-}" ]; then continue; fi
+    seen[$d]=1
+    echo "$d"
     c=$(children "$d") || return 1
-    for x in "$d" $c; do
-      echo "$x"
-      while read -r t; do
-        digest_of "$t" || return 1
-        children "$t" || return 1
-      done < <(grep -E "^sha256-${x#sha256:}(\.[a-z]+)?\$" "$work/tags" || true)
-    done
+    for t in $c; do todo+=("$t"); done
+    while read -r t; do
+      c=$(digest_of "$t") || return 1
+      todo+=("$c")
+    done < <(grep -E "^sha256-${d#sha256:}(\.[a-z]+)?\$" "$work/tags" || true)
   done
 }
 
 scan() { # target base repo: adds what goes; 1 if anything is unreadable
-  local target=$1 base=$2 repo=$3 t d id tags open
+  local target=$1 base=$2 repo=$3 t d id age tags open n
   login pull || return 1
   tag_list >"$work/tags" || return 1
   open=$(rcs open <"$work/tags" | paste -sd ' ')
@@ -150,7 +161,7 @@ scan() { # target base repo: adds what goes; 1 if anything is unreadable
   while read -r t; do
     if grep -qxF "v${t%-rc*}" "$work/final"; then echo "$t" >>"$work/rc"; else kept+=("$target $repo: $t (no release v${t%-rc*})"); fi
   done < <(rcs "done" <"$work/tags")
-  [ -s "$work/rc" ] || return 0
+  [ -s "$work/rc" ] || [ "$target" = ghcr ] || return 0
 
   # Every tag that stays, with its digest. Signature tags belong to an image: closure.
   : >"$work/stay"
@@ -167,7 +178,7 @@ scan() { # target base repo: adds what goes; 1 if anything is unreadable
       echo "$d $t" >>"$work/go"
     fi
   done <"$work/rc"
-  [ -s "$work/go" ] || return 0
+  [ -s "$work/go" ] || [ "$target" = ghcr ] || return 0
   cut -d' ' -f2 "$work/go" >"$work/gotags"
 
   # What only the RCs refer to; needed only where parts would be left behind.
@@ -194,15 +205,42 @@ scan() { # target base repo: adds what goes; 1 if anything is unreadable
       done < <(awk '!seen[$1]++ { print $1 }' "$work/reg") ;;
     ghcr) # a version is one digest with all its tags: it goes only if every tag goes
       forge_list "/users/$owner/packages/container/${repo#*/}/versions" \
-        '.[] | [.id, .name, (.metadata.container.tags | join(" "))] | join("\t")' >"$work/versions" || return 1
+        '.[] | [.id, .name, (if (.updated_at | fromdateiso8601) < now - 86400 then "old" else "new" end),
+          (.metadata.container.tags | join(" "))] | join("\t")' >"$work/versions" || return 1
+      # A signature can hang on an image by its field subject only, without any tag.
+      login pull || return 1 # the list above used the login of the forge
+      while IFS=$'\t' read -r id d age tags; do
+        if grep -qx "$d" "$work/stay.all" || grep -qx "$d" "$work/only"; then continue; fi
+        http GET "$base/v2/$repo/manifests/$d"
+        [ "$code" = 200 ] || return 1
+        t=$(jq -r '.subject.digest // empty' "$work/body") || return 1
+        if [ -n "$t" ]; then echo "$t $d"; fi
+      done <"$work/versions" >"$work/subjects"
+      n=-1
+      while [ "$n" != "$(wc -l <"$work/stay.all")" ]; do # a signature may be signed itself
+        n=$(wc -l <"$work/stay.all")
+        awk 'NR == FNR { stay[$1]; next } $1 in stay { print $2 }' "$work/stay.all" "$work/subjects" | closure >"$work/a" || return 1
+        sort -u -o "$work/stay.all" "$work/stay.all" "$work/a"
+      done
       # Tagged versions first: an index before its parts.
-      while IFS=$'\t' read -r id d tags; do
-        grep -qx "$d" "$work/only" || continue
+      while IFS=$'\t' read -r id d age tags; do
+        if ! grep -qx "$d" "$work/only"; then
+          if grep -qx "$d" "$work/stay.all"; then continue; fi
+          for t in $tags; do
+            [[ $t =~ $sig_tags ]] || continue 2 # a tag set since the tags were read
+          done
+          if [ "$age" = old ]; then
+            add ghcr "$repo" "orphan ${tags:-${d:0:19}}" "$id"
+          else
+            kept+=("ghcr $repo: orphan ${tags:-${d:0:19}} (changed less than a day ago)")
+          fi
+          continue
+        fi
         for t in $tags; do
           grep -qxF -- "$t" "$work/gotags" || { kept+=("ghcr $repo: $d (also tagged $t)"); continue 2; }
         done
         add ghcr "$repo" "${tags:-untagged part ${d:0:19}}" "$id"
-      done < <(awk -F'\t' '$3 != ""' "$work/versions"; awk -F'\t' '$3 == ""' "$work/versions") ;;
+      done < <(awk -F'\t' '$4 != ""' "$work/versions"; awk -F'\t' '$4 == ""' "$work/versions") ;;
   esac
 }
 scan_repo() { # target base repo: all or nothing per image repository

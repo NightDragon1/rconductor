@@ -18,16 +18,18 @@ mkdir -p "$tmp/bin" "$tmp/repo" "$FAKE"
 
 cat >"$tmp/bin/curl" <<'SH'
 #!/usr/bin/env bash
-method=GET url='' head=false
+method=GET url='' head=false out=''
 while [ $# -gt 0 ]; do
   case $1 in
     -X) method=$2; shift ;;
     -H | --retry | --data-binary) shift ;;
+    -o) out=$2; shift ;;
     -fsSI) head=true ;;
     http*) url=$1 ;;
   esac
   shift
 done
+if [ -n "$out" ]; then exec >"$out"; fi
 if $head; then echo "location: https://github.com/x/y/releases/tag/$(cat "$FAKE/latest")"; exit 0; fi
 if [[ "$url" == *api.github.com*'type='* ]]; then echo '[]'; exit 0; fi   # GitHub: an unknown issue type
 if [ "$method" != GET ]; then printf '%s %s %s\n' "$method" "${url##*/repos/example/demo/}" "$(jq -c .)" >>"$FAKE/writes"; exit 0; fi
@@ -35,7 +37,8 @@ case $url in
   */releases\?*) cat "$FAKE/releases" ;;
   *'/issues?'*page=1) cat "$FAKE/issues" ;;
   *'/pulls?'*page=1) cat "$FAKE/pulls" ;;
-  */issues/7) echo '{"body":"old"}' ;;
+  */issues/7) if [ -f "$FAKE/body" ]; then jq -n --rawfile b "$FAKE/body" '{body: $b}'; else echo '{"body":"old"}'; fi ;;
+  https://endoflife.date/api/v1/products/*) name=${url%/}; cat "$FAKE/eol-${name##*/}" 2>/dev/null || exit 22 ;;
   */issues/9) cat "$FAKE/dashboard" ;;
   # Forgejo lists a scheduled run with event=push: event=schedule finds nothing there.
   */actions/*event=schedule*) if [[ "$url" == *api.github.com* ]]; then echo '{"workflow_runs":[{"status":"success","html_url":"gh"}]}'
@@ -47,6 +50,8 @@ SH
 cat >"$tmp/bin/grype" <<'SH'
 #!/bin/sh
 for target; do :; done
+# The release before (v1.3) has its own findings, if there is a file for them.
+case $target in *v1.3 | *:1.3) [ ! -f "$FAKE/grype-older" ] || { cat "$FAKE/grype-older"; exit 0; } ;; esac
 case $target in
   dir:*) find "${target#dir:}" -type l >>"$FAKE/links" ;;
   *) [ ! -f "$FAKE/grype-image" ] || { cat "$FAKE/grype-image"; exit 0; } ;;
@@ -80,6 +85,7 @@ jq -n '{lockfileVersion: 3, packages: {"": {}, "node_modules/shared": {}}}' >too
 git add -A
 git -c user.name=test -c user.email=test@example.org -c commit.gpgsign=false commit -qm test
 git -c tag.gpgsign=false -c tag.forceSignAnnotated=false tag v1.4
+git -c tag.gpgsign=false -c tag.forceSignAnnotated=false tag v1.3
 fails=0
 
 match() { jq -n --arg n "$1" --arg s "$2" --arg id "$3" --arg type "${4:-go-module}" \
@@ -95,7 +101,7 @@ world() {
   : >"$FAKE/writes"
   : >"$FAKE/pulled"
   : >"$FAKE/links"
-  rm -f "$FAKE/unpullable" "$FAKE/grype-image"
+  rm -f "$FAKE/unpullable" "$FAKE/grype-image" "$FAKE/grype-older" "$FAKE/body" "$FAKE"/eol-*
 }
 check() { # NAME CONDITION...
   local name=$1; shift
@@ -205,7 +211,7 @@ pin_rows='| [actions/pinned](u) | action | pinDigest |  → `3d3c42e` |
 digits_row='| [digitdep](u) | final | digest | `1234567` → `7654321` |'
 # The table of merge-confidence has no column for the kind of update.
 plain_row='| [golang.org/x/exp](u) | [`2336eda` → `af1bfc2`](u) | x | x |'
-due_section() { sed -n 's/^POST issues //p' "$FAKE/writes" | jq -r .body | awk '/^## / { off = 1 } !off'; }
+due_section() { sed -n 's/^POST issues //p' "$FAKE/writes" | jq -r .body | awk '/^## / { off = /not due/ } !off'; }
 digest_section() { sed -n 's/^POST issues //p' "$FAKE/writes" | jq -r .body | awk '/^## / { on = 0 } /^## Digest updates \(not due\)/ { on = 1 } on'; }
 in_due() { grep -qF -- "$1" < <(due_section); }
 in_digest() { grep -qF -- "$1" < <(digest_section); }
@@ -277,7 +283,7 @@ check digest-only-closes wrote 'PATCH issues/7 {"state":"closed"}'
 npm_row() { echo "| [$1](u) | [\`$2\` → \`$3\`](https://renovatebot.com/diffs/npm/x/1/2) | ![age](u) |"; }
 of() { grep -qF -- "$2" < <(sed -n 's/^POST issues //p' "$FAKE/writes" | jq -r .body |
   awk -v h="## $1 (not due)" '/^## / { on = ($0 == h) } on'); }
-dev='Development packages'
+dev='Development packages' dev_low='development packages'
 for state in open closed; do
   world
   { pr $state "Update web dependencies" "$(npm_row devtool 1.0 1.1)
@@ -314,7 +320,7 @@ world; echo '{"matches":[]}' >"$FAKE/grype-image"
 { match devtool fixed CVE-DEV npm; match @scope/devlib fixed CVE-DEV go-module; match shipped fixed CVE-S npm; } |
   jq -s '{matches: .}' >"$FAKE/grype"
 run --issue
-check dev-scan-hint of "$dev" '| `devtool` | `1.0` | `1.1` |'
+check dev-scan-hint of "Vulnerabilities of $dev_low" '| `devtool` | `1.0` | `1.1` |'
 check dev-scan-not-due not in_due '`devtool`'
 check dev-scan-other-type-due in_due '`@scope/devlib`'
 check dev-scan-shipped-due in_due '`shipped`'
@@ -379,5 +385,100 @@ check close-closes wrote 'PATCH issues/7 {"state":"closed"}'
 
 world; echo "$issue" >"$FAKE/issues"; GITHUB_SERVER_URL=https://github.com run close 1.5
 check github-finds-the-issue wrote 'PATCH issues/7 {"state":"closed"}'
+
+# Two maintained releases: in the older one only high and critical findings are due.
+found() { match "$1" fixed CVE-FIXED | jq --arg s "$2" '.vulnerability.severity = $s'; }
+two() {
+  world
+  echo '[{"tag_name":"v1.4","published_at":"2026-01-10T12:00:00Z"},{"tag_name":"v1.3","published_at":"2026-01-01T12:00:00Z"},
+    {"tag_name":"v1.2","published_at":"2025-01-01T12:00:00Z"}]' >"$FAKE/releases"
+}
+two; found oldhigh High | jq -s '{matches: .}' >"$FAKE/grype-older"
+run --daily
+check older-named has 'release of the series before: v1.3'
+check older-high-due in_due '| `oldhigh` | `1.0` | `1.1` | 1.3 | High |'
+check older-no-comment hasnt '/comments'
+two; { found oldlow Medium; found oldcrit Critical; } | jq -s '{matches: .}' >"$FAKE/grype-older"
+run --daily
+check older-medium-not-due not in_due '`oldlow`'
+check older-medium-listed of 'Vulnerabilities below high in 1.3' '`oldlow`'
+two; found oldlow Medium | jq -s '{matches: .}' >"$FAKE/grype-older"; run --daily
+check older-medium-only-no-issue no_writes
+two; found newlow Low | jq -s '{matches: .}' >"$FAKE/grype"; echo '{"matches":[]}' >"$FAKE/grype-older"; run --daily
+check newest-low-due in_due '| `newlow` | `1.0` | `1.1` | 1.4 | Low |'
+
+# Daily: vulnerabilities only; the weekly part stays word for word.
+weekly_body() { printf 'What is due\n\n## Vulnerabilities with a fix\n\n| `gone` |\n\n<!-- weekly part: %s -->\n## Updates\n\n| `kept` |\n' "$1" >"$FAKE/body"; echo "$issue" >"$FAKE/issues"; }
+world; echo v1.1.0 >"$FAKE/latest"; run --daily
+check daily-no-weekly-sources no_writes
+world; weekly_body open; run --daily
+check daily-keeps-weekly-part wrote '<!-- weekly part: open -->\n## Updates\n\n| `kept` |"'
+check daily-drops-fixed-findings hasnt '`gone`'
+check daily-keeps-the-issue-open hasnt '"state":"closed"'
+world; weekly_body ''; run --daily
+check daily-closes-without-any-reason wrote 'PATCH issues/7 {"state":"closed"}'
+# Told once: a critical finding that the issue did not name yet.
+world; weekly_body open; found crit Critical | jq -s '{matches: .}' >"$FAKE/grype"; run --daily
+check critical-tells-the-owner wrote 'POST issues/7/comments {"body":"@example critical vulnerability'
+sed -n 's/^PATCH issues.7 //p' "$FAKE/writes" | jq -r '.body // empty' >"$FAKE/body"; : >"$FAKE/writes"; run --daily
+check critical-told-once no_writes
+world; weekly_body open; found high High | jq -s '{matches: .}' >"$FAKE/grype"; run --daily
+check high-comes-without-a-comment hasnt '/comments'
+
+# Ordinary updates: due only once the release is over 30 days old.
+fresh() { jq -n --arg d "$(date -u -d "$1 days ago" +%Y-%m-%dT%H:%M:%SZ)" '[{tag_name: "v1.4", published_at: $d}]' >"$FAKE/releases"; }
+for days in 5 40; do
+  world; fresh $days; pr open "Update small" '| [smalldep](u) | `1.0` -> `1.1` |' | prs; run --issue
+  if [ $days = 5 ]; then
+    check update-fresh-release-no-issue no_writes
+    check update-fresh-release-listed has '## Updates that go along with the next release (not due)'
+  else check update-old-release-due in_due '`smalldep`'; fi
+done
+world; fresh 5; pr open "Update dependency x to v1.1 [security]" '| [secdep](u) | `1.0` -> `1.1` |' | prs; run --issue
+check security-pull-request-due-at-once in_due '`secdep`'
+world; echo "$issue" >"$FAKE/issues"; pr open "Update small" '| [smalldep](u) | `1.0` -> `1.1` |' | prs; run --issue
+check weekly-tells-the-owner wrote 'POST issues/7/comments {"body":"@example the weekly check is done: a maintenance release is due."}'
+
+# Failed weekly jobs keep the issue open, but are no reason for a release.
+world; echo "$issue" >"$FAKE/issues"; CHECKS='release-check=failure secrets=success' RUN_URL=https://run run --issue
+check failed-check-listed wrote '- release-check: failure\nhttps://run'
+check passed-check-not-listed hasnt 'secrets: success'
+check failed-check-no-release wrote 'a check failed, no release needed'
+check failed-check-nothing-due has 'nothing due for v1.4'
+
+# End of support of the base images and languages of the release tag.
+mkdir -p docker
+printf '%s\n' 'FROM --platform=$BUILDPLATFORM golang:1.27.5-trixie@sha256:00 AS build' 'FROM build AS again' 'ARG BASE' \
+  'FROM $BASE' 'FROM node:26-trixie-slim' 'FROM gcr.io/distroless/static-debian12:nonroot' 'FROM quay.io/some/thing:1' >docker/Dockerfile
+printf 'module x\n\ngo 1.27.5\n' >go.mod
+git add -A
+git -c user.name=test -c user.email=test@example.org -c commit.gpgsign=false commit -qm docker
+git -c tag.gpgsign=false -c tag.forceSignAnnotated=false tag v1.6
+eol() { # PRODUCT NAME CODENAME ENDED FROM
+  jq -n --arg n "$2" --arg c "$3" --argjson e "$4" --arg f "$5" '{result: {releases: [{name: "1", isEol: true, eolFrom: "2000-01-01"},
+    {name: $n, codename: (if $c == "" then null else $c end), isEol: $e, eolFrom: (if $f == "" then null else $f end)}]}}' >"$FAKE/eol-$1"
+}
+supported() {
+  world
+  echo '[{"tag_name":"v1.6","published_at":"2026-01-10T12:00:00Z"}]' >"$FAKE/releases"
+  eol go 1.27 '' false ''; eol nodejs 26 '' false 2099-04-30; eol debian 13 Trixie false 2099-06-30
+  jq '.result.releases += [{name: "12", codename: "Bookworm", isEol: false, eolFrom: "2099-06-30"}]' "$FAKE/eol-debian" >"$FAKE/e" && mv "$FAKE/e" "$FAKE/eol-debian"
+}
+supported; run --issue
+check support-all-fine no_writes
+check support-unknown-image-named has 'end of support not known: quay.io/some/thing:1'
+check support-stage-is-no-image hasnt 'not known: build'
+supported; eol go 1.27 '' true 2026-08-01; run --issue
+check support-ended-due in_due '| `Go` | `1.27` | `2026-08-01` |'
+supported; eol debian 13 Trixie true 2026-08-01; run --issue
+check support-by-code-name in_due '| `Debian` | `13` | `2026-08-01` |'
+supported; eol nodejs 26 '' false "$(date -u -d '30 days' +%F)"; run --issue
+check support-ends-soon-no-issue no_writes
+check support-ends-soon-listed has '## End of support within 90 days (not due)'
+supported; rm "$FAKE/eol-go"; echo "$issue" >"$FAKE/issues"; run --issue
+check support-source-down has 'endoflife.date does not answer for go'
+check support-source-down-keeps-the-issue no_writes
+supported; eol go 1.27 '' true 2026-08-01; run --daily
+check support-not-in-the-daily-run no_writes
 
 [ "$fails" = 0 ] || { echo "$fails failed"; exit 1; }

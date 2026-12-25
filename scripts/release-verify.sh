@@ -3,9 +3,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Checks a published release from the outside, so that T13 holds for every
-# release (SEC-013): in both registries each image has its tags, no latest,
-# and a pre-release (release candidate or 0.x) is on no moving tag X.Y.x or
-# X.x (a release candidate also creates no tag X.Y). The old tag "1", which
+# release (SEC-013): in both registries each image has the tag of the version,
+# and a pre-release (release candidate or 0.x) is on no moving tag X.Y.x, X.x
+# or latest (a release candidate also creates no tag X.Y). Whether the moving
+# tags are on the right release checks scripts/image-tags.sh. The old tag "1", which
 # no release sets any more, is not looked at. Index and each platform digest are signed and attested,
 # and the SBOM of a platform lists only packages of that platform. Reports
 # every fault and fails at the end. Needs GHCR, HUB, cosign, docker and jq.
@@ -113,12 +114,12 @@ for registry in "$GHCR" "$HUB"; do
       [ -z "$index" ] || [ "$index" = "$digest" ] || fault "$image:$tag is another image than $index"
       index=$digest
     done
-    absent "$image:latest"
     # A release candidate comes before its release: no tag X.Y yet.
     [ "$rc" = false ] || absent "$image:$base"
     if [ "$prerelease" = true ] && [ -n "$index" ]; then
       not_on "$image:$(printf '%s\n' "$base" | cut -d. -f1,2).x" "$index"
       not_on "$image:${base%%.*}.x" "$index"
+      not_on "$image:latest" "$index"
     fi
     [ -n "$index" ] || continue
     check_index "$image" "$index"

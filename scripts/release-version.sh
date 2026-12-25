@@ -5,16 +5,18 @@
 # Turns a release tag into what the release needs, as GITHUB_OUTPUT lines.
 # Versions: X.Y, the release candidate X.Y-rcN and the maintenance release
 # X.Y.Z (Z >= 1). tags= names the image tags: the version itself, which is
-# never moved, and for a final version from 1.0 on the moving tags X.Y.x and
-# X.x. A test version 0.x and a release candidate v1.1-rc1 get only their
+# never moved, and for a final version from 1.0 on the moving tags: X.Y.x,
+# X.x only without a higher final release in X, latest only without a higher
+# one at all (newest=true). So 1.4.1 after 1.5 moves only 1.4.x. A test version 0.x and a release candidate v1.1-rc1 get only their
 # version and are pre-releases; a release candidate also leaves the Docker
 # Hub description alone (rc=true).
 #
 # A final version needs its section in CHANGELOG.md. X.Y.Z also needs its
-# predecessor (X.Y or X.Y.Z-1) and no higher final release, or the moving
-# tags would go back to an older state. Releases are the v* tags of the work
-# tree: the checkout needs them all (fetch-depth: 0). --form skips these two
-# checks, for callers that only ask what kind of version a released tag is.
+# predecessor (X.Y or X.Y.Z-1), no higher release in X.Y, and X.Y must be one
+# of the two newest series: older ones get no maintenance. Releases are the v*
+# tags of the work tree: the checkout needs them all (fetch-depth: 0). --form
+# skips all that, for callers that only ask what kind of version a released
+# tag is: tags= then names only the version.
 set -eu
 fail() { echo "$*" >&2; exit 1; }
 form=false
@@ -37,9 +39,18 @@ prerelease=$rc
 # X.Y of the version: the line of its moving tag.
 line=$(printf '%s\n' "$version" | grep -oE '^[0-9]+\.[0-9]+')
 tags=$version
-[ "$prerelease" = true ] || tags="$version $line.x $major.x"
 
+newest=false
 if [ "$form" = false ] && [ "$rc" = false ]; then
+  # Final releases are X.Y and X.Y.Z, 0.x included; the own version counts too.
+  releases=$(git tag -l 'v*')
+  finals=$({
+    printf '%s\n' "$releases" | sed -nE 's/^v([0-9]+\.[0-9]+(\.[1-9][0-9]*)?)$/\1/p'
+    echo "$version"
+  } | sort -uV)
+  highest() { printf '%s\n' "$finals" | grep -E "^$1" | tail -n 1; }
+  escaped() { printf '%s' "$1" | sed 's/\./\\./g'; }
+  [ "$(highest '')" != "$version" ] || newest=true
   if [ "$major" != 0 ]; then
     grep -qxF "## $version" CHANGELOG.md || fail "no section '## $version' in CHANGELOG.md"
   fi
@@ -48,18 +59,21 @@ if [ "$form" = false ] && [ "$rc" = false ]; then
       z=${version##*.}
       previous=$line
       [ "$z" = 1 ] || previous=$line.$((z - 1))
-      releases=$(git tag -l 'v*')
       printf '%s\n' "$releases" | grep -qxF "v$previous" || fail "$version: the predecessor v$previous is missing"
-      # Final releases are X.Y and X.Y.Z, 0.x included.
-      newest=$({
-        printf '%s\n' "$releases" | sed -nE 's/^v([0-9]+\.[0-9]+(\.[1-9][0-9]*)?)$/\1/p'
-        echo "$version"
-      } | sort -V | tail -n 1)
-      [ "$newest" = "$version" ] || fail "$version: the higher release v$newest exists"
+      top=$(highest "$(escaped "$line")(\\.|\$)")
+      [ "$top" = "$version" ] || fail "$version: the higher release v$top exists"
+      printf '%s\n' "$finals" | grep -oE '^[0-9]+\.[0-9]+' | sort -uV | tail -n 2 | grep -qxF "$line" ||
+        fail "$version: only the two newest series get maintenance releases"
       ;;
   esac
+  if [ "$prerelease" = false ]; then
+    [ "$(highest "$(escaped "$line")(\\.|\$)")" != "$version" ] || tags="$tags $line.x"
+    [ "$(highest "$major\\.")" != "$version" ] || tags="$tags $major.x"
+    [ "$newest" = false ] || tags="$tags latest"
+  fi
 fi
 echo "version=$version"
 echo "tags=$tags"
 echo "prerelease=$prerelease"
 echo "rc=$rc"
+echo "newest=$newest"

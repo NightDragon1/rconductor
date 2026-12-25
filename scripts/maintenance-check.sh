@@ -2,15 +2,25 @@
 # SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# What is due for the last final release (not main)?
+# What is due for the two maintained releases (not main): the newest final release and
+# the newest one of the series before it?
 #   maintenance-check.sh            report only; reads, changes nothing
-#   maintenance-check.sh --issue    nightly: also keeps the one issue
-#                                   "Maintenance: updates due" up to date
+#   maintenance-check.sh --daily    every night: vulnerabilities only, in the one issue
+#                                   "Maintenance: updates due"
+#   maintenance-check.sh --issue    every Friday, after the other weekly jobs: everything
 #   maintenance-check.sh close VER  release workflows: closes that issue
-# Due: dependencies of the release tag and of the published images of panel and
-# agent with a fixed version (Grype), open and since the release merged Renovate pull requests,
-# and newer releases of the tools pinned in the workflows of the tag. The last
-# CI and nightly run are reported, not due. Major updates of open pull requests
+# Due, a reason for a maintenance release:
+#   - vulnerabilities with a fixed version (Grype) in the dependencies of the release tag
+#     and in the published images of panel and agent; in the older release only high and critical ones
+#   - end of support of the languages and base images of the newest release (endoflife.date)
+#   - all other updates of the newest release together, once it is over UPDATE_DAYS old:
+#     open and since the release merged Renovate pull requests and newer releases of the
+#     tools pinned in the workflows of the tag. Before that they are listed and go along.
+# The issue has a daily and a weekly part; the daily run leaves the weekly part as it is.
+# A new critical vulnerability and due updates on Friday bring a comment that names the
+# owner of the repository. CHECKS ("name=result ...", from the workflow) adds weekly jobs
+# that failed; they are no reason for a release, but keep the issue open.
+# The last CI and nightly run are reported, not due. Major updates of open pull requests
 # and of pinned tools are not due either: a release may leave one out on purpose.
 # Nor are digest updates (same version, only a new or first pinned digest) of
 # open and merged pull requests. Both are listed beside due updates (fixed
@@ -34,11 +44,12 @@ die() { echo "::error::$*" >&2; exit 1; }
 incomplete=0
 missed() { echo "::warning::maintenance check: $*"; incomplete=1; }
 
+update_days=30 # the monthly net for ordinary updates
 mode=${1:-report}
 case $mode in
-  report | --issue) ;;
+  report | --daily | --issue) ;;
   close) [ $# -eq 2 ] || die "usage: maintenance-check.sh close VERSION" ;;
-  *) die "usage: maintenance-check.sh [--issue | close VERSION]" ;;
+  *) die "usage: maintenance-check.sh [--daily | --issue | close VERSION]" ;;
 esac
 server=${GITHUB_SERVER_URL:-} repo=${GITHUB_REPOSITORY:-}
 if [ -z "$server" ] || [ -z "$repo" ]; then
@@ -86,23 +97,31 @@ fi
 # Last final release: published, tag X.Y or X.Y.Z, never -rcN. The pre-release
 # flag does not count: every 0.x release carries it.
 releases=$(get "releases?per_page=100&limit=50") || die "cannot read the releases"
-tag=$(jq -r '.[] | select(.draft | not) | .tag_name' <<<"$releases" |
-  grep -E '^v[0-9]+\.[0-9]+(\.[1-9][0-9]*)?$' | sort -V | tail -n 1 || true)
+finals=$(jq -r '.[] | select(.draft | not) | .tag_name' <<<"$releases" |
+  grep -E '^v[0-9]+\.[0-9]+(\.[1-9][0-9]*)?$' | sort -V || true)
+tag=$(tail -n 1 <<<"$finals")
 if [ -z "$tag" ]; then echo "no final release yet, nothing to check"; exit 0; fi
 since=$(jq -r --arg t "$tag" '.[] | select(.tag_name == $t) | .published_at // .created_at' <<<"$releases")
 echo "last final release: $tag ($since)"
-# rows: kind (due, major, digest, dev, waiting, scheduled), package, current, target.
-rows=$tmp/rows unfixed=$tmp/unfixed dev=$tmp/dev-names held=$tmp/held
-: >"$rows"; : >"$unfixed"; : >"$dev"; : >"$held"
+series_of() { grep -oE '^v[0-9]+\.[0-9]+' <<<"$1"; }
+older=$(while read -r t; do [ "$(series_of "$t")" = "$(series_of "$tag")" ] || echo "$t"; done <<<"$finals" | tail -n 1)
+[ -z "$older" ] || echo "release of the series before: $older"
+old_enough=false
+if [ $(($(date +%s) - $(date -d "$since" +%s))) -gt $((update_days * 86400)) ]; then old_enough=true; fi
+# rows: kind (security, update, major, digest, dev, waiting, scheduled, eol, eolsoon),
+# package, current, target. vulns: kind (due, low, dev), package, installed, fixed
+# version, release, severity.
+rows=$tmp/rows vulns=$tmp/vulns unfixed=$tmp/unfixed dev=$tmp/dev-names held=$tmp/held
+: >"$rows"; : >"$vulns"; : >"$unfixed"; : >"$dev"; : >"$held"
 major_of() { sed -nE 's/^[v^~>=< ]*([0-9]+)(\.[0-9]+)*([-+].*)?$/\1/p' <<<"$1"; }
 
 # npm packages only for development: every entry of the name in the lock files
 # of the tag is marked "dev". In doubt (another lock file or format) none is.
-dev_names() {
+dev_names() { # directory
   local other
-  other=$(find "$tmp/src" -type f \( -name yarn.lock -o -name pnpm-lock.yaml -o -name 'bun.lock*' -o -name npm-shrinkwrap.json \))
+  other=$(find "$1" -type f \( -name yarn.lock -o -name pnpm-lock.yaml -o -name 'bun.lock*' -o -name npm-shrinkwrap.json \))
   [ -z "$other" ] || return 0
-  find "$tmp/src" -type f -name package-lock.json -exec cat {} + | jq -rs '
+  find "$1" -type f -name package-lock.json -exec cat {} + | jq -rs '
     if all(.[]; .packages) then
       [.[].packages | to_entries[] | select(.key | contains("node_modules/")) | .value as $v
        | (.key | sub(".*node_modules/"; "")), ($v.name // empty) | {name: ., dev: ($v.dev == true)}]
@@ -126,32 +145,118 @@ is_held() { # package, version
   return 1
 }
 
-# scan TARGET: package, installed, fixed version; the rest goes to $unfixed.
+# scan TARGET TAG: the findings with a fix go to $vulns, the rest to $unfixed.
 # Only a finding in the sources can be a development package: what the image
 # holds is shipped.
 scan() {
   if ! command -v grype >/dev/null; then missed "grype is not installed, $1 not scanned"; return; fi
   # No stderr: a public log gets nothing from the scanner itself.
-  if ! grype -q -o json "$1" >"$tmp/scan.json" 2>/dev/null; then missed "grype failed on $1"; return; fi
-  jq -r --arg target "$1" --rawfile dev "$dev" '($dev | split("\n")) as $dev |
+  if ! grype -q -o json "$1" >"$tmp/scan.json" 2>/dev/null; then missed "grype failed on the release $2"; return; fi
+  jq -r --arg target "$1" --arg v "${2#v}" --argjson all "$([ "$2" = "$tag" ] && echo true || echo false)" \
+    --rawfile dev "$dev" '($dev | split("\n")) as $dev |
     .matches[] | select(.vulnerability.fix.state == "fixed") |
-    [if ($target | startswith("dir:")) and .artifact.type == "npm" and (.artifact.name | IN($dev[])) then "dev" else "due" end,
-     .artifact.name, .artifact.version, (.vulnerability.fix.versions | join(" or "))] | @tsv' "$tmp/scan.json" >>"$rows"
-  jq -r '.matches[] | select(.vulnerability.fix.state != "fixed") |
-    [.artifact.name, .artifact.version, .vulnerability.id, .vulnerability.severity] | @tsv' "$tmp/scan.json" >>"$unfixed"
+    [if ($target | startswith("dir:")) and .artifact.type == "npm" and (.artifact.name | IN($dev[])) then "dev"
+     elif $all or (.vulnerability.severity | IN("High", "Critical")) then "due" else "low" end,
+     .artifact.name, .artifact.version, (.vulnerability.fix.versions | join(" or ")), $v, .vulnerability.severity] | @tsv' \
+    "$tmp/scan.json" >>"$vulns"
+  jq -r --arg v "${2#v}" '.matches[] | select(.vulnerability.fix.state != "fixed") |
+    [$v, .artifact.name, .artifact.version, .vulnerability.id, .vulnerability.severity] | @tsv' "$tmp/scan.json" >>"$unfixed"
 }
 
+# scan_release TAG: its sources, and its published images from Docker Hub, else from ghcr.io.
+scan_release() {
+  local src=$tmp/src-$1 name pulled denied ref out
+  if git rev-parse -q --verify "$1^{commit}" >/dev/null; then
+    mkdir "$src"
+    git archive "$1" | tar -x -C "$src"
+    # A link in an old tag could lead the scan out of the extracted tree.
+    find "$src" -type l -delete
+    dev_names "$src"
+    scan "dir:$src" "$1"
+  else
+    missed "tag $1 is not in this clone (git fetch --tags)"
+  fi
+  for name in $images; do
+    pulled='' denied=1
+    for ref in "docker.io/$ns/$name:${1#v}" "ghcr.io/$ns/$name:${1#v}"; do
+      if out=$(docker pull -q "$ref" 2>&1); then pulled=$ref; break; fi
+      grep -qiE 'unauthorized|denied|not found|unknown|no basic auth' <<<"$out" || denied=0
+    done
+    if [ -n "$pulled" ]; then scan "docker:$pulled" "$1"
+    elif [ "$denied" = 1 ]; then missed "image $name of $1 is not readable"
+    else missed "cannot pull the image $name of $1"; fi
+  done
+}
+
+# End of support, from endoflife.date (free, no login). support NAME PRODUCT VERSION:
+# VERSION is a number (its longest known prefix counts: 1.27.5 is 1.27) or a code name.
+support() {
+  local json=$tmp/eol-$2 row
+  [ -s "$json" ] || curl -fsS --retry 2 -o "$json" "https://endoflife.date/api/v1/products/$2/" ||
+    { missed "endoflife.date does not answer for $2"; return 0; }
+  row=$(jq -r --arg v "$3" '[.result.releases[] | select(.name as $n | $v == $n or ($v | startswith($n + ".")) or
+      ((.codename // "") | ascii_downcase | split(" ")[0]) == $v)] | max_by(.name | length) // empty |
+    [.name, (.isEol | tostring), (.eolFrom // "-")] | @tsv' "$json" 2>/dev/null) || row=
+  if [ -z "$row" ]; then echo "end of support not known: $1 $3"; return 0; fi
+  local name ended from kind=
+  IFS=$'\t' read -r name ended from <<<"$row"
+  if [ "$ended" = true ]; then kind=eol
+  elif [ "$from" != - ] && [ $(($(date -d "$from" +%s) - $(date +%s))) -lt $((90 * 86400)) ]; then kind=eolsoon; fi
+  [ -z "$kind" ] || printf '%s\t%s\t%s\t%s\n' "$kind" "$1" "$name" "$from" >>"$rows"
+}
+support_of_base() { # image reference of a FROM line
+  local ref=${1%%@*} name version part
+  if [[ $ref == *'$'* ]] || [ "$ref" = scratch ]; then return 0; fi
+  name=${ref##*/} version=
+  if [[ $name == *:* ]]; then version=${name#*:} name=${name%%:*}; fi
+  case $name in
+    golang) support Go go "${version%%-*}" ;;
+    node) support Node.js nodejs "${version%%-*}" ;;
+    postgres) support PostgreSQL postgresql "${version%%-*}" ;;
+    python | php | ruby | nginx | redis | mariadb | mysql | debian | ubuntu) support "$name" "$name" "${version%%-*}" ;;
+    alpine) support Alpine alpine-linux "$version" ;;
+    *-debian[0-9]*) support Debian debian "${name##*-debian}" ;;   # distroless
+    *) echo "end of support not known: ${ref}" ;;
+  esac
+  # The system below a language image: -trixie, -slim-bookworm, -alpine3.22.
+  for part in ${version//-/ }; do
+    case $part in
+      alpine[0-9]*) support Alpine alpine-linux "${part#alpine}" ;;
+      bullseye | bookworm | trixie | forky) [ "$name" = debian ] || support Debian debian "$part" ;;
+    esac
+  done
+}
+support_check() { # directory
+  local f stages line go
+  while IFS= read -r f; do
+    stages=' '
+    while read -r line; do
+      # shellcheck disable=SC2086 # the words of the line
+      set -- $line
+      shift; while [[ ${1:-} == --* ]]; do shift; done
+      [ -n "${1:-}" ] || continue
+      [[ $stages == *" ${1,,} "* ]] || support_of_base "$1"
+      if [ "${2:-}" = AS ] || [ "${2:-}" = as ]; then stages="$stages${3,,} "; fi
+    done < <(grep -iE '^FROM[[:space:]]' "$f")
+  done < <(find "$1" -type f -iname 'Dockerfile*' -not -name '*.sh' -not -path '*/node_modules/*')
+  while IFS= read -r f; do
+    go=$(sed -nE 's/^toolchain go([0-9.]+).*/\1/p; s/^go ([0-9.]+).*/\1/p' "$f" | sort -V | tail -n 1)
+    [ -z "$go" ] || support Go go "$go"
+  done < <(find "$1" -type f -name go.mod -not -path '*/testdata/*')
+}
+
+[ -z "$older" ] || scan_release "$older"
+: >"$dev"
+scan_release "$tag"
+src=$tmp/src-$tag
+
+if [ "$mode" != --daily ]; then # up to "fi # not --daily"
 held_updates
 sed 's/$/\t-\t-/' "$held" >>"$rows"
-if git rev-parse -q --verify "$tag^{commit}" >/dev/null; then
-  mkdir "$tmp/src"
-  git archive "$tag" | tar -x -C "$tmp/src"
-  # A link in an old tag could lead the scan out of the extracted tree.
-  find "$tmp/src" -type l -delete
-  dev_names
-  scan "dir:$tmp/src"
+if [ -d "$src" ]; then
+  support_check "$src"
   # Tools pinned in the workflows of the release tag (comments for Renovate).
-  for f in "$tmp"/src/.github/workflows/*.yml "$tmp"/src/.forgejo/workflows/*.yml; do
+  for f in "$src"/.github/workflows/*.yml "$src"/.forgejo/workflows/*.yml; do
     [ -f "$f" ] || continue
     awk '/# renovate: datasource=github-release/ { sub(/.*depName=/, ""); dep = $1; next }
       dep != "" && $1 == "VERSION:" { print dep, $2; dep = "" }' "$f"
@@ -162,26 +267,12 @@ if git rev-parse -q --verify "$tag^{commit}" >/dev/null; then
     if [ -z "$latest" ]; then missed "no latest release of $dep"; continue; fi
     if [ "$latest" != "$current" ] && [ "$(printf '%s\n' "$current" "$latest" | sort -V | tail -n 1)" = "$latest" ]; then
       ! is_held "$dep" "$latest" || continue   # already listed as held back
-      kind=due
+      kind=update
       [ "$(major_of "$current")" = "$(major_of "$latest")" ] || kind=major
       printf '%s\t%s\t%s\t%s\n' "$kind" "$dep" "$current" "$latest" >>"$rows"
     fi
   done <"$tmp/pins"
-else
-  missed "tag $tag is not in this clone (git fetch --tags)"
 fi
-
-# Published images of the release: Docker Hub, else ghcr.io.
-for name in $images; do
-  pulled='' denied=1
-  for ref in "docker.io/$ns/$name:${tag#v}" "ghcr.io/$ns/$name:${tag#v}"; do
-    if out=$(docker pull -q "$ref" 2>&1); then pulled=$ref; break; fi
-    grep -qiE 'unauthorized|denied|not found|unknown|no basic auth' <<<"$out" || denied=0
-  done
-  if [ -n "$pulled" ]; then scan "docker:$pulled"
-  elif [ "$denied" = 1 ]; then missed "image $name of $tag is not readable"
-  else missed "cannot pull the image $name of $tag"; fi
-done
 
 # Renovate pull requests: open, or merged since the release.
 page=1
@@ -203,7 +294,7 @@ while :; do
     .[] | select((.head.ref | startswith("renovate/")) or ((.head.label // "") | test("(^|:)renovate/")) or
                  any(.labels[]?; .name == "dependencies"))
     | select(.state == "open" or (.merged_at != null and (.merged_at | when) > ($since | when)))
-    | . as $pr
+    | . as $pr | (.title | test("\\[security\\]")) as $security
     | [(.body // "") | split("\n")[]
        | . as $line
        | capture("^\\| *\\[?(?<p>[^]|( ]+).*(->|→) *`(?<b>[^`]+)`")
@@ -215,11 +306,13 @@ while :; do
       then $rows[] | [if .dev then "dev"
                       elif .digest then "digest"
                       elif (.a | first) as $a | (.b | first) as $b | $a != null and $b != null and $a != $b then "major"
-                      else "due" end, .p, .a, .b]
+                      elif $security then "security"
+                      else "update" end, .p, .a, .b]
       else [if $pr.title | test("( digest to [0-9a-f]+| to [0-9a-f]{7})( \\[security\\])?$") then "digest"
             elif $pr.title | test("\\(major\\)| to v?[0-9]+( \\[security\\])?$") then "major"
-            else "due" end, $pr.title, "-", "-"] end
-    | .[0] = (if .[0] == "major" and $pr.state != "open" then "due" else .[0] end)
+            elif $security then "security"
+            else "update" end, $pr.title, "-", "-"] end
+    | .[0] = (if .[0] == "major" and $pr.state != "open" then "update" else .[0] end)
     | @tsv' <<<"$prs" >>"$rows"
   page=$((page + 1))
 done
@@ -238,18 +331,46 @@ for wf in ci nightly; do
   fi
 done
 
-# table KIND: its rows, empty without any.
+fi # not --daily
+
+# table KIND [HEAD]: its rows, empty without any.
 # Backticks: package names such as @scope/name must not mention anybody.
 table() {
-  sort -u "$rows" | awk -F'\t' -v kind="$1" '$1 != kind { next }
-    !n++ { print "| Package | Current | Target |\n|---|---|---|" }
+  sort -u "$rows" | awk -F'\t' -v kind="$1" -v head="${2:-Package | Current | Target}" '$1 != kind { next }
+    !n++ { print "| " head " |\n|---|---|---|" }
     { gsub(/[|`]/, " "); printf "| `%s` | `%s` | `%s` |\n", $2, $3, $4 }'
 }
-updates=$(table due)
-others=
+vuln_table() { # KIND
+  sort -u "$vulns" | awk -F'\t' -v kind="$1" '$1 != kind { next }
+    !n++ { print "| Package | Current | Target | Release | Severity |\n|---|---|---|---|---|" }
+    { gsub(/[|`]/, " "); printf "| `%s` | `%s` | `%s` | %s | %s |\n", $2, $3, $4, $5, $6 }'
+}
+text=
+part() { # HEADING TEXT: adds a section, nothing without text
+  if [ -n "$2" ]; then text="$text## $1"$'\n\n'"$2"$'\n\n'; fi
+}
+
+part "Vulnerabilities with a fix" "$(vuln_table due)"
+daily_due=${text:+true}
+part "Vulnerabilities below high in ${older#v} (not due)" "$(vuln_table low)"
+part "Vulnerabilities of development packages (not due)" "$(vuln_table dev)"
+daily=$text
+
+text=
+part "End of support" "$(table eol "Part | Version | Supported until")"
+part "Security updates of Renovate" "$(table security)"
+[ "$old_enough" = false ] || part "Updates, $tag is over $update_days days old" "$(table update)"
+weekly_due=${text:+true}
+failed=
+for c in ${CHECKS:-}; do
+  case ${c#*=} in success | skipped) ;; *) failed="$failed- ${c%%=*}: ${c#*=}"$'\n' ;; esac
+done
+part "Weekly checks that failed (no release needed)" "$failed${failed:+${RUN_URL:-}}"
+weekly_open=${text:+true}
+part "End of support within 90 days (not due)" "$(table eolsoon "Part | Version | Supported until")"
+[ "$old_enough" = true ] || part "Updates that go along with the next release (not due)" "$(table update)"
 while IFS='|' read -r kind heading; do
-  list=$(table "$kind")
-  [ -z "$list" ] || others=$others${others:+$'\n\n'}"## $heading (not due)"$'\n\n'$list
+  part "$heading (not due)" "$(table "$kind")"
 done <<'KINDS'
 major|Major updates
 digest|Digest updates
@@ -257,40 +378,60 @@ dev|Development packages
 waiting|Updates in the waiting time of Renovate
 scheduled|Updates awaiting their schedule in Renovate
 KINDS
-if [ -n "$updates" ]; then
-  body="Updates due for the last final release $tag.
+weekly=$text
 
-$updates${others:+
-
-$others}
-
-Details: run \`scripts/maintenance-check.sh\` locally."
-  [ "$incomplete" = 0 ] || body="$body
-Some sources could not be read, the list may be incomplete."
-  echo "$body"
-else
-  body=
-  echo "nothing due for $tag"
-  [ -z "$others" ] || printf '\n%s\n' "$others"
-fi
+if [ -n "$daily_due$weekly_due" ]; then echo "due"
+elif [ "$mode" = --daily ]; then echo "no vulnerability due for $tag${older:+ and $older}"
+else echo "nothing due for $tag"; fi
+printf '\n%s%s' "$daily" "$weekly"
 # Only for a person at a terminal, never in a public log or the issue.
 if [ "$mode" = report ] && [ -z "${CI:-}${GITHUB_ACTIONS:-}" ] && [ -s "$unfixed" ]; then
   echo; echo "Vulnerabilities without a fix (shown only here):"
   sort -u "$unfixed"
 fi
 
-[ "$mode" = --issue ] || exit 0
+[ "$mode" != report ] || exit 0
 [ -n "${TOKEN:-}" ] || die "TOKEN is not set"
 issue=$(find_issue "$title") || die "cannot read the issues"
-if [ -n "$body" ]; then
+old=
+[ -z "$issue" ] || old=$(get "issues/$issue" | jq -r '.body // ""' | tr -d '\r') || die "cannot read the issue"
+mark='<!-- weekly part'
+if [ "$mode" = --daily ]; then
+  weekly=$(awk -v m="$mark" 'on; index($0, m) == 1 { on = 1 }' <<<"$old")
+  weekly=${weekly:+$weekly$'\n'}
+  if grep -qF "$mark: open -->" <<<"$old"; then weekly_open=true; fi
+fi
+if [ -n "$daily_due$weekly_open" ]; then
+  body="What is due for the maintained releases ${tag#v}${older:+ and ${older#v}}. Details: run \`scripts/maintenance-check.sh\` locally.
+
+$daily$mark: ${weekly_open:+open} -->
+$weekly"
+  if [ "$incomplete" = 1 ] && ! grep -qF 'could not be read' <<<"$weekly"; then
+    body="${body%$'\n'}
+Some sources could not be read, the list may be incomplete."
+  fi
+  while [[ $body == *$'\n' ]]; do body=${body%$'\n'}; done
+  # Who is told: a comment reaches the owner by mail, a changed text does not.
+  owner=${repo%%/*} news=
+  while IFS= read -r line; do
+    grep -qxF -- "$line" <<<"$old" || news="$news$line"$'\n'
+  done < <(vuln_table due | grep '| Critical |$' || true)
+  if [ -n "$news" ]; then
+    news="@$owner critical vulnerability with a fix:"$'\n\n'"| Package | Current | Target | Release | Severity |"$'\n'"|---|---|---|---|---|"$'\n'"$news"
+  elif [ "$mode" = --issue ] && [ "$old" != "$body" ]; then
+    news="@$owner the weekly check is done: a check failed, no release needed."
+    [ -z "$daily_due$weekly_due" ] || news="@$owner the weekly check is done: a maintenance release is due."
+  fi
   if [ -z "$issue" ]; then
-    jq -n --arg t "$title" --arg b "$body" '{title: $t, body: $b}' | send POST issues
+    issue=$(jq -n --arg t "$title" --arg b "$body" '{title: $t, body: $b}' |
+      curl -fsS -X POST -H @"$tmp/auth" -H 'Content-Type: application/json' --data-binary @- "$api/issues" | jq -r '.number // empty')
     echo "issue opened"
-  elif [ "$(get "issues/$issue" | jq -r .body)" != "$body" ]; then
+  elif [ "$old" != "$body" ]; then
     jq -n --arg b "$body" '{body: $b}' | send PATCH "issues/$issue"
     echo "issue $issue updated"
   fi
+  if [ -n "$news" ] && [ -n "$issue" ]; then jq -n --arg b "$news" '{body: $b}' | send POST "issues/$issue/comments"; fi
 elif [ -n "$issue" ] && [ "$incomplete" = 0 ]; then
-  close_issue "$issue" "Nothing due for $tag."
+  close_issue "$issue" "Nothing due for $tag${older:+ and $older}."
   echo "issue $issue closed"
 fi
