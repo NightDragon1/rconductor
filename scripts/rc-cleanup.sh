@@ -22,6 +22,8 @@
 #   GHCR       true: ghcr.io/<owner>/<image>, login with TOKEN
 #   HUB_NS     set: docker.io/<HUB_NS>/<image>, login HUB_USER and HUB_TOKEN
 #              (Docker Hub token with Read, Write, Delete)
+#   On ghcr.io the repository needs the role Admin on each package to delete
+#   (package settings, Manage Actions access).
 #   REGISTRY   set: https://<REGISTRY>/<owner>/<image>, login REGISTRY_USER and
 #              REGISTRY_PASSWORD (an account that may pull and delete)
 # Tests: rc-cleanup-test.sh; the *_URL variables below exist only for it.
@@ -251,29 +253,37 @@ scan_repo() { # target base repo: all or nothing per image repository
   fi
 }
 
+delete() { # url: sets code; 0 if deleted or already gone
+  http DELETE "$1"
+  case $code in 200 | 202 | 204) return 0 ;; esac
+  [ "$code" = 404 ] || return 1
+  # GitHub also answers 404 when the right to delete is missing: look whether it is gone.
+  http GET "$1"
+  if [ "$code" = 404 ]; then return 0; fi
+  code="404, still there: is the right to delete missing?"
+  return 1
+}
 remove() { # target repository id: sets code; 0 if deleted or already gone
   local target=$1 repo=$2 base
   case $target in
     release)
       cfg="header = $(quoted "Authorization: token $TOKEN")"
-      http DELETE "$API/repos/$repo/releases/$3" ;;
+      delete "$API/repos/$repo/releases/$3" ;;
     ghcr)
       cfg="header = $(quoted "Authorization: token $TOKEN")"
-      http DELETE "$API/users/$owner/packages/container/${repo#*/}/versions/$3" ;;
+      delete "$API/users/$owner/packages/container/${repo#*/}/versions/$3" ;;
     dockerhub) # the login lasts only minutes: a new one per tag
       cfg=
       http POST "$hub_api/v2/auth/token" "$(HUB_USER=${HUB_USER:-} HUB_TOKEN=${HUB_TOKEN:-} jq -n '{identifier: env.HUB_USER, secret: env.HUB_TOKEN}')"
       [ "$code" = 200 ] || return 1
       cfg=$(bearer "$(jq -r .access_token "$work/body")")
-      http DELETE "$hub_api/v2/repositories/$repo/tags/$3/" ;;
+      delete "$hub_api/v2/repositories/$repo/tags/$3/" ;;
     registry)
       base=https://$REGISTRY
       if [[ $REGISTRY == 127.0.0.1:* ]]; then base=http://$REGISTRY; fi
       login pull,delete || return 1
-      http DELETE "$base/v2/$repo/manifests/$3" ;;
+      delete "$base/v2/$repo/manifests/$3" ;;
   esac
-  case $code in 200 | 202 | 204 | 404) return 0 ;; esac
-  return 1
 }
 
 # --- Read ---

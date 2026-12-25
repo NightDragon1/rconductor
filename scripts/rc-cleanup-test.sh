@@ -7,7 +7,7 @@
 # nothing; delete removes exactly the RCs that are final and only their parts, and every
 # image that stays keeps its platforms and signatures; a second run finds nothing; an
 # unreadable registry is left out. Also: missing or wrong login, no image. ghcr.io: orphans
-# go, also without any RC; new ones and what a tagged image needs indirectly stay.
+# go, also without any RC; a 404 counts as deleted only if the entry is gone; new ones and what a tagged image needs indirectly stay.
 # Never calls a real service. Needs python3.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -97,7 +97,7 @@ def world():
         )
     ]
     W["log"] = []
-    W["fail"] = None
+    W["fail"] = W["deny"] = W["gone"] = None
     return W
 
 
@@ -132,6 +132,8 @@ class H(BaseHTTPRequestHandler):
             return s.out(500)
         if s.command == "DELETE":
             W["log"].append(p)
+            if W["deny"] and re.search(W["deny"], p):  # no right to delete: 404 like GitHub
+                return s.out(404)
         if p == "/v2/auth/token":
             j = json.loads(body)
             return (
@@ -157,6 +159,8 @@ class H(BaseHTTPRequestHandler):
             if p.endswith("/releases"):
                 return s.out(200, sl(W["rel"]))
             m = re.search(r"/releases/(\d+)$", p)
+            if m and s.command == "GET":
+                return s.out(200 if [x for x in W["rel"] if x["id"] == int(m[1])] else 404)
             if m:
                 W["rel"] = [x for x in W["rel"] if x["id"] != int(m[1])]
                 return s.out(204)
@@ -164,6 +168,8 @@ class H(BaseHTTPRequestHandler):
             m = re.search(r"/users/Own/packages/container/app/versions(?:/(\d+))?$", p)
             if m and m[1]:
                 d = sorted(ALL)[int(m[1])]
+                if s.command == "GET":
+                    return s.out(200 if d in r.m else 404)
                 r.m.pop(d)
                 r.t = {t: x for t, x in r.t.items() if x != d}
                 return s.out(204)
@@ -188,6 +194,11 @@ class H(BaseHTTPRequestHandler):
         if m:
             if a != "Bearer hubjwt":
                 return s.out(403)
+            if s.command == "GET":
+                return s.out(200 if m[1] in r.t else 404)
+            if W["gone"] and m[1] in r.t:  # someone else was faster
+                r.t.pop(m[1])
+                return s.out(404)
             r.t.pop(m[1])
             return s.out(204)
         if a not in ("Bearer pull", "Bearer pull,delete"):
@@ -218,12 +229,12 @@ PORT = S.server_port
 threading.Thread(target=S.serve_forever, daemon=True).start()
 
 
-def run(mode, kind, fail=None, fresh=True, **ex):
+def run(mode, kind, fail=None, fresh=True, deny=None, gone=None, **ex):
     global W, ALL
     if fresh:
         W = world()
         ALL = set(W["repo"].m)
-    W["fail"] = fail
+    W["fail"], W["deny"], W["gone"] = fail, deny, gone
     W["log"] = []
     B = f"http://127.0.0.1:{PORT}"
     e = {
@@ -311,6 +322,12 @@ c, o = run("delete", "reg", REGISTRY_PASSWORD="")
 assert c == 1 and "FAIL" in o and "1.0-rc1" in norm()
 c, o = run("delete", "hub", HUB_TOKEN="x")
 assert c == 1 and "1.0-rc1" in norm()
+for k, path in (("ghcr", "/versions/"), ("hub", "/tags/"), ("reg", "/manifests/"), ("ghcr", "/releases/")):
+    c, o = run("delete", k, deny=path)
+    assert c == 1 and "FAIL" in o and "still there" in o, (k, o)
+    assert "1.0-rc1" in norm() or path == "/releases/", k
+c, o = run("delete", "hub", gone=True)
+assert c == 0 and "FAIL" not in o and "1.0-rc1" not in norm(), o
 c, o = run("delete", "reg", fail="/releases")
 assert c == 1 and not W["log"], o
 c, o = run("delete", "reg", IMAGES="")
