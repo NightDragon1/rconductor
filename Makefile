@@ -115,7 +115,7 @@ guard:
 acceptance:
 	scripts/acceptance-run.sh -v
 
-# Lists new acceptance tests in acceptance/SHA256SUMS; a changed one is up to the reviewer.
+# Lists new acceptance tests in acceptance/SHA256SUMS; a changed one is up to the supervisor.
 sums-add:
 	scripts/sums-add.sh $(FILES)
 

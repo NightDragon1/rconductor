@@ -41,10 +41,10 @@ check "file in a directory" 0 "1 added, 4 listed"
 scripts/check-acceptance-sums.sh >/dev/null || { echo "sums-add-test: the list does not pass the check" >&2; fails=$((fails + 1)); }
 echo changed >acceptance/a_test.go
 echo n >acceptance/n_test.go
-check "changed file" 1 "up to the reviewer"
+check "changed file" 1 "up to the supervisor"
 echo a >acceptance/a_test.go
 rm acceptance/go.mod
-check "removed file" 1 "up to the reviewer"
+check "removed file" 1 "up to the supervisor"
 if [ "$fails" -ne 0 ]; then
   echo "sums-add-test: $fails failed" >&2
   exit 1
