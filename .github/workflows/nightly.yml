@@ -9,8 +9,9 @@
 #     version runs in ci.yml;
 #   - image scan of panel and agent (amd64) with Grype, failing on high and
 #     critical findings that have a fix, and an SBOM of each image;
-#   - maintenance check: what is due for the last final release; keeps the
-#     issue "Maintenance: updates due" (scripts/maintenance-check.sh);
+#   - maintenance check: vulnerabilities in the two maintained releases; keeps
+#     the issue "Maintenance: updates due" (scripts/maintenance-check.sh). The
+#     rest is checked on Fridays (weekly.yml);
 #   - watchdog: cancels workflow runs that are in progress, queued or
 #     waiting for more than 60 minutes. Runs of release.yml are left out;
 #     they wait for the approval of the environment. The filter goes by the
@@ -138,8 +139,7 @@ jobs:
           only-fixed: true
           output-format: table
 
-  # What is due for the last final release (not main). Only this job writes
-  # issues; pull requests and workflow runs it reads only.
+  # Vulnerabilities in the two maintained releases (not main).
   maintenance:
     name: Maintenance check
     runs-on: ubuntu-26.04
@@ -147,15 +147,13 @@ jobs:
     permissions:
       contents: read
       issues: write
-      pull-requests: read
-      actions: read
     concurrency:
       group: maintenance-check
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0 # the tag of the release
+          fetch-depth: 0 # the tags of the releases
       # Pulls from Docker Hub count against the account, not the shared
       # anonymous limit of the runner's address (HTTP 429). Without the
       # secrets (a fork) the pulls stay anonymous.
@@ -187,7 +185,7 @@ jobs:
           echo "$bin" >> "$GITHUB_PATH"
       - env:
           TOKEN: ${{ github.token }}
-        run: scripts/maintenance-check.sh --issue
+        run: scripts/maintenance-check.sh --daily
 
   watchdog:
     name: Watchdog

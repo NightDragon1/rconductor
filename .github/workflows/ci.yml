@@ -186,6 +186,8 @@ jobs:
       - run: scripts/third-party-go-test.sh
       - run: scripts/maintenance-check-test.sh
       - run: scripts/rc-cleanup-test.sh
+      - run: scripts/image-tags-test.sh
+      - run: scripts/weekly-checks-test.sh
       - run: scripts/shipped-test.sh
 
   go-lint:

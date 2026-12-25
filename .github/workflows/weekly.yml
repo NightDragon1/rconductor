@@ -1,0 +1,143 @@
+# SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Every Friday afternoon, so that the result is there on Saturday morning also
+# when GitHub starts the run hours late (Renovate runs early on Friday,
+# renovate.json). The nightly run looks for vulnerabilities only. The last job,
+# the maintenance check, waits for the others and puts everything into the
+# issue "Maintenance: updates due".
+name: Weekly
+run-name: >-
+  ${{ github.event_name == 'schedule' && format('[Weekly, Run {0}] - Releases, secrets, logins, maintenance check', github.run_number)
+  || '[Weekly, manual] - Releases, secrets, logins, maintenance check' }}
+
+on:
+  schedule:
+    - cron: "17 13 * * 5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # The two maintained releases: readable, signed, right tags, the images start.
+  releases:
+    name: Releases
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      GHCR: ghcr.io/nightdragon1
+      HUB: docker.io/nightdragon1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # all tags
+      # Pulls from Docker Hub count against the account, not the shared
+      # anonymous limit of the runner's address (HTTP 429). Without the
+      # secrets (a fork) the pulls stay anonymous.
+      - name: Docker Hub sign-in check
+        id: hub
+        env:
+          HUB_TOKEN: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+        run: echo "set=${HUB_TOKEN:+true}" >> "$GITHUB_OUTPUT"
+      - if: steps.hub.outputs.set == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_PULL_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+      - run: scripts/release-check.sh
+
+  # The whole history; ci.yml scans only what is new. Findings never show the
+  # value. The logins for a release belong to the environment release, which
+  # needs an approval, so only the login for pulls is tried here.
+  secrets:
+    name: Secrets and logins
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the whole history
+      - name: gitleaks
+        env:
+          # renovate: datasource=github-release-attachments depName=gitleaks/gitleaks
+          VERSION: v8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          tgz=$RUNNER_TEMP/gitleaks.tar.gz
+          curl -fsSL --retry 3 -o "$tgz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/$VERSION/gitleaks_${VERSION#v}_linux_x64.tar.gz"
+          echo "$SHA256  $tgz" | sha256sum --strict -c -
+          tar -xzf "$tgz" -C "$RUNNER_TEMP" gitleaks
+      - name: Secrets in the history
+        run: '"$RUNNER_TEMP/gitleaks" git --no-banner --redact --log-opts=HEAD .'
+      - name: Logins
+        if: ${{ !cancelled() }}
+        env:
+          DOCKERHUB_PULL_USERNAME: ${{ secrets.DOCKERHUB_PULL_USERNAME }}
+          DOCKERHUB_PULL_TOKEN: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+        run: scripts/access-check.sh
+
+  # Last, also when a job before failed: that goes into the issue. Pull requests
+  # and workflow runs it reads only.
+  maintenance:
+    name: Maintenance check
+    if: always()
+    needs: [releases, secrets]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      actions: read
+    concurrency:
+      group: maintenance-check
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the tags of the releases
+      # Pulls from Docker Hub count against the account, not the shared
+      # anonymous limit of the runner's address (HTTP 429). Without the
+      # secrets (a fork) the pulls stay anonymous.
+      - name: Docker Hub sign-in check
+        id: hub
+        env:
+          HUB_TOKEN: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+        run: echo "set=${HUB_TOKEN:+true}" >> "$GITHUB_OUTPUT"
+      - if: steps.hub.outputs.set == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_PULL_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+      # Grype as release archive, pinned by checksum, like gitleaks.
+      - name: Grype
+        env:
+          # renovate: datasource=github-release-attachments depName=anchore/grype
+          VERSION: v0.124.0
+          SHA256: eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe
+        run: |
+          set -euo pipefail
+          bin=$RUNNER_TEMP/bin; mkdir -p "$bin"
+          tgz=$RUNNER_TEMP/grype.tar.gz
+          curl -fsSL --retry 3 -o "$tgz" \
+            "https://github.com/anchore/grype/releases/download/$VERSION/grype_${VERSION#v}_linux_amd64.tar.gz"
+          echo "$SHA256  $tgz" | sha256sum --strict -c -
+          tar -xzf "$tgz" -C "$bin" grype
+          echo "$bin" >> "$GITHUB_PATH"
+      - env:
+          TOKEN: ${{ github.token }}
+          CHECKS: releases=${{ needs.releases.result }} secrets-and-logins=${{ needs.secrets.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: scripts/maintenance-check.sh --issue
