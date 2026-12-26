@@ -8,7 +8,12 @@
 #   maintenance-check.sh --daily    every night: vulnerabilities only, in the one issue
 #                                   "Maintenance: updates due"
 #   maintenance-check.sh --issue    every Friday, after the other weekly jobs: everything
-#   maintenance-check.sh close VER  release workflows: closes that issue
+#   maintenance-check.sh close VER  release workflows, after a final release: closes that
+#                                   issue and those that the CHANGELOG section names as
+#                                   "(fixes #12)", each with a link to the release, and
+#                                   deletes the branch maint/VER. NEWEST=false (a release of
+#                                   the older series): an open weekly part keeps the issue
+#                                   open, it gets the comment only
 # Due, a reason for a maintenance release:
 #   - vulnerabilities with a fixed version (Grype) in the dependencies of the release tag
 #     and in the published images of panel and agent; in the older release only high and critical ones
@@ -82,16 +87,43 @@ find_issue() { # title, login of the author (regular expression, default anybody
   done
 }
 close_issue() { # number, comment
-  jq -n --arg b "$2" '{body: $b}' | send POST "issues/$1/comments"
-  echo '{"state":"closed"}' | send PATCH "issues/$1"
+  jq -n --arg b "$2" '{body: $b}' | send POST "issues/$1/comments" &&
+    echo '{"state":"closed"}' | send PATCH "issues/$1"
 }
 
+mark='<!-- weekly part'
+
+# Every step on its own: one that fails is a warning and does not stop the others.
 if [ "$mode" = close ]; then
-  issue=$(find_issue "$title") || die "cannot read the issues"
-  if [ -z "$issue" ]; then echo "no open issue '$title'"; exit 0; fi
-  close_issue "$issue" "Released $2."
-  echo "closed issue $issue"
-  exit 0
+  ver=$2
+  link="[$ver]($server/$repo/releases/tag/v$ver)"
+  if ! issue=$(find_issue "$title"); then missed "cannot read the issues"
+  elif [ -z "$issue" ]; then echo "no open issue '$title'"
+  elif ! body=$(get "issues/$issue" | jq -r '.body // ""'); then missed "cannot read issue $issue"
+  elif [ "${NEWEST:-true}" != true ] && grep -qF "$mark: open -->" <<<"$body"; then
+    if jq -n --arg b "Released in $link. The rest stays open." '{body: $b}' | send POST "issues/$issue/comments"
+    then echo "issue $issue: comment, the weekly part is open"; else missed "no comment on issue $issue"; fi
+  elif close_issue "$issue" "Released in $link."; then echo "closed issue $issue"
+  else missed "issue $issue not closed"; fi
+
+  section=$(awk -v h="## $ver" '$0 == h { f = 1; next } /^## / { if (f) exit } f' CHANGELOG.md 2>/dev/null) || section=
+  while read -r n; do
+    if ! state=$(get "issues/$n" | jq -r 'if .pull_request then "pull request" else .state end'); then missed "cannot read issue $n"
+    elif [ "$state" != open ]; then echo "issue $n: $state, left as it is"
+    elif close_issue "$n" "Fixed in $link."; then echo "closed issue $n"
+    else missed "issue $n not closed"; fi
+  done < <(grep -oiE '\(fixes #[0-9]+(, #[0-9]+)*\)' <<<"$section" | grep -oE '[0-9]+' | sort -un)
+
+  # Only a branch that holds nothing but the release: its head is the released commit.
+  if [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    if [ $forge = github ]; then ref=git/ref/heads/maint/$ver del=git/refs/heads/maint/$ver field=.object.sha
+    else ref=branches/maint/$ver del=$ref field=.commit.id; fi
+    if ! head=$(get "$ref" | jq -er "$field"); then missed "branch maint/$ver not found"
+    elif [ "$head" != "$(git rev-parse HEAD)" ]; then missed "branch maint/$ver has other commits than the release, not deleted"
+    elif curl -fsS -X DELETE -H @"$tmp/auth" "$api/$del" >/dev/null; then echo "deleted branch maint/$ver"
+    else missed "branch maint/$ver not deleted"; fi
+  fi
+  exit "$incomplete"
 fi
 
 # Last final release: published, tag X.Y or X.Y.Z, never -rcN. The pre-release
@@ -395,7 +427,6 @@ fi
 issue=$(find_issue "$title") || die "cannot read the issues"
 old=
 [ -z "$issue" ] || old=$(get "issues/$issue" | jq -r '.body // ""' | tr -d '\r') || die "cannot read the issue"
-mark='<!-- weekly part'
 if [ "$mode" = --daily ]; then
   weekly=$(awk -v m="$mark" 'on; index($0, m) == 1 { on = 1 }' <<<"$old")
   weekly=${weekly:+$weekly$'\n'}

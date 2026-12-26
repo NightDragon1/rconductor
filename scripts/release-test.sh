@@ -55,7 +55,15 @@ repo=$(mktemp -d)
 git -C "$repo" init -q
 git -C "$repo" -c user.name=test -c user.email=test@example.invalid -c commit.gpgsign=false \
   commit -q --allow-empty -m test
-printf '## %s\n' 1.3.1 1.4 1.4.1 1.4.2 1.4.3 1.40 1.5 1.5.1 2.0 >"$repo/CHANGELOG.md"
+unset GITHUB_REF_TYPE # the CI of a release runs on a tag, where the script only warns
+# Every maintenance release with its introduction, wrapped over two lines.
+for v in 1.3.1 1.4 1.4.1 1.4.2 1.4.3 1.40 1.5 1.5.1 2.0; do
+  printf '## %s\n\n' "$v"
+  case $v in
+    *.*.*) printf 'Maintenance release for %s: outdated libraries.\nPlease consider using the latest release.\n\n' "${v%.*}" ;;
+  esac
+  printf '### Changed\n- Something.\n\n'
+done >"$repo/CHANGELOG.md"
 # releases TAG...: exactly these tags exist.
 releases() {
   git -C "$repo" tag -l | xargs -r git -C "$repo" tag -d >/dev/null
@@ -100,6 +108,24 @@ final v1.5.1 'tags=1.5.1 1.5.x 1.x 1 latest'
 releases v1.4 v1.40
 final v1.4.1 'tags=1.4.1 1.4.x
 '
+# The introduction of a maintenance release.
+section() { printf '## 1.4.1\n\n%s\n\n### Fixed\n- Maintenance release for 1.4: not here. Please consider using the latest release.\n' "$1" >"$repo/CHANGELOG.md"; }
+releases v1.4
+section 'Maintenance release for 1.4: security fixes.'
+final v1.4.1 'newest=true'
+for bad in '' 'Security fixes.' 'Maintenance release for 1.4:' 'Maintenance release for 1.3: security fixes.'; do
+  section "$bad"
+  final v1.4.1 "refused: CHANGELOG.md, section 1.4.1: the first paragraph lacks 'Maintenance release for 1.4: <reason>.'"
+done
+export GITHUB_REF_TYPE=tag
+final v1.4.1 '::warning::CHANGELOG.md, section 1.4.1'
+final v1.4.1 'tags=1.4.1 1.4.x 1.x 1 latest'
+unset GITHUB_REF_TYPE
+releases v1.4 v1.5
+section 'Maintenance release for 1.4: security fixes.'
+final v1.4.1 "lacks 'Please consider using the latest release.'"
+section 'Maintenance release for 1.4: security fixes. Please consider using the latest release.'
+final v1.4.1 'newest=false'
 rm -rf "$repo"
 
 images=$(scripts/release-images.sh panel "$(field v0.9 tags)" | grep -v EOF)

@@ -27,6 +27,8 @@
 
 ## 1.3.1
 
+Maintenance release for 1.3: security fixes in Go and the build tools. Please consider using the latest release.
+
 ### Security
 - Go 1.27.5: panel and agent are built with the security fixes of the Go standard library (SEC-013).
 - Build tools: golang.org/x/net 0.64.0; it is not part of the images (SEC-013).

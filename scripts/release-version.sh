@@ -13,7 +13,10 @@
 #
 # A final version needs its section in CHANGELOG.md. X.Y.Z also needs its
 # predecessor (X.Y or X.Y.Z-1), no higher release in X.Y, and X.Y must be one
-# of the two newest series: older ones get no maintenance. Releases are the v*
+# of the two newest series: older ones get no maintenance. From 1.0 on its section
+# starts with why it exists: "Maintenance release for X.Y: ...", in the older series
+# with "Please consider using the latest release." Without it the script fails; in the
+# run of a tag, which nobody can set again, it only warns. Releases are the v*
 # tags of the work tree: the checkout needs them all (fetch-depth: 0). --form
 # skips all that, for callers that only ask what kind of version a released
 # tag is: tags= then names only the version.
@@ -64,6 +67,19 @@ if [ "$form" = false ] && [ "$rc" = false ]; then
       [ "$top" = "$version" ] || fail "$version: the higher release v$top exists"
       printf '%s\n' "$finals" | grep -oE '^[0-9]+\.[0-9]+' | sort -uV | tail -n 2 | grep -qxF "$line" ||
         fail "$version: only the two newest series get maintenance releases"
+      if [ "$prerelease" = false ]; then
+        # The first paragraph of the section, on one line.
+        intro=$(awk -v h="## $version" '$0 == h { f = 1; next } !f { next } /^#/ { exit } NF { p = p $0 " "; next } p { exit } END { print p }' CHANGELOG.md)
+        want=
+        case $intro in "Maintenance release for $line: "?*) ;; *) want="Maintenance release for $line: <reason>." ;; esac
+        hint="Please consider using the latest release."
+        case $newest$intro in true* | *"$hint"*) ;; *) want="${want:+$want }$hint" ;; esac
+        if [ -n "$want" ]; then
+          want="CHANGELOG.md, section $version: the first paragraph lacks '$want'"
+          [ "${GITHUB_REF_TYPE:-}" = tag ] || fail "$want"
+          echo "::warning::$want" >&2
+        fi
+      fi
       ;;
   esac
   if [ "$prerelease" = false ]; then
