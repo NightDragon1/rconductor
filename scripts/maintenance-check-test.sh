@@ -32,6 +32,8 @@ done
 if [ -n "$out" ]; then exec >"$out"; fi
 if $head; then echo "location: https://github.com/x/y/releases/tag/$(cat "$FAKE/latest")"; exit 0; fi
 if [[ "$url" == *api.github.com*'type='* ]]; then echo '[]'; exit 0; fi   # GitHub: an unknown issue type
+if [ -f "$FAKE/refused" ] && [ "$method ${url##*/repos/example/demo/}" = "$(cat "$FAKE/refused")" ]; then exit 22; fi
+if [ "$method" = DELETE ]; then echo "DELETE ${url##*/repos/example/demo/}" >>"$FAKE/writes"; exit 0; fi
 if [ "$method" != GET ]; then printf '%s %s %s\n' "$method" "${url##*/repos/example/demo/}" "$(jq -c .)" >>"$FAKE/writes"; exit 0; fi
 case $url in
   */releases\?*) cat "$FAKE/releases" ;;
@@ -40,6 +42,11 @@ case $url in
   */issues/7) if [ -f "$FAKE/body" ]; then jq -n --rawfile b "$FAKE/body" '{body: $b}'; else echo '{"body":"old"}'; fi ;;
   https://endoflife.date/api/v1/products/*) name=${url%/}; cat "$FAKE/eol-${name##*/}" 2>/dev/null || exit 22 ;;
   */issues/9) cat "$FAKE/dashboard" ;;
+  */issues/12) echo '{"state":"open"}' ;;
+  */issues/14) echo '{"state":"closed"}' ;;
+  */issues/15) echo '{"state":"open","pull_request":{}}' ;;
+  */branches/maint/*) [ -f "$FAKE/head" ] || exit 22; jq -n --arg s "$(cat "$FAKE/head")" '{commit: {id: $s}}' ;;
+  */git/ref/heads/maint/*) [ -f "$FAKE/head" ] || exit 22; jq -n --arg s "$(cat "$FAKE/head")" '{object: {sha: $s}}' ;;
   # Forgejo lists a scheduled run with event=push: event=schedule finds nothing there.
   */actions/*event=schedule*) if [[ "$url" == *api.github.com* ]]; then echo '{"workflow_runs":[{"status":"success","html_url":"gh"}]}'
     else echo '{"workflow_runs":[]}'; fi ;;
@@ -101,7 +108,7 @@ world() {
   : >"$FAKE/writes"
   : >"$FAKE/pulled"
   : >"$FAKE/links"
-  rm -f "$FAKE/unpullable" "$FAKE/grype-image" "$FAKE/grype-older" "$FAKE/body" "$FAKE"/eol-*
+  rm -f "$FAKE/unpullable" "$FAKE/grype-image" "$FAKE/grype-older" "$FAKE/body" "$FAKE/head" "$FAKE/refused" "$FAKE"/eol-*
 }
 check() { # NAME CONDITION...
   local name=$1; shift
@@ -380,8 +387,45 @@ check local-run-writes-nothing no_writes
 world; run close 1.5
 check close-without-issue no_writes
 world; echo "$issue" >"$FAKE/issues"; run close 1.5
-check close-comments wrote 'POST issues/7/comments {"body":"Released 1.5."}'
+check close-comments-with-the-release wrote \
+  'POST issues/7/comments {"body":"Released in [1.5](https://forge.example/example/demo/releases/tag/v1.5)."}'
 check close-closes wrote 'PATCH issues/7 {"state":"closed"}'
+check close-final-touches-no-branch hasnt 'maint/'
+
+# A release of the older series closes the issue too, unless the weekly part is open.
+weekly_part() { printf 'What is due\n\n<!-- weekly part: %s -->\n' "$1" >"$FAKE/body"; echo "$issue" >"$FAKE/issues"; }
+world; weekly_part ''; NEWEST=false run close 1.3.1
+check close-older-closes wrote 'PATCH issues/7 {"state":"closed"}'
+world; weekly_part open; NEWEST=false run close 1.3.1
+check close-older-weekly-open-comments wrote 'POST issues/7/comments {"body":"Released in [1.3.1]('
+check close-older-weekly-open-stays hasnt '"state":"closed"'
+world; weekly_part open; NEWEST=true run close 1.4.1
+check close-newest-weekly-open-closes wrote 'PATCH issues/7 {"state":"closed"}'
+world; echo "$issue" >"$FAKE/issues"; echo 'POST issues/7/comments' >"$FAKE/refused"; run close 1.5
+check close-without-the-comment-stays hasnt '"state":"closed"'
+check close-refused-is-a-failure has 'exit 1'
+
+# Issues that the section of the version names as fixed; no others.
+printf '%s\n' '## 1.5' '- Other (fixes #16).' '## 1.4.1' '- One (fixes #12, #14). See #17.' '- Two (Fixes #15).' >CHANGELOG.md
+world; run close 1.4.1
+check fixes-comments wrote 'POST issues/12/comments {"body":"Fixed in [1.4.1]('
+check fixes-closes wrote 'PATCH issues/12 {"state":"closed"}'
+for n in 14 15 16 17; do check "fixes-leaves-$n" hasnt "issues/$n"; done
+rm CHANGELOG.md
+
+# The branch goes only with the released commit as its head.
+world; git rev-parse HEAD >"$FAKE/head"; run close 1.4.1
+check branch-deleted wrote 'DELETE branches/maint/1.4.1'
+world; git rev-parse HEAD >"$FAKE/head"; GITHUB_SERVER_URL=https://github.com run close 1.4.1
+check branch-deleted-github wrote 'DELETE git/refs/heads/maint/1.4.1'
+world; echo 0123456789012345678901234567890123456789 >"$FAKE/head"; run close 1.4.1
+check branch-with-more-commits-stays hasnt 'DELETE'
+check branch-with-more-commits-told has 'other commits than the release'
+world; run close 1.4.1
+check branch-missing-told has 'branch maint/1.4.1 not found'
+world; echo "$issue" >"$FAKE/issues"; git rev-parse HEAD >"$FAKE/head"; echo 'DELETE branches/maint/1.4.1' >"$FAKE/refused"; run close 1.4.1
+check branch-refused-told has 'branch maint/1.4.1 not deleted'
+check branch-refused-issue-closed wrote 'PATCH issues/7 {"state":"closed"}'
 
 world; echo "$issue" >"$FAKE/issues"; GITHUB_SERVER_URL=https://github.com run close 1.5
 check github-finds-the-issue wrote 'PATCH issues/7 {"state":"closed"}'
