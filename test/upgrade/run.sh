@@ -132,7 +132,7 @@ summary() {
 CODE=
 call() {
   local jar=$1 m=$2 p=$3 body=${4:-} etag=${5:-}
-  local args=(-s -m 30 -o "$WORK/out/body" -D "$WORK/out/head" -w '%{http_code}' -X "$m"
+  local args=(-s -m 30 -o "$WORK/out/body" -D "$WORK/out/head" -w '%{http_code}' -H 'X-RCD-Request: 1' -X "$m"
     -b "$WORK/jar/$jar" -c "$WORK/jar/$jar" -H "Origin: $B" -H 'Content-Type: application/json')
   [ -n "$body" ] && args+=(--data-binary "$body")
   [ -n "$etag" ] && args+=(-H "If-Match: $etag")
@@ -169,7 +169,7 @@ login() { # login JAR USER
 wait_http() { # wait until the panel answers
   local i code
   for i in $(seq 1 "$WAIT"); do
-    code=$(curl -s -m 2 -o /dev/null -w '%{http_code}' "$B/api/v1/auth/session")
+    code=$(curl -s -m 2 -o /dev/null -w '%{http_code}' -H 'X-RCD-Request: 1' "$B/api/v1/auth/session")
     [ "$code" = 401 ] && return 0
     sleep 1
   done
@@ -310,6 +310,9 @@ SC=$(need_id SC "$SC") || exit 1
 SD=$(server srv-dead "$P1" rcon-missing.invalid)
 SD=$(need_id SD "$SD") || exit 1
 
+# Seeding of an old panel with the rights model before 1.4: server groups,
+# user groups and per-user assignments.
+seed_groups() {
 step "server groups"
 call admin POST /server-groups "$(jq -nc --arg a "$SA" --arg b "$SB" '{name:"grp-ab",server_ids:[$a,$b]}')"
 must 201
@@ -365,6 +368,80 @@ U_SUP=$(need_id U_SUP "$U_SUP") || exit 1
 step "sup1 grant"
 change mod PUT "/users/$U_SUP/assignments" "$(jq -nc --arg m "$U_MOD" --arg s "$SA" '{supporter_grants:[{moderator_id:$m,server_id:$s}]}')"
 must 200 204
+}
+
+# Seeding from 1.4 on (the API has /server-admins): server admins form an area
+# with zones; moderators and supporters get an assignment per zone.
+seed_areas() {
+  local req apply version area zab cl cl_sup
+  step "supporters on"
+  change admin PATCH /settings '{"supporters.enabled":true}'
+  must 200 204
+
+  U_SA=$(invite admin member sa1)
+  U_SA=$(need_id U_SA "$U_SA") || exit 1
+  step "server admins preview"
+  req=$(jq -nc --arg u "$U_SA" '{servers:[$ARGS.positional[] | {server_id:., admin_ids:[$u]}]}' --args "$SA" "$SB" "$SC" "$SD")
+  call admin POST /server-admins/preview "$req"
+  must 200
+  version=$(out | jq -r .base_version)
+  apply=$(out | jq -c --argjson req "$req" '$req + {decisions:[.decisions[] | {zone_id, choice:.default}]}')
+  step "server admins apply"
+  call admin POST /server-admins/apply "$apply" "\"$version\""
+  must 200
+
+  step "sa1 setup login"
+  login sa sa1
+  must 200
+  step "zone"
+  call sa GET /zones
+  must 200
+  area=$(out | jq -r --arg s "$SA" '.items[] | select(.server_ids | index($s)) | .area_key')
+  call sa POST /zones "$(jq -nc --arg a "$area" '{area_key:$a,name:"zone-ab"}')"
+  must 201
+  zab=$(out | jq -r .id)
+  call sa POST "/zones/$zab/servers" "$(jq -nc --arg a "$SA" --arg b "$SB" '{server_ids:[$a,$b]}')"
+  must 200
+  step "command lists"
+  call sa POST /command-lists "$(jq -nc --arg a "$area" '{name:"mods",area_key:$a,entries:[{path:"list",passable:true},{path:"whitelist add",passable:false}]}')"
+  must 201
+  cl=$(out | jq -r .id)
+  call sa POST /command-lists "$(jq -nc --arg a "$area" '{name:"helpers",area_key:$a,entries:[{path:"list",passable:true}]}')"
+  must 201
+  cl_sup=$(out | jq -r .id)
+
+  U_MOD=$(invite admin member mod1)
+  U_MOD=$(need_id U_MOD "$U_MOD") || exit 1
+  U_MOD2=$(invite admin member mod2)
+  U_MOD2=$(need_id U_MOD2 "$U_MOD2") || exit 1
+  step "assign moderators"
+  call sa POST /assignments "$(jq -nc --arg u "$U_MOD" --arg z "$zab" --arg l "$cl" '{user_id:$u,zone_id:$z,role:"moderator",command_list_id:$l,may_manage_supporters:true}')"
+  must 201
+  call sa POST /assignments "$(jq -nc --arg u "$U_MOD2" --arg z "$zab" --arg l "$cl" '{user_id:$u,zone_id:$z,role:"moderator",command_list_id:$l}')"
+  must 201
+  step "mod2 locked"
+  change admin PATCH "/users/$U_MOD2" '{"disabled":true}'
+  must 200 204
+
+  step "mod1 setup login"
+  login mod mod1
+  must 200
+  U_SUP=$(invite admin member sup1)
+  U_SUP=$(need_id U_SUP "$U_SUP") || exit 1
+  step "sup1 assignment"
+  call mod POST /assignments "$(jq -nc --arg u "$U_SUP" --arg z "$zab" --arg l "$cl_sup" '{user_id:$u,zone_id:$z,role:"supporter",command_list_id:$l}')"
+  must 201
+}
+
+# The old panel decides the way: /server-admins exists from 1.4 on.
+step "rights model"
+call admin GET /server-admins
+case $CODE in
+  200) MODEL=areas; seed_areas ;;
+  404) MODEL=groups; seed_groups ;;
+  *) die "rights model: HTTP $CODE" ;;
+esac
+log "rights model of the old panel: $MODEL"
 
 step "pairing token"
 call admin POST /agents/tokens
@@ -402,6 +479,7 @@ for u in "admin admin" "admin2 admin" "sa sa1" "mod mod1" "sup sup1"; do
   step "login $2"
   login "$1" "$2"
   must 200
+  out | jq -r .user.role >"$WORK/role.$2" # the update keeps it
 done
 
 wait_connected() { # wait_connected SERVER
@@ -448,18 +526,29 @@ snapshot() { # snapshot DIR
   mkdir -p "$d"
   call admin GET /users
   out | jq -S '[.items[] | {id,pseudonym,role,disabled,supporters_allowed,is_emergency,created_at}] | sort_by(.id)' >"$d/users"
-  for u in "$U_SA" "$U_MOD" "$U_MOD2" "$U_SUP"; do
-    call admin GET "/users/$u/assignments"
-    out | jq -S -c '{role,admin_scopes,groups,grants,supporter_grants} | map_values(if type=="array" then sort_by(tostring) else . end)'
-  done >"$d/assignments"
+  if [ "$MODEL" = groups ]; then
+    for u in "$U_SA" "$U_MOD" "$U_MOD2" "$U_SUP"; do
+      call admin GET "/users/$u/assignments"
+      out | jq -S -c '{role,admin_scopes,groups,grants,supporter_grants} | map_values(if type=="array" then sort_by(tostring) else . end)'
+    done >"$d/assignments"
+    call admin GET /server-groups
+    out | jq -S '[.items[] | del(.version) | .server_ids|=sort] | sort_by(.id)' >"$d/server-groups"
+    call admin GET /user-groups
+    out | jq -S '[.items[] | del(.version)] | sort_by(.id)' >"$d/user-groups"
+  else
+    call admin GET /assignments
+    out | jq -S '[.items[] | del(.version)] | sort_by(.id)' >"$d/assignments"
+    call admin GET /areas
+    out | jq -S '[.items[] | .server_ids|=sort | .admins|=sort_by(tostring)] | sort_by(.key)' >"$d/areas"
+    call admin GET /zones
+    out | jq -S '[.items[] | del(.version) | .server_ids|=sort] | sort_by(.id)' >"$d/zones"
+    call admin GET /server-admins
+    out | jq -S '[.servers[] | .admin_ids|=sort] | sort_by(.server_id)' >"$d/server-admins"
+  fi
   call admin GET /servers
   out | jq -S '[.items[] | {id,name,protocol,host,port,credentials,agent_id,container_name,game_ports,
-      groups:(.groups|sort), profiles:(.profile_ids // ([.profile_id]|map(select(. != null))))}] | sort_by(.id)' >"$d/servers"
+      groups:(.groups // [] | sort), profiles:(.profile_ids // ([.profile_id]|map(select(. != null))))}] | sort_by(.id)' >"$d/servers"
   out | jq -S '[.items[] | {id,version}] | sort_by(.id)' >"$d/versions"
-  call admin GET /server-groups
-  out | jq -S '[.items[] | del(.version) | .server_ids|=sort] | sort_by(.id)' >"$d/server-groups"
-  call admin GET /user-groups
-  out | jq -S '[.items[] | del(.version)] | sort_by(.id)' >"$d/user-groups"
   call admin GET /command-lists
   out | jq -S '[.items[] | del(.version)] | sort_by(.id)' >"$d/command-lists"
   for u in "$SA" "$SB" "$SC" "$SD"; do
@@ -519,10 +608,17 @@ dc logs --no-color panel >"$PLOG" 2>&1
 NEW_VERSION=$(sed -n 's/.*event=app.start version=\([^ ]*\).*/\1/p' "$PLOG" | tail -n 1)
 mig_start=$(grep 'event=db.migrate.start' "$PLOG" | tail -n 1 | grep -o 'from=[0-9]* to=[0-9]*')
 mig_done=$(grep 'event=db.migrate.done' "$PLOG" | tail -n 1 | grep -o 'version=[0-9]*')
-expect "migration start (old schema -> new)" "from=$OLD_SCHEMA to=$EXPECT_SCHEMA" "$mig_start"
-expect "migration done" "version=$EXPECT_SCHEMA" "$mig_done"
 bk=$(dbstat ls /backups | grep -c -- "-pre-migrate-v$OLD_SCHEMA\.db$")
-expect "backup before migration in /backups" "1 pre-migrate-v$OLD_SCHEMA file" "$bk pre-migrate-v$OLD_SCHEMA file"
+if [ "$OLD_SCHEMA" = "$EXPECT_SCHEMA" ]; then
+  # A release without a new migration: nothing runs, nothing to back up.
+  expect "no migration (schema $OLD_SCHEMA unchanged)" "" "$mig_start"
+  expect "migration done" "version=$EXPECT_SCHEMA" "$mig_done"
+  expect "no backup before migration" 0 "$bk"
+else
+  expect "migration start (old schema -> new)" "from=$OLD_SCHEMA to=$EXPECT_SCHEMA" "$mig_start"
+  expect "migration done" "version=$EXPECT_SCHEMA" "$mig_done"
+  expect "backup before migration in /backups" "1 pre-migrate-v$OLD_SCHEMA file" "$bk pre-migrate-v$OLD_SCHEMA file"
+fi
 
 # Old sessions: the update itself ends none (docs/user/roles.md lists what
 # ends a session, an update is not among it).
@@ -531,10 +627,10 @@ for j in admin admin2 sa mod sup; do
   call "$j.old" GET /auth/session
   expect "session from old panel still valid ($j)" 200 "$CODE"
 done
-for u in "admin admin rcon_admin" "sa sa1 server_admin" "mod mod1 moderator" "sup sup1 supporter"; do
+for u in "admin admin" "sa sa1" "mod mod1" "sup sup1"; do
   set -- $u
   login "$1" "$2"
-  expect "password login $2" "200 $3" "$CODE $(out | jq -r .user.role)"
+  expect "password login $2" "200 $(cat "$WORK/role.$2")" "$CODE $(out | jq -r .user.role)"
 done
 login mod2 mod2
 [ "$CODE" != 200 ]
@@ -544,7 +640,11 @@ check "new panel reports another version" "not $OLD_VERSION" "$NEW_VERSION" $?
 
 step "snapshot after"
 snapshot after
-for f in users assignments servers server-groups user-groups command-lists favorites scope agents; do
+case $MODEL in
+  groups) rights="server-groups user-groups" ;;
+  areas) rights="areas zones server-admins" ;;
+esac
+for f in users assignments servers $rights command-lists favorites scope agents; do
   if diff -u "$WORK/snap/before/$f" "$WORK/snap/after/$f" >"$WORK/out/diff" 2>&1; then
     check "data unchanged: $f" equal equal 0
   else

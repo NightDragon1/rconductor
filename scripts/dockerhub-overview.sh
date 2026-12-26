@@ -29,7 +29,7 @@ case $kind in
   agent) what="runs game containers for the panel" ;;
   *) echo "unknown repo kind: $kind (want panel or agent)" >&2; exit 2 ;;
 esac
-facts=$(scripts/release-version.sh "v$version")
+facts=$(scripts/release-version.sh --form "v$version")
 prerelease=$(printf '%s\n' "$facts" | sed -n 's/^prerelease=//p')
 if [ "$short" = true ]; then
   text="RCONductor $kind – $what."

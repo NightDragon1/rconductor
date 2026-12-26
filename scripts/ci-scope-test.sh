@@ -115,5 +115,67 @@ expect "C26: an unknown path: minecraft" true "$(field minecraft)"
 expect "C26: an unknown path: sqlc" true "$(field sqlc)"
 expect "an unknown path: code" true "$(field code)"
 
+change "acceptance only" <<'EOF'
+mkdir -p acceptance && echo "package acceptance" >acceptance/a_test.go
+EOF
+expect "acceptance only: e2e" false "$(field e2e)"
+expect "acceptance only: code" true "$(field code)"
+
+# The tier by event (PRJ-005): a pull request runs the PR gates only.
+tier() { # event, ref, output
+  (cd "$repo" && EVENT=$1 REF=$2 BASE=$base sh "$scope") | sed -n "s/^$3=//p"
+}
+expect "pull request: stage2" false "$(tier pull_request refs/pull/1/merge stage2)"
+expect "pull request: stage3" false "$(tier pull_request refs/pull/1/merge stage3)"
+expect "push to main: stage2" true "$(tier push refs/heads/main stage2)"
+expect "push to main: stage3" false "$(tier push refs/heads/main stage3)"
+expect "push to a branch: stage2" false "$(tier push refs/heads/x stage2)"
+expect "nightly: stage3" true "$(tier schedule refs/heads/main stage3)"
+expect "tag: stage2" true "$(tier push refs/tags/v1.4 stage2)"
+expect "push to maint: stage2" true "$(tier push refs/heads/maint/1.4.1 stage2)"
+expect "push to maint: stage3" true "$(tier push refs/heads/maint/1.4.1 stage3)"
+# A maintenance run runs in full: a docs change there is code all the same.
+expect "push to maint: code" true "$(tier push refs/heads/maint/1.4.1 code)"
+expect "push to maint: maintenance" 1 "$(tier push refs/heads/maint/1.4.1 maintenance)"
+expect "tag X.Y.Z: maintenance" 1 "$(tier push refs/tags/v1.4.1 maintenance)"
+expect "tag X.Y: no maintenance" "" "$(tier push refs/tags/v1.4 maintenance)"
+expect "release candidate: no maintenance" "" "$(tier push refs/tags/v1.5-rc1 maintenance)"
+expect "push to main: no maintenance" "" "$(tier push refs/heads/main maintenance)"
+expect "pull request: no maintenance" "" "$(tier pull_request refs/pull/1/merge maintenance)"
+expect "pull request from maint: maintenance" 1 "$(HEAD_REF=maint/1.4.1 tier pull_request refs/pull/1/merge maintenance)"
+
+# A documentation push to main ends early only on a green commit. A stub of
+# curl answers with the file $stub/answer, or fails without it.
+stub=$(mktemp -d)
+trap 'rm -rf "$repo" "$stub"' EXIT
+mkdir "$stub/bin"
+printf '#!/bin/sh\nexec cat "%s/answer"\n' "$stub" >"$stub/bin/curl"
+chmod 755 "$stub/bin/curl"
+main() { # event, ref, output
+  (cd "$repo" && PATH="$stub/bin:$PATH" REPO=o/r EVENT=$1 REF=$2 BASE=$base sh "$scope" 2>/dev/null) | sed -n "s/^$3=//p"
+}
+runs() { printf '{"total_count":%s,"check_runs":[%s]}' "$1" "$2" >"$stub/answer"; }
+ok='{"conclusion":"success"},{"conclusion":"skipped"}'
+change "docs on main" <<'EOF'
+echo more >>docs/index.md
+EOF
+runs 2 "$ok"
+expect "docs on a green main: code" false "$(main push refs/heads/main code)"
+runs 3 "$ok,{\"conclusion\":\"failure\"}"
+for o in code e2e minecraft sqlc; do
+  expect "docs on a red main: $o" true "$(main push refs/heads/main "$o")"
+done
+expect "docs in a pull request, red base: code" false "$(main pull_request refs/pull/1/merge code)"
+runs 3 "$ok,{\"conclusion\":null}"
+expect "docs on an unfinished main: code" true "$(main push refs/heads/main code)"
+runs 3 "$ok,{\"conclusion\":\"cancelled\"}"
+expect "docs on a cancelled main: code" true "$(main push refs/heads/main code)"
+runs 0 ""
+expect "docs on main without checks: code" true "$(main push refs/heads/main code)"
+runs 101 "$ok"
+expect "docs on main, checks beyond one page: code" true "$(main push refs/heads/main code)"
+rm "$stub/answer"
+expect "docs on main, no answer: code" true "$(main push refs/heads/main code)"
+
 [ "$fails" -eq 0 ] || exit 1
 echo "ci scope ok"

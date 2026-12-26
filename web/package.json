@@ -38,6 +38,7 @@
     "react-hook-form": "7.92.0",
     "react-i18next": "18.0.1",
     "tailwind-merge": "3.7.0",
+    "tailwindcss": "4.3.5",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -60,7 +61,6 @@
     "openapi-typescript": "7.13.0",
     "prettier": "3.10.1",
     "rollup-plugin-license": "3.7.2",
-    "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
     "typescript-eslint": "8.72.2",
     "vite": "8.3.8",

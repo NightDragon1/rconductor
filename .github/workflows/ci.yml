@@ -2,32 +2,46 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Three stages (scripts/ci-scope.sh decides):
-#   1. every run that changes more than documentation: SPDX, script tests, Go lint,
-#      Go test, web lint and test, govulncheck (SPDX and Scope run always)
-#   2. push to main and pull requests: integration, E2E, amd64 image
-#   3. nightly, manual and tags: arm64 images, Minecraft and the long tests
-#      in real time, and everything else regardless of paths
-# E2E follows the changed paths; Minecraft also runs in stage 2 when RCON or
-# profiles change. A change of documentation alone runs only Scope, SPDX and
-# the collecting jobs (PRJ-005); skipped jobs count as passed for the
+#   1. PR gates, every run that changes more than documentation: SPDX,
+#      fitness, script tests, Go lint, Go test, web lint and test,
+#      govulncheck, the amd64 image, acceptance tests and E2E by the changed
+#      paths (Scope, SPDX with the acceptance checksums and Secret scan run
+#      always; size and title of a pull request: size.yml)
+#   2. push to main, manual and tags: also integration tests (CodeQL on
+#      main: codeql.yml)
+#   3. nightly.yml, manual and tags: arm64 images, Minecraft, the long tests
+#      and everything else regardless of paths
+# A maintenance branch maint/X.Y.Z runs stages 2 and 3. On a maintenance run
+# (maint/**, a tag X.Y.Z) the audit is not red (MAINTENANCE, Makefile) and,
+# as on a manual run, the job Update test and scan runs.
+# Minecraft also runs in stage 2 when RCON or profiles change. A change of documentation alone runs only Scope, SPDX and
+# the collecting jobs (PRJ-005), on main only if the checks of the commit
+# before are green; skipped jobs count as passed for the
 # ruleset, so there is no paths filter on the workflow. release.yml calls this before publishing; images are only
 # built here, never pushed.
 #
 # The repository variable CI_RUNNER sets the runner of all jobs, for example
 # ubuntu-latest. A self-hosted runner would run code of fork pull requests,
 # so keep those to approved runs first. Only this workflow reads the
-# variable; release, classify and the Docker Hub description have a fixed
+# variable; release and the Docker Hub description have a fixed
 # GitHub-hosted runner. A caller sets the input runner, which takes
 # precedence over the variable; release.yml passes a fixed GitHub-hosted
 # runner.
+# run-name in every workflow: [<workflow>, <target>] - <content>; target is
+# PR <n>, the branch, the tag, Run <run_number> or manual. A called workflow
+# keeps the caller's name. Push to main or maint/**: fixed text, because head_commit.message
+# brings the whole body into the name, and expressions cannot cut its first
+# line.
 name: CI
+run-name: >-
+  ${{ github.event_name == 'pull_request' && format('[CI, PR {0}] - {1}', github.event.pull_request.number, github.event.pull_request.title)
+  || github.event_name == 'push' && format('[CI, {0}] - Lint, tests, acceptance, images', github.ref_name)
+  || '[CI, manual] - Lint, tests, acceptance, images' }}
 
 on:
   push:
-    branches: [main]
+    branches: [main, "maint/**"]
   pull_request:
-  schedule:
-    - cron: "17 2 * * *"
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -36,6 +50,11 @@ on:
         type: string
         required: false
         default: ""
+    secrets:
+      DOCKERHUB_PULL_USERNAME:
+        required: false
+      DOCKERHUB_PULL_TOKEN:
+        required: false
 
 permissions:
   contents: read
@@ -45,7 +64,7 @@ env:
   GOWORK: "off"
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -60,6 +79,7 @@ jobs:
       minecraft: ${{ steps.scope.outputs.minecraft }}
       sqlc: ${{ steps.scope.outputs.sqlc }}
       code: ${{ steps.scope.outputs.code }}
+      maintenance: ${{ steps.scope.outputs.maintenance }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,6 +90,10 @@ jobs:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_REF: ${{ github.head_ref }}
+          REPO: ${{ github.repository }}
+          API: ${{ github.api_url }}
+          TOKEN: ${{ github.token }}
         run: scripts/ci-scope.sh | tee -a "$GITHUB_OUTPUT"
 
   spdx:
@@ -81,6 +105,9 @@ jobs:
         with:
           persist-credentials: false
       - run: scripts/check-spdx.sh
+      # Every pull request, whatever its scope (NFR-019).
+      - name: Acceptance checksums
+        run: 'echo "acceptance checksums: not applicable: 1.3 has no acceptance/, the acceptance tests came with the rights model of 1.4"'
       # The REUSE image by digest, not by tag (NFR-021); Renovate keeps it.
       - uses: docker://fsfe/reuse:6.0.0@sha256:71d7cb4e153b8765e93280398a3447b0ef13d6766a0420033dc333ddb2f6d368
         with:
@@ -105,11 +132,22 @@ jobs:
       - run: go -C tools test ./fitness
       - run: go -C tools run ./fitness -dir ..
       # Scheduled and manual runs have no base to compare the list with, nor
-      # a tag push (the release calls this workflow): its before is zero.
+      # a tag push (the release calls this workflow): its before is zero. So is
+      # the before of a new maint/** branch: the script takes the last release.
       - if: (github.event_name == 'pull_request' || github.event_name == 'push') && github.ref_type != 'tag'
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: scripts/fitness-ratchet.sh "$BASE"
+      # Red test first (D-269): a commit with the trailer Expected-Red
+      # changes test files only, and a fix follows it in the pull request.
+      - if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: scripts/expected-red.sh range "$BASE" "$HEAD"
+      # A change that weakens the checks needs the trailer Guard-Allow.
+      - if: github.event_name == 'pull_request'
+        run: make guard
 
   scripts:
     name: Script tests
@@ -128,21 +166,32 @@ jobs:
       - run: scripts/ci-scope-test.sh
       - run: scripts/go-test-shard-test.sh
       - run: scripts/deny-rules-test.sh
-      - run: scripts/format-hook-test.sh
       - run: scripts/claude-guard-test.sh
-      - run: scripts/hook-scope-test.sh
+      - run: scripts/classify-test.sh
+      - run: scripts/classify-size-test.sh
+      - run: scripts/format-hook-test.sh
+      - run: scripts/hook-checks-test.sh
+      - run: scripts/expected-red-test.sh
+      - run: scripts/check-guard-test.sh
       - run: scripts/check-secrets-test.sh
       - run: scripts/script-isolation-test.sh
-      - run: scripts/classify-test.sh
+      - run: scripts/pr-size-test.sh
+      - run: scripts/check-acceptance-sums-test.sh
+      - run: scripts/sums-add-test.sh
       - run: scripts/check-spdx-test.sh
-      - run: scripts/classify-size-test.sh
       - run: scripts/check-tool-origin-test.sh
       - run: scripts/check-dockerfile-test.sh
       - run: scripts/fitness-ratchet-test.sh
       - run: scripts/release-test.sh
+      - run: scripts/release-attest-test.sh
       - run: scripts/check-git-config-test.sh
       - run: scripts/lockfile-packages-test.sh
       - run: scripts/third-party-go-test.sh
+      - run: scripts/maintenance-check-test.sh
+      - run: scripts/rc-cleanup-test.sh
+      - run: scripts/image-tags-test.sh
+      - run: scripts/weekly-checks-test.sh
+      - run: scripts/shipped-test.sh
       - run: go -C tools tool golangci-lint run ./claudeguard
       - run: go -C tools test -race ./claudeguard
         env:
@@ -158,6 +207,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Pulls from Docker Hub count against the account, not the shared
+      # anonymous limit of the runner's address (HTTP 429). Without the
+      # secrets (a fork) the pulls stay anonymous.
+      - name: Docker Hub sign-in check
+        id: hub
+        env:
+          HUB_TOKEN: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+        run: echo "set=${HUB_TOKEN:+true}" >> "$GITHUB_OUTPUT"
+      - if: steps.hub.outputs.set == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_PULL_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
@@ -238,6 +301,8 @@ jobs:
     if: needs.scope.outputs.code == 'true'
     runs-on: ${{ inputs.runner || vars.CI_RUNNER || 'ubuntu-26.04' }}
     timeout-minutes: 15
+    env:
+      MAINTENANCE: ${{ needs.scope.outputs.maintenance }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -248,7 +313,12 @@ jobs:
           cache-dependency-path: |
             go.sum
             tools/go.sum
-      - run: go tool -modfile=tools/go.mod govulncheck -tags integration,minecraft ./...
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      # govulncheck and npm audit of the web packages.
+      - run: make audit
 
   web:
     name: Web lint, test and build
@@ -285,6 +355,8 @@ jobs:
       - run: node node_modules/prettier/bin/prettier.cjs --check .
       - run: node node_modules/vitest/vitest.mjs run --config vite.config.ts
       - run: sh ../scripts/web-build.sh
+      # No package of devDependencies in the shipped UI.
+      - run: make -C .. shipped
       # The image builds the UI the same way; Dockerfile and .dockerignore
       # change only together with the checksum of the core script.
       - run: sh ../scripts/check-dockerfile.sh ..
@@ -295,21 +367,33 @@ jobs:
           path: internal/webui/dist
           retention-days: 1
 
-  # The three stage 2 names are required checks. A push to a branch must
-  # not report them, or it satisfies the ruleset before the pull request's
-  # run has finished.
+  # Pull requests build the image too: the acceptance tests run on it.
   image:
     # Static names: a skipped job reports its name unevaluated, and the
     # ruleset needs these names also when documentation alone skips them.
     name: Image (amd64)
     needs: scope
-    if: needs.scope.outputs.stage2 == 'true' && needs.scope.outputs.code == 'true'
+    if: needs.scope.outputs.code == 'true'
     runs-on: ${{ inputs.runner || vars.CI_RUNNER || 'ubuntu-26.04' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Pulls from Docker Hub count against the account, not the shared
+      # anonymous limit of the runner's address (HTTP 429). Without the
+      # secrets (a fork) the pulls stay anonymous.
+      - name: Docker Hub sign-in check
+        id: hub
+        env:
+          HUB_TOKEN: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+        run: echo "set=${HUB_TOKEN:+true}" >> "$GITHUB_OUTPUT"
+      - if: steps.hub.outputs.set == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_PULL_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -347,6 +431,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Pulls from Docker Hub count against the account, not the shared
+      # anonymous limit of the runner's address (HTTP 429). Without the
+      # secrets (a fork) the pulls stay anonymous.
+      - name: Docker Hub sign-in check
+        id: hub
+        env:
+          HUB_TOKEN: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+        run: echo "set=${HUB_TOKEN:+true}" >> "$GITHUB_OUTPUT"
+      - if: steps.hub.outputs.set == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_PULL_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
@@ -360,10 +458,71 @@ jobs:
       - run: scripts/pull-test-images.sh internal/integration
       - run: make integration-tests
 
+  # The black-box tests in acceptance/ came with 1.4 and check its rights
+  # model (NFR-019); 1.3 has none. The job keeps its name for the ruleset.
+  acceptance:
+    name: Acceptance tests
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
+    runs-on: ${{ inputs.runner || vars.CI_RUNNER || 'ubuntu-26.04' }}
+    timeout-minutes: 5
+    steps:
+      - run: 'echo "acceptance tests: not applicable: 1.3 has no acceptance/, the acceptance tests check the rights model of 1.4"'
+
+  # Secret scan (SEC-012): a pull request scans its diff, a push to main the
+  # commits of the push, every other run (nightly, manual, release) the full
+  # history of the checked-out commit only, not the other branches the
+  # checkout fetches. gitleaks (MIT) as release binary, pinned by checksum.
+  # Known test values: .gitleaksignore or the comment gitleaks:allow. The
+  # log lists each finding by rule, file and commit, never its value.
+  secrets:
+    name: Secret scan
+    runs-on: ${{ inputs.runner || vars.CI_RUNNER || 'ubuntu-26.04' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: gitleaks
+        env:
+          # renovate: datasource=github-release-attachments depName=gitleaks/gitleaks
+          VERSION: v8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          tgz=$RUNNER_TEMP/gitleaks.tar.gz
+          curl -fsSL --retry 3 -o "$tgz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/$VERSION/gitleaks_${VERSION#v}_linux_x64.tar.gz"
+          echo "$SHA256  $tgz" | sha256sum --strict -c -
+          tar -xzf "$tgz" -C "$RUNNER_TEMP" gitleaks
+      - name: Scan
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          report=$RUNNER_TEMP/gitleaks.json
+          opts=(--no-banner --redact --report-format json --report-path "$report")
+          rc=0
+          if [ "$EVENT" = pull_request ]; then
+            git diff --merge-base "$BASE" HEAD | "$RUNNER_TEMP/gitleaks" stdin "${opts[@]}" || rc=$?
+          elif [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ] && [ -n "$BEFORE" ] &&
+            [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
+            "$RUNNER_TEMP/gitleaks" git "${opts[@]}" --log-opts="$BEFORE..HEAD" . || rc=$?
+          else
+            "$RUNNER_TEMP/gitleaks" git "${opts[@]}" --log-opts=HEAD . || rc=$?
+          fi
+          if [ -s "$report" ]; then
+            jq -r 'def or_diff: if (. // "") == "" then "diff" else . end;
+              .[] | "::error::\(.RuleID) in \(.File | or_diff):\(.StartLine) commit \(.Commit | or_diff)"' "$report"
+          fi
+          exit "$rc"
+
   e2e-shard:
     name: E2E shard ${{ matrix.shard }}
     needs: [scope, web]
-    if: needs.scope.outputs.stage2 == 'true' && needs.scope.outputs.e2e == 'true' && needs.scope.outputs.code == 'true'
+    if: needs.scope.outputs.e2e == 'true' && needs.scope.outputs.code == 'true'
     runs-on: ${{ inputs.runner || vars.CI_RUNNER || 'ubuntu-26.04' }}
     timeout-minutes: 30
     # Browser and its libraries come with the image; its version follows
@@ -408,14 +567,14 @@ jobs:
 
   # One stable name for the ruleset: a skipped matrix job reports no check.
   e2e:
-    name: ${{ needs.scope.outputs.stage2 == 'true' && 'E2E (Playwright)' || 'E2E (Playwright) not due' }}
+    name: E2E (Playwright)
     needs: [scope, e2e-shard]
     if: ${{ !cancelled() }}
     runs-on: ${{ inputs.runner || vars.CI_RUNNER || 'ubuntu-26.04' }}
     timeout-minutes: 5
     steps:
       - env:
-          DUE: ${{ needs.scope.outputs.stage2 == 'true' && needs.scope.outputs.e2e == 'true' && needs.scope.outputs.code == 'true' }}
+          DUE: ${{ needs.scope.outputs.e2e == 'true' && needs.scope.outputs.code == 'true' }}
           RESULT: ${{ needs.e2e-shard.result }}
         run: |
           echo "due: $DUE, shards: $RESULT"
@@ -434,6 +593,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Pulls from Docker Hub count against the account, not the shared
+      # anonymous limit of the runner's address (HTTP 429). Without the
+      # secrets (a fork) the pulls stay anonymous.
+      - name: Docker Hub sign-in check
+        id: hub
+        env:
+          HUB_TOKEN: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+        run: echo "set=${HUB_TOKEN:+true}" >> "$GITHUB_OUTPUT"
+      - if: steps.hub.outputs.set == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_PULL_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -472,6 +645,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Pulls from Docker Hub count against the account, not the shared
+      # anonymous limit of the runner's address (HTTP 429). Without the
+      # secrets (a fork) the pulls stay anonymous.
+      - name: Docker Hub sign-in check
+        id: hub
+        env:
+          HUB_TOKEN: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+        run: echo "set=${HUB_TOKEN:+true}" >> "$GITHUB_OUTPUT"
+      - if: steps.hub.outputs.set == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_PULL_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
@@ -487,3 +674,57 @@ jobs:
       - run: make test-minecraft
         env:
           MINECRAFT_ACCEPT_EULA: "true"
+
+  # Both images started, updated from the last final release with data and
+  # scanned: on a maintenance run and by hand, not on pull requests and not on
+  # every push to main.
+  upgrade:
+    name: Update test and scan
+    needs: scope
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (needs.scope.outputs.maintenance == '1' && github.event_name != 'pull_request')
+    runs-on: ${{ inputs.runner || vars.CI_RUNNER || 'ubuntu-26.04' }}
+    timeout-minutes: 45
+    env:
+      MAINTENANCE: ${{ needs.scope.outputs.maintenance }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # tags: the version of the images and the last release
+      # Pulls from Docker Hub count against the account, not the shared
+      # anonymous limit of the runner's address (HTTP 429). Without the
+      # secrets (a fork) the pulls stay anonymous.
+      - name: Docker Hub sign-in check
+        id: hub
+        env:
+          HUB_TOKEN: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+        run: echo "set=${HUB_TOKEN:+true}" >> "$GITHUB_OUTPUT"
+      - if: steps.hub.outputs.set == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_PULL_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # Grype as release archive, pinned by checksum, like gitleaks.
+      - name: Grype
+        env:
+          # renovate: datasource=github-release-attachments depName=anchore/grype
+          VERSION: v0.124.0
+          SHA256: eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe
+        run: |
+          set -euo pipefail
+          bin=$RUNNER_TEMP/bin; mkdir -p "$bin"
+          tgz=$RUNNER_TEMP/grype.tar.gz
+          curl -fsSL --retry 3 -o "$tgz" \
+            "https://github.com/anchore/grype/releases/download/$VERSION/grype_${VERSION#v}_linux_amd64.tar.gz"
+          echo "$SHA256  $tgz" | sha256sum --strict -c -
+          tar -xzf "$tgz" -C "$bin" grype
+          echo "$bin" >> "$GITHUB_PATH"
+      - run: make image
+      - run: make -k smoke upgrade scan

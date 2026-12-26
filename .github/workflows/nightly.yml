@@ -1,0 +1,217 @@
+# SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Nightly on main (PRJ-005, NFR-021):
+#   - ci.yml in full: E2E without path filter, arm64 images, Minecraft and
+#     the long tests (stage 3);
+#   - tellraw of a say with sender against Minecraft 1.7.10 (Java 8) and
+#     1.21.5, the oldest and the first SNBT version (#235); the current
+#     version runs in ci.yml;
+#   - image scan of panel and agent (amd64) with Grype, failing on high and
+#     critical findings that have a fix, and an SBOM of each image;
+#   - maintenance check: vulnerabilities in the two maintained releases; keeps
+#     the issue "Maintenance: updates due" (scripts/maintenance-check.sh). The
+#     rest is checked on Fridays (weekly.yml);
+#   - watchdog: cancels workflow runs that are in progress, queued or
+#     waiting for more than 60 minutes. Runs of release.yml are left out;
+#     they wait for the approval of the environment. The filter goes by the
+#     field path, because the field name of a run carries its run-name.
+name: Nightly
+run-name: >-
+  ${{ github.event_name == 'schedule' && format('[Nightly, Run {0}] - Full CI, Minecraft versions, image scan, maintenance check, watchdog', github.run_number)
+  || '[Nightly, manual] - Full CI, Minecraft versions, image scan, maintenance check, watchdog' }}
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    secrets:
+      DOCKERHUB_PULL_USERNAME: ${{ secrets.DOCKERHUB_PULL_USERNAME }}
+      DOCKERHUB_PULL_TOKEN: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+
+  minecraft-versions:
+    name: Minecraft tellraw (${{ matrix.version }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ["1.7.10", "1.21.5"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Pulls from Docker Hub count against the account, not the shared
+      # anonymous limit of the runner's address (HTTP 429). Without the
+      # secrets (a fork) the pulls stay anonymous.
+      - name: Docker Hub sign-in check
+        id: hub
+        env:
+          HUB_TOKEN: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+        run: echo "set=${HUB_TOKEN:+true}" >> "$GITHUB_OUTPUT"
+      - if: steps.hub.outputs.set == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_PULL_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/minecraft
+          key: minecraft-server-${{ matrix.version }}-${{ hashFiles('scripts/minecraft-server.sh') }}
+      - run: scripts/pull-test-images.sh internal/app
+      # Running the test server means accepting the Minecraft EULA
+      # (https://aka.ms/MinecraftEULA), see README.
+      - name: tellraw
+        env:
+          MINECRAFT_ACCEPT_EULA: "true"
+          MINECRAFT_VERSION: ${{ matrix.version }}
+        run: |
+          jar=$(scripts/minecraft-server.sh .cache/minecraft)
+          RCD_MINECRAFT_JAR=$jar go test -tags minecraft -count=1 -run TestMinecraftTellraw ./internal/app/
+
+  scan:
+    name: Image scan and SBOM (${{ matrix.target }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [panel, agent]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Pulls from Docker Hub count against the account, not the shared
+      # anonymous limit of the runner's address (HTTP 429). Without the
+      # secrets (a fork) the pulls stay anonymous.
+      - name: Docker Hub sign-in check
+        id: hub
+        env:
+          HUB_TOKEN: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+        run: echo "set=${HUB_TOKEN:+true}" >> "$GITHUB_OUTPUT"
+      - if: steps.hub.outputs.set == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_PULL_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: ${{ matrix.target }}
+          platforms: linux/amd64
+          load: true
+          tags: rconductor-${{ matrix.target }}:nightly
+          build-args: VERSION=0.0.0-nightly+${{ github.sha }}
+          cache-from: type=gha,scope=amd64
+      - id: syft
+        uses: anchore/sbom-action/download-syft@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+      - name: SBOM
+        env:
+          SYFT: ${{ steps.syft.outputs.cmd }}
+          TARGET: ${{ matrix.target }}
+        run: '"$SYFT" scan -o "spdx-json=rconductor-$TARGET.spdx.json" "docker:rconductor-$TARGET:nightly"'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-${{ matrix.target }}
+          path: rconductor-*.spdx.json
+          retention-days: 14
+      - uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        with:
+          image: rconductor-${{ matrix.target }}:nightly
+          severity-cutoff: high
+          only-fixed: true
+          output-format: table
+
+  # Vulnerabilities in the two maintained releases (not main).
+  maintenance:
+    name: Maintenance check
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+    concurrency:
+      group: maintenance-check
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the tags of the releases
+      # Pulls from Docker Hub count against the account, not the shared
+      # anonymous limit of the runner's address (HTTP 429). Without the
+      # secrets (a fork) the pulls stay anonymous.
+      - name: Docker Hub sign-in check
+        id: hub
+        env:
+          HUB_TOKEN: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+        run: echo "set=${HUB_TOKEN:+true}" >> "$GITHUB_OUTPUT"
+      - if: steps.hub.outputs.set == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_PULL_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PULL_TOKEN }}
+      # Grype as release archive, pinned by checksum, like gitleaks.
+      - name: Grype
+        env:
+          # renovate: datasource=github-release-attachments depName=anchore/grype
+          VERSION: v0.124.0
+          SHA256: eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe
+        run: |
+          set -euo pipefail
+          bin=$RUNNER_TEMP/bin; mkdir -p "$bin"
+          tgz=$RUNNER_TEMP/grype.tar.gz
+          curl -fsSL --retry 3 -o "$tgz" \
+            "https://github.com/anchore/grype/releases/download/$VERSION/grype_${VERSION#v}_linux_amd64.tar.gz"
+          echo "$SHA256  $tgz" | sha256sum --strict -c -
+          tar -xzf "$tgz" -C "$bin" grype
+          echo "$bin" >> "$GITHUB_PATH"
+      - env:
+          TOKEN: ${{ github.token }}
+        run: scripts/maintenance-check.sh --daily
+
+  watchdog:
+    name: Watchdog
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Cancel runs older than 60 minutes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          MAX_MINUTES: "60"
+          SELF: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          before=$(date -u -d "-$MAX_MINUTES minutes" +%Y-%m-%dT%H:%M:%SZ)
+          for status in in_progress queued waiting; do
+            gh api --paginate "repos/$GH_REPO/actions/runs?status=$status&created=<$before&per_page=100" \
+              --jq '.workflow_runs[] | select(.path != ".github/workflows/release.yml" and (.id | tostring) != env.SELF) |
+                [.id, .name, .status, .created_at, .html_url] | @tsv'
+          done >runs.tsv
+          while IFS=$'\t' read -r id name status created url; do
+            echo "::warning::cancel $name ($status since $created) $url"
+            gh api -X POST "repos/$GH_REPO/actions/runs/$id/cancel" >/dev/null ||
+              echo "::warning::not cancelled: $url"
+          done <runs.tsv
+          echo "cancelled runs older than $MAX_MINUTES minutes (without release.yml): $(wc -l <runs.tsv)" >>"$GITHUB_STEP_SUMMARY"

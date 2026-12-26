@@ -7,6 +7,7 @@
 # release, which holds the Docker Hub login. A release candidate is refused:
 # it never changes the description of the released version.
 name: Docker Hub description
+run-name: ${{ format('[Docker Hub description, manual] - Descriptions of {0}', inputs.version) }}
 on:
   workflow_dispatch:
     inputs:
@@ -36,7 +37,7 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          out=$(scripts/release-version.sh "v$VERSION")
+          out=$(scripts/release-version.sh --form "v$VERSION")
           if printf '%s\n' "$out" | grep -qx 'rc=true'; then
             echo "::error::$VERSION is a release candidate; its run leaves the description alone"
             exit 1

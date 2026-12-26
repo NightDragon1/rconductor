@@ -3,21 +3,28 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Decides what a CI run does and prints it as GITHUB_OUTPUT lines:
-#   stage2     push to main, pull requests, nightly, tags: integration, E2E
-#              and the amd64 image
-#   stage3     nightly, manual and tags: arm64 image and Minecraft
+#   stage2     push to main, nightly, manual and tags: integration and
+#              acceptance tests, CodeQL and the amd64 image; a pull request
+#              runs only the PR gates (lint, unit tests, fitness, E2E by path)
+#   stage3     nightly, manual, tags and maintenance branches maint/**:
+#              arm64 image, Minecraft, long tests
+#   maintenance  1 on a maintenance run (maint/**, a pull request from it, a
+#              tag X.Y.Z), else empty: the audit is not red then
 #   e2e        E2E is due, by the changed paths
 #   minecraft  Minecraft is due, by the changed paths
 #   sqlc       the sqlc diff is due, by the changed paths
 #   code       anything beyond documentation changed: build, lint, tests,
 #              govulncheck and images are due (PRJ-005); with documentation
 #              alone only Scope, SPDX and the collecting jobs run
-# Nightly, manual and tag runs do everything. Without a usable base commit
+# Nightly, manual, tag and maintenance branch runs do everything. Without a usable base commit
 # (first push of a branch, force push) all paths count as changed.
 # Every changed path counts as it is: names come NUL-separated and
 # unquoted, a moved file with its old and its new path. A path outside the
 # known top-level entries, or a diff that fails, turns every stage on.
-# Needs EVENT, REF and BASE from the workflow.
+# A documentation push to main ends early only on top of a commit whose checks
+# are green (REPO, API and TOKEN from the workflow). On a red, unfinished or
+# unknown commit everything runs, or a text change would turn a red main green.
+# Needs EVENT, REF, BASE and HEAD_REF from the workflow.
 set -eu
 export LC_ALL=C
 E2E='^(web/|api/|internal/|cmd/|migrations/|profiles/|go\.(mod|sum)$|Makefile$|\.github/workflows/|scripts/ci-scope\.sh$)'
@@ -31,11 +38,19 @@ SQLC='^(migrations/|internal/store/queries/|internal/store/sqlitedb/|sqlc\.yaml$
 DOCS='(\.md$|^docs/|^assets/|^LICENSE|^\.github/ISSUE_TEMPLATE/)'
 DOCTESTED='^(README\.md|docs/user/configuration\.md|docs/user/technical\.md|assets/logo/.*|deploy/dockerhub/overview-.*\.md)$'
 # Paths that need none of these stages.
-NONE='^(\.claude/|\.github/|\.githooks/|deploy/|docs/|scripts/|tools/|\.dockerignore$|\.editorconfig$|\.gitattributes$|\.gitignore$|\.golangci\.yml$|CHANGELOG\.md$|CLAUDE\.md$|CONTRIBUTING\.md$|Dockerfile$|LICENSE$|README\.md$|SECURITY\.md$|THIRD_PARTY_NOTICES\.md$|renovate\.json$)'
+NONE='^(acceptance/|\.claude/|\.github/|\.githooks/|deploy/|docs/|scripts/|tools/|\.dockerignore$|\.editorconfig$|\.gitattributes$|\.gitignore$|\.golangci\.yml$|CHANGELOG\.md$|CLAUDE\.md$|CONTRIBUTING\.md$|Dockerfile$|LICENSE$|README\.md$|SECURITY\.md$|THIRD_PARTY_NOTICES\.md$|renovate\.json$)'
+
+# The checks of BASE are complete and none of them failed.
+base_green() {
+  checks=$(curl -fsS --max-time 20 ${TOKEN:+-H "Authorization: Bearer $TOKEN"} \
+    "${API:-https://api.github.com}/repos/${REPO:-}/commits/$BASE/check-runs?per_page=100") || return 1
+  printf '%s\n' "$checks" | jq -e '.total_count > 0 and .total_count <= 100 and
+    all(.check_runs[]; .conclusion == "success" or .conclusion == "skipped" or .conclusion == "neutral")' >/dev/null
+}
 
 case "$EVENT:$REF" in
-  schedule:* | workflow_dispatch:* | *:refs/tags/v*) stage2=true stage3=true ;;
-  pull_request:* | push:refs/heads/main) stage2=true stage3=false ;;
+  schedule:* | workflow_dispatch:* | *:refs/tags/v* | push:refs/heads/maint/*) stage2=true stage3=true ;;
+  push:refs/heads/main) stage2=true stage3=false ;;
   *) stage2=false stage3=false ;;
 esac
 
@@ -66,11 +81,21 @@ if [ "$stage3" = false ] && git cat-file -e "${BASE:-none}^{commit}" 2>/dev/null
       grep -vE "$DOCS" "$tmp/paths" >/dev/null || rc=$?
       if [ "$rc" -eq 1 ]; then
         code=$(due "$DOCTESTED")
+        if [ "$code" = false ] && [ "$EVENT:$REF" = push:refs/heads/main ] && ! base_green; then
+          echo "ci-scope: the commit before is not green, everything runs" >&2
+          e2e=true minecraft=true sqlc=true code=true
+        fi
       fi
     fi
   fi
 fi
 
+maintenance=
+case $REF in refs/heads/maint/*) maintenance=1 ;; esac
+case ${HEAD_REF:-} in maint/*) maintenance=1 ;; esac
+if printf '%s\n' "$REF" | grep -qE '^refs/tags/v[0-9]+\.[0-9]+\.[1-9][0-9]*$'; then maintenance=1; fi
+
+echo "maintenance=$maintenance"
 echo "stage2=$stage2"
 echo "stage3=$stage3"
 echo "e2e=$e2e"

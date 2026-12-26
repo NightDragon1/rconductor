@@ -32,6 +32,9 @@ go tool -modfile=tools/go.mod golangci-lint run ./...
 step SPDX headers
 scripts/check-spdx.sh
 
+step guard
+scripts/check-guard.sh
+
 step release scripts
 scripts/release-test.sh
 scripts/third-party-go-test.sh
@@ -40,14 +43,27 @@ step CI scripts
 scripts/ci-scope-test.sh
 scripts/go-test-shard-test.sh
 scripts/deny-rules-test.sh
-scripts/format-hook-test.sh
 scripts/claude-guard-test.sh
-scripts/hook-scope-test.sh
+scripts/classify-test.sh
+scripts/classify-size-test.sh
+scripts/format-hook-test.sh
+scripts/hook-checks-test.sh
+scripts/expected-red-test.sh
+scripts/check-guard-test.sh
 scripts/check-secrets-test.sh
 scripts/script-isolation-test.sh
-scripts/classify-test.sh
+scripts/pr-size-test.sh
+scripts/check-acceptance-sums-test.sh
+scripts/sums-add-test.sh
+echo "acceptance checksums: not applicable: 1.3 has no acceptance/"
+scripts/release-attest-test.sh
 scripts/check-git-config-test.sh
 scripts/lockfile-packages-test.sh
+scripts/maintenance-check-test.sh
+scripts/rc-cleanup-test.sh
+scripts/image-tags-test.sh
+scripts/weekly-checks-test.sh
+scripts/shipped-test.sh
 go -C tools tool golangci-lint run ./claudeguard
 if $tests; then
   CGO_ENABLED=1 go -C tools test -race ./claudeguard
@@ -68,6 +84,7 @@ fi
 
 step web
 (cd web && npm run -s lint && npm run -s format:check)
+make -s shipped
 if $tests; then
   (cd web && npm run -s test)
 fi

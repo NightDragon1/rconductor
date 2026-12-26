@@ -14,7 +14,7 @@ SQLC_VERSION := 1.31.1
 SQLC ?= sqlc
 export CGO_ENABLED := 0
 
-.PHONY: all build web panel agent images test test-integration integration-tests test-minecraft test-e2e measure-login measure-panel lint vuln generate check check-push stubs
+.PHONY: acceptance sums-add guard audit shipped image smoke upgrade scan all build web panel agent images test test-integration integration-tests test-minecraft test-e2e measure-login measure-panel lint vuln generate check check-push stubs
 
 all: lint test web build
 
@@ -40,6 +40,45 @@ AGENT_IMAGE ?= rconductor-agent:dev
 images:
 	docker buildx build --load --target panel --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg BUILD_DATE=$(BUILD_DATE) -t $(PANEL_IMAGE) .
 	docker buildx build --load --target agent --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg BUILD_DATE=$(BUILD_DATE) -t $(AGENT_IMAGE) .
+
+# Targets of a maintenance run (maint/** and tags X.Y.Z, the CI sets
+# MAINTENANCE=1), each for panel and agent. audit: findings are never red on a
+# maintenance run and CI logs show no list (scripts/audit.sh). scan: never red,
+# CI logs show only findings with a fix (scripts/scan.sh).
+export MAINTENANCE
+AUDIT = rc=0; go tool -modfile=tools/go.mod govulncheck -tags integration,minecraft ./... || rc=1; (cd web && npm audit --omit=dev) || rc=1; exit $$rc
+export AUDIT
+
+audit:
+	@scripts/audit.sh
+
+# No npm package only for development in the shipped UI (scripts/shipped.sh);
+# needs npm ci in web/.
+SHIPPED = cd web && node scripts/bundled-modules.ts
+SHIPPED_LOCK = web/package-lock.json
+export SHIPPED SHIPPED_LOCK
+
+shipped:
+	@scripts/shipped.sh
+
+image: images
+
+# Both images start: the panel answers, the agent prints its version.
+smoke:
+	scripts/smoke.sh $(PANEL_IMAGE) $(AGENT_IMAGE)
+
+# The last final release (no tag that contains HEAD) with data, moved to the
+# local images (test/upgrade/run.sh). On a maintenance run only releases this
+# state comes from: 1.4.3 updates from 1.4.2, also when there is a 1.5.
+UPGRADE_FROM ?= $(shell git tag -l 'v*' $(if $(filter 1,$(MAINTENANCE)),--merged HEAD) --no-contains HEAD 2>/dev/null | sed -nE 's/^v([0-9]+\.[0-9]+(\.[1-9][0-9]*)?)$$/\1/p' | sort -V | tail -n 1)
+UPGRADE_REPO ?= docker.io/nightdragon1
+
+upgrade:
+	@test -n "$(UPGRADE_FROM)" || { echo "upgrade: no final release tag (git fetch --tags)" >&2; exit 1; }
+	test/upgrade/run.sh $(UPGRADE_REPO)/rconductor-panel:$(UPGRADE_FROM) $(UPGRADE_REPO)/rconductor-agent:$(UPGRADE_FROM) $(PANEL_IMAGE) $(AGENT_IMAGE)
+
+scan:
+	@scripts/scan.sh $(PANEL_IMAGE) $(AGENT_IMAGE)
 
 test-integration: images integration-tests
 
@@ -69,6 +108,18 @@ measure-login:
 measure-panel:
 	scripts/measure-panel.sh $(MODE) $(SECONDS)
 
+# Stops a change that weakens the checks (scripts/check-guard.sh).
+guard:
+	scripts/check-guard.sh
+
+# The acceptance tests; needs the images of make images.
+acceptance:
+	scripts/acceptance-run.sh -v
+
+# Lists new acceptance tests in acceptance/SHA256SUMS; a changed one is up to the supervisor.
+sums-add:
+	scripts/sums-add.sh $(FILES)
+
 # Full gate by hand; the pre-push hook runs check-push.
 check:
 	scripts/check.sh
@@ -81,6 +132,7 @@ check-push:
 # review needs none.
 stubs:
 	RCD_REQUIRE_NO_STUBS=1 go test -count=1 -run TestNotImplementedHandlers -v ./internal/web/
+	RCD_REQUIRE_NO_STUBS=1 go test -count=1 -run TestMatrixComplete -v ./internal/app/
 
 lint:
 	go tool -modfile=tools/go.mod golangci-lint run ./...

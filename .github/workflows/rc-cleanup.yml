@@ -1,0 +1,69 @@
+# SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Removes the release candidates of versions that are final: releases and images
+# (GitHub: ghcr.io and Docker Hub; Forgejo: Docker Hub with the variable
+# PUBLISH_FROM_FORGEJO), and on ghcr.io orphans, parts that no tagged image needs.
+# Rules: scripts/rc-cleanup.sh. Git tags stay.
+# Images in the local registry stay too, the owner deletes them by hand: a login that
+# may delete there would be a secret every workflow of every repo could read.
+# Manual only, from main, never while a release runs. Without "delete" it only lists.
+# Who may delete: on GitHub the reviewer of the environment release approves the job;
+# Forgejo has no approval, there only the owner and claude-mcp, as for final tags.
+# Logins: the token of the job and DOCKERHUB_TOKEN (Read, Write, Delete).
+name: RC cleanup
+run-name: "[RC cleanup, manual] - ${{ inputs.delete && 'Deleting' || 'Listing' }} old release candidates and orphans"
+on:
+  workflow_dispatch:
+    inputs:
+      delete:
+        description: Delete what the list shows (cannot be undone)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: rc-cleanup
+  cancel-in-progress: false
+env:
+  # Names of the images, separated by spaces.
+  IMAGES: rconductor-panel rconductor-agent
+  API: ${{ github.server_url == 'https://github.com' && 'https://api.github.com' || format('{0}/api/v1', github.server_url) }}
+  GHCR: ${{ github.server_url == 'https://github.com' }}
+  HUB_NS: ${{ (github.server_url == 'https://github.com' || vars.PUBLISH_FROM_FORGEJO == 'true') && 'nightdragon1' || '' }}
+jobs:
+  list:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          TOKEN: ${{ github.token }}
+        run: bash scripts/rc-cleanup.sh list
+
+  delete:
+    if: >-
+      github.ref == 'refs/heads/main' && (inputs.delete == true || inputs.delete == 'true') &&
+      (github.server_url == 'https://github.com' || github.actor == github.repository_owner || github.actor == 'claude-mcp')
+    needs: list
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: write # releases
+      packages: write # ghcr.io
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          TOKEN: ${{ github.token }}
+          HUB_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+          HUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: bash scripts/rc-cleanup.sh delete
