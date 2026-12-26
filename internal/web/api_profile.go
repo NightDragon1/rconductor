@@ -9,8 +9,10 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"time"
 
 	"github.com/NightDragon1/rconductor/internal/api"
+	"github.com/NightDragon1/rconductor/internal/auth"
 	"github.com/NightDragon1/rconductor/internal/auth/password"
 	"github.com/NightDragon1/rconductor/internal/users"
 )
@@ -20,20 +22,82 @@ func (s *apiServer) GetMe(ctx context.Context, _ api.GetMeRequestObject) (api.Ge
 	if err != nil {
 		return nil, adminError(err)
 	}
-	return api.GetMe200JSONResponse(toAPIUser(u)), nil
+	out, err := s.meView(ctx, u)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetMe200JSONResponse(out), nil
+}
+
+// meView adds what only the user himself reads: his address, the one
+// waiting for its link (D-221), and the block of his username (D-214).
+func (s *apiServer) meView(ctx context.Context, u users.User) (api.User, error) {
+	out := toAPIUser(u)
+	p, _ := principal(ctx)
+	if s.auth != nil {
+		sf, err := s.auth.SecondFactorOf(ctx, p)
+		if err != nil {
+			return out, err
+		}
+		if sf.Email != "" {
+			out.Email = &sf.Email
+		}
+		pending, expires, err := s.auth.PendingEmail(ctx, u.ID)
+		if err != nil {
+			return out, err
+		}
+		if pending != "" {
+			out.PendingEmail, out.PendingExpiresAt = &pending, &expires
+		}
+	}
+	changed, after, err := s.profiles.PseudonymChange(ctx, u.ID)
+	out.PseudonymChangedAt, out.PseudonymChangeAfter = changed, after
+	secs := int(s.profiles.UsernameInterval(ctx) / time.Second)
+	out.PseudonymChangeInterval = &secs
+	return out, err
 }
 
 func (s *apiServer) UpdateMe(ctx context.Context, req api.UpdateMeRequestObject) (api.UpdateMeResponseObject, error) {
 	if req.Body == nil {
 		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "body required"}
 	}
-	u, err := s.profiles.Update(ctx, adminRequest(ctx), users.ProfileUpdate{
-		Pseudonym: req.Body.Pseudonym, RealName: req.Body.RealName, Contacts: req.Body.Contacts,
-	})
-	if err != nil {
+	b := req.Body
+	up := users.ProfileUpdate{
+		Pseudonym: b.Pseudonym, FirstName: b.FirstName, LastName: b.LastName, Contacts: b.Contacts,
+		ApproveSupporterInvites: b.ApproveSupporterInvites,
+	}
+	// A new address is saved with the rest or not at all (D-219); its link
+	// goes out after the commit.
+	var change *auth.EmailChange
+	if b.Email != nil && s.auth != nil {
+		p, _ := principal(ctx)
+		up.Email = func() (users.EmailWriter, error) {
+			var err error
+			change, err = s.auth.CheckEmail(ctx, p, s.authClient(ctx), *b.Email, deref(b.Password), deref(b.Code))
+			return change, err
+		}
+	}
+	u, err := s.profiles.Update(ctx, adminRequest(ctx), up)
+	switch {
+	case errors.Is(err, users.ErrPseudonymLocked):
+		return nil, &problem{status: http.StatusConflict, reason: api.ReasonCodeConflict, detail: err.Error()}
+	case errors.Is(err, auth.ErrInvalidCredentials), errors.Is(err, auth.ErrInvalidEmail), errors.As(err, new(*auth.LockedError)),
+		errors.Is(err, password.ErrBusy):
+		return nil, secondFactorError(err)
+	case err != nil:
 		return nil, adminError(err)
 	}
-	return api.UpdateMe200JSONResponse(toAPIUser(u)), nil
+	if change != nil {
+		change.Account = u.Pseudonym
+		if err := change.Send(ctx, s.linkBase(ctx)); err != nil {
+			return nil, emailError(err)
+		}
+	}
+	out, err := s.meView(ctx, u)
+	if err != nil {
+		return nil, err
+	}
+	return api.UpdateMe200JSONResponse(out), nil
 }
 
 func (s *apiServer) ChangePassword(ctx context.Context, req api.ChangePasswordRequestObject) (api.ChangePasswordResponseObject, error) {

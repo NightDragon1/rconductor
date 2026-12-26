@@ -28,6 +28,7 @@ func adminRequest(ctx context.Context) users.Request {
 // adminError maps errors of the administration modules to Problem Details.
 func adminError(err error) error {
 	var inv *users.InvalidError
+	var conflict *users.ConflictError
 	switch {
 	case errors.Is(err, users.ErrBusy):
 		return &problem{status: http.StatusServiceUnavailable, reason: api.ReasonCodeBusy, retryAfter: 5, detail: "busy, try again"}
@@ -35,6 +36,9 @@ func adminError(err error) error {
 		return &problem{status: http.StatusConflict, reason: api.ReasonCodeContainerBound, detail: err.Error()}
 	case errors.Is(err, users.ErrNotFound):
 		return &problem{status: http.StatusNotFound, reason: api.ReasonCodeNotFound}
+	case errors.As(err, &conflict):
+		// A double assignment names its reason (ROLE-014 Rev 3).
+		return &problem{status: http.StatusConflict, reason: api.ReasonCode(conflict.Code), detail: conflict.Detail}
 	case errors.Is(err, users.ErrConflict):
 		return &problem{status: http.StatusConflict, reason: api.ReasonCodeConflict, detail: "changed by someone else since it was read"}
 	case errors.Is(err, users.ErrOwnTOTPRequired):
@@ -56,8 +60,17 @@ func toAPIUser(u users.User) api.User {
 		Disabled: u.Disabled, IsEmergency: u.IsEmergency, SupportersAllowed: u.SupportersAllowed,
 		CreatedAt: u.CreatedAt, LastLoginAt: u.LastLoginAt, TotpEnabled: u.TOTPEnabled, EmailSet: u.EmailSet,
 	}
-	if u.RealName != "" {
-		out.RealName = &u.RealName
+	if u.FirstName != "" {
+		out.FirstName = &u.FirstName
+	}
+	if u.LastName != "" {
+		out.LastName = &u.LastName
+	}
+	v := versionString(u.Version)
+	out.Version = &v
+	out.DeletionAt = u.DeletionAt
+	if u.ApproveSupporterInvites {
+		out.ApproveSupporterInvites = &u.ApproveSupporterInvites
 	}
 	return out
 }
@@ -100,6 +113,9 @@ func (s *apiServer) UpdateUser(ctx context.Context, req api.UpdateUserRequestObj
 	}
 	u.Disabled = req.Body.Disabled
 	u.SupportersAllowed = req.Body.SupportersAllowed
+	u.FirstName, u.LastName = req.Body.FirstName, req.Body.LastName
+	u.Email = req.Body.Email
+	u.Version = ifMatch(req.Params.IfMatch)
 	got, err := s.users.Update(ctx, adminRequest(ctx), req.Id.String(), u)
 	if err != nil {
 		return nil, adminError(err)
@@ -137,77 +153,4 @@ func idOf(p *uuid.UUID) string {
 		return ""
 	}
 	return p.String()
-}
-
-func toAPIAssignments(a users.Assignments) api.Assignments {
-	out := api.Assignments{
-		Role: api.Role(a.Role), AdminScopes: []api.Target{}, Groups: []uuid.UUID{},
-		Grants: []api.Grant{}, SupporterGrants: []api.SupporterGrant{},
-	}
-	for _, t := range a.AdminScopes {
-		out.AdminScopes = append(out.AdminScopes, api.Target{ServerId: uuidPtr(t.ServerID), ServerGroupId: uuidPtr(t.ServerGroupID)})
-	}
-	for _, g := range a.Groups {
-		if id := uuidPtr(g); id != nil {
-			out.Groups = append(out.Groups, *id)
-		}
-	}
-	for _, g := range a.Grants {
-		gid, _ := uuid.Parse(g.GroupID)
-		out.Grants = append(out.Grants, api.Grant{GroupId: gid, ServerId: uuidPtr(g.ServerID), ServerGroupId: uuidPtr(g.ServerGroupID)})
-	}
-	for _, g := range a.SupporterGrants {
-		m, _ := uuid.Parse(g.ModeratorID)
-		sv, _ := uuid.Parse(g.ServerID)
-		out.SupporterGrants = append(out.SupporterGrants, api.SupporterGrant{ModeratorId: m, ServerId: sv})
-	}
-	return out
-}
-
-func (s *apiServer) GetAssignments(ctx context.Context, req api.GetAssignmentsRequestObject) (api.GetAssignmentsResponseObject, error) {
-	a, err := s.users.Assignments(ctx, adminRequest(ctx), req.Id.String())
-	if err != nil {
-		return nil, adminError(err)
-	}
-	return api.GetAssignments200JSONResponse(toAPIAssignments(a)), nil
-}
-
-func (s *apiServer) UpdateAssignments(ctx context.Context, req api.UpdateAssignmentsRequestObject) (api.UpdateAssignmentsResponseObject, error) {
-	if req.Body == nil {
-		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "body required"}
-	}
-	var up users.AssignmentsUpdate
-	if b := req.Body.AdminScopes; b != nil {
-		v := make([]users.Target, 0, len(*b))
-		for _, t := range *b {
-			v = append(v, users.Target{ServerID: idOf(t.ServerId), ServerGroupID: idOf(t.ServerGroupId)})
-		}
-		up.AdminScopes = &v
-	}
-	if b := req.Body.Groups; b != nil {
-		v := make([]string, 0, len(*b))
-		for _, g := range *b {
-			v = append(v, g.String())
-		}
-		up.Groups = &v
-	}
-	if b := req.Body.Grants; b != nil {
-		v := make([]users.Grant, 0, len(*b))
-		for _, g := range *b {
-			v = append(v, users.Grant{GroupID: g.GroupId.String(), Target: users.Target{ServerID: idOf(g.ServerId), ServerGroupID: idOf(g.ServerGroupId)}})
-		}
-		up.Grants = &v
-	}
-	if b := req.Body.SupporterGrants; b != nil {
-		v := make([]users.SupporterGrant, 0, len(*b))
-		for _, g := range *b {
-			v = append(v, users.SupporterGrant{ModeratorID: g.ModeratorId.String(), ServerID: g.ServerId.String()})
-		}
-		up.SupporterGrants = &v
-	}
-	a, err := s.users.UpdateAssignments(ctx, adminRequest(ctx), req.Id.String(), up)
-	if err != nil {
-		return nil, adminError(err)
-	}
-	return api.UpdateAssignments200JSONResponse(toAPIAssignments(a)), nil
 }

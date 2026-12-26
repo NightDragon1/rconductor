@@ -78,11 +78,27 @@ func (s *apiServer) sessionOf(ctx context.Context, p auth.Principal) api.Session
 		if s.store.LoggedSetting(ctx, s.log, perm.SettingSupportersEnabled, &supporters) == nil {
 			out.Ui.SupportersEnabled = supporters
 		}
-		if u, err := s.store.Queries.GetRightsUser(ctx, p.UserID); err == nil {
-			out.Ui.SupportersAllowed = u.SupportersAllowed == 1
+	}
+	s.modelUI(ctx, p, &out)
+	return out
+}
+
+// modelUI fills the interface flags of the rights model 1.4 from the
+// assignments (UI-026): whether the user is server admin somewhere and
+// whether he manages supporters. They only hide entries.
+func (s *apiServer) modelUI(ctx context.Context, p auth.Principal, out *api.Session) {
+	if s.perm == nil || perm.Role(p.Role) == perm.RCONAdmin {
+		return
+	}
+	a := perm.Actor{ID: p.UserID, Role: perm.Role(p.Role)}
+	if top, err := s.perm.TopRole(ctx, a); err == nil {
+		admin := top == perm.ServerAdmin
+		out.Ui.ServerAdmin = &admin
+		if !admin {
+			ok, err := s.perm.MayManageUsers(ctx, a)
+			out.Ui.SupportersAllowed = err == nil && ok
 		}
 	}
-	return out
 }
 
 func (s *apiServer) Login(ctx context.Context, req api.LoginRequestObject) (api.LoginResponseObject, error) {

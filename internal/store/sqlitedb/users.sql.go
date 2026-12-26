@@ -10,40 +10,12 @@ import (
 	"database/sql"
 )
 
-const deleteUserGrants = `-- name: DeleteUserGrants :exec
-DELETE FROM grants WHERE user_id = ?
+const deleteEmailChange = `-- name: DeleteEmailChange :exec
+DELETE FROM email_changes WHERE user_id = ?
 `
 
-func (q *Queries) DeleteUserGrants(ctx context.Context, userID sql.NullString) error {
-	_, err := q.db.ExecContext(ctx, deleteUserGrants, userID)
-	return err
-}
-
-const deleteUserMemberships = `-- name: DeleteUserMemberships :exec
-DELETE FROM user_group_members WHERE user_id = ?
-`
-
-func (q *Queries) DeleteUserMemberships(ctx context.Context, userID string) error {
-	_, err := q.db.ExecContext(ctx, deleteUserMemberships, userID)
-	return err
-}
-
-const deleteUserScopes = `-- name: DeleteUserScopes :exec
-DELETE FROM admin_scopes WHERE user_id = ?
-`
-
-// Assignments belong to a role; a role change or deletion removes them.
-func (q *Queries) DeleteUserScopes(ctx context.Context, userID string) error {
-	_, err := q.db.ExecContext(ctx, deleteUserScopes, userID)
-	return err
-}
-
-const deleteUserSupporterGrants = `-- name: DeleteUserSupporterGrants :exec
-DELETE FROM supporter_grants WHERE supporter_id = ?1 OR moderator_id = ?1
-`
-
-func (q *Queries) DeleteUserSupporterGrants(ctx context.Context, userID string) error {
-	_, err := q.db.ExecContext(ctx, deleteUserSupporterGrants, userID)
+func (q *Queries) DeleteEmailChange(ctx context.Context, userID string) error {
+	_, err := q.db.ExecContext(ctx, deleteEmailChange, userID)
 	return err
 }
 
@@ -60,6 +32,23 @@ func (q *Queries) GetAvatar(ctx context.Context, id string) (GetAvatarRow, error
 	row := q.db.QueryRowContext(ctx, getAvatar, id)
 	var i GetAvatarRow
 	err := row.Scan(&i.Avatar, &i.AvatarType)
+	return i, err
+}
+
+const getEmailChangeByToken = `-- name: GetEmailChangeByToken :one
+SELECT user_id, new_email, expires_at FROM email_changes WHERE token_hash = ?
+`
+
+type GetEmailChangeByTokenRow struct {
+	UserID    string
+	NewEmail  string
+	ExpiresAt string
+}
+
+func (q *Queries) GetEmailChangeByToken(ctx context.Context, tokenHash string) (GetEmailChangeByTokenRow, error) {
+	row := q.db.QueryRowContext(ctx, getEmailChangeByToken, tokenHash)
+	var i GetEmailChangeByTokenRow
+	err := row.Scan(&i.UserID, &i.NewEmail, &i.ExpiresAt)
 	return i, err
 }
 
@@ -125,26 +114,31 @@ func (q *Queries) GetPasswordHash(ctx context.Context, id string) (string, error
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, pseudonym, role, real_name, contacts, CAST(avatar IS NOT NULL AS INTEGER) AS has_avatar,
-       disabled_at, is_emergency, supporters_allowed, created_at, last_login_at,
-       CAST(totp_secret IS NOT NULL AS INTEGER) AS totp_enabled, CAST(email != '' AS INTEGER) AS email_set
+SELECT id, pseudonym, role, first_name, last_name, contacts, CAST(avatar IS NOT NULL AS INTEGER) AS has_avatar,
+       disabled_at, is_emergency, created_at, last_login_at,
+       CAST(totp_secret IS NOT NULL AS INTEGER) AS totp_enabled, CAST(email != '' AS INTEGER) AS email_set,
+       version, unassigned_since, approve_supporter_invites, last_zone_id
 FROM users WHERE id = ? AND deleted_at IS NULL
 `
 
 type GetUserRow struct {
-	ID                string
-	Pseudonym         string
-	Role              string
-	RealName          sql.NullString
-	Contacts          string
-	HasAvatar         int64
-	DisabledAt        sql.NullString
-	IsEmergency       int64
-	SupportersAllowed int64
-	CreatedAt         string
-	LastLoginAt       sql.NullString
-	TotpEnabled       int64
-	EmailSet          int64
+	ID                      string
+	Pseudonym               string
+	Role                    string
+	FirstName               sql.NullString
+	LastName                sql.NullString
+	Contacts                string
+	HasAvatar               int64
+	DisabledAt              sql.NullString
+	IsEmergency             int64
+	CreatedAt               string
+	LastLoginAt             sql.NullString
+	TotpEnabled             int64
+	EmailSet                int64
+	Version                 int64
+	UnassignedSince         sql.NullString
+	ApproveSupporterInvites int64
+	LastZoneID              sql.NullString
 }
 
 func (q *Queries) GetUser(ctx context.Context, id string) (GetUserRow, error) {
@@ -154,18 +148,35 @@ func (q *Queries) GetUser(ctx context.Context, id string) (GetUserRow, error) {
 		&i.ID,
 		&i.Pseudonym,
 		&i.Role,
-		&i.RealName,
+		&i.FirstName,
+		&i.LastName,
 		&i.Contacts,
 		&i.HasAvatar,
 		&i.DisabledAt,
 		&i.IsEmergency,
-		&i.SupportersAllowed,
 		&i.CreatedAt,
 		&i.LastLoginAt,
 		&i.TotpEnabled,
 		&i.EmailSet,
+		&i.Version,
+		&i.UnassignedSince,
+		&i.ApproveSupporterInvites,
+		&i.LastZoneID,
 	)
 	return i, err
+}
+
+const getUserVersion = `-- name: GetUserVersion :one
+SELECT version FROM users WHERE id = ? AND deleted_at IS NULL
+`
+
+// The rights model 1.4 (Design 9.1): the version of a user for If-Match
+// (ROLE-019), what only the RCON admin changes (D-141), and the R2 switch.
+func (q *Queries) GetUserVersion(ctx context.Context, id string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, getUserVersion, id)
+	var version int64
+	err := row.Scan(&version)
+	return version, err
 }
 
 const insertUser = `-- name: InsertUser :exec
@@ -201,55 +212,33 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) error {
 	return err
 }
 
-const listSupportersOfModerator = `-- name: ListSupportersOfModerator :many
-SELECT DISTINCT supporter_id FROM supporter_grants WHERE moderator_id = ?
-`
-
-func (q *Queries) ListSupportersOfModerator(ctx context.Context, moderatorID string) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listSupportersOfModerator, moderatorID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []string{}
-	for rows.Next() {
-		var supporter_id string
-		if err := rows.Scan(&supporter_id); err != nil {
-			return nil, err
-		}
-		items = append(items, supporter_id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listUsers = `-- name: ListUsers :many
-SELECT id, pseudonym, role, real_name, contacts, CAST(avatar IS NOT NULL AS INTEGER) AS has_avatar,
-       disabled_at, is_emergency, supporters_allowed, created_at, last_login_at,
-       CAST(totp_secret IS NOT NULL AS INTEGER) AS totp_enabled, CAST(email != '' AS INTEGER) AS email_set
+SELECT id, pseudonym, role, first_name, last_name, contacts, CAST(avatar IS NOT NULL AS INTEGER) AS has_avatar,
+       disabled_at, is_emergency, created_at, last_login_at,
+       CAST(totp_secret IS NOT NULL AS INTEGER) AS totp_enabled, CAST(email != '' AS INTEGER) AS email_set,
+       version, unassigned_since, approve_supporter_invites, last_zone_id
 FROM users WHERE deleted_at IS NULL
 ORDER BY pseudonym COLLATE NOCASE
 `
 
 type ListUsersRow struct {
-	ID                string
-	Pseudonym         string
-	Role              string
-	RealName          sql.NullString
-	Contacts          string
-	HasAvatar         int64
-	DisabledAt        sql.NullString
-	IsEmergency       int64
-	SupportersAllowed int64
-	CreatedAt         string
-	LastLoginAt       sql.NullString
-	TotpEnabled       int64
-	EmailSet          int64
+	ID                      string
+	Pseudonym               string
+	Role                    string
+	FirstName               sql.NullString
+	LastName                sql.NullString
+	Contacts                string
+	HasAvatar               int64
+	DisabledAt              sql.NullString
+	IsEmergency             int64
+	CreatedAt               string
+	LastLoginAt             sql.NullString
+	TotpEnabled             int64
+	EmailSet                int64
+	Version                 int64
+	UnassignedSince         sql.NullString
+	ApproveSupporterInvites int64
+	LastZoneID              sql.NullString
 }
 
 func (q *Queries) ListUsers(ctx context.Context) ([]ListUsersRow, error) {
@@ -265,16 +254,20 @@ func (q *Queries) ListUsers(ctx context.Context) ([]ListUsersRow, error) {
 			&i.ID,
 			&i.Pseudonym,
 			&i.Role,
-			&i.RealName,
+			&i.FirstName,
+			&i.LastName,
 			&i.Contacts,
 			&i.HasAvatar,
 			&i.DisabledAt,
 			&i.IsEmergency,
-			&i.SupportersAllowed,
 			&i.CreatedAt,
 			&i.LastLoginAt,
 			&i.TotpEnabled,
 			&i.EmailSet,
+			&i.Version,
+			&i.UnassignedSince,
+			&i.ApproveSupporterInvites,
+			&i.LastZoneID,
 		); err != nil {
 			return nil, err
 		}
@@ -320,6 +313,63 @@ type ResetPasswordParams struct {
 // lock stays.
 func (q *Queries) ResetPassword(ctx context.Context, arg ResetPasswordParams) error {
 	_, err := q.db.ExecContext(ctx, resetPassword, arg.PasswordHash, arg.UpdatedAt, arg.ID)
+	return err
+}
+
+const searchAssignmentCandidates = `-- name: SearchAssignmentCandidates :many
+SELECT id, pseudonym, CAST(avatar IS NOT NULL AS INTEGER) AS has_avatar
+FROM users
+WHERE deleted_at IS NULL AND disabled_at IS NULL AND is_emergency = 0 AND role != 'rcon_admin'
+  AND pseudonym LIKE ?
+ORDER BY pseudonym COLLATE NOCASE
+`
+
+type SearchAssignmentCandidatesRow struct {
+	ID        string
+	Pseudonym string
+	HasAvatar int64
+}
+
+// The search for an existing user, ROLE-016 Rev 3: active accounts whose
+// username matches the LIKE pattern, case ignored; never an RCON admin or
+// the emergency account. The grammar of sqlc knows no ESCAPE, so % and _
+// of the input match more: the caller checks the text again and drops what
+// else he may not list.
+func (q *Queries) SearchAssignmentCandidates(ctx context.Context, pseudonym string) ([]SearchAssignmentCandidatesRow, error) {
+	rows, err := q.db.QueryContext(ctx, searchAssignmentCandidates, pseudonym)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchAssignmentCandidatesRow{}
+	for rows.Next() {
+		var i SearchAssignmentCandidatesRow
+		if err := rows.Scan(&i.ID, &i.Pseudonym, &i.HasAvatar); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setApproveSupporterInvites = `-- name: SetApproveSupporterInvites :exec
+UPDATE users SET approve_supporter_invites = ?, updated_at = ? WHERE id = ?
+`
+
+type SetApproveSupporterInvitesParams struct {
+	ApproveSupporterInvites int64
+	UpdatedAt               string
+	ID                      string
+}
+
+func (q *Queries) SetApproveSupporterInvites(ctx context.Context, arg SetApproveSupporterInvitesParams) error {
+	_, err := q.db.ExecContext(ctx, setApproveSupporterInvites, arg.ApproveSupporterInvites, arg.UpdatedAt, arg.ID)
 	return err
 }
 
@@ -374,18 +424,18 @@ func (q *Queries) SetPasswordHash(ctx context.Context, arg SetPasswordHashParams
 	return err
 }
 
-const setSupportersAllowed = `-- name: SetSupportersAllowed :exec
-UPDATE users SET supporters_allowed = ?, updated_at = ? WHERE id = ?
+const setUnassignedSince = `-- name: SetUnassignedSince :exec
+UPDATE users SET unassigned_since = ?, deletion_mails_sent = 0 WHERE id = ?
 `
 
-type SetSupportersAllowedParams struct {
-	SupportersAllowed int64
-	UpdatedAt         string
-	ID                string
+type SetUnassignedSinceParams struct {
+	UnassignedSince sql.NullString
+	ID              string
 }
 
-func (q *Queries) SetSupportersAllowed(ctx context.Context, arg SetSupportersAllowedParams) error {
-	_, err := q.db.ExecContext(ctx, setSupportersAllowed, arg.SupportersAllowed, arg.UpdatedAt, arg.ID)
+// A new account starts the countdown before its deletion (ROLE-017).
+func (q *Queries) SetUnassignedSince(ctx context.Context, arg SetUnassignedSinceParams) error {
+	_, err := q.db.ExecContext(ctx, setUnassignedSince, arg.UnassignedSince, arg.ID)
 	return err
 }
 
@@ -401,6 +451,42 @@ type SetUserDisabledParams struct {
 
 func (q *Queries) SetUserDisabled(ctx context.Context, arg SetUserDisabledParams) error {
 	_, err := q.db.ExecContext(ctx, setUserDisabled, arg.DisabledAt, arg.UpdatedAt, arg.ID)
+	return err
+}
+
+const setUserEmailByAdmin = `-- name: SetUserEmailByAdmin :exec
+UPDATE users SET email = ?, updated_at = ? WHERE id = ?
+`
+
+type SetUserEmailByAdminParams struct {
+	Email     string
+	UpdatedAt string
+	ID        string
+}
+
+func (q *Queries) SetUserEmailByAdmin(ctx context.Context, arg SetUserEmailByAdminParams) error {
+	_, err := q.db.ExecContext(ctx, setUserEmailByAdmin, arg.Email, arg.UpdatedAt, arg.ID)
+	return err
+}
+
+const setUserNames = `-- name: SetUserNames :exec
+UPDATE users SET first_name = ?, last_name = ?, updated_at = ? WHERE id = ?
+`
+
+type SetUserNamesParams struct {
+	FirstName sql.NullString
+	LastName  sql.NullString
+	UpdatedAt string
+	ID        string
+}
+
+func (q *Queries) SetUserNames(ctx context.Context, arg SetUserNamesParams) error {
+	_, err := q.db.ExecContext(ctx, setUserNames,
+		arg.FirstName,
+		arg.LastName,
+		arg.UpdatedAt,
+		arg.ID,
+	)
 	return err
 }
 
@@ -438,12 +524,13 @@ func (q *Queries) SoftDeleteUser(ctx context.Context, arg SoftDeleteUserParams) 
 }
 
 const updateProfile = `-- name: UpdateProfile :exec
-UPDATE users SET pseudonym = ?, real_name = ?, contacts = ?, updated_at = ? WHERE id = ?
+UPDATE users SET pseudonym = ?, first_name = ?, last_name = ?, contacts = ?, updated_at = ? WHERE id = ?
 `
 
 type UpdateProfileParams struct {
 	Pseudonym string
-	RealName  sql.NullString
+	FirstName sql.NullString
+	LastName  sql.NullString
 	Contacts  string
 	UpdatedAt string
 	ID        string
@@ -452,10 +539,50 @@ type UpdateProfileParams struct {
 func (q *Queries) UpdateProfile(ctx context.Context, arg UpdateProfileParams) error {
 	_, err := q.db.ExecContext(ctx, updateProfile,
 		arg.Pseudonym,
-		arg.RealName,
+		arg.FirstName,
+		arg.LastName,
 		arg.Contacts,
 		arg.UpdatedAt,
 		arg.ID,
 	)
 	return err
+}
+
+const upsertEmailChange = `-- name: UpsertEmailChange :exec
+INSERT INTO email_changes (user_id, new_email, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (user_id) DO UPDATE SET new_email = excluded.new_email, token_hash = excluded.token_hash,
+    created_at = excluded.created_at, expires_at = excluded.expires_at
+`
+
+type UpsertEmailChangeParams struct {
+	UserID    string
+	NewEmail  string
+	TokenHash string
+	CreatedAt string
+	ExpiresAt string
+}
+
+// A change of the own mail address waiting for its link (AUTH-012).
+func (q *Queries) UpsertEmailChange(ctx context.Context, arg UpsertEmailChangeParams) error {
+	_, err := q.db.ExecContext(ctx, upsertEmailChange,
+		arg.UserID,
+		arg.NewEmail,
+		arg.TokenHash,
+		arg.CreatedAt,
+		arg.ExpiresAt,
+	)
+	return err
+}
+
+const userHasRole = `-- name: UserHasRole :one
+SELECT (SELECT count(*) FROM server_admins sa WHERE sa.user_id = ?1)
+     + (SELECT count(*) FROM assignments a WHERE a.user_id = ?1 AND a.status = 'active') AS n
+`
+
+// An account that is server admin or has an active assignment.
+func (q *Queries) UserHasRole(ctx context.Context, userID string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, userHasRole, userID)
+	var n int64
+	err := row.Scan(&n)
+	return n, err
 }

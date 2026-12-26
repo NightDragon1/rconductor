@@ -49,6 +49,7 @@ func (f *rightsFixture) send(role, command string) (int, http.Header, map[string
 	if err != nil {
 		f.t.Fatal(err)
 	}
+	req.Header.Set("X-RCD-Request", "1")
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", f.base)
 	req.AddCookie(f.c[role].cookie)
@@ -62,9 +63,19 @@ func (f *rightsFixture) send(role, command string) (int, http.Header, map[string
 	return resp.StatusCode, resp.Header, body
 }
 
+// listEntries sets the entries of the moderator list and the passable
+// ones as the supporter list (a supporter list holds only passable
+// commands, Design 9.1).
 func (f *rightsFixture) listEntries(entries ...map[string]any) {
 	f.t.Helper()
 	f.as(rSI).must(http.MethodPatch, "/command-lists/"+f.list, map[string]any{"entries": entries}, nil, http.StatusOK)
+	var passable []map[string]any
+	for _, e := range entries {
+		if e["passable"] == true {
+			passable = append(passable, e)
+		}
+	}
+	f.as(rSI).must(http.MethodPatch, "/command-lists/"+f.supList, map[string]any{"entries": passable}, nil, http.StatusOK)
 }
 
 // TestCommandRulesOverTheAPI covers CMD-002, CMD-004 and CMD-005: the same
@@ -203,7 +214,7 @@ func TestRateLimitOverTheAPI(t *testing.T) {
 // liveSession signs a fresh user in and opens a socket for it.
 func (f *rightsFixture) liveSession(name string) (id string, c *client, closed <-chan error) {
 	f.t.Helper()
-	id = f.invite(rA, "server_admin", name)
+	id = f.member(name)
 	c, closed = f.liveSessionOf(name)
 	return id, c, closed
 }
@@ -263,11 +274,11 @@ func TestLockAndResetEndSessions(t *testing.T) {
 	f.wantEnded("reset", c, closed)
 }
 
-// TestRightsChangesEndSessions covers AUTH-006 and D-044 for the changes
-// that end sessions besides a lock: deleting the user, deleting a user
-// group the user is in, changing the group membership through the
-// assignments and changing a supporter's grants. Each time the session
-// answers 401 and its open WebSocket closes.
+// TestRightsChangesEndSessions covers AUTH-006: deleting the user ends
+// his session (401) and closes his open WebSocket. Under the rights model
+// 1.4 a change of the rights ends no session (D-129, Design 9.3): after
+// his assignment is removed the moderator keeps session and socket, but
+// the server of the zone is gone for both at once.
 func TestRightsChangesEndSessions(t *testing.T) {
 	f := newRightsFixture(t)
 	admin := f.as(rA)
@@ -277,13 +288,6 @@ func TestRightsChangesEndSessions(t *testing.T) {
 			t.Fatalf("%s = %d", what, status)
 		}
 	}
-	// group creates a moderator group with the fixture's list.
-	group := func(name string) string {
-		t.Helper()
-		var g struct{ ID string }
-		admin.must(http.MethodPost, "/user-groups", map[string]any{"name": name, "kind": "moderator", "command_list_id": f.list}, &g, http.StatusCreated)
-		return g.ID
-	}
 
 	t.Run("user deleted", func(t *testing.T) {
 		id, c, closed := f.liveSession("deleted-user")
@@ -291,70 +295,73 @@ func TestRightsChangesEndSessions(t *testing.T) {
 		f.wantEnded("delete user", c, closed)
 	})
 
-	t.Run("user group deleted", func(t *testing.T) {
-		id := f.invite(rA, "moderator", "member-of-deleted")
-		g := group("deleted-group")
-		ok("fill group", admin.call(http.MethodPatch, "/user-groups/"+g, map[string]any{
-			"members": []string{id}, "grants": []map[string]string{{"server_id": f.server}},
-		}, nil))
-		c, closed := f.liveSessionOf("member-of-deleted")
-		ok("delete group", admin.call(http.MethodDelete, "/user-groups/"+g, nil, nil))
-		f.wantEnded("delete group", c, closed)
-	})
-
-	t.Run("membership through assignments", func(t *testing.T) {
-		id := f.invite(rA, "moderator", "moved-member")
-		first, second := group("first-group"), group("second-group")
-		ok("assign first", admin.call(http.MethodPut, "/users/"+id+"/assignments", map[string]any{"groups": []string{first}}, nil))
-		c, closed := f.liveSessionOf("moved-member")
-		ok("assign second", admin.call(http.MethodPut, "/users/"+id+"/assignments", map[string]any{"groups": []string{second}}, nil))
-		f.wantEnded("membership", c, closed)
-	})
-
-	t.Run("supporter grants", func(t *testing.T) {
-		id := f.invite(rMR, "supporter", "granted-supporter")
-		mod := f.as(rMR)
-		grant := []map[string]string{{"moderator_id": f.ids[rMR], "server_id": f.server}}
-		ok("grant", mod.call(http.MethodPut, "/users/"+id+"/assignments", map[string]any{"supporter_grants": grant}, nil))
-		c, closed := f.liveSessionOf("granted-supporter")
-		ok("withdraw grant", mod.call(http.MethodPut, "/users/"+id+"/assignments", map[string]any{"supporter_grants": []map[string]string{}}, nil))
-		f.wantEnded("supporter grants", c, closed)
+	t.Run("assignment removed", func(t *testing.T) {
+		id := f.member("unassigned-mod")
+		as := f.assignTo(rSI, id, f.zone, "moderator", f.list, false)
+		c, closed := f.liveSessionOf("unassigned-mod")
+		ok("server before", c.call(http.MethodGet, "/servers/"+f.server, nil, nil))
+		ok("remove assignment", f.as(rSI).call(http.MethodDelete, "/assignments/"+as, nil, nil))
+		if status := c.call(http.MethodGet, "/servers/"+f.server, nil, nil); status != http.StatusNotFound {
+			t.Errorf("server after the removal = %d, want 404", status)
+		}
+		if status := c.call(http.MethodGet, "/auth/session", nil, nil); status != http.StatusOK {
+			t.Errorf("session after the removal = %d, want 200 (D-129)", status)
+		}
+		select {
+		case err := <-closed:
+			t.Errorf("the WebSocket ended after a change of rights: %v", err)
+		default:
+		}
 	})
 }
 
-// TestRoleLimitsOverTheAPI covers ROLE-006 and ROLE-008: nobody creates,
-// changes or demotes an equal or higher role, and supporters need both
-// switches.
+// TestRoleLimitsOverTheAPI covers ROLE-006 and ROLE-008 on the rights
+// model 1.4 (Design 9.3): nobody creates or raises an equal or higher
+// role, a moderator invites and assigns supporters only, and supporters
+// need both switches.
 func TestRoleLimitsOverTheAPI(t *testing.T) {
 	f := newRightsFixture(t)
-	for _, c := range []struct{ by, role string }{
-		{rSI, "server_admin"}, {rSI, "rcon_admin"}, {rMR, "moderator"}, {rMR, "server_admin"}, {rMR, "rcon_admin"},
+	for _, c := range []struct {
+		by   string
+		body map[string]any
+	}{
+		{rSI, map[string]any{"role": "rcon_admin"}},
+		{rSI, map[string]any{"role": "member"}},
+		{rMR, map[string]any{"role": "moderator", "zone_ids": []string{f.zone}, "command_list_id": f.list}},
+		{rMR, map[string]any{"role": "member"}},
+		{rMR, map[string]any{"role": "rcon_admin"}},
 	} {
-		if status, _ := f.raw(c.by, http.MethodPost, "/invites", map[string]string{"role": c.role}); status < 400 {
-			t.Errorf("%s invites a %s = %d", c.by, c.role, status)
+		if status, _ := f.raw(c.by, http.MethodPost, "/invites", c.body); status < 400 {
+			t.Errorf("%s invites %v = %d", c.by, c.body, status)
 		}
 	}
 	for _, c := range []struct{ by, target, role string }{
-		{rSI, rSO, "moderator"}, {rSI, rSI, "rcon_admin"}, {rMR, rMN, "supporter"}, {rMR, rSI, "supporter"}, {rSU, rSU, "rcon_admin"},
+		{rSI, rMR, "rcon_admin"}, {rSI, rSI, "rcon_admin"}, {rMR, rSU, "rcon_admin"}, {rMR, rMN, "member"}, {rSU, rSU, "rcon_admin"},
 	} {
 		if status, _ := f.raw(c.by, http.MethodPatch, "/users/"+f.ids[c.target], map[string]string{"role": c.role}); status < 400 {
 			t.Errorf("%s sets %s to %s = %d", c.by, c.target, c.role, status)
 		}
 	}
+	// A moderator does not raise a supporter to moderator (ROLE-014).
+	if status, _ := f.raw(rMR, http.MethodPatch, "/assignments/"+f.assign[rSU], map[string]string{"role": "moderator"}); status < 400 {
+		t.Errorf("moderator raises the supporter = %d", status)
+	}
+	supporter := func(by string) (int, int) {
+		inv, _ := f.raw(by, http.MethodPost, "/invites", map[string]any{"role": "supporter", "zone_ids": []string{f.zone}, "command_list_id": f.supList})
+		as, _ := f.raw(by, http.MethodPost, "/assignments", map[string]any{"user_id": f.member(f.unique("s")), "zone_id": f.zone,
+			"role": "supporter", "command_list_id": f.supList})
+		return inv, as
+	}
 
 	// Own release on, global switch off.
 	f.as(rA).must(http.MethodPatch, "/settings", map[string]any{"supporters.enabled": false}, nil, http.StatusOK)
-	if status, _ := f.raw(rMR, http.MethodPost, "/invites", map[string]string{"role": "supporter"}); status < 400 {
-		t.Errorf("invitation with the global switch off = %d", status)
-	}
-	grant := map[string]any{"supporter_grants": []map[string]string{{"moderator_id": f.ids[rMR], "server_id": f.server}}}
-	if status, _ := f.raw(rMR, http.MethodPut, "/users/"+f.ids[rSU]+"/assignments", grant); status < 400 {
-		t.Errorf("assignment with the global switch off = %d", status)
+	if inv, as := supporter(rMR); inv < 400 || as < 400 {
+		t.Errorf("with the global switch off: invitation = %d, assignment = %d", inv, as)
 	}
 	// Global switch on, own release off.
 	f.as(rA).must(http.MethodPatch, "/settings", map[string]any{"supporters.enabled": true}, nil, http.StatusOK)
-	if status, _ := f.raw(rMN, http.MethodPost, "/invites", map[string]string{"role": "supporter"}); status < 400 {
-		t.Errorf("invitation without own release = %d", status)
+	if inv, as := supporter(rMN); inv < 400 || as < 400 {
+		t.Errorf("without own release: invitation = %d, assignment = %d", inv, as)
 	}
 }
 
@@ -363,33 +370,35 @@ func TestRoleLimitsOverTheAPI(t *testing.T) {
 func TestChangesAreAudited(t *testing.T) {
 	f := newRightsFixture(t)
 	admin := f.as(rA)
-	var srv, sg, grp, list, inv struct{ ID string }
+	var srv, zone, list, inv struct{ ID string }
 	admin.must(http.MethodPost, "/servers", map[string]any{"name": "audited", "profile_ids": []string{f.profile()}, "host": "127.0.0.1", "port": 1, "password": "x"}, &srv, http.StatusCreated)
 	admin.must(http.MethodPatch, "/servers/"+srv.ID, map[string]string{"name": "audited2"}, nil, http.StatusOK)
-	admin.must(http.MethodPost, "/server-groups", map[string]any{"name": "audited", "server_ids": []string{}}, &sg, http.StatusCreated)
-	admin.must(http.MethodPatch, "/server-groups/"+sg.ID, map[string]string{"name": "audited2"}, nil, http.StatusOK)
-	admin.must(http.MethodPost, "/command-lists", map[string]any{"name": "audited", "entries": []map[string]any{{"path": "say", "passable": false}, {"path": "list", "passable": true}}}, &list, http.StatusCreated)
+	admin.must(http.MethodPost, "/zones", map[string]any{"area_key": f.area1, "name": "audited"}, &zone, http.StatusCreated)
+	admin.must(http.MethodPatch, "/zones/"+zone.ID, map[string]string{"name": "audited2"}, nil, http.StatusOK)
+	admin.must(http.MethodPost, "/command-lists", map[string]any{"name": "audited", "area_key": f.area1, "entries": []map[string]any{{"path": "say", "passable": false}, {"path": "list", "passable": true}}}, &list, http.StatusCreated)
 	admin.must(http.MethodPatch, "/command-lists/"+list.ID, map[string]string{"name": "audited2"}, nil, http.StatusOK)
-	admin.must(http.MethodPost, "/user-groups", map[string]any{"name": "audited", "kind": "general"}, &grp, http.StatusCreated)
-	admin.must(http.MethodPatch, "/user-groups/"+grp.ID, map[string]string{"name": "audited2"}, nil, http.StatusOK)
-	admin.must(http.MethodPost, "/invites", map[string]string{"role": "supporter"}, nil, http.StatusCreated)
+	admin.must(http.MethodPost, "/invites", map[string]string{"role": "member"}, nil, http.StatusCreated)
 	var invites struct{ Items []struct{ ID string } }
 	admin.must(http.MethodGet, "/invites", nil, &invites, http.StatusOK)
 	inv.ID = invites.Items[0].ID
 	admin.must(http.MethodDelete, "/invites/"+inv.ID, nil, nil, http.StatusNoContent)
 	admin.must(http.MethodPost, "/agents/tokens", nil, nil, http.StatusCreated)
-	id := f.invite(rA, "supporter", "audited")
+	id := f.member("audited")
+	as := f.assignTo(rA, id, zone.ID, "moderator", list.ID, false)
+	admin.must(http.MethodPatch, "/assignments/"+as, map[string]any{"may_manage_supporters": true}, nil, http.StatusOK)
+	admin.must(http.MethodDelete, "/assignments/"+as, nil, nil, http.StatusNoContent)
+	applyAdmins(t, admin, map[string][]string{srv.ID: {f.ids[rSO]}})
 	login(t, f.base, "audited", matrixPassword).must(http.MethodPost, "/me/password", map[string]string{"current_password": matrixPassword, "new_password": "another matrix password"}, nil, http.StatusNoContent)
 	admin.must(http.MethodDelete, "/users/"+id, nil, nil, http.StatusNoContent)
 	admin.must(http.MethodDelete, "/servers/"+srv.ID, nil, nil, http.StatusNoContent)
-	admin.must(http.MethodDelete, "/server-groups/"+sg.ID, nil, nil, http.StatusNoContent)
-	admin.must(http.MethodDelete, "/user-groups/"+grp.ID, nil, nil, http.StatusNoContent)
+	admin.must(http.MethodDelete, "/zones/"+zone.ID, nil, nil, http.StatusNoContent)
 	admin.must(http.MethodDelete, "/command-lists/"+list.ID, nil, nil, http.StatusNoContent)
 
 	db := f.db()
 	for _, action := range []string{
-		"server.create", "server.update", "server.delete", "server_group.create", "server_group.update", "server_group.delete",
-		"command_list.create", "command_list.update", "command_list.delete", "group.create", "group.update", "group.delete",
+		"server.create", "server.update", "server.delete", "zone.create", "zone.update", "zone.delete",
+		"command_list.create", "command_list.update", "command_list.delete", "assignment.create", "assignment.update", "assignment.delete",
+		"server_admins.apply",
 		"invite.create", "invite.delete", "invite.redeem", "agent.token.create", "password.change", "user.delete",
 	} {
 		var n int
@@ -666,6 +675,7 @@ func TestBigBodies(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		req.Header.Set("X-RCD-Request", "1")
 		req.ContentLength = length
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Origin", f.base)
@@ -751,7 +761,6 @@ func TestLargestRequestsFit(t *testing.T) {
 		contacts[fmt.Sprintf("contact-%d", i)] = text(256)
 	}
 	ports := repeat(100, map[string]any{"port": 65535, "proto": "tcp", "name": text(64)})
-	grant := map[string]any{"group_id": uuid, "server_id": uuid, "server_group_id": uuid}
 	for _, c := range []struct {
 		name, method, path string
 		body               any
@@ -759,12 +768,13 @@ func TestLargestRequestsFit(t *testing.T) {
 		{"login", http.MethodPost, "/auth/login", map[string]any{"pseudonym": text(64), "password": text(1024)}},
 		{"server", http.MethodPost, "/servers", map[string]any{"name": text(64), "host": text(253), "port": 65535, "password": text(512), "game_ports": ports, "agent_id": text(36), "container_name": text(255), "profile_ids": []string{uuid}}},
 		{"command", http.MethodPost, "/servers/" + f.server + "/commands", map[string]any{"command": strings.Repeat("\u0001", 10000)}},
-		{"server group", http.MethodPost, "/server-groups", map[string]any{"name": text(64), "server_ids": ids}},
-		{"assignments", http.MethodPut, "/users/" + f.ids[rMN] + "/assignments", map[string]any{"admin_scopes": repeat(500, map[string]any{"server_id": uuid, "server_group_id": uuid}), "groups": repeat(500, uuid), "grants": repeat(500, grant), "supporter_grants": repeat(500, map[string]any{"moderator_id": uuid, "server_id": uuid})}},
-		{"user group", http.MethodPatch, "/user-groups/" + f.group, map[string]any{"name": text(64), "members": ids, "grants": repeat(1000, map[string]any{"server_id": uuid, "server_group_id": uuid})}},
+		{"server admins", http.MethodPost, "/server-admins/preview", map[string]any{"servers": repeat(1000, map[string]any{"server_id": uuid, "admin_ids": repeat(2, uuid)}), "decisions": repeat(100, map[string]any{"zone_id": uuid, "choice": "assign_all"})}},
+		{"zone servers", http.MethodPost, "/zones/" + f.zone + "/servers", map[string]any{"server_ids": ids, "dry_run": true}},
+		{"invitation", http.MethodPost, "/invites", map[string]any{"role": "moderator", "zone_ids": ids, "command_list_id": uuid, "may_manage_supporters": true}},
+		{"assignment", http.MethodPost, "/assignments", map[string]any{"user_id": uuid, "zone_id": uuid, "role": "moderator", "command_list_id": uuid, "may_manage_supporters": true}},
 		{"command list", http.MethodPatch, "/command-lists/" + f.list, map[string]any{"name": text(64), "entries": entries}},
 		{"redeem", http.MethodPost, "/invites/redeem", map[string]any{"token": text(128), "pseudonym": text(32), "password": text(1024)}},
-		{"profile", http.MethodPatch, "/me", map[string]any{"pseudonym": text(32), "real_name": text(64), "contacts": contacts}},
+		{"profile", http.MethodPatch, "/me", map[string]any{"pseudonym": text(32), "first_name": text(64), "contacts": contacts}},
 		{"favorites", http.MethodPut, "/me/favorites", map[string]any{"server_ids": repeat(50, uuid)}},
 		{"password", http.MethodPost, "/me/password", map[string]any{"current_password": text(1024), "new_password": text(1024)}},
 		{"settings", http.MethodPatch, "/settings", settings},
@@ -782,7 +792,7 @@ func TestLargestRequestsFit(t *testing.T) {
 		}
 	}
 	// The list really arrives, it is not only under the limit.
-	if status, reason := f.raw(rA, http.MethodPost, "/command-lists", map[string]any{"name": f.unique("big"), "entries": entries}); status != http.StatusCreated {
+	if status, reason := f.raw(rA, http.MethodPost, "/command-lists", map[string]any{"name": f.unique("big"), "area_key": f.area1, "entries": entries}); status != http.StatusCreated {
 		t.Errorf("command list = %d %s", status, reason)
 	}
 }

@@ -14,9 +14,33 @@ import (
 )
 
 func toAPISMTP(v mail.View) api.SMTPSettings {
-	return api.SMTPSettings{Host: v.Host, Port: v.Port, Encryption: api.SMTPSettingsEncryption(v.Encryption),
+	trust := api.SMTPTrust(v.Trust)
+	out := api.SMTPSettings{Host: v.Host, Port: v.Port, Encryption: api.SMTPSettingsEncryption(v.Encryption),
 		Username: v.Username, PasswordSet: v.PasswordSet, PasswordState: api.SMTPSettingsPasswordState(v.PasswordState),
-		From: v.From, Version: versionString(v.Version)}
+		From: v.From, Trust: &trust, Ca: toAPICert(v.CA), Version: versionString(v.Version)}
+	if v.Pin != "" {
+		out.PinSha256 = &v.Pin
+	}
+	return out
+}
+
+func toAPICert(c *mail.CertInfo) *api.CertInfo {
+	if c == nil {
+		return nil
+	}
+	return &api.CertInfo{Subject: c.Subject, Issuer: c.Issuer, Sha256: c.SHA256, NotAfter: c.NotAfter}
+}
+
+func toAPITestResult(r mail.Result) api.SMTPTestResult {
+	out := api.SMTPTestResult{Ok: r.OK, Cert: toAPICert(r.Cert)}
+	if r.Category != "" {
+		c := api.SMTPTestResultCategory(r.Category)
+		out.Category = &c
+	}
+	if r.Port != 0 {
+		out.Port = &r.Port
+	}
+	return out
 }
 
 func mailError(err error) error {
@@ -47,7 +71,11 @@ func (s *apiServer) UpdateSMTPSettings(ctx context.Context, req api.UpdateSMTPSe
 		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "body required"}
 	}
 	b := req.Body
-	in := mail.Input{Host: b.Host, Port: b.Port, Username: b.Username, From: b.From}
+	in := mail.Input{Host: b.Host, Port: b.Port, Username: b.Username, From: b.From, Pin: b.PinSha256}
+	if b.Trust != nil {
+		t := string(*b.Trust)
+		in.Trust = &t
+	}
 	if b.Encryption != nil {
 		e := string(*b.Encryption)
 		in.Encryption = &e
@@ -76,10 +104,48 @@ func (s *apiServer) TestSMTP(ctx context.Context, req api.TestSMTPRequestObject)
 	if err != nil {
 		return nil, mailError(err)
 	}
-	out := api.TestSMTP200JSONResponse{Ok: r.OK}
-	if r.Category != "" {
-		c := api.SMTPTestResultCategory(r.Category)
-		out.Category = &c
+	return api.TestSMTP200JSONResponse(toAPITestResult(r)), nil
+}
+
+// SetSMTPCA stores or removes the root CA of trust ca (D-210, D-217).
+func (s *apiServer) SetSMTPCA(ctx context.Context, req api.SetSMTPCARequestObject) (api.SetSMTPCAResponseObject, error) {
+	if s.mail == nil {
+		return nil, errors.New("mail not configured")
 	}
-	return out, nil
+	if req.Body == nil {
+		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "body required"}
+	}
+	v, err := s.mail.SetCA(ctx, adminRequest(ctx), req.Body.Pem, req.Body.Sha256)
+	if err != nil {
+		return nil, mailError(err)
+	}
+	return api.SetSMTPCA200JSONResponse(toAPISMTP(v)), nil
+}
+
+// FetchSMTPCA reads a root CA from an https URL and stores nothing (D-217).
+func (s *apiServer) FetchSMTPCA(ctx context.Context, req api.FetchSMTPCARequestObject) (api.FetchSMTPCAResponseObject, error) {
+	if s.mail == nil {
+		return nil, errors.New("mail not configured")
+	}
+	if req.Body == nil {
+		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "body required"}
+	}
+	f, err := s.mail.FetchCA(ctx, adminRequest(ctx), req.Body.Url)
+	if err != nil {
+		return nil, mailError(err)
+	}
+	return api.FetchSMTPCA200JSONResponse{Pem: f.PEM, Cert: *toAPICert(&f.Cert)}, nil
+}
+
+// ProbeSMTP shows the certificate of the saved setup and sends nothing
+// (D-217).
+func (s *apiServer) ProbeSMTP(ctx context.Context, _ api.ProbeSMTPRequestObject) (api.ProbeSMTPResponseObject, error) {
+	if s.mail == nil {
+		return nil, errors.New("mail not configured")
+	}
+	r, err := s.mail.Probe(ctx, adminRequest(ctx))
+	if err != nil {
+		return nil, mailError(err)
+	}
+	return api.ProbeSMTP200JSONResponse(toAPITestResult(r)), nil
 }

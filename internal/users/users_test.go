@@ -19,6 +19,7 @@ import (
 	"github.com/NightDragon1/rconductor/internal/perm"
 	"github.com/NightDragon1/rconductor/internal/store"
 	"github.com/NightDragon1/rconductor/internal/store/storetest"
+	"github.com/NightDragon1/rconductor/internal/zones"
 )
 
 type fixture struct {
@@ -32,14 +33,19 @@ type fixture struct {
 	mu      sync.Mutex // guards revoked for parallel calls
 }
 
-// newFixture: admin (rcon_admin), sa and sa2 (server admins), m (moderator
-// in sa's group mg), m2 (moderator invited by sa2), sup (supporter
-// invited by m).
+// newFixture: admin (rcon_admin); sa, admin of s1, and sa2, admin of s2
+// (Design 9.3); m moderator in zone z1 of s1 with list l1, who manages
+// supporters; m2 moderator in zone z2 of s2, invited by sa2; sup
+// supporter in z1 with the passable list ls, invited by m. Supporters are
+// off.
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	st := storetest.New(t)
 	ctx := context.Background()
 	if err := perm.EnsureDefaults(ctx, st); err != nil {
+		t.Fatal(err)
+	}
+	if err := EnsureModelV2Defaults(ctx, st); err != nil {
 		t.Fatal(err)
 	}
 	logs := &bytes.Buffer{}
@@ -51,21 +57,27 @@ func newFixture(t *testing.T) *fixture {
 		f.revoked = append(f.revoked, id)
 		return nil
 	})
+	f.svc.UseStructure(zones.New(st, f.checker, log))
 	add := func(name, role, by string) {
 		f.ids[name] = storetest.CreateUser(t, st, storetest.User{Pseudonym: name, Role: role, CreatedBy: f.ids[by]})
 	}
 	add("admin", "rcon_admin", "")
-	add("sa", "server_admin", "admin")
-	add("sa2", "server_admin", "admin")
-	add("m", "moderator", "")
-	add("m2", "moderator", "sa2")
-	add("sup", "supporter", "m")
-	f.exec(`INSERT INTO servers (id, name, created_at, updated_at) VALUES ('s1', 's1', 't', 't')`)
-	f.exec(`INSERT INTO admin_scopes (id, user_id, server_id, assigned_by, created_at) VALUES ('as1', ?, 's1', ?, 't')`, f.ids["sa"], f.ids["admin"])
-	f.exec(`INSERT INTO command_lists (id, name, owner_id, created_at, updated_at) VALUES ('l1', 'l1', ?, 't', 't')`, f.ids["sa"])
-	f.exec(`INSERT INTO user_groups (id, name, kind, owner_id, command_list_id, created_at, updated_at) VALUES ('mg', 'mg', 'moderator', ?, 'l1', 't', 't')`, f.ids["sa"])
-	f.exec(`INSERT INTO user_group_members (user_group_id, user_id, added_by, created_at) VALUES ('mg', ?, ?, 't')`, f.ids["m"], f.ids["sa"])
-	f.exec(`INSERT INTO grants (id, user_group_id, server_id, granted_by, created_at) VALUES ('g1', 'mg', 's1', ?, 't')`, f.ids["sa"])
+	add("sa", "member", "admin")
+	add("sa2", "member", "admin")
+	add("m", "member", "")
+	add("m2", "member", "sa2")
+	add("sup", "member", "m")
+	storetest.CreateServer(t, st, "s1", "s1")
+	storetest.CreateServer(t, st, "s2", "s2")
+	storetest.ServerAdmin(t, st, f.ids["sa"], "s1")
+	storetest.ServerAdmin(t, st, f.ids["sa2"], "s2")
+	f.exec(`INSERT INTO command_lists (id, name, owner_id, area_key, created_at, updated_at) VALUES ('l1', 'l1', ?, ?, 't', 't')`, f.ids["sa"], f.ids["sa"])
+	f.exec(`INSERT INTO command_lists (id, name, owner_id, area_key, created_at, updated_at) VALUES ('ls', 'ls', ?, ?, 't', 't')`, f.ids["sa"], f.ids["sa"])
+	f.exec(`INSERT INTO command_list_entries (id, command_list_id, path, passable) VALUES ('l1a', 'l1', 'say', 1), ('l1b', 'l1', 'kick', 0), ('lsa', 'ls', 'say', 1)`)
+	z1, _ := storetest.Assign(t, st, storetest.Assignment{User: f.ids["m"], List: "l1", Servers: []string{"s1"}, MayManageSupporters: true})
+	storetest.Assign(t, st, storetest.Assignment{User: f.ids["m2"], Servers: []string{"s2"}})
+	storetest.Assign(t, st, storetest.Assignment{User: f.ids["sup"], Role: "supporter", List: "ls", Zone: z1})
+	f.ids["z1"] = z1
 	return f
 }
 
@@ -109,30 +121,34 @@ func TestListAndFilter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(names(got), []string{"m", "sup"}) {
+	// The people of his area and its admins (Design 9.3, M-11).
+	if !slices.Equal(names(got), []string{"m", "sa", "sup"}) {
 		t.Errorf("sa lists %v", names(got))
 	}
-	got, _ = f.svc.List(ctx, f.as("admin"), Filter{Role: perm.ServerAdmin})
-	if !slices.Equal(names(got), []string{"sa", "sa2"}) {
-		t.Errorf("admin lists server admins %v", names(got))
+	// Accounts are rcon_admin or member (D-147).
+	got, _ = f.svc.List(ctx, f.as("admin"), Filter{Role: RoleMember})
+	if !slices.Equal(names(got), []string{"m", "m2", "sa", "sa2", "sup"}) {
+		t.Errorf("admin lists members %v", names(got))
 	}
 	got, _ = f.svc.List(ctx, f.as("admin"), Filter{Query: "SA2"})
 	if !slices.Equal(names(got), []string{"sa2"}) {
 		t.Errorf("search: %v", names(got))
 	}
-	if got, _ := f.svc.List(ctx, f.as("sup"), Filter{}); len(got) != 0 {
+	// Whoever manages nobody sees only himself (Design 9.3).
+	if got, _ := f.svc.List(ctx, f.as("sup"), Filter{}); !slices.Equal(names(got), []string{"sup"}) {
 		t.Errorf("supporter lists %v", names(got))
 	}
 }
 
-// TestRightsFlowDownwards covers ROLE-008: no role can create, change or
-// demote an equal or higher role; every attempt is refused, logged and
-// audited.
+// TestRightsFlowDownwards covers ROLE-008 under the model 1.4 (D-141,
+// ROLE-016): only the RCON admin changes accounts, and only to member; a
+// server admin gets 403 at a user he sees and 404 at one he does not; every
+// refusal is logged and audited.
 func TestRightsFlowDownwards(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	sa := perm.ServerAdmin
-	mod := perm.Moderator
+	member := RoleMember
 	admin := perm.RCONAdmin
 
 	attempts := []struct {
@@ -140,23 +156,22 @@ func TestRightsFlowDownwards(t *testing.T) {
 		update              Update
 		want                error
 	}{
-		{"server admin changes the RCON admin", "sa", "admin", Update{Role: &mod}, ErrNotFound},
-		{"server admin demotes another server admin", "sa", "sa2", Update{Role: &mod}, ErrNotFound},
+		{"server admin changes the RCON admin", "sa", "admin", Update{Role: &member}, ErrNotFound},
+		{"server admin changes another server admin", "sa", "sa2", Update{Role: &member}, ErrNotFound},
 		{"server admin promotes his moderator to his level", "sa", "m", Update{Role: &sa}, ErrForbidden},
-		{"RCON admin promotes to RCON admin", "admin", "sa", Update{Role: &admin}, ErrForbidden},
-		{"server admin touches a moderator outside his scope", "sa", "m2", Update{Role: &mod}, ErrNotFound},
-		// Without a supporter release a moderator, and a supporter always,
-		// has no user administration at all (Design 2.2, 3.6).
-		{"moderator changes himself", "m", "m", Update{Role: &mod}, ErrForbidden},
-		{"supporter locks his moderator", "sup", "m", Update{Disabled: new(true)}, ErrForbidden},
+		{"server admin locks his moderator", "sa", "m", Update{Disabled: new(true)}, ErrForbidden},
+		{"server admin touches a moderator outside his area", "sa", "m2", Update{Role: &member}, ErrNotFound},
+		{"moderator changes himself", "m", "m", Update{Role: &member}, ErrForbidden},
+		{"supporter locks his moderator", "sup", "m", Update{Disabled: new(true)}, ErrNotFound},
 	}
 	for _, a := range attempts {
+		a.update.Version = f.version("users", f.ids[a.target])
 		if _, err := f.svc.Update(ctx, f.as(a.actor), f.ids[a.target], a.update); !errors.Is(err, a.want) {
 			t.Errorf("%s: %v, want %v", a.name, err, a.want)
 		}
 	}
-	if err := f.svc.Delete(ctx, f.as("sa"), f.ids["sa2"]); !errors.Is(err, ErrNotFound) {
-		t.Errorf("server admin deletes a server admin: %v", err)
+	if err := f.svc.Delete(ctx, f.as("sa"), f.ids["m"]); !errors.Is(err, ErrForbidden) {
+		t.Errorf("server admin deletes his moderator: %v", err)
 	}
 	n := len(attempts) + 1
 	if got := logtest.WaitCount(t, f.logs, `"event":"perm.denied"`, n); got != n {
@@ -165,37 +180,26 @@ func TestRightsFlowDownwards(t *testing.T) {
 	if got := f.count(`SELECT count(*) FROM audit_log WHERE kind = 'admin' AND result = 'denied'`); got != n {
 		t.Errorf("denied audit entries = %d, want %d", got, n)
 	}
+	// Nobody makes an equal role (ROLE-008): no promotion to RCON admin.
+	if _, err := f.svc.Update(ctx, f.as("admin"), f.ids["sa"], Update{Version: f.version("users", f.ids["sa"]), Role: &admin}); !errors.Is(err, ErrForbidden) {
+		t.Errorf("RCON admin promotes to RCON admin: %v, want forbidden", err)
+	}
 	if f.count(`SELECT count(*) FROM users WHERE role = 'rcon_admin'`) != 1 || len(f.revoked) != 0 {
 		t.Error("a refused attempt changed something")
 	}
 }
 
-func TestRoleChangeDropsAssignments(t *testing.T) {
-	f := newFixture(t)
-	ctx := context.Background()
-	sup := perm.Supporter
-	u, err := f.svc.Update(ctx, f.as("sa"), f.ids["m"], Update{Role: &sup})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if u.Role != perm.Supporter {
-		t.Errorf("role = %s", u.Role)
-	}
-	if f.count(`SELECT count(*) FROM user_group_members WHERE user_id = ?`, f.ids["m"]) != 0 {
-		t.Error("group membership of the old role kept")
-	}
-	if !slices.Equal(f.revoked, []string{f.ids["m"]}) {
-		t.Errorf("sessions ended for %v", f.revoked)
-	}
-	if f.count(`SELECT count(*) FROM audit_log WHERE action = 'user.update' AND result = 'ok' AND payload LIKE '%supporter%'`) != 1 {
-		t.Error("role change not audited")
-	}
-}
+// TestRoleChangeDropsAssignments is gone with the account roles of the old
+// model: the only role change is an RCON admin to member (D-147), see
+// TestUpdateVersionAndAccountFields.
 
+// TestDisableAndDelete: the RCON admin locks and deletes (D-141); a lock
+// ends the sessions and takes the rights, a delete too, and the deleted
+// server admin leaves his servers (M-6 a).
 func TestDisableAndDelete(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
-	u, err := f.svc.Update(ctx, f.as("admin"), f.ids["sa"], Update{Disabled: new(true)})
+	u, err := f.svc.Update(ctx, f.as("admin"), f.ids["sa"], Update{Version: f.version("users", f.ids["sa"]), Disabled: new(true)})
 	if err != nil || !u.Disabled {
 		t.Fatalf("disable: %+v %v", u, err)
 	}
@@ -205,15 +209,18 @@ func TestDisableAndDelete(t *testing.T) {
 	if r, _ := f.checker.For(ctx, f.ids["sa"]); len(r.ServerIDs()) != 0 {
 		t.Error("locked user keeps rights")
 	}
-	if u, err = f.svc.Update(ctx, f.as("admin"), f.ids["sa"], Update{Disabled: new(false)}); err != nil || u.Disabled {
+	if u, err = f.svc.Update(ctx, f.as("admin"), f.ids["sa"], Update{Version: f.version("users", f.ids["sa"]), Disabled: new(false)}); err != nil || u.Disabled {
 		t.Errorf("unlock: %+v %v", u, err)
 	}
 
-	if err := f.svc.Delete(ctx, f.as("sa"), f.ids["m"]); err != nil {
+	if err := f.svc.Delete(ctx, f.as("admin"), f.ids["m"]); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Contains(f.revoked, f.ids["m"]) {
 		t.Error("sessions of the deleted user not ended")
+	}
+	if f.count(`SELECT count(*) FROM assignments WHERE user_id = ?`, f.ids["m"]) != 0 {
+		t.Error("assignments of the deleted user kept")
 	}
 	if _, err := f.svc.Get(ctx, f.as("sa"), f.ids["m"]); !errors.Is(err, ErrNotFound) {
 		t.Errorf("deleted user still visible: %v", err)
@@ -223,11 +230,16 @@ func TestDisableAndDelete(t *testing.T) {
 	}
 	// The pseudonym is free again.
 	storetest.CreateUser(t, f.st, storetest.User{Pseudonym: "m"})
-}
 
-func storeUser(t *testing.T, f *fixture, name, role, by string) string {
-	t.Helper()
-	return storetest.CreateUser(t, f.st, storetest.User{Pseudonym: name, Role: role, CreatedBy: f.ids[by]})
+	if err := f.svc.Delete(ctx, f.as("admin"), f.ids["sa"]); err != nil {
+		t.Fatal(err)
+	}
+	if f.count(`SELECT count(*) FROM server_admins WHERE user_id = ?`, f.ids["sa"]) != 0 {
+		t.Error("the deleted server admin is still admin of his servers")
+	}
+	if r, _ := f.checker.For(ctx, f.ids["sup"]); r.RoleOn("s1") != "" {
+		t.Errorf("supporter keeps role %q on s1 with supporters off", r.RoleOn("s1"))
+	}
 }
 
 // version reads the stored version of an object for a versioned write

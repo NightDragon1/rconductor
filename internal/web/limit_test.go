@@ -345,7 +345,7 @@ func TestSessionRequestReachesKeep(t *testing.T) {
 	addr, _, _ := servedWith(t, o, f.h, io.Discard)
 	ask := func(c net.Conn, cookie string) {
 		t.Helper()
-		if _, err := fmt.Fprintf(c, "GET /api/v1/auth/session HTTP/1.1\r\nHost: panel.lan\r\nCookie: %s\r\n\r\n", cookie); err != nil {
+		if _, err := fmt.Fprintf(c, "GET /api/v1/auth/session HTTP/1.1\r\nHost: panel.lan\r\nX-RCD-Request: 1\r\nCookie: %s\r\n\r\n", cookie); err != nil {
 			t.Fatal(err)
 		}
 		if err := c.SetReadDeadline(time.Now().Add(2 * time.Second)); err != nil {

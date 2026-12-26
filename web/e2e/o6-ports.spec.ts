@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Page } from '@playwright/test';
-import { expect, login, secret, test, type StackState } from './fixtures';
+import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
 // O6: host, RCON port and game ports per role on the pages with server
 // data, and in what the backend sends to the page (UI-005, UI-006, D-056).
@@ -37,19 +37,19 @@ async function signIn(page: Page, state: StackState, user: string) {
 test('O6 host and ports per role on the server pages (UI-005, UI-006)', async ({ page, state }) => {
   const survival = state.servers.survival;
   await signIn(page, state, 'admin');
-  const conn = (await (await page.request.get(`api/v1/servers/${survival}`)).json()) as {
+  const conn = (await (
+    await page.request.get(`api/v1/servers/${survival}`, { headers: rcd })
+  ).json()) as {
     host: string;
     port: number;
   };
   expect(conn.host).toBeTruthy();
   expect(conn.port).toBeGreaterThan(0);
 
-  // RCON admin: host and RCON port on Servers and server groups, every port on
+  // RCON admin: host and RCON port on Manage servers, every port on
   // the server.
   await page.goto('admin/servers');
-  await expect(
-    page.getByRole('heading', { name: 'Servers and server groups', level: 1 }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Manage servers', level: 1 })).toBeVisible();
   await expect(page.getByRole('row', { name: /^\d+ survival / })).toContainText(
     `${conn.host}:${conn.port}`,
   );
@@ -67,14 +67,16 @@ test('O6 host and ports per role on the server pages (UI-005, UI-006)', async ({
     const ports = page.getByRole('region', { name: 'Ports' }).getByRole('listitem');
     await expect(ports.filter({ hasText: 'game' })).not.toHaveCount(0);
     await expect(ports.filter({ hasText: 'RCON' })).toHaveCount(0);
-    await page.goto('');
+    await page.goto('consoles');
     await expect(page.getByRole('article', { name: 'survival', exact: true })).toBeVisible();
     await page.goto('admin/servers');
-    await expect(
-      page.getByRole('heading', { name: 'Servers and server groups', level: 1 }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Manage servers', level: 1 })).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Address' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'survival', exact: true }).click();
+    await page
+      .getByRole('row')
+      .filter({ has: page.getByText('survival', { exact: true }) })
+      .getByRole('button', { name: 'Edit' })
+      .click();
     const panel = page.getByRole('complementary', { name: 'Details of survival' });
     await expect(panel.getByLabel('Name')).toBeVisible();
     await expect(panel.getByLabel('Host')).toHaveCount(0);
@@ -94,16 +96,17 @@ test('O6 host and ports per role on the server pages (UI-005, UI-006)', async ({
     page.removeAllListeners('websocket');
   }
 
-  // Moderator and supporter: no Servers and server groups page, no ports, and
+  // Moderator and supporter: no Manage servers page, no ports, and
   // neither host nor any port in what the pages receive.
   for (const user of ['mod', 'sup']) {
     const seen = record(page);
     await signIn(page, state, user);
+    await page.goto('consoles');
     await expect(page.getByRole('article', { name: 'survival', exact: true })).toBeVisible();
     await page.goto(`servers/${survival}/overview`);
     await expect(page.getByRole('region', { name: 'Players online' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Ports' })).toHaveCount(0);
-    await page.goto('servers');
+    await page.goto('consoles');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await page.goto('admin/servers');
     await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();

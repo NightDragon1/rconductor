@@ -135,7 +135,7 @@ func TestDockerHostOnlyRCONAdmin(t *testing.T) {
 		}
 	}
 	paths := []string{"/agents", "/agents/" + agentID, "/agents/" + agentID + "/containers", "/servers", "/servers/" + f.server,
-		"/servers/" + f.server + "/runtime", "/server-groups", "/overview", "/about", "/me"}
+		"/servers/" + f.server + "/runtime", "/zones", "/overview", "/about", "/me"}
 	for _, role := range append(others, rX) {
 		for _, p := range paths {
 			status, body := f.rawBody(role, http.MethodGet, p, nil)

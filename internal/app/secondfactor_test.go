@@ -29,6 +29,7 @@ func post(t *testing.T, base, path string, body any, cookies ...*http.Cookie) (i
 	if err != nil {
 		t.Fatal(err)
 	}
+	req.Header.Set("X-RCD-Request", "1")
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", base)
 	for _, c := range cookies {

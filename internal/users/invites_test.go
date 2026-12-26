@@ -29,13 +29,17 @@ func newInvites(t *testing.T, f *fixture) *Invites {
 	return NewInvites(f.svc, h)
 }
 
+// TestInviteAndRedeem (ROLE-015): sa invites a moderator into his zone
+// with a list of his area; the token is stored only as hash, the
+// invitation lives for the default lifetime, the new account is a member
+// with the moderator role on the server of the zone, and the link works
+// once.
 func TestInviteAndRedeem(t *testing.T) {
-	f := withMore(t)
+	f := newFixture(t)
 	iv := newInvites(t, f)
 	ctx := context.Background()
 
-	// sa invites a moderator with m as template.
-	inv, token, err := iv.Create(ctx, f.as("sa"), perm.Moderator, f.ids["m"])
+	inv, token, err := iv.CreateInZones(ctx, f.as("sa"), ZoneInviteInput{Role: perm.Moderator, ZoneIDs: []string{f.ids["z1"]}, CommandListID: "l1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,21 +54,16 @@ func TestInviteAndRedeem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if u.Pseudonym != "Nova" || u.Role != perm.Moderator {
+	if u.Pseudonym != "Nova" || u.Role != RoleMember {
 		t.Errorf("new user = %+v", u)
 	}
 	logtest.Wait(t, f.logs, `"event":"auth.invite.used"`)
-	// The template's groups of sa were copied, sa2's group was not.
-	a, err := f.svc.Assignments(ctx, f.as("sa"), u.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(a.Groups, []string{"mg"}) {
-		t.Errorf("copied groups = %v, want sa's group only", a.Groups)
-	}
 	r, _ := f.checker.For(ctx, u.ID)
-	if _, ok := r.Server("s1"); !ok {
-		t.Error("new moderator lacks the template's server")
+	if r.RoleOn("s1") != perm.Moderator {
+		t.Errorf("new account has role %q on s1, want moderator", r.RoleOn("s1"))
+	}
+	if _, ok := r.Server("s2"); ok {
+		t.Error("new account reaches a server outside the zone")
 	}
 
 	// Single use.
@@ -74,10 +73,10 @@ func TestInviteAndRedeem(t *testing.T) {
 }
 
 func TestRedeemRules(t *testing.T) {
-	f := withMore(t)
+	f := newFixture(t)
 	iv := newInvites(t, f)
 	ctx := context.Background()
-	_, token, err := iv.Create(ctx, f.as("admin"), perm.ServerAdmin, "")
+	_, token, err := iv.CreateInZones(ctx, f.as("admin"), ZoneInviteInput{Role: RoleMember})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,41 +101,45 @@ func TestRedeemRules(t *testing.T) {
 	}
 }
 
+// TestWhoMayInvite (Design 9.3, ROLE-015, D-144): an account without a
+// role only the RCON admin; into a zone only who manages it, a moderator
+// only supporters into his zones while supporters are enabled; an
+// invitation is withdrawn by its maker or an admin of its area.
 func TestWhoMayInvite(t *testing.T) {
-	f := withMore(t)
+	f := newFixture(t)
 	iv := newInvites(t, f)
 	ctx := context.Background()
+	z1 := []string{f.ids["z1"]}
 	for name, tc := range map[string]struct {
 		actor string
-		role  perm.Role
+		in    ZoneInviteInput
+		want  error
 	}{
-		"server admin invites a server admin": {"sa", perm.ServerAdmin},
-		"RCON admin invites an RCON admin":    {"admin", perm.RCONAdmin},
-		"supporter invites":                   {"sup", perm.Supporter},
-		"moderator without release":           {"m", perm.Supporter},
+		"server admin invites a member":            {"sa", ZoneInviteInput{Role: RoleMember}, ErrForbidden},
+		"server admin invites into a foreign area": {"sa2", ZoneInviteInput{Role: perm.Moderator, ZoneIDs: z1, CommandListID: "l1"}, ErrNotFound},
+		// Their own zone they see: 403 (D-125, D-130); m2 has no part in z1.
+		"supporter invites":                            {"sup", ZoneInviteInput{Role: perm.Supporter, ZoneIDs: z1, CommandListID: "ls"}, ErrForbidden},
+		"moderator while supporters are off":           {"m", ZoneInviteInput{Role: perm.Supporter, ZoneIDs: z1, CommandListID: "ls"}, ErrForbidden},
+		"moderator without the right on his zone (m2)": {"m2", ZoneInviteInput{Role: perm.Supporter, ZoneIDs: z1, CommandListID: "ls"}, ErrNotFound},
 	} {
-		if _, _, err := iv.Create(ctx, f.as(tc.actor), tc.role, ""); !errors.Is(err, ErrForbidden) {
-			t.Errorf("%s: %v", name, err)
+		if _, _, err := iv.CreateInZones(ctx, f.as(tc.actor), tc.in); !errors.Is(err, tc.want) {
+			t.Errorf("%s: %v, want %v", name, err, tc.want)
 		}
 	}
 	f.exec(`UPDATE settings SET value = 'true' WHERE key = ?`, perm.SettingSupportersEnabled)
-	f.exec(`UPDATE users SET supporters_allowed = 1 WHERE id = ?`, f.ids["m"])
-	if _, _, err := iv.Create(ctx, f.as("m"), perm.Supporter, ""); err != nil {
-		t.Errorf("moderator with release: %v", err)
+	f.checker.Invalidate()
+	if _, _, err := iv.CreateInZones(ctx, f.as("m"), ZoneInviteInput{Role: perm.Moderator, ZoneIDs: z1, CommandListID: "l1"}); !errors.Is(err, ErrForbidden) {
+		t.Errorf("moderator invites a moderator: %v", err)
 	}
-	// A template must be managed and have the invited role.
-	if _, _, err := iv.Create(ctx, f.as("sa"), perm.Moderator, f.ids["m2"]); !errors.Is(err, ErrNotFound) {
-		t.Errorf("foreign template: %v", err)
+	if _, _, err := iv.CreateInZones(ctx, f.as("m"), ZoneInviteInput{Role: perm.Supporter, ZoneIDs: z1, CommandListID: "ls"}); err != nil {
+		t.Errorf("moderator who manages supporters: %v", err)
 	}
-	if _, _, err := iv.Create(ctx, f.as("sa"), perm.Moderator, f.ids["sup"]); err == nil {
-		t.Error("template with another role accepted")
-	}
-	list, _ := iv.List(ctx, f.as("m"))
+	list, _ := iv.ListZoneInvites(ctx, f.as("m"))
 	if len(list) != 1 {
-		t.Errorf("moderator sees %d invites", len(list))
+		t.Fatalf("moderator sees %d invites", len(list))
 	}
-	if err := iv.Delete(ctx, f.as("sa"), list[0].ID); !errors.Is(err, ErrNotFound) {
-		t.Errorf("delete another's invite: %v", err)
+	if err := iv.Delete(ctx, f.as("sa2"), list[0].ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("admin of another area deletes the invite: %v", err)
 	}
 	if err := iv.Delete(ctx, f.as("m"), list[0].ID); err != nil {
 		t.Errorf("delete own invite: %v", err)
@@ -145,30 +148,31 @@ func TestWhoMayInvite(t *testing.T) {
 
 // TestInviterSeesInviteeAfterRedeem: whoever invites sees the open
 // invitation from the start and, once it is redeemed, the new user in his
-// user list instead of an open invitation (UI-007, UI-008, ROLE-006).
+// user list instead of an open invitation (UI-007, UI-008, ROLE-016).
 func TestInviterSeesInviteeAfterRedeem(t *testing.T) {
-	f := withMore(t)
+	f := newFixture(t)
 	iv := newInvites(t, f)
 	ctx := context.Background()
 	f.exec(`UPDATE settings SET value = 'true' WHERE key = ?`, perm.SettingSupportersEnabled)
-	f.exec(`UPDATE users SET supporters_allowed = 1 WHERE id = ?`, f.ids["m"])
+	f.checker.Invalidate()
 
 	for name, tc := range map[string]struct {
 		inviter   string
 		role      perm.Role
+		list      string
 		pseudonym string
 	}{
-		"server admin invites a moderator": {"sa", perm.Moderator, "Fresh Mod"},
-		"moderator invites a supporter":    {"m", perm.Supporter, "Fresh Sup"},
+		"server admin invites a moderator": {"sa", perm.Moderator, "l1", "Fresh Mod"},
+		"moderator invites a supporter":    {"m", perm.Supporter, "ls", "Fresh Sup"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			req := f.as(tc.inviter)
-			inv, token, err := iv.Create(ctx, req, tc.role, "")
+			inv, token, err := iv.CreateInZones(ctx, req, ZoneInviteInput{Role: tc.role, ZoneIDs: []string{f.ids["z1"]}, CommandListID: tc.list})
 			if err != nil {
 				t.Fatal(err)
 			}
 			open := func() bool {
-				list, err := iv.List(ctx, req)
+				list, err := iv.ListZoneInvites(ctx, req)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -196,8 +200,8 @@ func TestInviterSeesInviteeAfterRedeem(t *testing.T) {
 			if open() {
 				t.Error("the redeemed invitation is still open")
 			}
-			if u.Role != tc.role {
-				t.Errorf("role = %s, want %s", u.Role, tc.role)
+			if r, _ := f.checker.For(ctx, u.ID); r.RoleOn("s1") != tc.role {
+				t.Errorf("role on s1 = %s, want %s", r.RoleOn("s1"), tc.role)
 			}
 		})
 	}

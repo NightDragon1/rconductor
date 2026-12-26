@@ -49,7 +49,7 @@ func TestAboutFieldsByRole(t *testing.T) {
 		{Pseudonym: "SA", Role: "server_admin"}, {Pseudonym: "Sup", Role: "supporter"}, {Pseudonym: "New", Role: "rcon_admin"},
 	} {
 		u.PasswordHash, u.CreatedBy = hash, f.adminID
-		storetest.CreateUser(t, f.st, u)
+		f.giveRole(t, storetest.CreateUser(t, f.st, u), u.Role)
 	}
 	if _, err := f.st.DB.Exec(`UPDATE users SET must_change_password = 1 WHERE pseudonym = 'New'`); err != nil {
 		t.Fatal(err)

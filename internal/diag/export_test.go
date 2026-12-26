@@ -53,11 +53,12 @@ func TestExportBlackedOut(t *testing.T) {
 
 func exportBlackedOut(t *testing.T, withMasker bool) {
 	st := storetest.New(t)
+	storetest.NoAdminZone(t, st)
 	ctx := context.Background()
 	for _, q := range []string{
 		`INSERT INTO agents (id, name, public_key, fingerprint, status, remote, created_at) VALUES ('a1', 'rack1.example.lan', x'00', 'fp', 'active', '10.20.30.40:51234', 't')`,
-		`INSERT INTO servers (id, name, host, port, protocol, created_at, updated_at, agent_id, container_name)
-		 VALUES ('s1', 'lobby "mc.example.lan" at "10.20.30.40" password: "hunter2"', 'mc.example.lan', 25575, 'source-rcon', 't', 't', 'a1', 'mc')`,
+		`INSERT INTO servers (id, name, host, port, protocol, created_at, updated_at, agent_id, container_name, zone_id)
+		 VALUES ('s1', 'lobby "mc.example.lan" at "10.20.30.40" password: "hunter2"', 'mc.example.lan', 25575, 'source-rcon', 't', 't', 'a1', 'mc', (SELECT id FROM zones WHERE area_key = '' AND is_unassigned = 1))`,
 		`INSERT INTO game_profiles (id, slug, name, protocol, default_port, rules, source_file, content_hash, overridden, imported_at, last_error)
 		 VALUES ('p1', 'x', 'X', 'source-rcon', 1, '{}', 'x.yaml', 'h', 0, 't', '{"token":"tok-secret-1","from":"ops@example.com","at":"fe80::1"}')`,
 		`INSERT INTO settings (id, key, value, updated_at) VALUES ('x1', 'custom.api_token', '"s3cr3t-value"', 't')`,

@@ -34,6 +34,7 @@ import (
 	"github.com/NightDragon1/rconductor/internal/store/secret"
 	"github.com/NightDragon1/rconductor/internal/store/sqlitedb"
 	"github.com/NightDragon1/rconductor/internal/users"
+	"github.com/NightDragon1/rconductor/internal/zones"
 )
 
 // Limits of server fields.
@@ -125,16 +126,13 @@ type Input struct {
 	Version *int64
 }
 
-// Service administers servers and server groups.
+// Service administers servers.
 type Service struct {
-	// beforeWrite runs before a writing transaction of the say prefix; set
-	// by tests only, to change the database in between.
-	beforeWrite func()
-	st          *store.Store
-	perm        *perm.Checker
-	box         *secret.Box
-	log         *slog.Logger
-	conns       Connections
+	st    *store.Store
+	perm  *perm.Checker
+	box   *secret.Box
+	log   *slog.Logger
+	conns Connections
 	// onChange is told about every changed server, after the connection.
 	onChange func(id string)
 	// agents and rcon carry out actions (AGT-003, AGT-009).
@@ -218,35 +216,27 @@ func (s *Service) auditOK(ctx context.Context, tx *sql.Tx, req users.Request, ac
 	return err
 }
 
-// endServerAssignments removes the assignments on server id inside tx.
+// endServerAssignments removes the admins of server id inside tx, each
+// with an audit entry, and moves the server to the zone of the servers
+// without admin, so that its zone matches its admins (Design 9.1). The
+// assignments belong to its zone and stay.
 func endServerAssignments(ctx context.Context, tx *sql.Tx, req users.Request, id string) error {
 	q := sqlitedb.New(tx)
-	key := sql.NullString{String: id, Valid: true}
-	scopes, err := q.DeleteServerScopes(ctx, key)
-	if err != nil {
-		return err
-	}
-	grants, err := q.DeleteServerGrants(ctx, key)
-	if err != nil {
-		return err
-	}
-	supporters, err := q.DeleteServerSupporterGrants(ctx, id)
+	admins, err := q.DeleteServerAdminsOfServer(ctx, id)
 	if err != nil {
 		return err
 	}
 	var list []users.Removed
-	for _, r := range scopes {
-		list = append(list, users.Removed{Section: "admin_scopes", ID: r.ID, TargetType: "user", Target: r.UserID,
+	for _, u := range admins {
+		list = append(list, users.Removed{Section: "server_admins", ID: id + ":" + u, TargetType: "user", Target: u,
 			ServerID: id, Entry: map[string]string{"server_id": id}})
 	}
-	for _, r := range grants {
-		tt, t := users.GrantHolder(r.UserGroupID, r.UserID)
-		list = append(list, users.Removed{Section: "grants", ID: r.ID, TargetType: tt, Target: t,
-			ServerID: id, Entry: map[string]string{"group_id": r.UserGroupID, "server_id": id}})
+	zone, err := zones.NewServerZone(ctx, q, req.Actor.ID)
+	if err != nil {
+		return err
 	}
-	for _, r := range supporters {
-		list = append(list, users.Removed{Section: "supporter_grants", ID: r.ID, TargetType: "user", Target: r.SupporterID,
-			ServerID: id, Entry: map[string]string{"moderator_id": r.ModeratorID, "server_id": id}})
+	if err := q.SetServerZone(ctx, sqlitedb.SetServerZoneParams{ZoneID: zone, ID: id}); err != nil {
+		return err
 	}
 	return users.WriteRemoved(ctx, tx, req, "server.delete", list)
 }
@@ -258,18 +248,6 @@ func (s *Service) mustBeAdmin(ctx context.Context, req users.Request, action, ta
 	}
 	s.denied(ctx, req, action, targetType, target, "forbidden")
 	return users.ErrForbidden
-}
-
-func (s *Service) memberships(ctx context.Context) (map[string][]string, error) {
-	rows, err := s.st.Queries.ListServerGroupMemberships(ctx)
-	if err != nil {
-		return nil, err
-	}
-	out := map[string][]string{}
-	for _, r := range rows {
-		out[r.ServerID] = append(out[r.ServerID], r.ServerGroupID)
-	}
-	return out, nil
 }
 
 func (s *Service) toServer(ctx context.Context, r sqlitedb.ListServersRow, groups []string, role perm.Role) (Server, error) {
@@ -339,37 +317,18 @@ func (s *Service) List(ctx context.Context, req users.Request) ([]Server, error)
 	if err != nil {
 		return nil, fmt.Errorf("list servers: %w", err)
 	}
-	groups, err := s.memberships(ctx)
-	if err != nil {
-		return nil, err
-	}
 	out := []Server{}
 	for _, r := range rows {
 		if _, ok := rights.Server(r.ID); !ok {
 			continue
 		}
-		srv, err := s.toServer(ctx, r, s.visibleGroups(ctx, req, groups[r.ID]), rights.Role)
+		srv, err := s.toServer(ctx, r, nil, rights.RoleOn(r.ID))
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, srv)
 	}
 	return out, nil
-}
-
-// visibleGroups hides groups that are not fully in the caller's scope
-// from everyone but the RCON admin.
-func (s *Service) visibleGroups(ctx context.Context, req users.Request, ids []string) []string {
-	if req.Actor.Role == perm.RCONAdmin {
-		return ids
-	}
-	var out []string
-	for _, g := range ids {
-		if ok, _ := s.groupInScope(ctx, req, g); ok {
-			out = append(out, g)
-		}
-	}
-	return out
 }
 
 // Get returns a server in the caller's scope; any other server answers
@@ -390,11 +349,7 @@ func (s *Service) Get(ctx context.Context, req users.Request, id string) (Server
 	if err != nil {
 		return Server{}, err
 	}
-	groups, err := s.memberships(ctx)
-	if err != nil {
-		return Server{}, err
-	}
-	return s.toServer(ctx, sqlitedb.ListServersRow(r), s.visibleGroups(ctx, req, groups[id]), rights.Role)
+	return s.toServer(ctx, sqlitedb.ListServersRow(r), nil, rights.RoleOn(id))
 }
 
 func plainName(v string) (string, error) {
@@ -861,10 +816,16 @@ func (s *Service) Create(ctx context.Context, req users.Request, in Input) (Serv
 	if err != nil {
 		return Server{}, err
 	}
+	// A new server has no admin and starts in the Unassigned zone of the
+	// servers without admin (G2, M-1).
+	zone, err := zones.NewServerZone(ctx, q, req.Actor.ID)
+	if err != nil {
+		return Server{}, err
+	}
 	if err := q.InsertServer(ctx, sqlitedb.InsertServerParams{
 		ID: id, Number: sql.NullInt64{Int64: number, Valid: true}, Name: f.name, Protocol: f.protocol,
 		Host: f.host, Port: int64(f.port), Secret: sealed, GamePorts: f.gamePorts, AgentID: f.agentID, ContainerName: f.container,
-		TlsFingerprint: f.fingerprint, CreatedAt: now, UpdatedAt: now,
+		TlsFingerprint: f.fingerprint, ZoneID: zone, CreatedAt: now, UpdatedAt: now,
 	}); err != nil {
 		if boundTwice(err) {
 			return Server{}, ErrContainerBound
@@ -1006,7 +967,11 @@ func (s *Service) Update(ctx context.Context, req users.Request, id string, in I
 // changed; with the profile list alone a server outside its scope does not
 // exist for it (404). Other roles get 403.
 func (s *Service) mayUpdate(ctx context.Context, req users.Request, id string, in Input) error {
-	if req.Actor.Role != perm.ServerAdmin {
+	top, err := s.perm.TopRole(ctx, req.Actor)
+	if err != nil {
+		return err
+	}
+	if top != perm.ServerAdmin {
 		return s.mustBeAdmin(ctx, req, "server.update", "server", id)
 	}
 	if !onlyProfiles(in) {
@@ -1020,6 +985,11 @@ func (s *Service) mayUpdate(ctx context.Context, req users.Request, id string, i
 	if _, ok := rights.Server(id); !ok {
 		s.denied(ctx, req, "server.update", "server", id, "not_found")
 		return users.ErrNotFound
+	}
+	// In the model 1.4 the role is per server (ROLE-011).
+	if rights.RoleOn(id) != perm.ServerAdmin {
+		s.denied(ctx, req, "server.update", "server", id, "forbidden")
+		return users.ErrForbidden
 	}
 	return nil
 }

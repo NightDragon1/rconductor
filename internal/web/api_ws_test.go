@@ -20,6 +20,7 @@ import (
 	"github.com/NightDragon1/rconductor/internal/commands"
 	"github.com/NightDragon1/rconductor/internal/connmgr"
 	"github.com/NightDragon1/rconductor/internal/logtest"
+	"github.com/NightDragon1/rconductor/internal/store/storetest"
 )
 
 type wsMsg struct {
@@ -33,7 +34,8 @@ type wsFixture struct {
 	*apiFixture
 	srv    *httptest.Server
 	server string // a game server ID
-	group  string // server group with that server
+	// zone and assignment of the moderator, after grantModerator.
+	zone, assignment string
 }
 
 func newWSFixture(t *testing.T) *wsFixture {
@@ -51,35 +53,44 @@ func newWSFixture(t *testing.T) *wsFixture {
 	var s api.Server
 	_ = json.Unmarshal(rec.Body.Bytes(), &s)
 	w.server = s.Id.String()
-	rec = f.do(t, call{method: http.MethodPost, path: "/api/v1/server-groups", cookies: []*http.Cookie{admin}, origin: "http://panel.lan",
-		body: `{"name":"mc","server_ids":["` + w.server + `"]}`})
-	var g api.ServerGroup
-	_ = json.Unmarshal(rec.Body.Bytes(), &g)
-	w.group = g.Id.String()
 	return w
 }
 
-// grantModerator gives the moderator the server group through a moderator
-// group of the admin.
+// grantModerator makes the moderator moderate a zone of his own with the
+// server (Design 9.3).
 func (w *wsFixture) grantModerator(t *testing.T) {
 	t.Helper()
-	ctx := context.Background()
-	for _, q := range []string{
-		`INSERT INTO user_groups (id, name, kind, owner_id, created_at, updated_at) VALUES ('mg', 'mg', 'moderator', ?, 't', 't')`,
-		`INSERT INTO user_group_members (user_group_id, user_id, added_by, created_at) VALUES ('mg', ?, ?, 't')`,
-	} {
-		args := []any{w.adminID}
-		if strings.Contains(q, "members") {
-			args = []any{w.userID, w.adminID}
-		}
-		if _, err := w.st.DB.ExecContext(ctx, q, args...); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := w.st.DB.ExecContext(ctx, `INSERT INTO grants (id, user_group_id, server_group_id, granted_by, created_at) VALUES ('g', 'mg', ?, ?, 't')`, w.group, w.adminID); err != nil {
-		t.Fatal(err)
-	}
+	w.zone, w.assignment = storetest.Assign(t, w.st, storetest.Assignment{User: w.userID, Servers: []string{w.server}})
 	w.checker.Invalidate()
+}
+
+// moveServer moves the server into a zone over the API, as the RCON admin.
+func (w *wsFixture) moveServer(t *testing.T, admin *http.Cookie, zone string) {
+	t.Helper()
+	rec := w.do(t, call{method: http.MethodPost, path: "/api/v1/zones/" + zone + "/servers", cookies: []*http.Cookie{admin},
+		origin: "http://panel.lan", body: `{"server_ids":["` + w.server + `"]}`})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("move = %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+// setServerAdmins gives the server the admins over preview and apply, as
+// the RCON admin, with the default of every decision (ROLE-012).
+func (w *wsFixture) setServerAdmins(t *testing.T, admin *http.Cookie, ids ...string) int {
+	t.Helper()
+	change, _ := json.Marshal(map[string]any{"servers": []map[string]any{{"server_id": w.server, "admin_ids": append([]string{}, ids...)}}})
+	rec := w.do(t, call{method: http.MethodPost, path: "/api/v1/server-admins/preview", cookies: []*http.Cookie{admin}, origin: "http://panel.lan", body: string(change)})
+	var p api.ServerAdminsPreview
+	if err := json.Unmarshal(rec.Body.Bytes(), &p); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("preview = %d %s", rec.Code, rec.Body.String())
+	}
+	decisions := []map[string]string{}
+	for _, d := range p.Decisions {
+		decisions = append(decisions, map[string]string{"zone_id": d.ZoneId.String(), "choice": d.Default})
+	}
+	body, _ := json.Marshal(map[string]any{"servers": []map[string]any{{"server_id": w.server, "admin_ids": append([]string{}, ids...)}}, "decisions": decisions})
+	return w.do(t, call{method: http.MethodPost, path: "/api/v1/server-admins/apply", cookies: []*http.Cookie{admin}, origin: "http://panel.lan",
+		body: string(body), headers: map[string]string{"If-Match": `"` + p.BaseVersion + `"`}}).Code
 }
 
 // dial opens a socket; status is the HTTP status of a refused handshake.
@@ -224,8 +235,8 @@ func TestModeratorSeesPoolNotAdmins(t *testing.T) {
 }
 
 // TestSubscriptionWithdrawn covers revision 2.2 candidate 4: a server
-// group change withdraws a subscription at once with error, while the
-// session stays.
+// moved out of the moderator's zone withdraws a subscription at once with
+// error, while the session stays (D-129).
 func TestSubscriptionWithdrawn(t *testing.T) {
 	w := newWSFixture(t)
 	w.grantModerator(t)
@@ -239,14 +250,10 @@ func TestSubscriptionWithdrawn(t *testing.T) {
 	w.subscribed(t, topic, 1)
 
 	admin := w.login(t, "Boss")
-	rec := w.do(t, call{method: http.MethodPatch, path: "/api/v1/server-groups/" + w.group, cookies: []*http.Cookie{admin},
-		origin: "http://panel.lan", body: `{"server_ids":[]}`})
-	if rec.Code != http.StatusOK {
-		t.Fatalf("group change = %d %s", rec.Code, rec.Body.String())
-	}
+	w.moveServer(t, admin, storetest.NoAdminZone(t, w.st))
 	m, err := next(t, c, 5*time.Second)
 	if err != nil || m.Type != "error" || m.Topic != topic || m.Reason != "revoked" {
-		t.Fatalf("after the group change: %+v %v", m, err)
+		t.Fatalf("after the zone change: %+v %v", m, err)
 	}
 	if rec := w.do(t, call{method: http.MethodGet, path: "/api/v1/auth/session", cookies: []*http.Cookie{mod}}); rec.Code != http.StatusOK {
 		t.Errorf("session ended: %d", rec.Code)
@@ -277,12 +284,8 @@ func TestRightsEvent(t *testing.T) {
 	send(t, other, "subscribe", "user.rights")
 	w.subscribed(t, "user.rights", 2)
 
-	for i, ids := range []string{`[]`, `["` + w.server + `"]`} {
-		rec := w.do(t, call{method: http.MethodPatch, path: "/api/v1/server-groups/" + w.group, cookies: []*http.Cookie{admin},
-			origin: "http://panel.lan", body: `{"server_ids":` + ids + `}`})
-		if rec.Code != http.StatusOK {
-			t.Fatalf("group change = %d %s", rec.Code, rec.Body.String())
-		}
+	for i, zone := range []string{storetest.NoAdminZone(t, w.st), w.zone} {
+		w.moveServer(t, admin, zone)
 		m, err := next(t, c, 5*time.Second)
 		if err != nil || m.Type != "event" || m.Topic != "user.rights" || len(m.Data) != 0 {
 			t.Fatalf("change %d: %+v %v", i, m, err)
@@ -624,25 +627,13 @@ func (v withdrawingViews) FollowLogs(context.Context, string) func() {
 // no log lines that REST would refuse.
 func TestB1SubscribeRacesWithdrawal(t *testing.T) {
 	w := newWSFixture(t)
-	ctx := context.Background()
-	for _, q := range []struct {
-		sql  string
-		args []any
-	}{
-		{`UPDATE users SET role='server_admin' WHERE id=?`, []any{w.userID}},
-		{`INSERT INTO admin_scopes (id, user_id, server_id, assigned_by, created_at) VALUES ('sc', ?, ?, ?, 't')`, []any{w.userID, w.server, w.adminID}},
-	} {
-		if _, err := w.st.DB.ExecContext(ctx, q.sql, q.args...); err != nil {
-			t.Fatal(err)
-		}
-	}
-	w.checker.Invalidate()
 	sa, boss := w.login(t, "Mod"), w.login(t, "Boss")
+	if code := w.setServerAdmins(t, boss, w.userID); code != http.StatusOK {
+		t.Fatalf("make server admin = %d", code)
+	}
 	w.hub.SetAgentViews(withdrawingViews{withdraw: func() {
-		rec := w.do(t, call{method: http.MethodPut, path: "/api/v1/users/" + w.userID + "/assignments", cookies: []*http.Cookie{boss},
-			origin: "http://panel.lan", body: `{"admin_scopes":[]}`})
-		if rec.Code != http.StatusOK {
-			t.Errorf("withdraw = %d", rec.Code)
+		if code := w.setServerAdmins(t, boss); code != http.StatusOK {
+			t.Errorf("withdraw = %d", code)
 		}
 		time.Sleep(200 * time.Millisecond) // Recheck runs and finds nothing
 	}})

@@ -17,6 +17,9 @@ func toAPIList(l users.CommandList) api.CommandList {
 	id, _ := uuid.Parse(l.ID)
 	owner, _ := uuid.Parse(l.OwnerID)
 	out := api.CommandList{Id: id, Name: l.Name, OwnerId: owner, Entries: []api.CommandListEntry{}}
+	if l.AreaKey != "" {
+		out.AreaKey = &l.AreaKey
+	}
 	for _, e := range l.Entries {
 		out.Entries = append(out.Entries, api.CommandListEntry{Path: e.Path, Passable: e.Passable})
 	}
@@ -34,8 +37,12 @@ func entriesOf(in *[]api.CommandListEntry) *[]users.Entry {
 	return &out
 }
 
-func (s *apiServer) ListCommandLists(ctx context.Context, _ api.ListCommandListsRequestObject) (api.ListCommandListsResponseObject, error) {
-	ls, err := s.users.CommandLists(ctx, adminRequest(ctx))
+func (s *apiServer) ListCommandLists(ctx context.Context, req api.ListCommandListsRequestObject) (api.ListCommandListsResponseObject, error) {
+	area := ""
+	if req.Params.Area != nil {
+		area = *req.Params.Area
+	}
+	ls, err := s.users.CommandListsOf(ctx, adminRequest(ctx), area, req.Params.Unused != nil && *req.Params.Unused)
 	if err != nil {
 		return nil, adminError(err)
 	}
@@ -54,7 +61,11 @@ func (s *apiServer) CreateCommandList(ctx context.Context, req api.CreateCommand
 	if e := entriesOf(req.Body.Entries); e != nil {
 		entries = *e
 	}
-	l, err := s.users.CreateCommandList(ctx, adminRequest(ctx), req.Body.Name, entries)
+	area := ""
+	if req.Body.AreaKey != nil {
+		area = *req.Body.AreaKey
+	}
+	l, err := s.users.CreateCommandListIn(ctx, adminRequest(ctx), req.Body.Name, area, entries)
 	if err != nil {
 		return nil, adminError(err)
 	}

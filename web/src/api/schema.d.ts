@@ -543,71 +543,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/server-groups": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Server groups; RCON admin all, server admin those fully in his scope (SRV-003). */
-        get: operations["listServerGroups"];
-        put?: never;
-        /** Add a server group; RCON admin only. */
-        post: operations["createServerGroup"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/server-groups/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["ServerGroupID"];
-            };
-            cookie?: never;
-        };
-        /** A server group the caller may see. */
-        get: operations["getServerGroup"];
-        put?: never;
-        post?: never;
-        /** Delete a server group (soft delete); RCON admin only. */
-        delete: operations["deleteServerGroup"];
-        options?: never;
-        head?: never;
-        /** Rename a group or replace its servers; RCON admin only. */
-        patch: operations["updateServerGroup"];
-        trace?: never;
-    };
-    "/server-groups/{id}/say-prefix": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["ServerGroupID"];
-            };
-            cookie?: never;
-        };
-        /**
-         * Prefix of messages to the players for the servers of a group (CMD-020, D-082); RCON admin, or a server admin who has every server of the group in scope.
-         * @description A server admin sees the group only with every server of it in scope, otherwise 404 as outside the scope (D-051); moderators and supporters get 403, also for an unknown group; for the RCON admin and server admins an unknown group is 404.
-         */
-        get: operations["getServerGroupSayPrefix"];
-        /**
-         * Set or clear the prefix of messages to the players for a group (CMD-020, D-082); same roles as reading; in the audit.
-         * @description At most 16 printable characters without §, otherwise 400; an empty string removes the prefix. Requires If-Match with the version read before.
-         */
-        put: operations["setServerGroupSayPrefix"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/diagnostics": {
         parameters: {
             query?: never;
@@ -944,77 +879,6 @@ export interface paths {
         patch: operations["updateUser"];
         trace?: never;
     };
-    "/users/{id}/assignments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["UserID"];
-            };
-            cookie?: never;
-        };
-        /**
-         * Role, scopes, groups and grants of a managed user.
-         * @description Also the template for quick entry (UI-008).
-         */
-        get: operations["getAssignments"];
-        /**
-         * Replace sections of a managed user's assignments (ROLE-003, ROLE-004).
-         * @description Each given section replaces the entries the caller controls; entries others made in their own groups stay. Admin scopes: only the RCON admin, only for server admins. Groups: groups the caller owns. Grants: moderator groups the caller owns, targets within the caller's and the group owner's scope, the moderator must be a member. Supporter grants: for moderators the caller is or manages, only with supporters enabled, servers within the moderator's scope. Refusals are logged and audited.
-         */
-        put: operations["updateAssignments"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/user-groups": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Groups the caller administers (AUTH-002, ROLE-005).
-         * @description RCON admin all groups, server admin his own.
-         */
-        get: operations["listUserGroups"];
-        put?: never;
-        /** Create a user group or moderator group owned by the caller. */
-        post: operations["createUserGroup"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/user-groups/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["GroupID"];
-            };
-            cookie?: never;
-        };
-        /** A group the caller administers. */
-        get: operations["getUserGroup"];
-        put?: never;
-        post?: never;
-        /** Delete a group (soft delete). */
-        delete: operations["deleteUserGroup"];
-        options?: never;
-        head?: never;
-        /**
-         * Rename, set the list, replace members or group-wide grants.
-         * @description Members must be users the caller manages; a moderator group takes only moderators. Grants apply to all members and must lie within the caller's and the owner's scope. Members whose rights change lose their sessions.
-         */
-        patch: operations["updateUserGroup"];
-        trace?: never;
-    };
     "/command-lists": {
         parameters: {
             query?: never;
@@ -1069,7 +933,7 @@ export interface paths {
         put?: never;
         /**
          * Invite a new user with a role below the caller's (AUTH-001, UI-008).
-         * @description The token is returned only now and is valid once until expires_at (setting invite.lifetime, default 72 h). With a template the new user takes the template's assignments as far as the caller controls them. A moderator invites supporters only while supporters are enabled for him.
+         * @description The token is returned only now and is valid once until expires_at (setting invite.lifetime, default 72 h). With a template the new user takes the template's assignments as far as the caller controls them. A moderator invites supporters only while supporters are enabled for him. With user_id the invitation is bound to that existing account (ROLE-014 Rev 3, F-RC4-1): it shows there as "Invitation open", has no token and no link, and only its accept creates the assignments. One open invitation per account and zone, none where the account is already assigned (409).
          */
         post: operations["createInvite"];
         delete?: never;
@@ -1132,8 +996,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change pseudonym, real name or contacts (AUTH-009).
-         * @description The emergency admin keeps his pseudonym.
+         * Change pseudonym, first and last name, contacts or mail address together (AUTH-009, D-213).
+         * @description The emergency admin keeps his pseudonym. A new pseudonym blocks the next change for accounts.username_change_interval (409 conflict while blocked, D-214). A new or removed email needs password and, with the second factor on, code; all fields are written together or none (D-219). With SMTP a new address waits for its link (pending_email). Wrong confirmation: 422 with reason password_wrong, code_wrong or code_used; too many attempts: 429 with Retry-After.
          */
         patch: operations["updateMe"];
         trace?: never;
@@ -1258,7 +1122,7 @@ export interface paths {
         };
         /**
          * Profile picture of a user (AUTH-009, decision W4).
-         * @description For the user himself, the RCON admin and whoever manages him. Served with nosniff and a Content-Security-Policy that allows nothing.
+         * @description For the user himself, the RCON admin and whoever manages him, and for a server admin of every account the search /assignment-candidates may list (ROLE-016 Rev 3). Served with nosniff and a Content-Security-Policy that allows nothing.
          */
         get: operations["getUserAvatar"];
         put?: never;
@@ -1305,7 +1169,7 @@ export interface paths {
         head?: never;
         /**
          * Change global settings; RCON admin only (AUD-003).
-         * @description Only known keys with valid values, all or nothing; for example audit.retention_days, supporters.enabled, session.idle_timeout, or features.<name> (true or false) for a feature flag of this build (NFR-019). Switching supporters off ends the sessions of all supporters. Switching auth.totp_required on (from off) while the caller has no second factor of their own is 409 with the reason own_totp_required (D-104). Order: 403, 428, 400, 409 conflict, then 409 own_totp_required; a refused change writes nothing.
+         * @description Only known keys with valid values, all or nothing; for example audit.retention_days, supporters.enabled, session.idle_timeout, or features.<name> (true or false) for a feature flag of this build (NFR-019). accounts.unassigned_retention (duration, default 2160h, at least 192h, ROLE-017), email.confirm_lifetime (duration, default 24h, at least 10m, AUTH-012) and accounts.username_change_interval (duration, default 336h, at least 24h, D-214). Switching supporters off ends the sessions of all supporters. Switching auth.totp_required on (from off) while the caller has no second factor of their own is 409 with the reason own_totp_required (D-104). Order: 403, 428, 400, 409 conflict, then 409 own_totp_required; a refused change writes nothing.
          */
         patch: operations["updateSettings"];
         trace?: never;
@@ -1373,6 +1237,490 @@ export interface paths {
          */
         post: operations["testSMTP"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/smtp/ca": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Trust a root CA for the SMTP server; RCON admin only (D-210, D-217).
+         * @description One PEM certificate of a CA (basic constraints CA), at most 64 KiB. From a URL fetch, fingerprint must be the one the admin confirmed. Stored in the database and audited with subject and fingerprint; the trust setting itself changes with PUT /settings/smtp. No If-Match: the CA is replaced as a whole.
+         */
+        put: operations["setSMTPCA"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/smtp/ca/fetch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetch a root CA once from an https URL and show it; stores nothing; RCON admin only (D-217).
+         * @description https only, no redirect to another host, smtp.timeout, at most 64 KiB. Audited with host, subject and fingerprint.
+         */
+        post: operations["fetchSMTPCA"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/smtp/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect with the saved setup and show the server certificate; sends no mail; RCON admin only (D-217).
+         * @description Same rate limit as the test mail.
+         */
+        post: operations["probeSMTP"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/areas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Areas the caller has a role in; the RCON admin sees all (ROLE-012, Design 9.1).
+         * @description An area is never stored: it is the set of servers with the same admin set, keyed by the sorted admin IDs (area_key; empty for the servers without an admin).
+         */
+        get: operations["listAreas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server-admins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The admin set of every server; RCON admin only (ROLE-012). */
+        get: operations["getServerAdmins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server-admins/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Effects of a change of the admin assignment and the decisions it needs, without writing (M-4); RCON admin only. */
+        post: operations["previewServerAdmins"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server-admins/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a change of the admin assignment with all decisions (M-1 to M-7, M-12); RCON admin only.
+         * @description If-Match names base_version of the preview; a changed assignment meanwhile gives 409 and nothing is written. A missing or unknown decision gives 422 with the reason decision_required.
+         */
+        post: operations["applyServerAdmins"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Zones of the areas the caller has a role in; RCON admin all (ROLE-013). */
+        get: operations["listZones"];
+        put?: never;
+        /** Add an empty zone to an area; RCON admin or an admin of the area (ROLE-013). */
+        post: operations["createZone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/zones/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ZoneID"];
+            };
+            cookie?: never;
+        };
+        /** A zone the caller sees. */
+        get: operations["getZone"];
+        put?: never;
+        post?: never;
+        /** Delete an empty zone; with servers, assignments or invitations 409. The Unassigned zone stays. */
+        delete: operations["deleteZone"];
+        options?: never;
+        head?: never;
+        /** Rename a zone or set its say prefix (D-131); RCON admin or an admin of the area. */
+        patch: operations["updateZone"];
+        trace?: never;
+    };
+    "/zones/{id}/servers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ZoneID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move servers of the same area into this zone (G2); with dry_run only the effects (M-5).
+         * @description A server or zone outside the caller's areas is 404; a server of another area is 422.
+         */
+        post: operations["moveServersToZone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Assignments the caller sees (ROLE-014, ROLE-016). */
+        get: operations["listAssignments"];
+        put?: never;
+        /**
+         * Assign a user to a zone as moderator or supporter (ROLE-014, field rights Design 9.3).
+         * @description One assignment per user and zone (409 already_assigned); a server admin of the zone's area is never moderator or supporter there (409 server_admin_of_area). A server admin assigns in his own zones any active account except himself, RCON admins, the emergency account and locked accounts (ROLE-014 Rev 3). Never to the Unassigned zone (422). The list must be of the zone's area (422); a supporter list holds only passable commands (422). A supporter assignment by a moderator waits for approval when an admin of the area asks for it (R2). An account the caller could not see before (ROLE-016) is not assigned: it gets an invitation for this zone bound to it (202, ROLE-014 Rev 3, F-RC4-1); one open invitation per account and zone (409 already_assigned).
+         */
+        post: operations["createAssignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assignments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["AssignmentID"];
+            };
+            cookie?: never;
+        };
+        /** An assignment the caller sees. */
+        get: operations["getAssignment"];
+        put?: never;
+        post?: never;
+        /** Remove an assignment (D-141); the user keeps his account. */
+        delete: operations["deleteAssignment"];
+        options?: never;
+        head?: never;
+        /** Change role, zone, list or supporter right of an assignment (ROLE-014, ROLE-019). */
+        patch: operations["updateAssignment"];
+        trace?: never;
+    };
+    "/assignments/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["AssignmentID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve an assignment waiting for approval; RCON admin or an admin of the area, never its creator (R2). */
+        post: operations["approveAssignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's assignments, server admin roles and open invitations (UI-027, D-126). */
+        get: operations["listOwnAssignments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/assignments/{id}/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An assignment ID, or area:<area_key> for a server admin role. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Leave an own assignment or server admin role; the managers get a panel message (D-140). */
+        post: operations["leaveAssignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/invites/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["InviteID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept an invitation claimed by the caller (D-123); its assignments are created. */
+        post: operations["acceptInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/invites/{id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["InviteID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decline an invitation claimed by the caller. */
+        post: operations["declineInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invites/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["InviteID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve an invitation waiting for approval; an admin of the area, never its creator (R2). */
+        post: operations["approveInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invites/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bind an open invitation to the signed-in account (D-123).
+         * @description Unknown, expired, used, waiting and foreign invitations get the same 404. An account with an assignment or an open invitation in a zone of it gets 409 already_assigned (D-280).
+         */
+        post: operations["claimInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/unassigned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Accounts without assignment whose last zone the caller manages (D-125); RCON admin all. */
+        get: operations["listUnassignedUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assignment-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Accounts the caller may assign, for the field "Existing user" (ROLE-014, ROLE-016 Rev 3).
+         * @description RCON admin and server admin only (403). Searches all active accounts by username, case ignored; never lists the caller, RCON admins, the emergency account, locked accounts, the server admins of the area of the given zones, or users assigned in one of them. Answers only ID, username and whether a picture exists; at most 20 hits; at most users.candidates_per_minute calls per user (429).
+         */
+        get: operations["listAssignmentCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/email-confirmations/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What a confirmation link would confirm; no session needed, nothing changes (AUTH-012, D-211).
+         * @description The token comes from the fragment of the link and only in the body. Without a valid token no data is returned. Only failed calls count (an unknown, expired or used token, or one over 128 characters): at most auth.email_confirm_failures_per_hour per client and hour, then 429 with Retry-After; a valid link never counts (D-261).
+         */
+        post: operations["lookupEmailConfirmation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/email-confirmations/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm a new mail address with the token of the link; no session needed (AUTH-012, D-211).
+         * @description One use, until the link expires; a newer link replaced it. Audited as profile.email.confirmed. Same rate limit as the lookup: only failed calls count (D-261).
+         */
+        post: operations["confirmEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/email/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a new link for the pending address; the old link stops working (D-215, D-221).
+         * @description No password; at most auth.recovery_per_hour per user and hour (429).
+         */
+        post: operations["resendEmailConfirmation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/email/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel the pending address; its link stops working (D-215). */
+        delete: operations["cancelEmailChange"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1448,7 +1796,10 @@ export interface components {
             id: string;
             pseudonym: string;
             role: components["schemas"]["Role"];
-            real_name?: string;
+            /** @description Shown to the user and to the roles that manage the user (AUTH-009, FB-12). */
+            first_name?: string;
+            /** @description Shown to the user and to the roles that manage the user (AUTH-009, FB-12). */
+            last_name?: string;
             /** @description Contact details such as telegram or whatsapp (AUTH-009). */
             contacts: {
                 [key: string]: string;
@@ -1462,6 +1813,36 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             last_login_at?: string;
+            /** @description Version for If-Match of PATCH /users/{id} (ROLE-019). */
+            version?: string;
+            /**
+             * Format: date-time
+             * @description When an account without assignment is deleted (ROLE-017); absent otherwise.
+             */
+            deletion_at?: string;
+            /** @description Supporter assignments and invitations of moderators in the own areas wait for approval (R2); only for server admins. */
+            approve_supporter_invites?: boolean;
+            /** @description The own mail address; only in GET/PATCH /me (D-221). */
+            email?: string;
+            /** @description The address waiting for its link; only in GET/PATCH /me (D-215). */
+            pending_email?: string;
+            /**
+             * Format: date-time
+             * @description Validity of the link of pending_email.
+             */
+            pending_expires_at?: string;
+            /**
+             * Format: date-time
+             * @description Last own change of the pseudonym; only in GET/PATCH /me (D-214).
+             */
+            pseudonym_changed_at?: string;
+            /**
+             * Format: date-time
+             * @description From when the own pseudonym may change again; absent if it may now.
+             */
+            pseudonym_change_after?: string;
+            /** @description accounts.username_change_interval in seconds: how long a new own pseudonym blocks the next change; only in GET/PATCH /me (D-214). */
+            pseudonym_change_interval?: number;
         };
         UserList: {
             items: components["schemas"]["User"][];
@@ -2119,6 +2500,10 @@ export interface components {
             password_state: "none" | "set" | "unreadable";
             /** @description Sender address. */
             from: string;
+            trust?: components["schemas"]["SMTPTrust"];
+            ca?: components["schemas"]["CertInfo"];
+            /** @description Pinned SHA-256 fingerprint of the server certificate (trust pin). */
+            pin_sha256?: string;
             /** @description Version for If-Match. */
             version: string;
         };
@@ -2134,6 +2519,35 @@ export interface components {
              */
             password?: string;
             from?: string;
+            trust?: components["schemas"]["SMTPTrust"];
+            /** @description Confirmed fingerprint for trust pin, hex with or without colons; empty removes the pin. */
+            pin_sha256?: string;
+        };
+        /**
+         * @description How the panel trusts the SMTP server's certificate (D-210): public CAs of the system, an uploaded or fetched root CA, or one pinned certificate.
+         * @enum {string}
+         */
+        SMTPTrust: "public" | "ca" | "pin";
+        CertInfo: {
+            subject: string;
+            issuer: string;
+            /** @description SHA-256 fingerprint, hex with colons. */
+            sha256: string;
+            /** Format: date-time */
+            not_after: string;
+        };
+        SMTPCAInput: {
+            /** @description Empty removes the CA. */
+            pem: string;
+            /** @description Confirmed fingerprint of a fetched CA; must match. */
+            sha256?: string;
+        };
+        SMTPCAFetch: {
+            url: string;
+        };
+        SMTPCAFetched: {
+            pem: string;
+            cert: components["schemas"]["CertInfo"];
         };
         SMTPTestInput: {
             /** @description One plain mail address. */
@@ -2142,18 +2556,33 @@ export interface components {
         SMTPTestResult: {
             ok: boolean;
             /**
-             * @description Why the mail did not go out; nothing more is told.
+             * @description Why the mail did not go out: no_starttls (port names the port), untrusted (cert names the issuer), pin_missing and pin_mismatch (cert is the certificate seen, to confirm or compare).
              * @enum {string}
              */
-            category?: "auth" | "tls" | "connect" | "timeout" | "rejected";
+            category?: "auth" | "tls" | "connect" | "timeout" | "rejected" | "no_starttls" | "untrusted" | "pin_missing" | "pin_mismatch";
+            port?: number;
+            cert?: components["schemas"]["CertInfo"];
         };
         ProfileUpdate: {
             pseudonym?: string;
-            /** @description An empty string removes the real name. */
-            real_name?: string;
+            /** @description An empty string removes the first name (FB-12). */
+            first_name?: string;
+            /** @description An empty string removes the last name (FB-12). */
+            last_name?: string;
             contacts?: {
                 [key: string]: string;
             };
+            /** @description R2 switch of a server admin. */
+            approve_supporter_invites?: boolean;
+            /** @description One plain address; empty removes it. Needs password (and code with the second factor on). */
+            email?: string;
+            /**
+             * Format: password
+             * @description Only with email.
+             */
+            password?: string;
+            /** @description Code of the authenticator app; only with email and the second factor on. */
+            code?: string;
         };
         PasswordReset: {
             /** @description Temporary password; shown only once. */
@@ -2179,6 +2608,15 @@ export interface components {
             used_at?: string;
             /** Format: uuid */
             used_by?: string;
+            status?: components["schemas"]["InviteStatus"];
+            zone_ids?: string[];
+            /** Format: uuid */
+            command_list_id?: string;
+            may_manage_supporters?: boolean;
+            /** Format: uuid */
+            claimed_by?: string;
+            /** @description Username of the account the invitation is bound to; nothing else of it until it accepts (ROLE-016 Rev 3, F-RC4-1). */
+            claimed_pseudonym?: string;
         };
         InviteList: {
             items: components["schemas"]["Invite"][];
@@ -2187,13 +2625,23 @@ export interface components {
             role: components["schemas"]["Role"];
             /** Format: uuid */
             template_user_id?: string;
+            /** @description Zones of one area (ROLE-015); the invitation moves with them (M-8). */
+            zone_ids?: string[];
+            /** Format: uuid */
+            command_list_id?: string;
+            may_manage_supporters?: boolean;
+            /**
+             * Format: uuid
+             * @description An existing account from the field "Existing user" the invitation is bound to (F-RC4-1); needs zone_ids.
+             */
+            user_id?: string;
         };
         InviteCreated: {
             invite: components["schemas"]["Invite"];
-            /** @description Shown only once; stored only as hash. */
-            token: string;
-            /** @description Link for the invitee; the token is in the fragment, so it reaches no server log. */
-            url: string;
+            /** @description Shown only once; stored only as hash. Absent for an invitation bound to an account. */
+            token?: string;
+            /** @description Link for the invitee; the token is in the fragment, so it reaches no server log. Absent for an invitation bound to an account. */
+            url?: string;
         };
         InviteRedeem: {
             token: string;
@@ -2214,6 +2662,8 @@ export interface components {
             name: string;
             /** Format: uuid */
             owner_id: string;
+            /** @description The area of the list (M-9). */
+            area_key?: string;
             entries: components["schemas"]["CommandListEntry"][];
         };
         Template: {
@@ -2245,6 +2695,8 @@ export interface components {
         };
         CommandListCreate: {
             name: string;
+            /** @description The area of the list; required with the model 1.4. */
+            area_key?: string;
             entries?: components["schemas"]["CommandListEntry"][];
         };
         CommandListUpdate: {
@@ -2320,16 +2772,22 @@ export interface components {
             supporter_grants?: components["schemas"]["SupporterGrant"][];
         };
         UserUpdate: {
+            /** @description RCON admin only (D-141, FB-12). */
+            first_name?: string;
+            /** @description RCON admin only (D-141, FB-12). */
+            last_name?: string;
+            /** @description RCON admin only (D-141); empty removes the address. */
+            email?: string;
             role?: components["schemas"]["Role"];
             disabled?: boolean;
             /** @description Release supporters for a moderator (ROLE-006); only server admins and the RCON admin. Switching off takes the rights of the moderator's supporters. */
             supporters_allowed?: boolean;
         };
         /**
-         * @description One of the four fixed roles (ROLE-001).
+         * @description The kind of account (ROLE-001). From 1.4 an account is rcon_admin or member; the role on a server comes from server admins and assignments (ROLE-011). An invitation with role member comes only from the RCON admin and has no zones (D-144).
          * @enum {string}
          */
-        Role: "rcon_admin" | "server_admin" | "moderator" | "supporter";
+        Role: "rcon_admin" | "server_admin" | "moderator" | "supporter" | "member";
         LoginRequest: {
             pseudonym: string;
             password: string;
@@ -2353,6 +2811,8 @@ export interface components {
                 supporters_enabled: boolean;
                 /** @description The user's own supporter release (moderators); with supporters_enabled it shows whether he manages supporters. The interface needs nothing else to hide entries. */
                 supporters_allowed: boolean;
+                /** @description Model 1.4: the user is server admin of at least one server, so the interface shows zones, users and command lists (UI-026). Only hides entries; the backend decides. */
+                server_admin?: boolean;
             };
             /** @description Until the password is changed only /me/password, /auth/logout and /auth/session are allowed (AUTH-010). */
             must_change_password: boolean;
@@ -2367,7 +2827,19 @@ export interface components {
          * @description Machine-readable reason of a rejection (Design 3.5).
          * @enum {string}
          */
-        ReasonCode: "unauthenticated" | "not_found" | "not_in_list" | "wrapper_blocked" | "invalid" | "rate_limited" | "server_unavailable" | "forbidden" | "busy" | "password_change_required" | "timeout" | "agent_unavailable" | "agent_unsupported" | "action_failed" | "conflict" | "precondition_required" | "totp_setup_required" | "own_totp_required" | "container_bound" | "command_failed" | "message_too_long" | "too_many_recipients" | "time_budget";
+        ReasonCode: "unauthenticated" | "not_found" | "not_in_list" | "wrapper_blocked" | "invalid" | "rate_limited" | "server_unavailable" | "forbidden" | "busy" | "password_change_required" | "timeout" | "agent_unavailable" | "agent_unsupported" | "action_failed" | "conflict" | "precondition_required" | "totp_setup_required" | "own_totp_required" | "container_bound" | "command_failed" | "message_too_long" | "too_many_recipients" | "time_budget" | "decision_required" | "password_wrong" | "code_wrong" | "code_used" | "already_assigned" | "server_admin_of_area";
+        /** @description An account the caller may assign; nothing else of it (ROLE-016 Rev 3). */
+        AssignmentCandidate: {
+            /** Format: uuid */
+            id: string;
+            pseudonym: string;
+            has_avatar: boolean;
+            /** @description The caller could not see the account before (ROLE-016): he invites it instead of assigning it (F-RC4-1). */
+            invite: boolean;
+        };
+        AssignmentCandidateList: {
+            items: components["schemas"]["AssignmentCandidate"][];
+        };
         /** @description Problem Details for HTTP APIs (RFC 9457). */
         Problem: {
             /**
@@ -2385,6 +2857,173 @@ export interface components {
             reason?: components["schemas"]["ReasonCode"];
             /** @description Request ID of the call, also found in the logs. */
             request_id?: string;
+        };
+        UserRef: {
+            /** Format: uuid */
+            id: string;
+            pseudonym: string;
+        };
+        Area: {
+            /** @description Sorted admin IDs joined by commas; empty for the servers without an admin. */
+            key: string;
+            admins: components["schemas"]["UserRef"][];
+            server_ids: string[];
+        };
+        AreaList: {
+            items: components["schemas"]["Area"][];
+        };
+        ServerAdminSet: {
+            /** Format: uuid */
+            server_id: string;
+            admin_ids: string[];
+        };
+        ServerAdmins: {
+            /** @description Raised by every change of the admin assignment; If-Match of apply. */
+            version: string;
+            servers: components["schemas"]["ServerAdminSet"][];
+        };
+        ZoneDecision: {
+            /** Format: uuid */
+            zone_id: string;
+            /**
+             * @description M-3 for a zone changed in part: copy (the changed servers as a new zone in the new area), unassigned (into the Unassigned zone), assign_all (the change for all servers of the zone). M-6 for a zone that loses its last admin: keep, dissolve.
+             * @enum {string}
+             */
+            choice: "copy" | "unassigned" | "assign_all" | "keep" | "dissolve";
+        };
+        ServerAdminsChange: {
+            /** @description The new admin set of each changed server; servers not listed keep theirs. */
+            servers: components["schemas"]["ServerAdminSet"][];
+            decisions?: components["schemas"]["ZoneDecision"][];
+        };
+        PreviewEffect: {
+            /** Format: uuid */
+            zone_id?: string;
+            /** @description zone_moves (M-2), new_unassigned (M-1), zone_split (M-3), last_admin (M-6), promotion (M-12), access_gained, access_lost. */
+            kind: string;
+            /** @description The effect in words, for the dialog (D-133). */
+            text: string;
+            user_ids?: string[];
+            server_ids?: string[];
+        };
+        PreviewDecision: {
+            /** Format: uuid */
+            zone_id: string;
+            /** @enum {string} */
+            kind: "partial" | "last_admin";
+            options: string[];
+            default: string;
+        };
+        ServerAdminsPreview: {
+            base_version: string;
+            effects: components["schemas"]["PreviewEffect"][];
+            decisions: components["schemas"]["PreviewDecision"][];
+        };
+        Zone: {
+            /** Format: uuid */
+            id: string;
+            area_key: string;
+            name: string;
+            is_unassigned: boolean;
+            /** @description Prefix of say commands on the zone's servers (D-131); empty for none. */
+            say_prefix: string;
+            version: string;
+            server_ids: string[];
+        };
+        ZoneList: {
+            items: components["schemas"]["Zone"][];
+        };
+        ZoneCreate: {
+            area_key: string;
+            name: string;
+        };
+        ZoneUpdate: {
+            name?: string;
+            say_prefix?: string;
+        };
+        ZoneMove: {
+            server_ids: string[];
+            dry_run?: boolean;
+        };
+        ZoneMoveResult: {
+            effects: components["schemas"]["PreviewEffect"][];
+        };
+        /** @enum {string} */
+        AssignmentRole: "moderator" | "supporter";
+        /** @enum {string} */
+        AssignmentStatus: "active" | "pending_approval";
+        Assignment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            user_id: string;
+            /** Format: uuid */
+            zone_id: string;
+            zone_name?: string;
+            area_key?: string;
+            role: components["schemas"]["AssignmentRole"];
+            /** Format: uuid */
+            command_list_id: string;
+            may_manage_supporters: boolean;
+            status: components["schemas"]["AssignmentStatus"];
+            /** Format: uuid */
+            assigned_by: string;
+            /** Format: date-time */
+            created_at: string;
+            version: string;
+        };
+        AssignmentList: {
+            items: components["schemas"]["Assignment"][];
+        };
+        AssignmentCreate: {
+            /** Format: uuid */
+            user_id: string;
+            /** Format: uuid */
+            zone_id: string;
+            role: components["schemas"]["AssignmentRole"];
+            /** Format: uuid */
+            command_list_id: string;
+            may_manage_supporters?: boolean;
+        };
+        AssignmentUpdate: {
+            role?: components["schemas"]["AssignmentRole"];
+            /** Format: uuid */
+            zone_id?: string;
+            /** Format: uuid */
+            command_list_id?: string;
+            may_manage_supporters?: boolean;
+        };
+        AdminArea: {
+            /** @description area:<area_key>, the ID for leave. */
+            id: string;
+            area_key: string;
+            server_ids: string[];
+        };
+        OwnAssignments: {
+            assignments: components["schemas"]["Assignment"][];
+            admin_areas: components["schemas"]["AdminArea"][];
+            invites: components["schemas"]["Invite"][];
+        };
+        /** @enum {string} */
+        InviteStatus: "pending_approval" | "open" | "claimed" | "accepted" | "declined" | "revoked";
+        InviteClaim: {
+            token: string;
+        };
+        EmailConfirm: {
+            token: string;
+        };
+        EmailConfirmation: {
+            email: string;
+            pseudonym: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        EmailConfirmationGone: {
+            /**
+             * Format: date-time
+             * @description Only when the link is known and expired (D-218).
+             */
+            expired_at?: string;
         };
     };
     responses: {
@@ -2485,6 +3124,8 @@ export interface components {
         CommandListID: string;
         GroupID: string;
         UserID: string;
+        ZoneID: string;
+        AssignmentID: string;
     };
     requestBodies: never;
     headers: never;
@@ -2785,6 +3426,20 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Changed at once, without SMTP (D-134). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description With SMTP, a mail with a confirmation link went to the new address; the old one stays until then (AUTH-012). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Changed; an empty address removes it. */
             204: {
                 headers: {
@@ -3451,198 +4106,6 @@ export interface operations {
             };
         };
     };
-    listServerGroups: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The server groups. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ServerGroupList"];
-                };
-            };
-            401: components["responses"]["Unauthenticated"];
-        };
-    };
-    createServerGroup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ServerGroupInput"];
-            };
-        };
-        responses: {
-            /** @description The new group. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ServerGroup"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthenticated"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Invalid"];
-        };
-    };
-    getServerGroup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["ServerGroupID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The group. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ServerGroup"];
-                };
-            };
-            401: components["responses"]["Unauthenticated"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    deleteServerGroup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["ServerGroupID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Deleted. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthenticated"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    updateServerGroup: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description The version read before (version field, or ETag of /settings). Required for these writes: without it the answer is 428 precondition_required, after the role check. If it is not the current one, the change is refused with 409 conflict and nothing is written; the database checks and raises the version in one statement (revision 2.4 candidate 24). Optional in this file only so that the role check comes first: a required header would be refused by the generated wrapper with 400 before role and scope are checked (D-051). x-rcd-required-by-server marks it as required by the panel; web/src/api/client.ts (patchVersioned) and internal/app/rights_test.go (TestIfMatchRequiredFromSpec) follow it. */
-                "If-Match"?: components["parameters"]["IfMatch"];
-            };
-            path: {
-                id: components["parameters"]["ServerGroupID"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ServerGroupInput"];
-            };
-        };
-        responses: {
-            /** @description The changed group. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ServerGroup"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthenticated"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Invalid"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    getServerGroupSayPrefix: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["ServerGroupID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The prefix; an empty string when none is set. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SayPrefix"];
-                };
-            };
-            401: components["responses"]["Unauthenticated"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    setServerGroupSayPrefix: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description The version read before (version field, or ETag of /settings). Required for these writes: without it the answer is 428 precondition_required, after the role check. If it is not the current one, the change is refused with 409 conflict and nothing is written; the database checks and raises the version in one statement (revision 2.4 candidate 24). Optional in this file only so that the role check comes first: a required header would be refused by the generated wrapper with 400 before role and scope are checked (D-051). x-rcd-required-by-server marks it as required by the panel; web/src/api/client.ts (patchVersioned) and internal/app/rights_test.go (TestIfMatchRequiredFromSpec) follow it. */
-                "If-Match"?: components["parameters"]["IfMatch"];
-            };
-            path: {
-                id: components["parameters"]["ServerGroupID"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SayPrefixInput"];
-            };
-        };
-        responses: {
-            /** @description The stored prefix. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SayPrefix"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthenticated"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
     getDiagnostics: {
         parameters: {
             query?: {
@@ -4152,7 +4615,7 @@ export interface operations {
         parameters: {
             query?: {
                 role?: components["schemas"]["Role"];
-                /** @description Part of the pseudonym or real name, ignoring case. */
+                /** @description Part of the pseudonym, first name or last name, ignoring case. */
                 q?: string;
             };
             header?: never;
@@ -4223,7 +4686,10 @@ export interface operations {
     updateUser: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description The version read before (version field, or ETag of /settings). Required for these writes: without it the answer is 428 precondition_required, after the role check. If it is not the current one, the change is refused with 409 conflict and nothing is written; the database checks and raises the version in one statement (revision 2.4 candidate 24). Optional in this file only so that the role check comes first: a required header would be refused by the generated wrapper with 400 before role and scope are checked (D-051). x-rcd-required-by-server marks it as required by the panel; web/src/api/client.ts (patchVersioned) and internal/app/rights_test.go (TestIfMatchRequiredFromSpec) follow it. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
             path: {
                 id: components["parameters"]["UserID"];
             };
@@ -4248,189 +4714,6 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-        };
-    };
-    getAssignments: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["UserID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The assignments. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Assignments"];
-                };
-            };
-            401: components["responses"]["Unauthenticated"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    updateAssignments: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["UserID"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AssignmentsUpdate"];
-            };
-        };
-        responses: {
-            /** @description The assignments after the change. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Assignments"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthenticated"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Invalid"];
-        };
-    };
-    listUserGroups: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The groups. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserGroupList"];
-                };
-            };
-            401: components["responses"]["Unauthenticated"];
-        };
-    };
-    createUserGroup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UserGroupCreate"];
-            };
-        };
-        responses: {
-            /** @description The new group. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserGroup"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthenticated"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Invalid"];
-        };
-    };
-    getUserGroup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["GroupID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The group. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserGroup"];
-                };
-            };
-            401: components["responses"]["Unauthenticated"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    deleteUserGroup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["GroupID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Deleted. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthenticated"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    updateUserGroup: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description The version read before (version field, or ETag of /settings). Required for these writes: without it the answer is 428 precondition_required, after the role check. If it is not the current one, the change is refused with 409 conflict and nothing is written; the database checks and raises the version in one statement (revision 2.4 candidate 24). Optional in this file only so that the role check comes first: a required header would be refused by the generated wrapper with 400 before role and scope are checked (D-051). x-rcd-required-by-server marks it as required by the panel; web/src/api/client.ts (patchVersioned) and internal/app/rights_test.go (TestIfMatchRequiredFromSpec) follow it. */
-                "If-Match"?: components["parameters"]["IfMatch"];
-            };
-            path: {
-                id: components["parameters"]["GroupID"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UserGroupUpdate"];
-            };
-        };
-        responses: {
-            /** @description The changed group. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserGroup"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthenticated"];
-            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Invalid"];
             428: components["responses"]["PreconditionRequired"];
@@ -4438,7 +4721,12 @@ export interface operations {
     };
     listCommandLists: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only the lists of this area (M-9). */
+                area?: string;
+                /** @description Only lists no assignment and no invitation uses. */
+                unused?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4613,6 +4901,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["Invalid"];
         };
     };
@@ -4713,7 +5002,10 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["Invalid"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["Busy"];
         };
     };
     getFavorites: {
@@ -5135,6 +5427,841 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Invalid"];
             429: components["responses"]["RateLimited"];
+        };
+    };
+    setSMTPCA: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SMTPCAInput"];
+            };
+        };
+        responses: {
+            /** @description The SMTP setup after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SMTPSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    fetchSMTPCA: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SMTPCAFetch"];
+            };
+        };
+        responses: {
+            /** @description The certificate, to confirm by its fingerprint. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SMTPCAFetched"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    probeSMTP: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The certificate, or why none was read. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SMTPTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    listAreas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The areas. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AreaList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    getServerAdmins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The admin assignment with its version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerAdmins"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    previewServerAdmins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServerAdminsChange"];
+            };
+        };
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerAdminsPreview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    applyServerAdmins: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The version read before (version field, or ETag of /settings). Required for these writes: without it the answer is 428 precondition_required, after the role check. If it is not the current one, the change is refused with 409 conflict and nothing is written; the database checks and raises the version in one statement (revision 2.4 candidate 24). Optional in this file only so that the role check comes first: a required header would be refused by the generated wrapper with 400 before role and scope are checked (D-051). x-rcd-required-by-server marks it as required by the panel; web/src/api/client.ts (patchVersioned) and internal/app/rights_test.go (TestIfMatchRequiredFromSpec) follow it. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServerAdminsChange"];
+            };
+        };
+        responses: {
+            /** @description The admin assignment after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerAdmins"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listZones: {
+        parameters: {
+            query?: {
+                area_key?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The zones. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    createZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZoneCreate"];
+            };
+        };
+        responses: {
+            /** @description The new zone. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Zone"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ZoneID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The zone. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Zone"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ZoneID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateZone: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The version read before (version field, or ETag of /settings). Required for these writes: without it the answer is 428 precondition_required, after the role check. If it is not the current one, the change is refused with 409 conflict and nothing is written; the database checks and raises the version in one statement (revision 2.4 candidate 24). Optional in this file only so that the role check comes first: a required header would be refused by the generated wrapper with 400 before role and scope are checked (D-051). x-rcd-required-by-server marks it as required by the panel; web/src/api/client.ts (patchVersioned) and internal/app/rights_test.go (TestIfMatchRequiredFromSpec) follow it. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["ZoneID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZoneUpdate"];
+            };
+        };
+        responses: {
+            /** @description The changed zone. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Zone"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    moveServersToZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ZoneID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZoneMove"];
+            };
+        };
+        responses: {
+            /** @description The effects; written unless dry_run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneMoveResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    listAssignments: {
+        parameters: {
+            query?: {
+                user_id?: string;
+                zone_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The assignments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    createAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignmentCreate"];
+            };
+        };
+        responses: {
+            /** @description The new assignment. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assignment"];
+                };
+            };
+            /** @description An invitation bound to the account instead of an assignment. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invite"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["AssignmentID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The assignment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assignment"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["AssignmentID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateAssignment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The version read before (version field, or ETag of /settings). Required for these writes: without it the answer is 428 precondition_required, after the role check. If it is not the current one, the change is refused with 409 conflict and nothing is written; the database checks and raises the version in one statement (revision 2.4 candidate 24). Optional in this file only so that the role check comes first: a required header would be refused by the generated wrapper with 400 before role and scope are checked (D-051). x-rcd-required-by-server marks it as required by the panel; web/src/api/client.ts (patchVersioned) and internal/app/rights_test.go (TestIfMatchRequiredFromSpec) follow it. */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["AssignmentID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignmentUpdate"];
+            };
+        };
+        responses: {
+            /** @description The changed assignment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assignment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    approveAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["AssignmentID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The active assignment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assignment"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listOwnAssignments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Own assignments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnAssignments"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    leaveAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An assignment ID, or area:<area_key> for a server admin role. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Left. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    acceptInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["InviteID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The assignments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnAssignments"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    declineInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["InviteID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Declined. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    approveInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["InviteID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open invitation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invite"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    claimInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteClaim"];
+            };
+        };
+        responses: {
+            /** @description The claimed invitation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invite"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listUnassignedUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The accounts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listAssignmentCandidates: {
+        parameters: {
+            query: {
+                q: string;
+                /** @description Zones the assignment is for; at most 50. */
+                zone_id?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The hits. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentCandidateList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    lookupEmailConfirmation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailConfirm"];
+            };
+        };
+        responses: {
+            /** @description The pending change of the link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailConfirmation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description The link can't be used anymore. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailConfirmationGone"];
+                };
+            };
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    confirmEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailConfirm"];
+            };
+        };
+        responses: {
+            /** @description The new address is active. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailConfirmation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description The link can't be used anymore. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailConfirmationGone"];
+                };
+            };
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    resendEmailConfirmation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A new link went to the pending address. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["Busy"];
+        };
+    };
+    cancelEmailChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled, or nothing was pending. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
         };
     };
 }

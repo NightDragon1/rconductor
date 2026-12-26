@@ -91,7 +91,12 @@ type View struct {
 	// PasswordState is PasswordNone, PasswordSet or PasswordUnreadable.
 	PasswordState string
 	From          string
-	Version       int64
+	// Trust is TrustPublic, TrustCA or TrustPin; CA is the stored root CA
+	// and Pin the pinned fingerprint, if any (D-217).
+	Trust   string
+	CA      *CertInfo
+	Pin     string
+	Version int64
 }
 
 // Input holds the changes of a PUT; nil fields stay. An empty Password
@@ -103,12 +108,19 @@ type Input struct {
 	Username   *string
 	Password   *logging.Secret
 	From       *string
+	Trust      *string
+	// Pin is a fingerprint, hex with or without colons; empty removes it.
+	Pin *string
 }
 
-// Result of a test mail: ok, or the category of the failure.
+// Result of a test mail or probe: ok, or the category of the failure;
+// Port is the port without STARTTLS and Cert the certificate the server
+// showed (FB-2).
 type Result struct {
 	OK       bool
 	Category string
+	Port     int
+	Cert     *CertInfo
 }
 
 // Service is the SMTP setup and the sending of mail.
@@ -122,6 +134,9 @@ type Service struct {
 	roots *x509.CertPool
 	// timeout overrides smtp.timeout below its minimum, for tests only.
 	timeout time.Duration
+	// sink receives the mails in place of the SMTP server, for the test
+	// constructor of the panel only.
+	sink func(to, subject, body string)
 
 	mu      sync.Mutex
 	testers map[string]*window
@@ -185,7 +200,13 @@ func (s *Service) Get(ctx context.Context, req users.Request) (View, error) {
 	if err != nil {
 		return View{}, err
 	}
-	return s.toView(r), nil
+	t, err := readTrust(ctx, s.st.Queries)
+	if err != nil {
+		return View{}, err
+	}
+	v := s.toView(r)
+	v.Trust, v.CA, v.Pin = t.mode, certInfo(t.caCert()), t.pin
+	return v, nil
 }
 
 // States of the stored password (NFR-017): a password sealed with another
@@ -309,12 +330,29 @@ func (s *Service) Update(ctx context.Context, req users.Request, in Input, versi
 	if next.Encryption == EncryptionNone && (next.Username != "" || len(next.Password) > 0) {
 		return View{}, &users.InvalidError{Detail: "user and password need starttls or ssl"}
 	}
+	if in.Trust != nil && *in.Trust != TrustPublic && *in.Trust != TrustCA && *in.Trust != TrustPin {
+		return View{}, &users.InvalidError{Detail: "trust must be public, ca or pin"}
+	}
+	if in.Pin != nil && *in.Pin != "" {
+		p, err := normalFingerprint(*in.Pin)
+		if err != nil {
+			return View{}, &users.InvalidError{Detail: err.Error()}
+		}
+		*in.Pin = p
+	}
 	tx, err := s.st.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return View{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
 	q := sqlitedb.New(tx)
+	trust, err := readTrust(ctx, q)
+	if err != nil {
+		return View{}, err
+	}
+	if in.Trust != nil && *in.Trust == TrustCA && trust.caCert() == nil {
+		return View{}, &users.InvalidError{Detail: "upload a root CA first"}
+	}
 	n, err := q.UpdateSMTPSettings(ctx, sqlitedb.UpdateSMTPSettingsParams{
 		Host: next.Host, Port: next.Port, Encryption: next.Encryption, Username: next.Username,
 		Password: next.Password, Sender: next.Sender, UpdatedAt: store.Now(), Version: *version,
@@ -337,6 +375,21 @@ func (s *Service) Update(ctx context.Context, req users.Request, in Input, versi
 	}
 	if passwordChanged {
 		changes["password"] = map[string]bool{"set": len(next.Password) > 0}
+	}
+	// The trust and the pin are audited as they change; a fingerprint is
+	// no secret (D-217).
+	for _, c := range []struct {
+		key, name string
+		from      string
+		to        *string
+	}{{settingTrust, "trust", trust.mode, in.Trust}, {settingPin, "pin_sha256", trust.pin, in.Pin}} {
+		if c.to == nil || *c.to == c.from {
+			continue
+		}
+		if err := writeSetting(ctx, q, c.key, *c.to); err != nil {
+			return View{}, err
+		}
+		changes[c.name] = map[string]string{"from": c.from, "to": *c.to}
 	}
 	if _, err := audit.Write(ctx, tx, audit.Entry{
 		Kind: audit.KindAdmin, ActorID: req.Actor.ID, ActorRole: string(req.Actor.Role), SessionID: req.SessionID,
@@ -429,8 +482,11 @@ func (s *Service) Test(ctx context.Context, req users.Request, to string) (Resul
 	if r.Host == "" || r.Sender == "" {
 		return Result{}, &users.InvalidError{Detail: "set host and sender first"}
 	}
-	category := s.send(ctx, r, rcpt, testSubject, testBody)
-	res := Result{OK: category == "", Category: category}
+	res := Result{OK: true}
+	if f := s.send(ctx, r, rcpt, testSubject, testBody); f != nil {
+		res = f.result()
+	}
+	category := res.Category
 	attrs := []any{slog.String(logging.KeyRequestID, req.RequestID), slog.String("domain", domainOf(rcpt))}
 	result, reason := audit.ResultOK, ""
 	if res.OK {
@@ -449,33 +505,51 @@ func (s *Service) Test(ctx context.Context, req users.Request, to string) (Resul
 	return res, nil
 }
 
-// send delivers one mail and returns the category of a failure, or "".
-func (s *Service) send(ctx context.Context, r sqlitedb.GetSMTPSettingsRow, to, subject, body string) string {
-	var password logging.Secret
+// spec is the connection of the saved setup with its trust, without the
+// password. A trust that cannot be read fails as tls: never a weaker check.
+func (s *Service) spec(ctx context.Context, r sqlitedb.GetSMTPSettingsRow) (dialSpec, *failure) {
+	t, err := readTrust(ctx, s.st.Queries)
+	if err != nil {
+		return dialSpec{}, &failure{category: CategoryTLS}
+	}
+	timeout := s.duration(ctx)
+	d := dialSpec{host: r.Host, port: int(r.Port), encryption: r.Encryption, user: r.Username,
+		trust: t.mode, roots: s.roots, pin: t.pin, timeout: timeout, deadline: s.now().Add(timeout)}
+	if t.mode == TrustCA {
+		// Only the own CA counts, not the public ones.
+		d.roots = x509.NewCertPool()
+		if c := t.caCert(); c != nil {
+			d.roots.AddCert(c)
+		}
+	}
+	return d, nil
+}
+
+// send delivers one mail and returns its failure, or nil.
+func (s *Service) send(ctx context.Context, r sqlitedb.GetSMTPSettingsRow, to, subject, body string) *failure {
+	d, f := s.spec(ctx, r)
+	if f != nil {
+		return f
+	}
 	if len(r.Password) > 0 {
 		pw, err := s.box.Open(r.Password, secretContext())
 		if err != nil {
 			// Sealed with another master key: it must be entered again.
-			return CategoryAuth
+			return &failure{category: CategoryAuth}
 		}
-		password = pw
+		d.password = pw
 	}
-	timeout := s.duration(ctx)
-	sctx, cancel := context.WithTimeout(ctx, timeout)
+	sctx, cancel := context.WithTimeout(ctx, d.timeout)
 	defer cancel()
 	msg := message(r.Sender, to, subject, body, s.now())
-	err := deliver(sctx, dialSpec{
-		host: r.Host, port: int(r.Port), encryption: r.Encryption, user: r.Username, password: password,
-		roots: s.roots, deadline: s.now().Add(timeout),
-	}, r.Sender, to, msg)
+	err := deliver(sctx, d, r.Sender, to, msg)
 	if err == nil {
-		return ""
+		return nil
 	}
-	var f *failure
 	if errors.As(err, &f) {
-		return f.category
+		return f
 	}
-	return CategoryConnect
+	return &failure{category: CategoryConnect}
 }
 
 func message(from, to, subject, body string, now time.Time) []byte {
@@ -502,13 +576,61 @@ const (
 // SendRecovery sends the recovery mail of the second factor and returns
 // the category of a failure, or "" (NFR-017, AUTH-008).
 func (s *Service) SendRecovery(ctx context.Context, to, link string) string {
-	attrs := []any{slog.String("domain", domainOf(to)), slog.String("purpose", "recovery")}
+	return s.sendFixed(ctx, "recovery", to, recoverySubject, fmt.Sprintf(recoveryBody, link))
+}
+
+// UseSink makes the service hand its mails to sink instead of the SMTP
+// server, and UseClock sets its clock; for the test constructor of the
+// panel only (D-146). The SMTP setup must still be there.
+func (s *Service) UseSink(sink func(to, subject, body string)) { s.sink = sink }
+
+// UseClock sets the clock of the service.
+func (s *Service) UseClock(now func() time.Time) { s.now = now }
+
+// The notice before the deletion of an account without assignment
+// (ROLE-017) is fixed but for the date.
+const (
+	deletionSubject = "RCONductor: your account will be deleted"
+	deletionBody    = "Your RCONductor account has no assignment to any server.\r\n\r\n" +
+		"It will be deleted on %s unless an administrator assigns you again before then.\r\n" +
+		"Nothing is needed from you if you no longer use it.\r\n"
+)
+
+// SendDeletionNotice tells an account without assignment when it will be
+// deleted (ROLE-017) and returns the category of a failure, or "".
+func (s *Service) SendDeletionNotice(ctx context.Context, to string, at time.Time) string {
+	return s.sendFixed(ctx, "deletion", to, deletionSubject, fmt.Sprintf(deletionBody, at.UTC().Format("2 January 2006, 15:04 UTC")))
+}
+
+// SendEmailConfirm sends the link that confirms a new address (AUTH-012)
+// and returns the category of a failure, or "". The text comes from
+// internal/auth (D-215); the token is in the fragment of the link and
+// never logged.
+func (s *Service) SendEmailConfirm(ctx context.Context, to, subject, body string) string {
+	return s.sendFixed(ctx, "email_confirm", to, subject, body)
+}
+
+// Configured reports whether an SMTP server is set up.
+func (s *Service) Configured(ctx context.Context) bool {
+	r, err := s.st.Queries.GetSMTPSettings(ctx)
+	return err == nil && r.Host != "" && r.Sender != ""
+}
+
+// sendFixed sends one of the fixed mails; the log names only the domain of
+// the recipient, the purpose and the reason of a failure (NFR-017).
+func (s *Service) sendFixed(ctx context.Context, purpose, to, subject, body string) string {
+	attrs := []any{slog.String("domain", domainOf(to)), slog.String("purpose", purpose)}
 	r, err := s.st.Queries.GetSMTPSettings(ctx)
 	if err != nil || r.Host == "" || r.Sender == "" {
 		s.log.Warn("mail not sent", append(attrs, logging.Event(logging.MailFailed), slog.String(logging.KeyReason, CategoryConnect))...)
 		return CategoryConnect
 	}
-	category := s.send(ctx, r, to, recoverySubject, fmt.Sprintf(recoveryBody, link))
+	category := ""
+	if s.sink != nil {
+		s.sink(to, subject, body)
+	} else if f := s.send(ctx, r, to, subject, body); f != nil {
+		category = f.category
+	}
 	if category == "" {
 		s.log.Info("mail sent", append(attrs, logging.Event(logging.MailSent))...)
 	} else {

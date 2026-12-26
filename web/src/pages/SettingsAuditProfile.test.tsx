@@ -6,6 +6,7 @@ import { api } from '@/api/client';
 import { serversKey } from '@/api/servers';
 import { sessionKey } from '@/api/session';
 import { managedUsersKey } from '@/api/users';
+import { formatDateTime } from '@/lib/datetime';
 import { renderPage, setLanguage, unmarked } from '@/test/render';
 import { SettingsPage } from './admin/Settings';
 import { AuditPage } from './Audit';
@@ -74,8 +75,12 @@ describe('settings, audit and profile', () => {
       ],
     ]);
     // Dates come from the browser's formatting, not the language files.
-    const data = /^(user\.update|boss|aria-label=.*|[\d.,:/ APM]+)$/;
-    expect(unmarked(container).filter((s) => !data.test(s) && !/^[{}"]/.test(s))).toEqual([]);
+    const data = /^(user\.update|boss|aria-label=.*)$/;
+    expect(
+      unmarked(container).filter(
+        (s) => !data.test(s) && s !== formatDateTime(now) && !/^[{}"]/.test(s),
+      ),
+    ).toEqual([]);
   });
 
   it('profile page has no text outside the language files (NFR-007)', async () => {
@@ -88,13 +93,14 @@ describe('settings, audit and profile', () => {
           id: 'a',
           pseudonym: 'boss',
           role: 'rcon_admin',
-          real_name: 'Bo Ss',
+          first_name: 'Bo Ss',
           contacts: { telegram: '@boss' },
           has_avatar: false,
         },
       ],
     ]);
-    const data = /^(boss)$/;
+    // The * of a required field is a mark, not a text (FB-14).
+    const data = /^(boss|\*)$/;
     expect(unmarked(container).filter((s) => !data.test(s))).toEqual([]);
   });
 });
@@ -255,10 +261,21 @@ describe('audit as a table from 1024 px (O6)', () => {
     expect(table.querySelector('pre')).toBeNull();
   });
 
+  // Details is the main action of a row, in the fixed actions column (FB-24).
+  it('keeps Details in the actions column', async () => {
+    await render('en');
+    const details = screen.getByRole('button', { name: 'Details' });
+    expect(details.closest('td')?.className).toContain('w-44');
+  });
+
   it('has no text outside the language files (NFR-007)', async () => {
     const { container } = await render('xx');
     fireEvent.click(screen.getByRole('button', { name: /Details/ }));
-    const data = /^(user\.update|boss|Alpha|forbidden|\(|\)|aria-label=.*|[\d.,:/ APM]+)$/;
-    expect(unmarked(container).filter((s) => !data.test(s) && !/^[{}"]/.test(s))).toEqual([]);
+    const data = /^(user\.update|boss|Alpha|forbidden|\(|\)|aria-label=.*)$/;
+    expect(
+      unmarked(container).filter(
+        (s) => !data.test(s) && s !== formatDateTime(now) && !/^[{}"]/.test(s),
+      ),
+    ).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { APIRequestContext, Page } from '@playwright/test';
-import { expect, login, secret, test, type StackState } from './fixtures';
+import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
 // Save as New (UI-017): after create the
 // server dialog stays open; Save changes the server just created, Save as
@@ -14,9 +14,7 @@ async function as(page: Page, state: StackState, user: string) {
   await login(page, user, secret(state, user));
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
   await page.goto('servers/manage');
-  await expect(
-    page.getByRole('heading', { name: 'Servers and server groups', level: 1 }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Manage servers', level: 1 })).toBeVisible();
 }
 
 async function createOne(page: Page, name: string) {
@@ -34,7 +32,7 @@ async function createOne(page: Page, name: string) {
 async function cleanup(playwright: Playwright, state: StackState, prefix: string) {
   const api = await playwright.request.newContext({
     baseURL: state.base_url,
-    extraHTTPHeaders: { Origin: new URL(state.base_url).origin },
+    extraHTTPHeaders: { ...rcd, Origin: new URL(state.base_url).origin },
   });
   try {
     await api.post('api/v1/auth/login', {
@@ -125,7 +123,11 @@ test.describe('Save as New on', () => {
       // The server admin may not create servers: no New server, no Save as New.
       await as(page, state, 'sadmin');
       await expect(page.getByRole('button', { name: 'New server' })).toHaveCount(0);
-      await page.getByRole('button', { name: 'survival', exact: true }).click();
+      await page
+        .getByRole('row')
+        .filter({ has: page.getByText('survival', { exact: true }) })
+        .getByRole('button', { name: 'Edit' })
+        .click();
       const own = page.getByRole('complementary', { name: 'Details of survival' });
       await expect(own.getByRole('button', { name: 'Save as New' })).toHaveCount(0);
     } finally {

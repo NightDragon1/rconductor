@@ -30,7 +30,7 @@ type profileFixture struct {
 
 func newProfiles(t *testing.T) *profileFixture {
 	t.Helper()
-	f := withMore(t)
+	f := newFixture(t)
 	h, err := password.NewHasher(password.Params{Time: 1, MemoryKiB: 64, Threads: 1, SaltLen: 16, KeyLen: 32}, 2, time.Second)
 	if err != nil {
 		t.Fatal(err)
@@ -48,21 +48,28 @@ func TestProfileUpdate(t *testing.T) {
 	ctx := context.Background()
 	name, real := "Moddy", "Max Muster"
 	contacts := map[string]string{"telegram": "@max"}
-	u, err := f.p.Update(ctx, f.as("m"), ProfileUpdate{Pseudonym: &name, RealName: &real, Contacts: &contacts})
+	u, err := f.p.Update(ctx, f.as("m"), ProfileUpdate{Pseudonym: &name, FirstName: &real, Contacts: &contacts})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if u.Pseudonym != "Moddy" || u.RealName != "Max Muster" || u.Contacts["telegram"] != "@max" {
+	if u.Pseudonym != "Moddy" || u.FirstName != "Max Muster" || u.Contacts["telegram"] != "@max" {
 		t.Errorf("profile = %+v", u)
 	}
 	var inv *InvalidError
-	taken := "sa"
+	// Taken: sa may change his name, but not to the one of m.
+	if _, err := f.p.Update(ctx, f.as("sa"), ProfileUpdate{Pseudonym: &name}); !errors.As(err, &inv) {
+		t.Errorf("taken pseudonym: %v", err)
+	}
+	// m changed his name just now: the next change waits (D-214).
+	again := "Moddy2"
+	if _, err := f.p.Update(ctx, f.as("m"), ProfileUpdate{Pseudonym: &again}); !errors.Is(err, ErrPseudonymLocked) {
+		t.Errorf("within the interval: %v", err)
+	}
 	bad := map[string]string{"Tele Gram": "x"}
 	ctl := "a\x07b"
 	for name, up := range map[string]ProfileUpdate{
-		"taken pseudonym": {Pseudonym: &taken},
 		"bad contact key": {Contacts: &bad},
-		"control in name": {RealName: &ctl},
+		"control in name": {FirstName: &ctl},
 	} {
 		if _, err := f.p.Update(ctx, f.as("m"), up); !errors.As(err, &inv) {
 			t.Errorf("%s: %v", name, err)
@@ -211,13 +218,13 @@ func TestAvatar(t *testing.T) {
 	}
 }
 
-// TestResetPassword covers the reset part of AUTH-010: only for managed
-// users, all sessions end, and the temporary password is in the answer
-// only, never in log or audit.
+// TestResetPassword covers the reset part of AUTH-010: only the RCON
+// admin resets (D-141), all sessions end, and the temporary password is in
+// the answer only, never in log or audit.
 func TestResetPassword(t *testing.T) {
 	f := newProfiles(t)
 	ctx := context.Background()
-	pw, err := f.p.ResetPassword(ctx, f.as("sa"), f.ids["m"])
+	pw, err := f.p.ResetPassword(ctx, f.as("admin"), f.ids["m"])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -250,5 +257,8 @@ func TestResetPassword(t *testing.T) {
 		if _, err := f.p.ResetPassword(ctx, f.as("sa"), target); !errors.Is(err, ErrNotFound) {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+	if _, err := f.p.ResetPassword(ctx, f.as("sa"), f.ids["m"]); !errors.Is(err, ErrForbidden) {
+		t.Errorf("server admin resets his moderator: %v", err)
 	}
 }

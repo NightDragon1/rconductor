@@ -42,6 +42,7 @@ import (
 	"github.com/NightDragon1/rconductor/internal/store/secret"
 	"github.com/NightDragon1/rconductor/internal/store/storetest"
 	"github.com/NightDragon1/rconductor/internal/users"
+	"github.com/NightDragon1/rconductor/internal/zones"
 	builtinprofiles "github.com/NightDragon1/rconductor/profiles"
 )
 
@@ -93,7 +94,12 @@ func newAPIFixtureFeatures(t *testing.T, proxies Proxies, flags *features.Set) *
 // if set.
 func newAPIFixtureDiag(t *testing.T, proxies Proxies, flags *features.Set, diagFor func(*store.Store) *diag.Service) *apiFixture {
 	t.Helper()
-	st := storetest.New(t)
+	return newAPIFixtureOn(t, storetest.New(t), proxies, flags, diagFor)
+}
+
+// newAPIFixtureOn builds the fixture on a migrated store.
+func newAPIFixtureOn(t *testing.T, st *store.Store, proxies Proxies, flags *features.Set, diagFor func(*store.Store) *diag.Service) *apiFixture {
+	t.Helper()
 	ctx := context.Background()
 	if err := auth.EnsureDefaults(ctx, st); err != nil {
 		t.Fatal(err)
@@ -107,7 +113,7 @@ func newAPIFixtureDiag(t *testing.T, proxies Proxies, flags *features.Set, diagF
 		t.Fatal(err)
 	}
 	adminID := storetest.CreateUser(t, st, storetest.User{Pseudonym: "Boss", Role: "rcon_admin", PasswordHash: hash})
-	id := storetest.CreateUser(t, st, storetest.User{Pseudonym: "Mod", Role: "moderator", PasswordHash: hash, CreatedBy: adminID})
+	id := storetest.CreateUser(t, st, storetest.User{Pseudonym: "Mod", PasswordHash: hash, CreatedBy: adminID}) // a member without role; tests give him one
 	logs := &lockedBuffer{}
 	log := logging.New(logs, "panel", config.Log{Level: slog.LevelDebug, Format: "json"}).Module("web")
 	if err := perm.EnsureDefaults(ctx, st); err != nil {
@@ -135,6 +141,11 @@ func newAPIFixtureDiag(t *testing.T, proxies Proxies, flags *features.Set, diagF
 		t.Fatal(err)
 	}
 	us.UseFeatures(flags)
+	zoneSvc := zones.New(st, checker, log)
+	us.UseStructure(zoneSvc)
+	if err := users.EnsureModelV2Defaults(ctx, st); err != nil {
+		t.Fatal(err)
+	}
 	hub := events.NewHub(checker, nil, svc, log, events.SettingsLimits(st, log))
 	svc.OnSessionsEnded(hub.CloseSessions)
 	panelKey, err := keys.LoadOrCreateIdentity(log, filepath.Join(t.TempDir(), keys.PanelKeyFile))
@@ -149,6 +160,7 @@ func newAPIFixtureDiag(t *testing.T, proxies Proxies, flags *features.Set, diagF
 		Masking:  logmask.NewSettings(st, box, log),
 		Profiles: users.NewProfiles(us, hasher, svc.RevokeOtherSessions),
 		Diag:     diagOf(st, diagFor),
+		Zones:    zoneSvc,
 	})
 	return &apiFixture{h: h, userID: id, adminID: adminID, proxies: proxies, logs: logs, st: st, checker: checker, hub: hub}
 }
@@ -169,7 +181,7 @@ type call struct {
 
 func (f *apiFixture) do(t *testing.T, c call) *httptest.ResponseRecorder {
 	t.Helper()
-	r := httptest.NewRequest(c.method, "http://panel.lan"+c.path, strings.NewReader(c.body))
+	r := apiRequest(c.method, "http://panel.lan"+c.path, strings.NewReader(c.body))
 	if c.body != "" {
 		r.Header.Set("Content-Type", "application/json")
 	}
@@ -233,7 +245,7 @@ func TestLoginSessionLogout(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &s); err != nil {
 		t.Fatal(err)
 	}
-	if s.User.Id.String() != f.userID || s.User.Role != api.RoleModerator || s.User.Pseudonym != "Mod" {
+	if s.User.Id.String() != f.userID || s.User.Role != api.RoleMember || s.User.Pseudonym != "Mod" { // account role of the model 1.4 (Design 9.1)
 		t.Errorf("session = %+v", s)
 	}
 	c := sessionCookie(t, rec, "rcd_session")
@@ -487,9 +499,10 @@ func TestReasonCodes(t *testing.T) {
 	if rec.Code != http.StatusForbidden || p.Reason == nil || *p.Reason != api.ReasonCodeForbidden {
 		t.Errorf("origin refusal = %d %s", rec.Code, rec.Body.String())
 	}
-	admin := f.login(t, "Boss")
-	rec = f.do(t, call{method: http.MethodPatch, path: "/api/v1/users/" + f.userID, body: `{"role":"rcon_admin"}`,
-		cookies: []*http.Cookie{admin}, origin: "http://panel.lan"})
+	// A member changes a setting of the RCON admin (Design 9.3).
+	mod := f.login(t, "Mod")
+	rec = f.do(t, call{method: http.MethodPatch, path: "/api/v1/settings", body: `{"ui.shortcuts_enabled":true}`,
+		cookies: []*http.Cookie{mod}, origin: "http://panel.lan"})
 	p = api.Problem{}
 	_ = json.Unmarshal(rec.Body.Bytes(), &p)
 	if rec.Code != http.StatusForbidden || p.Reason == nil || *p.Reason != api.ReasonCodeForbidden {
@@ -526,7 +539,7 @@ func TestWriteWithoutSessionReadsNoBody(t *testing.T) {
 		{http.MethodPatch, "/api/v1/settings", true},
 	} {
 		var read atomic.Bool
-		req := httptest.NewRequestWithContext(context.Background(), c.method, "http://panel.lan"+c.path, countingBody{strings.NewReader(`{"a":[[],[]]}`), &read})
+		req := apiRequestWithContext(context.Background(), c.method, "http://panel.lan"+c.path, countingBody{strings.NewReader(`{"a":[[],[]]}`), &read})
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Origin", "http://panel.lan")
 		if c.cookie {
@@ -556,4 +569,25 @@ func TestPublicBodiesAreSmall(t *testing.T) {
 	if rec := f.do(t, call{method: http.MethodPost, path: "/api/v1/auth/login", body: loginBody("Mod", testPassword), origin: "http://panel.lan"}); rec.Code != http.StatusOK {
 		t.Errorf("normal login = %d", rec.Code)
 	}
+}
+
+// giveRole gives a member the role on a new server of his own (Design
+// 9.3): server_admin, moderator or supporter, with supporters on; any
+// other role leaves him as he is.
+func (f *apiFixture) giveRole(t *testing.T, userID, role string) {
+	t.Helper()
+	switch role {
+	case "server_admin":
+		storetest.ServerAdmin(t, f.st, userID, storetest.CreateServer(t, f.st, "", "srv-"+userID))
+	case "moderator", "supporter":
+		if role == "supporter" {
+			if _, err := f.st.DB.Exec(`UPDATE settings SET value = 'true' WHERE key = 'supporters.enabled'`); err != nil {
+				t.Fatal(err)
+			}
+		}
+		storetest.Assign(t, f.st, storetest.Assignment{User: userID, Role: role, Servers: []string{storetest.CreateServer(t, f.st, "", "srv-"+userID)}})
+	default:
+		return
+	}
+	f.checker.Invalidate()
 }

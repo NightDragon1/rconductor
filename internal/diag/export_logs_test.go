@@ -37,6 +37,7 @@ const (
 func exportFixture(t *testing.T, h Agents) (*store.Store, *Service, users.Request) {
 	t.Helper()
 	st := storetest.New(t)
+	storetest.NoAdminZone(t, st)
 	m, err := logmask.New(nil, logmask.DefaultLimits)
 	if err != nil {
 		t.Fatal(err)
@@ -71,7 +72,7 @@ func TestExportLogsBlackedOut(t *testing.T) {
 	}
 	st, s, admin := exportFixture(t, h)
 	exec(t, st, `INSERT INTO agents (id, name, public_key, fingerprint, status, remote, created_at) VALUES (?, 'on', x'00', 'fp1', 'active', '', 't'), (?, 'off', x'01', 'fp2', 'active', '', 't')`, agentOn, agentOff)
-	exec(t, st, `INSERT INTO servers (id, name, host, port, protocol, created_at, updated_at) VALUES ('s1', 'lobby', 'mc.example.lan', 25575, 'source-rcon', 't', 't')`)
+	exec(t, st, `INSERT INTO servers (id, name, host, port, protocol, created_at, updated_at, zone_id) VALUES ('s1', 'lobby', 'mc.example.lan', 25575, 'source-rcon', 't', 't', (SELECT id FROM zones WHERE area_key = '' AND is_unassigned = 1))`)
 	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
 	ts := now.Add(-30 * time.Minute).Format(store.TimeLayout)
 	for _, line := range []string{

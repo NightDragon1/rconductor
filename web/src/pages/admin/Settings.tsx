@@ -8,12 +8,15 @@ import { api, must, patchVersioned } from '@/api/client';
 import { sessionKey } from '@/api/session';
 import { outcome } from '@/api/users';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { useWide } from '@/components/DenseTable';
+import { ActionBar } from '@/components/layout/ActionBar';
+import { Field } from '@/components/layout/Field';
+import { Section } from '@/components/layout/Section';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { reasonText } from '@/lib/admin';
 import { formatDuration, isGoDuration, parseDuration } from '@/lib/duration';
 import { usePhone } from '@/lib/phone';
+import { useWide } from '@/lib/wide';
 import { cn } from '@/lib/utils';
 import { useUndo, useUnsaved } from '@/lib/undo';
 import { PhoneNote } from './PhoneNote';
@@ -43,7 +46,11 @@ function storeHelp(on: boolean) {
 
 // Keys with their own label and help in the language file.
 const keyTexts = [
+  'accounts_unassigned_retention',
+  'email_confirm_lifetime',
+  'accounts_username_change_interval',
   'auth_recovery_lifetime',
+  'auth_email_confirm_failures_per_hour',
   'auth_recovery_per_hour',
   'auth_recovery_queue',
   'auth_recovery_workers',
@@ -88,6 +95,7 @@ const keyTexts = [
   'supporters_enabled',
   'system_log_max_bytes',
   'ui_shortcuts_enabled',
+  'users_candidates_per_minute',
   'ws_max_sockets_per_session',
   'ws_max_subscriptions_per_socket',
 ];
@@ -216,7 +224,7 @@ export function SettingsPage() {
   const head = (
     <PageHeader title={t('nav.settings')} description={t('settings.explain')}>
       {!phone && (
-        <label className="mt-2 flex min-h-11 items-center gap-2 text-sm">
+        <label className="mt-2 flex min-h-11 items-center gap-2 text-body">
           <input
             type="checkbox"
             className="max-md:size-11"
@@ -257,7 +265,7 @@ export function SettingsPage() {
               type="button"
               aria-current={g === group}
               className={cn(
-                'rounded-md px-3 py-1.5 text-left text-sm hover:bg-surface-raised',
+                'rounded-md px-3 py-1.5 text-left text-body hover:bg-surface-raised',
                 g === group && 'bg-surface-raised font-semibold',
               )}
               onClick={() => {
@@ -336,8 +344,9 @@ function SettingsForm({ group, showHelp }: { group: Group | null; showHelp: bool
       saved(t('settings.undo', { count: changed.length }), () => void write(old, etag));
     }
   };
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
+  const submit = (e?: FormEvent) => {
+    e?.preventDefault();
+    if (invalid) return;
     if (changed.includes('supporters.enabled') && values['supporters.enabled'] === false)
       setConfirmOff(true);
     else void send();
@@ -358,17 +367,16 @@ function SettingsForm({ group, showHelp }: { group: Group | null; showHelp: bool
       base?.values[k] !== undefined && isGoDuration(base.values[k]) ? 'duration' : typeof values[k];
     const id = `setting-${k}`;
     const { label, help } = describe(t, k);
-    const head = (
-      <span className="flex min-w-0 flex-col">
-        <span className="font-medium">{label}</span>
-        {showHelp && help && <span className="text-xs text-muted">{help}</span>}
-        <code className="font-mono text-xs text-muted">{k}</code>
-      </span>
-    );
+    const key = <code className="font-mono text-hint font-normal text-muted">{k}</code>;
+    const hint = showHelp && help ? help : undefined;
     if (v === 'boolean') {
       return (
-        <label key={k} className="flex items-center justify-between gap-3 text-sm sm:col-span-2">
-          {head}
+        <label key={k} className="flex items-center justify-between gap-3 text-body sm:col-span-2">
+          <span className="flex min-w-0 flex-col">
+            <span className="font-medium">{label}</span>
+            {hint && <span className="text-hint text-muted">{hint}</span>}
+            {key}
+          </span>
           <input
             id={id}
             type="checkbox"
@@ -384,26 +392,35 @@ function SettingsForm({ group, showHelp }: { group: Group | null; showHelp: bool
       v === 'duration' ? (texts[k] ?? formatDuration(String(values[k]))) : String(values[k] ?? '');
     const bad = v === 'duration' && texts[k] !== undefined && parseDuration(texts[k]) === null;
     return (
-      <div key={k} className="flex flex-col gap-1 text-sm">
-        <label htmlFor={id}>{head}</label>
-        <Input
-          id={id}
-          type={v === 'number' ? 'number' : 'text'}
-          inputMode={v === 'duration' ? 'text' : undefined}
-          disabled={off}
-          aria-invalid={bad}
-          value={text}
-          onChange={(e) => {
-            if (v === 'duration') {
-              const raw = e.target.value;
-              setTexts((x) => ({ ...x, [k]: raw }));
-              const go = parseDuration(raw);
-              if (go) set(k, go);
-            } else set(k, v === 'number' ? Number(e.target.value) : e.target.value);
-          }}
-        />
-        {bad && <span className="text-xs text-danger">{t('settings.badDuration')}</span>}
-      </div>
+      <Field
+        key={k}
+        label={
+          <span className="flex min-w-0 flex-col">
+            {label}
+            {key}
+          </span>
+        }
+        hint={hint}
+        error={bad && t('settings.badDuration')}
+      >
+        {(c) => (
+          <Input
+            {...c}
+            type={v === 'number' ? 'number' : 'text'}
+            inputMode={v === 'duration' ? 'text' : undefined}
+            disabled={off}
+            value={text}
+            onChange={(e) => {
+              if (v === 'duration') {
+                const raw = e.target.value;
+                setTexts((x) => ({ ...x, [k]: raw }));
+                const go = parseDuration(raw);
+                if (go) set(k, go);
+              } else set(k, v === 'number' ? Number(e.target.value) : e.target.value);
+            }}
+          />
+        )}
+      </Field>
     );
   };
   const section = (sec: string) => {
@@ -411,69 +428,62 @@ function SettingsForm({ group, showHelp }: { group: Group | null; showHelp: bool
     const plain = own.filter((k) => !advancedKeys.has(k));
     const tuning = own.filter((k) => advancedKeys.has(k));
     return (
-      <section
-        key={sec}
-        aria-label={t(`settings.section.${sec}`)}
-        className="rounded-lg border border-border bg-surface p-4"
-      >
-        <h3 className="mb-3 font-semibold">{t(`settings.section.${sec}`)}</h3>
-        {plain.length > 0 && <div className="grid gap-3 sm:grid-cols-2">{plain.map(field)}</div>}
+      <Section key={sec} level={3} title={t(`settings.section.${sec}`)}>
+        {plain.length > 0 && (
+          <div className="grid gap-stack sm:grid-cols-2">{plain.map(field)}</div>
+        )}
         {tuning.length > 0 && (
-          <details className={plain.length > 0 ? 'mt-3' : undefined}>
-            <summary className="cursor-pointer text-sm text-muted max-md:py-3">
+          <details>
+            <summary className="cursor-pointer text-body text-muted max-md:py-3">
               {t('settings.advanced')}
             </summary>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">{tuning.map(field)}</div>
+            <div className="mt-stack grid gap-stack sm:grid-cols-2">{tuning.map(field)}</div>
           </details>
         )}
-      </section>
+      </Section>
     );
   };
 
   return (
-    <form onSubmit={submit} className="flex max-w-3xl flex-col gap-5">
+    <form onSubmit={submit} className="flex max-w-form flex-col gap-section">
       <PhoneNote />
       {settings.isPending && <p className="text-muted">{t('app.loading')}</p>}
       {shownGroups.map((g) => (
-        <div key={g} className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">{t(`settings.group.${g}`)}</h2>
+        <div key={g} className="flex flex-col gap-stack">
+          <h2 className="text-section-title font-semibold">{t(`settings.group.${g}`)}</h2>
           {shownSections.filter((sec) => groupOf(sec) === g).map(section)}
         </div>
       ))}
       {message && (
         <p
           role={message.ok ? 'status' : 'alert'}
-          className={message.ok ? 'text-sm text-ok' : 'text-sm text-danger'}
+          className={message.ok ? 'text-body text-ok' : 'text-body text-danger'}
         >
           {message.text}
         </p>
       )}
-      <div className="flex gap-2">
-        {!off && (
-          <Button type="submit" disabled={changed.length === 0 || invalid}>
-            {t('settings.save', { count: changed.length })}
-          </Button>
-        )}
-        {conflict && (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={async () => {
-              await qc.invalidateQueries({ queryKey: settingsKey });
-              reset();
-              setConflict(false);
-              setMessage(null);
-            }}
-          >
-            {t('admin.reload')}
-          </Button>
-        )}
-        {changed.length > 0 && !off && (
-          <Button type="button" variant="ghost" onClick={() => reset()}>
-            {t('settings.discard')}
-          </Button>
-        )}
-      </div>
+      {(!off || conflict) && (
+        <ActionBar
+          changes={off ? undefined : changed.length}
+          onDiscard={reset}
+          onSave={() => submit()}
+        >
+          {conflict && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={async () => {
+                await qc.invalidateQueries({ queryKey: settingsKey });
+                reset();
+                setConflict(false);
+                setMessage(null);
+              }}
+            >
+              {t('admin.reload')}
+            </Button>
+          )}
+        </ActionBar>
+      )}
       <ConfirmDialog
         open={confirmOff}
         title={t('settings.supportersOffTitle')}

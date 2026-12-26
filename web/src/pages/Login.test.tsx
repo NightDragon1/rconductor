@@ -59,15 +59,15 @@ describe('login page (UI-024)', () => {
       [aboutKey(), about],
       [aboutKey('u1'), { ...about, commit: 'old' }],
     ]);
-    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'u' } });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'p' } });
-    fireEvent.submit(screen.getByLabelText('Password').closest('form') as HTMLFormElement);
+    fireEvent.change(screen.getByLabelText('Username*'), { target: { value: 'u' } });
+    fireEvent.change(screen.getByLabelText('Password*'), { target: { value: 'p' } });
+    fireEvent.submit(screen.getByLabelText('Password*').closest('form') as HTMLFormElement);
     await waitFor(() => expect(qc.getQueryData(aboutKey('u1'))).toBeUndefined());
   });
 
   it('takes the line from the language files (NFR-007)', async () => {
     setLanguage('xx');
     const { container } = await renderPage(LoginPage, [[aboutKey(), about]]);
-    expect(unmarked(container)).toEqual([]);
+    expect(unmarked(container).filter((s) => s !== '*')).toEqual([]);
   });
 });

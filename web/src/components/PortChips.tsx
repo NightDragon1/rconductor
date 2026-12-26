@@ -15,7 +15,7 @@ export function PortChips({ ports, label }: { ports: Port[]; label: string }) {
       {ports.map((p) => (
         <li
           key={`${p.kind}-${p.private}-${p.proto}`}
-          className="flex items-center gap-1.5 rounded-md border border-border px-2 py-0.5 font-mono text-xs"
+          className="flex items-center gap-1.5 rounded-md border border-border px-2 py-0.5 font-mono text-hint"
         >
           <span className="text-muted">
             <bdi>{p.name ?? t(`ports.kind.${p.kind}`)}</bdi>

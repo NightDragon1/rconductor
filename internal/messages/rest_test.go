@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"strings"
 	"testing"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/NightDragon1/rconductor/internal/logging"
 	"github.com/NightDragon1/rconductor/internal/perm"
 	"github.com/NightDragon1/rconductor/internal/users"
+	"github.com/NightDragon1/rconductor/internal/zones"
 )
 
 // TestC242RefusalNamesTheMessage: a role that reads no messages, refused
@@ -102,6 +104,7 @@ func TestC265SendsOfDeletedUser(t *testing.T) {
 		t.Fatal(err)
 	}
 	us := users.NewService(w.s.st, w.s.perm, nil, nil)
+	us.UseStructure(zones.New(w.s.st, w.s.perm, slog.New(slog.DiscardHandler)))
 	if err := us.Delete(ctx, w.admin, w.sa.Actor.ID); err != nil {
 		t.Fatal(err)
 	}

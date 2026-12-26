@@ -28,16 +28,19 @@ import (
 	"github.com/NightDragon1/rconductor/internal/servers"
 	"github.com/NightDragon1/rconductor/internal/store"
 	"github.com/NightDragon1/rconductor/internal/users"
+	"github.com/NightDragon1/rconductor/internal/zones"
 )
 
 // publicOperations need no session; every other operation is rejected
 // with 401 unless a valid session is present (default deny).
 // The names are the generated Go method names of the operations.
-var publicOperations = map[string]bool{"Login": true, "RedeemInvite": true, "LoginCode": true, "RequestRecovery": true, "RedeemRecovery": true, "GetAbout": true}
+var publicOperations = map[string]bool{"Login": true, "RedeemInvite": true, "LoginCode": true, "RequestRecovery": true, "RedeemRecovery": true, "GetAbout": true,
+	"LookupEmailConfirmation": true, "ConfirmEmail": true}
 
 // whileMustChange are the only operations a user with a forced password
 // change may call (AUTH-010).
-var whileMustChange = map[string]bool{"ChangePassword": true, "Logout": true, "GetSession": true, "GetAbout": true}
+var whileMustChange = map[string]bool{"ChangePassword": true, "Logout": true, "GetSession": true, "GetAbout": true,
+	"LookupEmailConfirmation": true, "ConfirmEmail": true}
 
 // apiServer implements the generated strict server interface.
 type apiServer struct {
@@ -63,6 +66,7 @@ type apiServer struct {
 	decode   *semaphore.Weighted
 	pictures *semaphore.Weighted
 	features *features.Set
+	zones    *zones.Service
 }
 
 var _ api.StrictServerInterface = (*apiServer)(nil)
@@ -243,6 +247,25 @@ func (s *apiServer) checkOrigin(next http.Handler) http.Handler {
 		}
 		if origin := r.Header.Get("Origin"); origin == "" || origin != s.expectedOrigin(r) {
 			WriteProblem(w, http.StatusForbidden, api.ReasonCodeForbidden, "origin not allowed")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// RequestHeader is the header every API request of the panel's own
+// client carries (SEC-014, D-138). A page of another site cannot set it
+// without a CORS preflight, which the panel never allows, so a link or a
+// form elsewhere never reaches an operation, a read neither.
+const RequestHeader = "X-RCD-Request"
+
+// requireRequestHeader refuses a request without X-RCD-Request: 1 before
+// anything else (403). The WebSocket upgrade is exempt: a browser cannot
+// set headers on it; OpenWebSocket checks its Origin instead (D-142).
+func requireRequestHeader(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get(RequestHeader) != "1" && r.URL.Path != APIBase+"/ws" {
+			WriteProblem(w, http.StatusForbidden, api.ReasonCodeForbidden, "request header missing")
 			return
 		}
 		next.ServeHTTP(w, r)

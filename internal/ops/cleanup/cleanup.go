@@ -74,9 +74,7 @@ func Run(ctx context.Context, st *store.Store, log *slog.Logger, now time.Time) 
 		list func(context.Context) ([]string, error)
 		del  func(context.Context, string) error
 	}{
-		{q.ListPurgeableGroups, q.DeleteGroupRecord},
 		{q.ListPurgeableCommandLists, q.DeleteCommandListRecord},
-		{q.ListPurgeableServerGroups, q.DeleteServerGroupRecord},
 		{q.ListPurgeableServers, q.DeleteServerRecord},
 		{q.ListPurgeableUsers, q.DeleteUserRecord},
 	} {

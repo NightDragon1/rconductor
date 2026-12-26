@@ -2,8 +2,9 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests", "docker:pinDigests"],
   "automerge": false,
+  "semanticCommits": "enabled",
   "timezone": "Europe/Vienna",
-  "schedule": ["* 0-5 1 * *"],
+  "schedule": ["* 0-5 * * 5"],
   "prConcurrentLimit": 3,
   "osvVulnerabilityAlerts": true,
   "rebaseWhen": "behind-base-branch",
@@ -16,6 +17,16 @@
   },
   "labels": ["dependencies"],
   "postUpdateOptions": ["gomodTidy"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Release tools pinned in the workflows: VERSION (the release tag) and SHA256 of the asset",
+      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+VERSION: (?<currentValue>\\S+)\\s+SHA256: (?<currentDigest>[a-f0-9]{64})"
+      ]
+    }
+  ],
   "packageRules": [
     {
       "description": "Go modules of the panel and agent, including the tools module",

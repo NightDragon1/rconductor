@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Page } from '@playwright/test';
-import { expect, login, secret, test } from './fixtures';
+import type { Locator, Page } from '@playwright/test';
+import { expect, login, secret, test, rcd } from './fixtures';
 
 // UI-011: the visible entries per role are exactly those of the table in
 // Design 6.2 (topology since 1.1, UI-010; messages since 1.2, MSG-001), with
@@ -10,22 +10,30 @@ import { expect, login, secret, test } from './fixtures';
 const design62: Record<string, { main: string[]; admin: string[] }> = {
   // RCON admin: everything.
   admin: {
-    main: ['Overview', 'Servers', 'Topology', 'Audit', 'Game profiles', 'Messages'],
-    admin: ['Users', 'Groups', 'Command lists', 'Agents', 'Settings', 'System log'],
+    main: ['Overview', 'Consoles', 'Audit', 'Game profiles', 'Messages'],
+    admin: [
+      'Users',
+      'Manage servers',
+      'Zones',
+      'Command lists',
+      'Agents',
+      'Settings',
+      'System log',
+    ],
   },
-  // Server admin: users (his moderators and supporters), moderator
-  // groups, own lists; servers read-only in scope (a tab of Servers); no
-  // agents, no settings.
+  // Server admin: users (his moderators and supporters), the zones of
+  // his areas, own lists; servers read-only in scope (Manage servers under
+  // Administration since FB-18); no agents, no settings.
   sadmin: {
-    main: ['Overview', 'Servers', 'Topology', 'Audit', 'Game profiles', 'Messages'],
-    admin: ['Users', 'Groups', 'Command lists'],
+    main: ['Overview', 'Consoles', 'Audit', 'Game profiles', 'Messages'],
+    admin: ['Users', 'Manage servers', 'Zones', 'Command lists'],
   },
   // Moderator with supporters on (global and for him): his supporters.
-  mod: { main: ['Overview', 'Servers', 'Game profiles', 'Messages'], admin: ['Users'] },
+  mod: { main: ['Overview', 'Consoles', 'Game profiles', 'Messages'], admin: ['Users'] },
   // Moderator without his own release: no administration.
-  mod2: { main: ['Overview', 'Servers', 'Game profiles', 'Messages'], admin: [] },
+  mod2: { main: ['Overview', 'Consoles', 'Game profiles', 'Messages'], admin: [] },
   // Supporter: no administration.
-  sup: { main: ['Overview', 'Servers', 'Game profiles', 'Messages'], admin: [] },
+  sup: { main: ['Overview', 'Consoles', 'Game profiles', 'Messages'], admin: [] },
 };
 
 async function visibleEntries(page: Page) {
@@ -53,7 +61,7 @@ test('moderator without the global supporter switch', async ({ page, playwright,
   const origin = new URL(state.base_url).origin;
   const admin = await playwright.request.newContext({
     baseURL: state.base_url,
-    extraHTTPHeaders: { Origin: origin },
+    extraHTTPHeaders: { ...rcd, Origin: origin },
   });
   // Settings are versioned: the write names the ETag just read (revision
   // 2.4 candidate 24).
@@ -76,7 +84,7 @@ test('moderator without the global supporter switch', async ({ page, playwright,
   try {
     await login(page, 'mod', secret(state, 'mod'));
     expect(await visibleEntries(page)).toEqual({
-      main: ['Overview', 'Servers', 'Game profiles', 'Messages'],
+      main: ['Overview', 'Consoles', 'Game profiles', 'Messages'],
       admin: [],
     });
     await page.goto('admin/users');
@@ -90,7 +98,7 @@ test('moderator without the global supporter switch', async ({ page, playwright,
 test('pages outside the role do not exist', async ({ page, state }) => {
   await login(page, 'mod', secret(state, 'mod'));
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
-  for (const path of ['admin/agents', 'admin/settings', 'audit', 'admin/groups', 'topology']) {
+  for (const path of ['admin/agents', 'admin/settings', 'audit', 'admin/zones', 'topology']) {
     await page.goto(path);
     await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
   }
@@ -98,45 +106,96 @@ test('pages outside the role do not exist', async ({ page, state }) => {
   await expect(page.getByRole('heading', { name: 'Users' })).toBeVisible();
 });
 
-// Servers has two tabs: the cards for every role, the management of
-// servers and server groups for the admins only; the old address leads to
-// the tab (Design 6.2). Moderator and supporter see no tabs and the tab's
-// address does not exist for them.
-const manage = 'Manage servers and server groups';
+// Servers has the tabs cards for every role, topology and the management
+// of servers for the admins only; the old addresses lead to the tabs
+// (Design 6.2, D-222). Moderator and supporter see no tab bar and the
+// tabs' addresses do not exist for them.
+const manage = 'Manage servers';
+
+// tabBar checks the shared tab bar (FB-10, D-216): below the page title,
+// above what follows, one tab selected, never a vertical scroll and no
+// visible scrollbar when it scrolls sideways.
+async function tabBar(
+  page: Page,
+  label: string,
+  names: string[],
+  selected: string,
+  below: Locator,
+) {
+  const bar = page.getByRole('tablist', { name: label });
+  await expect(bar.getByRole('tab')).toHaveText(names);
+  for (const name of names) {
+    await expect(bar.getByRole('tab', { name, exact: true })).toHaveAttribute(
+      'aria-selected',
+      String(name === selected),
+    );
+  }
+  const title = await page.getByRole('heading', { level: 1 }).boundingBox();
+  const box = await bar.boundingBox();
+  const next = await below.boundingBox();
+  expect(title && box && title.y + title.height <= box.y).toBe(true);
+  expect(box && next && box.y + box.height <= next.y).toBe(true);
+  expect(await bar.evaluate((e) => e.scrollHeight - e.clientHeight)).toBe(0);
+  expect(await bar.evaluate((e) => getComputedStyle(e).scrollbarWidth)).toBe('none');
+}
+
 for (const user of ['admin', 'sadmin']) {
-  test(`the servers tabs of ${user}`, async ({ page, state }) => {
+  test(`the consoles tabs and Manage servers of ${user} (FB-10, FB-11, FB-18)`, async ({
+    page,
+    state,
+  }) => {
     await login(page, user, secret(state, user));
-    await page.getByRole('navigation').getByRole('link', { name: 'Servers', exact: true }).click();
-    const tabs = page.getByRole('navigation', { name: 'Server views' });
-    await expect(tabs.getByRole('link')).toHaveText(['Cards', manage]);
-    await expect(tabs.getByRole('link', { name: 'Cards' })).toHaveAttribute('aria-current', 'page');
-    await tabs.getByRole('link', { name: manage }).click();
-    await expect(page).toHaveURL(/servers\/manage$/);
+    const nav = page.getByRole('navigation', { name: 'Main navigation' });
+    await nav.getByRole('link', { name: 'Consoles', exact: true }).click();
+    await expect(page).toHaveURL(/consoles$/);
+    const names = ['Cards', 'Topology'];
+    const search = page.getByRole('searchbox', { name: 'Search servers by name' });
+    await expect(page.getByRole('heading', { name: 'Consoles', level: 1 })).toBeVisible();
+    await tabBar(page, 'Server views', names, 'Cards', search);
+
+    const bar = page.getByRole('tablist', { name: 'Server views' });
+    await bar.getByRole('tab', { name: 'Topology' }).click();
+    await expect(page).toHaveURL(/consoles\/topology$/);
+    await expect(page.getByRole('heading', { name: 'Consoles', level: 1 })).toBeVisible();
+    await tabBar(page, 'Server views', names, 'Topology', page.getByText('Panel', { exact: true }));
+    await expect(nav.getByRole('link', { name: 'Consoles', exact: true })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+
+    await nav.getByRole('link', { name: manage, exact: true }).click();
+    await expect(page).toHaveURL(/admin\/servers$/);
+    await expect(page.getByRole('heading', { name: manage, level: 1 })).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: 'Servers and server groups', level: 1 }),
+      page.getByRole('searchbox', { name: 'Search servers', exact: true }),
     ).toBeVisible();
-    await expect(
-      page
-        .getByRole('navigation', { name: 'Main navigation' })
-        .getByRole('link', { name: 'Servers', exact: true }),
-    ).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('tablist', { name: 'Server views' })).toHaveCount(0);
     // Read only for the server admin, as before.
     await expect(page.getByRole('button', { name: 'New server' })).toHaveCount(
       user === 'admin' ? 1 : 0,
     );
-    await page.goto('admin/servers');
-    await expect(page).toHaveURL(/servers\/manage$/);
-    await expect(
-      page.getByRole('heading', { name: 'Servers and server groups', level: 1 }),
-    ).toBeVisible();
+
+    // The former addresses lead to the new places.
+    const survival = state.servers.survival;
+    for (const [from, to] of [
+      ['servers', /consoles$/],
+      ['servers/topology', /consoles\/topology$/],
+      ['topology', /consoles\/topology$/],
+      ['servers/manage', /admin\/servers$/],
+      [`servers/${survival}/history`, new RegExp(`consoles/${survival}/history$`)],
+    ] as const) {
+      await page.goto(from);
+      await expect(page).toHaveURL(to);
+    }
   });
 }
 
 for (const user of ['mod', 'sup']) {
-  test(`${user} has no management tab`, async ({ page, state }) => {
+  test(`${user} has no management of servers`, async ({ page, state }) => {
     await login(page, user, secret(state, user));
-    await page.getByRole('navigation').getByRole('link', { name: 'Servers', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Servers', level: 1 })).toBeVisible();
+    await page.getByRole('navigation').getByRole('link', { name: 'Consoles', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Consoles', level: 1 })).toBeVisible();
+    await expect(page.getByRole('tablist', { name: 'Server views' })).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: 'Server views' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: manage })).toHaveCount(0);
     for (const path of ['servers/manage', 'admin/servers']) {
@@ -165,9 +224,9 @@ test('on a phone the navigation is a menu', async ({ page, state }) => {
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeHidden();
   await page.getByRole('button', { name: 'Menu' }).click();
   const dialog = page.getByRole('dialog', { name: 'Menu' });
-  await dialog.getByRole('link', { name: 'Servers', exact: true }).click();
+  await dialog.getByRole('link', { name: 'Consoles', exact: true }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('heading', { name: 'Servers', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Consoles', level: 1 })).toBeVisible();
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(390);
 });
@@ -240,6 +299,8 @@ test('a whole card opens its server and shows the pointer (UI-004, UI-001)', asy
   state,
 }) => {
   await login(page, 'admin', secret(state, 'admin'));
+  await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+  await page.goto('consoles');
   const card = page.getByRole('article', { name: 'survival', exact: true });
   const before = await card.evaluate((e) => getComputedStyle(e).backgroundColor);
   await card.hover({ position: { x: 20, y: 60 } });
@@ -247,7 +308,7 @@ test('a whole card opens its server and shows the pointer (UI-004, UI-001)', asy
     .poll(() => card.evaluate((e) => getComputedStyle(e).backgroundColor))
     .not.toBe(before);
   await card.click({ position: { x: 20, y: 60 } });
-  await expect(page).toHaveURL(new RegExp(`servers/${state.servers.survival}`));
+  await expect(page).toHaveURL(new RegExp(`consoles/${state.servers.survival}`));
 });
 
 test('a password can be shown at sign-in and hides for sending (UI-013)', async ({
@@ -255,7 +316,7 @@ test('a password can be shown at sign-in and hides for sending (UI-013)', async 
   state,
 }) => {
   await page.goto('login');
-  const field = page.getByLabel('Password', { exact: true });
+  const field = page.getByLabel(/^Password\*?$/);
   await field.fill('some password');
   await page.getByRole('button', { name: 'Show password' }).click();
   await expect(field).toHaveAttribute('type', 'text');

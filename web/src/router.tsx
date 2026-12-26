@@ -10,32 +10,32 @@ import {
   redirect,
 } from '@tanstack/react-router';
 import { fetchSession, sessionKey } from '@/api/session';
-import { entryFor, navContext, shown } from '@/nav';
+import { entryFor, navContext, roleOf, shown } from '@/nav';
 import { placeholder } from '@/pages/Placeholder';
 import { ChangePasswordPage } from '@/pages/ChangePassword';
+import { ConfirmEmailPage } from '@/pages/ConfirmEmail';
 import { HomePage } from '@/pages/Home';
-import { serversQuery } from '@/api/servers';
+import { allowedCommandsQuery, roleHere, serversQuery } from '@/api/servers';
 import { defaultTab, tabsFor, type Tab } from '@/lib/serverpage';
-import { CommandsTab } from '@/pages/server/CommandsTab';
 import { ConsoleTab } from '@/pages/server/ConsoleTab';
 import { HistoryTab } from '@/pages/server/HistoryTab';
 import { LogsTab } from '@/pages/server/LogsTab';
 import { OverviewTab } from '@/pages/server/OverviewTab';
 import { ServerLayout } from '@/pages/server/ServerLayout';
-import { ServersManagePage, ServersPage } from '@/pages/Servers';
+import { ServersManagePage, ServersPage, ServersTopologyPage } from '@/pages/Servers';
 import { AgentsPage } from '@/pages/admin/Agents';
 import { SettingsPage } from '@/pages/admin/Settings';
 import { SystemLogPage } from '@/pages/admin/SystemLog';
 import { AuditPage } from '@/pages/Audit';
-import { TopologyPage } from '@/pages/Topology';
 import { ProfilesPage } from '@/pages/Profiles';
 import { MessagesPage } from '@/pages/Messages';
 import { RecoverPage } from '@/pages/Recover';
 import { SetupSecondFactorPage } from '@/pages/SetupSecondFactor';
 import { ProfilePage } from '@/pages/Profile';
+import { ProfileAssignmentsPage } from '@/pages/ProfileAssignments';
 import { CommandListsPage } from '@/pages/admin/CommandLists';
-import { GroupsPage } from '@/pages/admin/Groups';
 import { UsersPage } from '@/pages/admin/Users';
+import { ZonesPage } from '@/pages/admin/Zones';
 import { InvitePage } from '@/pages/Invite';
 import { LoginPage } from '@/pages/Login';
 import { NotFoundPage } from '@/pages/NotFound';
@@ -96,6 +96,13 @@ const recoverRoute = createRoute({
   component: RecoverPage,
 });
 
+// The link of a new mail address needs no session (D-211).
+const confirmEmailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'confirm-email',
+  component: ConfirmEmailPage,
+});
+
 const appRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'app',
@@ -121,42 +128,63 @@ function guarded(path: string, key: string, component?: () => React.JSX.Element 
       const entry = entryFor(path);
       const s = await sessionRoute(context);
       if (!entry || !s) throw notFound();
-      if (!shown(entry, s.user.role, navContext(s.ui))) throw notFound();
+      if (!shown(entry, roleOf(s), navContext(s.ui))) throw notFound();
     },
     component: component ?? placeholder(key),
   });
 }
 
 const pages = [
-  guarded('/topology', 'topology', TopologyPage),
   guarded('/audit', 'audit', AuditPage),
   guarded('/profiles', 'profiles', ProfilesPage),
   guarded('/messages', 'messages', MessagesPage),
   guarded('/admin/users', 'users', UsersPage),
-  guarded('/admin/groups', 'groups', GroupsPage),
+  // Manage servers sits under Administration, above Zones (FB-18, D-262).
+  guarded('/admin/servers', 'serverAdmin', ServersManagePage),
+  guarded('/admin/zones', 'zones', ZonesPage),
   guarded('/admin/command-lists', 'commandLists', CommandListsPage),
   guarded('/admin/agents', 'agents', AgentsPage),
   guarded('/admin/settings', 'settings', SettingsPage),
   guarded('/admin/system-log', 'systemLog', SystemLogPage),
-  // The management of servers and server groups is the second tab of
-  // Servers; the static segment ranks before servers/$serverId, and server
-  // IDs are UUIDs.
-  guarded('/servers/manage', 'serverAdmin', ServersManagePage),
+  // Topology is the second tab of Consoles; the static segment ranks
+  // before consoles/$serverId, and server IDs are UUIDs.
+  guarded('/consoles/topology', 'topology', ServersTopologyPage),
 ];
 
-// The former address of the management leads to its tab; the tab's guard
-// decides for the role.
-const manageTab: string = '/servers/manage';
-const oldServersAdminRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: 'admin/servers',
-  beforeLoad: () => {
-    throw redirect({ to: manageTab, replace: true });
-  },
-});
-const serversRoute = createRoute({
+// Servers became Consoles (FB-18, D-262): every former address leads to
+// its new place, and the guard there decides for the role. /topology was
+// a menu entry before 1.4 (D-222); /servers/manage moved to
+// Administration.
+const oldAddress: string = '/consoles';
+function moved(splat: string): string {
+  if (splat === 'manage') return '/admin/servers';
+  return splat === '' ? oldAddress : `${oldAddress}/${splat}`;
+}
+const oldServersRoute = createRoute({
   getParentRoute: () => appRoute,
   path: 'servers',
+  beforeLoad: () => {
+    throw redirect({ to: moved(''), replace: true });
+  },
+});
+const oldServersSplatRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'servers/$',
+  beforeLoad: ({ params }) => {
+    const splat = (params as { _splat?: string })._splat ?? '';
+    throw redirect({ to: moved(splat.replace(/\/$/, '')), replace: true });
+  },
+});
+const oldTopologyRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'topology',
+  beforeLoad: () => {
+    throw redirect({ to: moved('topology'), replace: true });
+  },
+});
+const consolesRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'consoles',
   component: ServersPage,
 });
 
@@ -164,7 +192,7 @@ const serversRoute = createRoute({
 // list in scope; a server outside it does not exist (Design 3.1).
 const serverRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: 'servers/$serverId',
+  path: 'consoles/$serverId',
   loader: async ({ context, params }) => {
     const list = await context.queryClient.ensureQueryData(serversQuery);
     if (!list.some((s) => s.id === params.serverId)) throw notFound();
@@ -172,13 +200,26 @@ const serverRoute = createRoute({
   component: ServerLayout,
 });
 
+// roleOnServer is the role on one server (ROLE-011): a server admin is
+// admin only where the backend gives him free input.
+async function roleOnServer(context: { queryClient: QueryClient }, serverId: string) {
+  const s = await sessionRoute(context);
+  const role = s ? roleOf(s) : undefined;
+  if (role !== 'server_admin') return role;
+  // A server outside the scope does not exist (Design 3.1); it is not asked.
+  const list = await context.queryClient.ensureQueryData(serversQuery);
+  if (!list.some((x) => x.id === serverId)) throw notFound();
+  const allowed = await context.queryClient.ensureQueryData(allowedCommandsQuery(serverId));
+  return roleHere(role, allowed.free_input);
+}
+
 const serverIndexRoute = createRoute({
   getParentRoute: () => serverRoute,
   path: '/',
   beforeLoad: async ({ context, params }) => {
-    const s = await sessionRoute(context);
+    const role = await roleOnServer(context, params.serverId);
     throw redirect({
-      to: `/servers/$serverId/${defaultTab(s?.user.role)}`,
+      to: `/consoles/$serverId/${defaultTab(role)}`,
       params: { serverId: params.serverId },
       replace: true,
     });
@@ -193,8 +234,7 @@ function serverTab(tab: Tab, component: () => React.JSX.Element | null) {
     getParentRoute: () => serverRoute,
     path: tab,
     beforeLoad: async ({ context, params }) => {
-      const s = await sessionRoute(context);
-      const role = s?.user.role;
+      const role = await roleOnServer(context, params.serverId);
       if (!tabsFor(role, true).includes(tab)) throw notFound();
       if (tab === 'logs') {
         const list = await context.queryClient.ensureQueryData(serversQuery);
@@ -204,10 +244,22 @@ function serverTab(tab: Tab, component: () => React.JSX.Element | null) {
     component,
   });
 }
+// The tab Commands of moderator and supporter became their console
+// (FB-19, D-272); its former address leads there.
+const oldCommandsRoute = createRoute({
+  getParentRoute: () => serverRoute,
+  path: 'commands',
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: '/consoles/$serverId/console',
+      params: { serverId: params.serverId },
+      replace: true,
+    });
+  },
+});
 const serverTabs = [
   serverTab('overview', OverviewTab),
   serverTab('console', ConsoleTab),
-  serverTab('commands', CommandsTab),
   serverTab('logs', LogsTab),
   serverTab('history', HistoryTab),
 ];
@@ -217,18 +269,29 @@ const profileRoute = createRoute({
   component: ProfilePage,
 });
 
+// The own assignments (UI-027, D-126).
+const profileAssignmentsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: 'profile/assignments',
+  component: ProfileAssignmentsPage,
+});
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
   inviteRoute,
   changePasswordRoute,
   setupSecondFactorRoute,
   recoverRoute,
+  confirmEmailRoute,
   appRoute.addChildren([
     homeRoute,
-    serversRoute,
-    serverRoute.addChildren([serverIndexRoute, ...serverTabs]),
+    consolesRoute,
+    serverRoute.addChildren([serverIndexRoute, ...serverTabs, oldCommandsRoute]),
     profileRoute,
-    oldServersAdminRoute,
+    profileAssignmentsRoute,
+    oldServersRoute,
+    oldServersSplatRoute,
+    oldTopologyRoute,
     ...pages,
   ]),
 ]);

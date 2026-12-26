@@ -70,9 +70,13 @@ type ServerRights struct {
 	Passable []string
 	// Agent allows start, stop, restart and logs via the agent (AGT-008).
 	Agent bool
+	// role is the role on this server in the model 1.4 (ROLE-011).
+	role Role
 }
 
-// Rights are the computed rights of one user.
+// Rights are the computed rights of one user. Role is the role of the
+// account in the old model; in the model 1.4 the highest role the user has
+// on any server (RCONAdmin only for the account role rcon_admin), or none.
 type Rights struct {
 	UserID  string
 	Role    Role
@@ -84,6 +88,23 @@ type Rights struct {
 func (r *Rights) Server(id string) (ServerRights, bool) {
 	s, ok := r.servers[id]
 	return s, ok
+}
+
+// RoleOn is the role of the user on a server (ROLE-011): with the old
+// model the user's one role on every server of his scope, none outside.
+// Code that asks for a role asks it here, per server, never users.role
+// (Design 9.3).
+func (r *Rights) RoleOn(serverID string) Role {
+	if r.Role == RCONAdmin {
+		return RCONAdmin
+	}
+	if s, ok := r.servers[serverID]; ok {
+		if s.role != "" {
+			return s.role
+		}
+		return r.Role
+	}
+	return ""
 }
 
 // ServerIDs returns the servers in scope, sorted.
@@ -114,6 +135,15 @@ func (c *Checker) OnInvalidate(f func()) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.watches = append(c.watches, f)
+}
+
+// RoleOn is the role of a user on a server, read through the cache.
+func (c *Checker) RoleOn(ctx context.Context, userID, serverID string) (Role, error) {
+	r, err := c.For(ctx, userID)
+	if err != nil {
+		return "", err
+	}
+	return r.RoleOn(serverID), nil
 }
 
 // NewChecker returns a checker on st.
@@ -179,49 +209,24 @@ func (c *Checker) compute(ctx context.Context, q *sqlitedb.Queries, userID strin
 		return nil, fmt.Errorf("load user for rights: %w", err)
 	}
 	r := &Rights{UserID: userID, Role: Role(u.Role), servers: map[string]ServerRights{}}
-	if u.DisabledAt.Valid || u.DeletedAt.Valid || !r.Role.Valid() {
+	if u.DisabledAt.Valid || u.DeletedAt.Valid {
 		return r, nil
 	}
-
-	switch r.Role {
-	case RCONAdmin, ServerAdmin:
-		ids, err := c.adminServers(ctx, q, userID, r.Role)
+	// users.role counts only as rcon_admin (D-147, D-169).
+	if r.Role == RCONAdmin {
+		ids, err := q.ListActiveServerIDs(ctx)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("load servers: %w", err)
 		}
 		for _, id := range ids {
 			r.servers[id] = ServerRights{AllCommands: true, Agent: true}
 		}
-	case Moderator:
-		lists, err := c.moderatorLists(ctx, q, userID)
-		if err != nil {
-			return nil, err
-		}
-		for id, l := range lists {
-			r.servers[id] = ServerRights{Commands: l.paths(false), Passable: l.paths(true)}
-		}
-	case Supporter:
-		if err := c.supporterRights(ctx, q, userID, r); err != nil {
-			return nil, err
-		}
+		return r, nil
+	}
+	if err := c.computeV2(ctx, q, r); err != nil {
+		return nil, err
 	}
 	return r, nil
-}
-
-// adminServers returns all servers for the RCON admin and the scope of a
-// server admin (ROLE-002, ROLE-003).
-func (c *Checker) adminServers(ctx context.Context, q *sqlitedb.Queries, userID string, role Role) ([]string, error) {
-	var ids []string
-	var err error
-	if role == RCONAdmin {
-		ids, err = q.ListActiveServerIDs(ctx)
-	} else {
-		ids, err = q.ListAdminScopeServerIDs(ctx, userID)
-	}
-	if err != nil {
-		return nil, fmt.Errorf("load admin scope: %w", err)
-	}
-	return ids, nil
 }
 
 // list is a command list as union of entries: path → passable.
@@ -236,127 +241,6 @@ func (l list) paths(passableOnly bool) []string {
 	}
 	slices.Sort(out)
 	return out
-}
-
-// moderatorLists returns, per server, the union of the lists of all
-// moderator groups through which the moderator has that server (ROLE-010),
-// limited to the scope of each group's owner (Design 3.2).
-func (c *Checker) moderatorLists(ctx context.Context, q *sqlitedb.Queries, userID string) (map[string]list, error) {
-	grants, err := q.ListModeratorGrants(ctx, userID)
-	if err != nil {
-		return nil, fmt.Errorf("load grants: %w", err)
-	}
-	ownerScope := map[string]map[string]bool{}
-	entries := map[string]list{}
-	out := map[string]list{}
-	for _, g := range grants {
-		scope, ok := ownerScope[g.OwnerID]
-		if !ok {
-			if scope, err = c.ownerScope(ctx, q, g.OwnerID); err != nil {
-				return nil, err
-			}
-			ownerScope[g.OwnerID] = scope
-		}
-		if !scope[g.ServerID] {
-			continue
-		}
-		l := list{}
-		if g.CommandListID.Valid {
-			if l, ok = entries[g.CommandListID.String]; !ok {
-				rows, err := q.ListCommandListEntries(ctx, g.CommandListID.String)
-				if err != nil {
-					return nil, fmt.Errorf("load command list: %w", err)
-				}
-				l = list{}
-				for _, e := range rows {
-					l[e.Path] = e.Passable == 1
-				}
-				entries[g.CommandListID.String] = l
-			}
-		}
-		merged := out[g.ServerID]
-		if merged == nil {
-			merged = list{}
-			out[g.ServerID] = merged
-		}
-		for p, passable := range l {
-			merged[p] = merged[p] || passable
-		}
-	}
-	return out, nil
-}
-
-// ownerScope is the server set of the owner of a moderator group: an
-// active RCON admin or server admin; any other owner grants nothing.
-func (c *Checker) ownerScope(ctx context.Context, q *sqlitedb.Queries, ownerID string) (map[string]bool, error) {
-	o, err := q.GetRightsUser(ctx, ownerID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return map[string]bool{}, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("load group owner: %w", err)
-	}
-	role := Role(o.Role)
-	if o.DisabledAt.Valid || o.DeletedAt.Valid || (role != RCONAdmin && role != ServerAdmin) {
-		return map[string]bool{}, nil
-	}
-	ids, err := c.adminServers(ctx, q, ownerID, role)
-	if err != nil {
-		return nil, err
-	}
-	set := make(map[string]bool, len(ids))
-	for _, id := range ids {
-		set[id] = true
-	}
-	return set, nil
-}
-
-// supporterRights gives a supporter, per assigned server, the passable
-// commands of the list that applies to his moderator there (ROLE-007).
-// Nothing applies while the global switch is off or the moderator is not
-// allowed to have supporters (ROLE-006).
-func (c *Checker) supporterRights(ctx context.Context, q *sqlitedb.Queries, userID string, r *Rights) error {
-	if !c.supportersOn(ctx, q) {
-		return nil
-	}
-	grants, err := q.ListSupporterGrants(ctx, userID)
-	if err != nil {
-		return fmt.Errorf("load supporter grants: %w", err)
-	}
-	moderators := map[string]map[string]list{}
-	for _, g := range grants {
-		lists, ok := moderators[g.ModeratorID]
-		if !ok {
-			m, err := q.GetRightsUser(ctx, g.ModeratorID)
-			switch {
-			case errors.Is(err, sql.ErrNoRows):
-				lists = nil
-			case err != nil:
-				return fmt.Errorf("load moderator: %w", err)
-			case m.DisabledAt.Valid || m.DeletedAt.Valid || Role(m.Role) != Moderator || m.SupportersAllowed != 1:
-				lists = nil
-			default:
-				if lists, err = c.moderatorLists(ctx, q, g.ModeratorID); err != nil {
-					return err
-				}
-			}
-			moderators[g.ModeratorID] = lists
-		}
-		l, ok := lists[g.ServerID]
-		if !ok {
-			continue // the server left the moderator's scope
-		}
-		s := r.servers[g.ServerID]
-		s.Commands = mergeSorted(s.Commands, l.paths(true))
-		r.servers[g.ServerID] = s
-	}
-	return nil
-}
-
-func mergeSorted(a, b []string) []string {
-	out := slices.Concat(a, b)
-	slices.Sort(out)
-	return slices.Compact(out)
 }
 
 // VisibleAuthors lists the roles whose commands a viewer sees in the
@@ -396,7 +280,7 @@ func (r *Rights) CommandVisible(serverID string, author Role) bool {
 	if _, ok := r.Server(serverID); !ok {
 		return false
 	}
-	return slices.Contains(VisibleAuthors(r.Role), author)
+	return slices.Contains(VisibleAuthors(r.RoleOn(serverID)), author)
 }
 
 // AuthorRank and MinVisibleRank are VisibleAuthors as numbers, for the

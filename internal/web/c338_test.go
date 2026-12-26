@@ -57,7 +57,7 @@ func TestC338ExportBusyOverHTTP(t *testing.T) {
 		t.Errorf("first export = %v", err)
 	}
 	rec := httptest.NewRecorder()
-	s.writeError(rec, httptest.NewRequest(http.MethodGet, "/api/v1/diagnostics", nil), err)
+	s.writeError(rec, apiRequest(http.MethodGet, "/api/v1/diagnostics", nil), err)
 	if rec.Code != http.StatusServiceUnavailable || rec.Header().Get("Retry-After") == "" {
 		t.Errorf("second export = %d, Retry-After %q, want 503 with Retry-After", rec.Code, rec.Header().Get("Retry-After"))
 	}

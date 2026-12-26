@@ -71,7 +71,9 @@ func newFixture(t *testing.T) *fixture {
 	f := &fixture{st: st, logs: logs, cert: cert, roots: roots,
 		svc: NewTestService(st, box, log, roots, 2*time.Second)}
 	f.admin = users.Request{Actor: perm.Actor{ID: storetest.CreateUser(t, st, storetest.User{Pseudonym: "boss", Role: "rcon_admin"}), Role: perm.RCONAdmin}, Pseudonym: "boss", RequestID: "req-1"}
-	f.sa = users.Request{Actor: perm.Actor{ID: storetest.CreateUser(t, st, storetest.User{Pseudonym: "sa", Role: "server_admin"}), Role: perm.ServerAdmin}, Pseudonym: "sa"}
+	saID := storetest.CreateUser(t, st, storetest.User{Pseudonym: "sa"})
+	storetest.ServerAdmin(t, st, saID, storetest.CreateServer(t, st, "", "sa-server")) // a server admin of the model 1.4
+	f.sa = users.Request{Actor: perm.Actor{ID: saID, Role: perm.ServerAdmin}, Pseudonym: "sa"}
 	return f
 }
 
@@ -239,8 +241,9 @@ func contains(list []string, v string) bool {
 
 // TestFailureCategories covers NFR-017: a failure is named only by its
 // category (mail.failed); STARTTLS is a must once chosen: a server
-// that does not offer it fails as tls and gets nothing in plain text; an
-// untrusted certificate fails as tls, with STARTTLS and SSL.
+// that does not offer it fails as no_starttls and gets nothing in plain
+// text; an untrusted certificate fails as untrusted, with STARTTLS and SSL
+// (FB-2).
 func TestFailureCategories(t *testing.T) {
 	for _, tc := range []struct {
 		name, encryption, want string
@@ -248,9 +251,9 @@ func TestFailureCategories(t *testing.T) {
 		set                    func(*fakeSMTP)
 		untrusted              bool
 	}{
-		{"starttls not offered", EncryptionSTARTTLS, CategoryTLS, true, func(*fakeSMTP) {}, false},
-		{"starttls untrusted", EncryptionSTARTTLS, CategoryTLS, true, func(s *fakeSMTP) { s.starttls = true }, true},
-		{"ssl untrusted", EncryptionSSL, CategoryTLS, true, func(s *fakeSMTP) { s.ssl = true }, true},
+		{"starttls not offered", EncryptionSTARTTLS, CategoryNoSTARTTLS, true, func(*fakeSMTP) {}, false},
+		{"starttls untrusted", EncryptionSTARTTLS, CategoryUntrusted, true, func(s *fakeSMTP) { s.starttls = true }, true},
+		{"ssl untrusted", EncryptionSSL, CategoryUntrusted, true, func(s *fakeSMTP) { s.ssl = true }, true},
 		{"wrong password", EncryptionSTARTTLS, CategoryAuth, true, func(s *fakeSMTP) { s.starttls, s.password = true, "another" }, false},
 		{"recipient refused", EncryptionNone, CategoryRejected, false, func(s *fakeSMTP) { s.rejectTo = true }, false},
 		{"no answer", EncryptionNone, CategoryTimeout, false, func(s *fakeSMTP) { s.silent = true }, false},

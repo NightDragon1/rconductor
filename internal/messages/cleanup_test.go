@@ -13,13 +13,13 @@ import (
 	"github.com/NightDragon1/rconductor/internal/users"
 )
 
-// TestC380RemovedSenderAudited (MSG-001): a sender removed, or given
-// another role, after the request was taken is refused with 403, and the
+// TestC380RemovedSenderAudited (MSG-001): a sender removed, or no longer
+// server admin (model 1.4), after the request was taken is refused with 403, and the
 // refusal is logged and audited.
 func TestC380RemovedSenderAudited(t *testing.T) {
 	w := newWorld(t)
 	ctx := context.Background()
-	if _, err := w.s.st.DB.Exec(`UPDATE users SET role = 'moderator' WHERE id = ?`, w.sa.Actor.ID); err != nil {
+	if _, err := w.s.st.DB.Exec(`DELETE FROM server_admins WHERE user_id = ?`, w.sa.Actor.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := w.s.Send(ctx, w.sa, Input{Text: "hi", Audience: AudienceScope}); !errors.Is(err, users.ErrForbidden) {

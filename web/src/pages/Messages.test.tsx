@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { dateTime } from '@/lib/format';
 import { RouterProvider } from '@tanstack/react-router';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +10,7 @@ import { makeRouter } from '@/router';
 import { renderPage, setLanguage, unmarked } from '@/test/render';
 import { messageTitle } from '@/api/messages';
 import { MessagesPage } from './Messages';
+import { formatDateTime } from '@/lib/datetime';
 
 vi.mock('@/lib/live', () => ({
   LiveSocket: class {
@@ -121,7 +121,7 @@ describe('messages (MSG-001 to MSG-003, D-085)', () => {
     expect(within(screen.getByRole('dialog', { name: 'New message' })).getByRole('form')).toBe(
       form,
     );
-    const to = within(form).getByLabelText('To') as HTMLSelectElement;
+    const to = within(form).getByRole('combobox', { name: 'To' }) as HTMLSelectElement;
     expect([...to.options].map((o) => o.value)).toEqual([
       'all',
       'server_admins',
@@ -130,7 +130,9 @@ describe('messages (MSG-001 to MSG-003, D-085)', () => {
     ]);
     fireEvent.change(to, { target: { value: 'users' } });
     fireEvent.click(await within(form).findByRole('checkbox', { name: /mod/ }));
-    fireEvent.change(within(form).getByLabelText('Text'), { target: { value: 'Hello' } });
+    fireEvent.change(within(form).getByRole('textbox', { name: 'Text' }), {
+      target: { value: 'Hello' },
+    });
     fireEvent.click(within(form).getByRole('button', { name: 'Send' }));
     await waitFor(() =>
       expect(within(form).getByRole('status').textContent).toBe('Sent to 1 recipient.'),
@@ -144,7 +146,7 @@ describe('messages (MSG-001 to MSG-003, D-085)', () => {
     setLanguage('en');
     mock({ '/messages': list([]) });
     await renderPage(MessagesPage, [[sessionKey, session('server_admin')]]);
-    const to = within(compose()).getByLabelText('To') as HTMLSelectElement;
+    const to = within(compose()).getByRole('combobox', { name: 'To' }) as HTMLSelectElement;
     expect([...to.options].map((o) => o.value)).toEqual(['scope', 'scope_moderators']);
     expect([...to.options].map((o) => o.text)).toEqual([
       'Everyone on my servers',
@@ -207,7 +209,9 @@ describe('messages (MSG-001 to MSG-003, D-085)', () => {
     }));
     await renderPage(MessagesPage, [[sessionKey, session()]]);
     const form = compose();
-    fireEvent.change(within(form).getByLabelText('Text'), { target: { value: 'Hello' } });
+    fireEvent.change(within(form).getByRole('textbox', { name: 'Text' }), {
+      target: { value: 'Hello' },
+    });
     fireEvent.click(within(form).getByRole('button', { name: 'Send' }));
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Failed: too many messages this hour',
@@ -233,7 +237,7 @@ describe('messages (MSG-001 to MSG-003, D-085)', () => {
     expect((await within(comments).findByRole('alert')).textContent).toBe(
       'Failed: Not Implemented',
     );
-    fireEvent.change(within(comments).getByLabelText('Your reply'), {
+    fireEvent.change(within(comments).getByRole('textbox', { name: 'Your reply' }), {
       target: { value: 'ok' },
     });
     fireEvent.click(within(comments).getByRole('button', { name: 'Reply' }));
@@ -256,7 +260,7 @@ describe('messages (MSG-001 to MSG-003, D-085)', () => {
     await renderPage(MessagesPage, [[sessionKey, session('rcon_admin')]]);
     await openMessage();
     const comments = await screen.findByRole('region', { name: 'Comments' });
-    expect(within(comments).queryByLabelText('Your reply')).toBeNull();
+    expect(within(comments).queryByRole('textbox', { name: 'Your reply' })).toBeNull();
   });
 
   it('offers the RCON admin a reply on a message to all', async () => {
@@ -268,7 +272,7 @@ describe('messages (MSG-001 to MSG-003, D-085)', () => {
     await renderPage(MessagesPage, [[sessionKey, session('rcon_admin')]]);
     await openMessage();
     const comments = await screen.findByRole('region', { name: 'Comments' });
-    expect(within(comments).getByLabelText('Your reply')).toBeTruthy();
+    expect(within(comments).getByRole('textbox', { name: 'Your reply' })).toBeTruthy();
   });
 
   it('deletes a comment only where author, sender or RCON admin', async () => {
@@ -379,7 +383,7 @@ describe('messages (MSG-001 to MSG-003, D-085)', () => {
     await screen.findByRole('region');
     // Names, texts and times are data.
     const texts = unmarked(container).filter(
-      (s) => !['boss', 'text m1', dateTime('xx', now)].includes(s) && /\p{L}/u.test(s),
+      (s) => !['boss', 'text m1', formatDateTime(now)].includes(s) && /\p{L}/u.test(s),
     );
     expect(texts).toEqual([]);
     setLanguage('en');
@@ -420,5 +424,36 @@ describe('messages in the menu (MSG-001)', () => {
     expect(
       (await screen.findAllByRole('link', { name: /Messages.*3 unread messages/ })).length,
     ).toBeGreaterThan(0);
+  });
+});
+
+// Required fields carry a red * and aria-required; each form explains the
+// * once (FB-14).
+describe('required fields of the message forms (FB-14)', () => {
+  const required = (field: HTMLElement) => {
+    expect(field.getAttribute('aria-required')).toBe('true');
+    expect(within(field.parentElement as HTMLElement).getByText('*').className).toContain(
+      'text-danger',
+    );
+  };
+
+  it('marks recipients and text of a new message', async () => {
+    setLanguage('en');
+    mock({ '/messages': list([]) });
+    await renderPage(MessagesPage, [[sessionKey, session()]]);
+    const form = compose();
+    required(within(form).getByRole('combobox', { name: 'To' }));
+    required(within(form).getByRole('textbox', { name: 'Text' }));
+    expect(form.textContent).toContain('*required');
+  });
+
+  it('marks the reply', async () => {
+    setLanguage('en');
+    mock({ '/messages': list([msg('m1')]), '/messages/{id}/comments': list([]) });
+    await renderPage(MessagesPage, [[sessionKey, session('supporter')]]);
+    await openMessage();
+    const comments = await screen.findByRole('region', { name: 'Comments' });
+    required(within(comments).getByRole('textbox', { name: 'Your reply' }));
+    expect(comments.textContent).toContain('*required');
   });
 });

@@ -3,7 +3,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api/client';
-import { agentsKey, profilesKey, serverGroupsKey, serversKey } from '@/api/servers';
+import { agentsKey, profilesKey, serversKey } from '@/api/servers';
 import { sessionKey } from '@/api/session';
 import { addProfile, genericAboveSpecific, moveProfile, topProfile } from '@/lib/profiles';
 import { renderPage, setLanguage } from '@/test/render';
@@ -47,7 +47,6 @@ const data = (ids: string[], role = 'rcon_admin'): [readonly unknown[], unknown]
       },
     ],
   ],
-  [serverGroupsKey, []],
   [profilesKey, profiles],
   [agentsKey, []],
   [['settings'], { values: { 'agents.fingerprint_pairing': false }, etag: '"e"' }],
@@ -63,7 +62,9 @@ const pick = (label: string) => {
 const open = async (ids: string[], role?: string) => {
   setLanguage('en');
   await renderPage(ServersAdminPage, data(ids, role));
-  fireEvent.click(screen.getByRole('button', { name: 'mc' }));
+  fireEvent.click(
+    within(screen.getByRole('row', { name: /mc/ })).getByRole('button', { name: 'Edit' }),
+  );
 };
 
 afterEach(() => vi.restoreAllMocks());
@@ -219,8 +220,8 @@ describe('server admin and the profile list (SRV-008)', () => {
     } as never);
     await open(['mc'], 'server_admin');
     const p = panel();
-    expect(within(p).getByLabelText('Name')).toHaveProperty('disabled', true);
-    expect(within(p).getByLabelText('Host')).toHaveProperty('disabled', true);
+    expect(within(p).getByRole('textbox', { name: 'Name' })).toHaveProperty('disabled', true);
+    expect(within(p).getByRole('textbox', { name: 'Host' })).toHaveProperty('disabled', true);
     expect(within(p).getByLabelText('RCON port')).toHaveProperty('disabled', true);
     expect(within(p).getByLabelText('Agent')).toHaveProperty('disabled', true);
     expect(within(p).queryByRole('button', { name: 'Test connection' })).toBeNull();

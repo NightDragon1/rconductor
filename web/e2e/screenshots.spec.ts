@@ -129,9 +129,9 @@ for (const [user, width, name] of [
     } else if (user === 'admin') {
       await page.getByRole('checkbox', { name: 'Select mod', exact: true }).check();
       await page.getByRole('checkbox', { name: 'Select mod2', exact: true }).check();
-      await page.getByRole('button', { name: 'mod', exact: true }).click();
+      await page.getByRole('button', { name: 'Edit mod', exact: true }).click();
     } else {
-      await page.getByRole('button', { name: 'sup', exact: true }).click();
+      await page.getByRole('button', { name: 'Edit sup', exact: true }).click();
     }
     await page.waitForTimeout(300);
     await shoot(page, name);
@@ -140,7 +140,7 @@ for (const [user, width, name] of [
 
 // The administration (step 8): every page, some with the side panel open.
 for (const [user, path, open, name] of [
-  ['admin', 'admin/groups', 'moderators', 'groups-admin'],
+  ['admin', 'admin/zones', '', 'zones-admin'],
   ['admin', 'admin/command-lists', 'moderation', 'command-lists-admin'],
   ['admin', 'admin/servers', 'survival', 'servers-admin'],
   ['sadmin', 'admin/servers', 'survival', 'servers-server-admin'],
@@ -155,7 +155,13 @@ for (const [user, path, open, name] of [
     await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
     await page.goto(path);
     await page.waitForLoadState('networkidle');
-    if (open) await page.getByRole('button', { name: open, exact: true }).first().click();
+    if (open)
+      await page
+        .getByRole('row')
+        .filter({ has: page.getByText(open, { exact: true }) })
+        .first()
+        .getByRole('button', { name: 'Edit' })
+        .click();
     await page.waitForTimeout(300);
     await shoot(page, name);
   });
@@ -186,13 +192,13 @@ test('screenshot phone commands', async ({ page, state }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, 'mod', secret(state, 'mod'));
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
-  await page.goto(`servers/${state.servers.survival}/commands`);
+  await page.goto(`servers/${state.servers.survival}/console`);
   await page.waitForLoadState('networkidle');
   await shoot(page, 'phone-commands-moderator', false, false);
 });
 
 for (const [path, name] of [
-  ['admin/groups', 'phone-groups'],
+  ['admin/zones', 'phone-zones'],
   ['admin/command-lists', 'phone-command-lists'],
   ['admin/servers', 'phone-servers-admin'],
   ['admin/agents', 'phone-agents'],
@@ -211,7 +217,7 @@ test('screenshot foreign commands phone', async ({ page, state }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, 'hmod', secret(state, 'hmod'));
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
-  await page.goto(`servers/${state.servers.hostile}/commands`);
+  await page.goto(`servers/${state.servers.hostile}/console`);
   await page.waitForLoadState('networkidle');
   await shoot(page, 'foreign-commands-phone', false, false);
 });

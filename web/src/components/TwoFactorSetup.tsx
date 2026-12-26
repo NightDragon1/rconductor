@@ -1,15 +1,18 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import QRCode from 'qrcode';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError, must } from '@/api/client';
+import { FormError } from '@/components/AuthFrame';
 import { CopyButton } from '@/components/CopyButton';
+import { Field } from '@/components/layout/Field';
+import { RequiredLegend } from '@/components/layout/RequiredLegend';
 import { PasswordInput } from '@/components/PasswordInput';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
-type Setup = { secret: string; uri: string };
+export type Setup = { secret: string; uri: string };
 
 // problemText names a failed step without telling more than the backend.
 function useProblemText() {
@@ -25,12 +28,12 @@ function useProblemText() {
 // TwoFactorSetup sets up the second factor (AUTH-008): the password first,
 // then the QR code, made in the browser without any outside service, with
 // secret and otpauth URI to type in, and the first code that switches it
-// on.
-export function TwoFactorSetup({ onDone }: { onDone: () => void }) {
+// on. With initial the password was asked before (D-213) and the setup
+// starts at the QR code.
+export function TwoFactorSetup({ onDone, initial }: { onDone: () => void; initial?: Setup }) {
   const { t } = useTranslation();
   const problem = useProblemText();
-  const ids = { pw: useId(), code: useId() };
-  const [setup, setSetup] = useState<Setup | null>(null);
+  const [setup, setSetup] = useState<Setup | null>(initial ?? null);
   const secretRef = useRef<HTMLElement>(null);
   const uriRef = useRef<HTMLElement>(null);
   const [qr, setQr] = useState('');
@@ -85,17 +88,13 @@ export function TwoFactorSetup({ onDone }: { onDone: () => void }) {
 
   if (!setup) {
     return (
-      <form className="flex flex-col gap-3" onSubmit={(e) => void start(e)}>
-        <p className="text-sm text-muted">{t('twofactor.setupExplain')}</p>
-        <label htmlFor={ids.pw} className="text-sm">
-          {t('twofactor.password')}
-        </label>
-        <PasswordInput id={ids.pw} name="password" autoComplete="current-password" required />
-        {error && (
-          <p role="alert" className="text-sm text-danger">
-            {error}
-          </p>
-        )}
+      <form className="flex flex-col gap-stack" onSubmit={(e) => void start(e)}>
+        <p className="text-body text-muted">{t('twofactor.setupExplain')}</p>
+        <Field label={t('twofactor.password')} required width="short">
+          {(c) => <PasswordInput {...c} name="password" autoComplete="current-password" required />}
+        </Field>
+        <RequiredLegend />
+        <FormError text={error} />
         <Button type="submit" className="self-start" disabled={busy}>
           {t('twofactor.start')}
         </Button>
@@ -103,8 +102,8 @@ export function TwoFactorSetup({ onDone }: { onDone: () => void }) {
     );
   }
   return (
-    <form className="flex flex-col gap-3" onSubmit={(e) => void confirm(e)}>
-      <p className="text-sm text-muted">{t('twofactor.scan')}</p>
+    <form className="flex flex-col gap-stack" onSubmit={(e) => void confirm(e)}>
+      <p className="text-body text-muted">{t('twofactor.scan')}</p>
       {qr && (
         <img
           src={qr}
@@ -114,7 +113,7 @@ export function TwoFactorSetup({ onDone }: { onDone: () => void }) {
           className="rounded-md bg-white p-2"
         />
       )}
-      <div className="flex flex-col gap-1 text-sm">
+      <div className="flex flex-col gap-field text-body">
         <span className="text-muted">{t('twofactor.secret')}</span>
         <span className="flex items-center gap-2">
           <code ref={secretRef} className="font-mono break-all">
@@ -123,31 +122,29 @@ export function TwoFactorSetup({ onDone }: { onDone: () => void }) {
           <CopyButton text={setup.secret} target={secretRef} label={t('twofactor.copySecret')} />
         </span>
       </div>
-      <div className="flex flex-col gap-1 text-sm">
+      <div className="flex flex-col gap-field text-body">
         <span className="text-muted">{t('twofactor.uri')}</span>
         <span className="flex items-center gap-2">
-          <code ref={uriRef} className="font-mono text-xs break-all">
+          <code ref={uriRef} className="font-mono text-hint break-all">
             {setup.uri}
           </code>
           <CopyButton text={setup.uri} target={uriRef} label={t('twofactor.copyUri')} />
         </span>
       </div>
-      <label htmlFor={ids.code} className="text-sm">
-        {t('twofactor.code')}
-      </label>
-      <Input
-        id={ids.code}
-        name="code"
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        maxLength={16}
-        required
-      />
-      {error && (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
-      )}
+      <Field label={t('twofactor.code')} required width="short">
+        {(c) => (
+          <Input
+            {...c}
+            name="code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={16}
+            required
+          />
+        )}
+      </Field>
+      <RequiredLegend />
+      <FormError text={error} />
       <Button type="submit" className="self-start" disabled={busy}>
         {t('twofactor.confirm')}
       </Button>

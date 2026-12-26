@@ -79,13 +79,17 @@ test('a hostile answer stays text in console and history (SEC-006)', async ({ pa
 test('hostile answers stay text in the audit log (SEC-006)', async ({ page, state }) => {
   await open(page, state, 'console');
   await run(page, 'say audited');
-  await page.goto('audit');
   // From 1024 px the log is a table: the payload opens in the row below (O6).
   const entry = page.getByRole('row').filter({ hasText: 'cmd.result' }).first();
-  await entry.getByRole('button', { name: 'Details' }).click();
   // The payload is JSON, so the quotes of the markup stand escaped.
   const box = entry.locator('xpath=following-sibling::tr[1]').locator('pre');
-  await expect(box).toContainText('<script>window.__xss=1</script>');
+  // The audit entry of the answer may land after the console shows it:
+  // load the log again until the newest result is this one.
+  await expect(async () => {
+    await page.goto('audit');
+    await entry.getByRole('button', { name: 'Details' }).click();
+    await expect(box).toContainText('<script>window.__xss=1</script>', { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
   await expect(box.locator('img, script')).toHaveCount(0);
   expect(await page.evaluate(() => '__xss' in window)).toBe(false);
   await expect(box).toContainText('hello §zworld');
@@ -139,7 +143,7 @@ test('hostile player names and images are plain names (SEC-006)', async ({ page,
   await expect(players).not.toContainText(override);
   await expect(players.locator('script')).toHaveCount(0);
 
-  await page.goto('./');
+  await page.goto('consoles');
   const card = page.getByRole('article', { name: 'hostile', exact: true });
   await expect(card).toContainText('<b>evil</b>');
   await expect(card).not.toContainText('§');
@@ -154,7 +158,7 @@ test('hostile names on the commands page read as plain names (SEC-006)', async (
   await login(page, 'hmod', secret(state, 'hmod'));
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
   await page.goto(`servers/${state.servers.hostile}`);
-  await expect(page).toHaveURL(/\/commands$/);
+  await expect(page).toHaveURL(/\/console$/);
   const players = page.getByRole('region', { name: 'Players online' });
 
   // Text, no element, no color code, no override.
@@ -174,23 +178,28 @@ test('hostile names on the commands page read as plain names (SEC-006)', async (
   // A picked name goes into the field without its color code.
   const commands = page.getByRole('region', { name: 'Commands' });
   const kick = commands.getByRole('form', { name: 'kick', exact: true });
-  await kick.getByLabel('player', { exact: true }).focus();
+  await kick.getByLabel(/^player\*?$/).focus();
   await players.getByRole('button', { name: 'Steve', exact: true }).click();
-  await expect(kick.getByLabel('player', { exact: true })).toHaveValue('Steve');
+  await expect(kick.getByLabel(/^player\*?$/)).toHaveValue('Steve');
 
   // The answer in the own history keeps to the same rules.
   await commands
     .getByRole('form', { name: 'list', exact: true })
     .getByRole('button', { name: 'Run' })
     .click();
-  const mine = page.getByRole('region', { name: 'My history' });
+  const mine = page.getByRole('region', { name: 'Console' });
   await expect(mine.locator('[data-code]')).toHaveAttribute('data-code', '⟨U+202E⟩');
 });
 
 test('a hostile container name is plain text in the picker (SEC-006)', async ({ page, state }) => {
   await login(page, 'admin', secret(state, 'admin'));
   await page.goto('admin/servers');
-  await page.getByRole('button', { name: 'hostile' }).first().click();
+  await page
+    .getByRole('row')
+    .filter({ hasText: 'hostile' })
+    .first()
+    .getByRole('button', { name: 'Edit' })
+    .click();
   const select = page.getByLabel('Container');
   await expect(select.locator('option', { hasText: '<script>' })).toHaveCount(1);
   await expect(select.locator('script')).toHaveCount(0);

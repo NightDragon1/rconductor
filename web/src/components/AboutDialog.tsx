@@ -15,6 +15,7 @@ import {
 import { useSession } from '@/api/session';
 import { ForeignText } from '@/components/ForeignText';
 import { Logo } from '@/components/Logo';
+import { ActionBar } from '@/components/layout/ActionBar';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -47,7 +48,7 @@ export function AboutButton({ collapsed }: { collapsed: boolean }) {
   return (
     <div className="flex justify-center px-3 pb-3">
       <Button
-        variant="ghost"
+        variant="quiet"
         size={collapsed ? 'icon' : 'default'}
         onClick={() => setOpen(true)}
         title={collapsed ? t('about.open') : undefined}
@@ -81,11 +82,11 @@ function AboutDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
             {t(isError ? 'app.error' : 'app.loading')}
           </DialogDescription>
         )}
-        <div className="flex justify-end">
+        <ActionBar>
           <DialogClose asChild>
-            <Button variant="ghost">{t('about.close')}</Button>
+            <Button variant="quiet">{t('about.close')}</Button>
           </DialogClose>
-        </div>
+        </ActionBar>
       </DialogContent>
     </Dialog>
   );
@@ -123,7 +124,7 @@ export function AboutContent({ about }: { about: About }) {
     refs.current[next]?.focus();
   };
   return (
-    <div className="flex flex-col gap-4 text-sm">
+    <div className="flex flex-col gap-4 text-body">
       <div
         role="tablist"
         aria-label={t('about.title')}
@@ -144,7 +145,7 @@ export function AboutContent({ about }: { about: About }) {
             tabIndex={tab === x.key ? 0 : -1}
             onClick={() => setTab(x.key)}
             className={cn(
-              '-mb-px min-h-11 border-b-2 px-3 text-sm',
+              '-mb-px min-h-11 border-b-2 px-3 text-body',
               tab === x.key
                 ? 'border-accent font-semibold text-text'
                 : 'border-transparent text-muted',
@@ -205,7 +206,7 @@ function Program({ about }: { about: About }) {
 
       <div className="text-center leading-tight">
         <p className="text-lg font-bold text-text">{t('about.author')}</p>
-        <p className="text-xs text-muted">{t('app.org')}</p>
+        <p className="text-hint text-muted">{t('app.org')}</p>
       </div>
 
       <div className="space-y-2 text-muted">
@@ -243,7 +244,7 @@ function ThirdPartyList({ list, failed }: { list?: ThirdParty[]; failed: boolean
             <bdi className="font-medium wrap-anywhere text-text">
               {c.name} {c.version}
             </bdi>
-            <bdi className="text-xs text-muted">{c.license}</bdi>
+            <bdi className="text-hint text-muted">{c.license}</bdi>
           </p>
           {c.copyright.length > 0 ? (
             c.copyright.map((l) => (
@@ -254,7 +255,7 @@ function ThirdPartyList({ list, failed }: { list?: ThirdParty[]; failed: boolean
           ) : (
             <details className="text-muted">
               <summary className="tap cursor-pointer">{t('about.seeLicense')}</summary>
-              <pre className="mt-1 max-h-64 overflow-auto text-xs whitespace-pre-wrap wrap-anywhere">
+              <pre className="mt-1 max-h-64 overflow-auto text-hint whitespace-pre-wrap wrap-anywhere">
                 {c.text}
               </pre>
             </details>
@@ -283,7 +284,7 @@ function AgentVersions({ about }: { about: About }) {
                   <span className="font-medium wrap-anywhere text-text">
                     <ForeignText text={a.name} />
                   </span>
-                  <span className={cn('text-xs', a.connected ? 'text-ok' : 'text-muted')}>
+                  <span className={cn('text-hint', a.connected ? 'text-ok' : 'text-muted')}>
                     {t(a.connected ? 'about.connected' : 'about.disconnected')}
                   </span>
                 </div>

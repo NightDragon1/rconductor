@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Page } from '@playwright/test';
-import { expect, login, secret, test } from './fixtures';
+import { expect, login, secret, test, rcd } from './fixtures';
 
 // survival runs on host-1 with the game port 25565 and the map port 8100
 // published and the volume mc-survival-data (internal/e2e/stack).
@@ -24,7 +24,7 @@ test('ports and volumes per role (UI-005)', async ({ page, state }) => {
     await expect(volumes).toContainText(/7\.0 GB, measured/);
   }
   // The card carries the game ports only.
-  await page.goto('');
+  await page.goto('consoles');
   const card = page.getByRole('article', { name: 'survival', exact: true });
   await expect(card.getByRole('list', { name: 'Ports' }).getByRole('listitem')).toHaveCount(1);
 
@@ -51,7 +51,7 @@ test('topology per role, live without reload (UI-010)', async ({ page, state, br
   await login(page, 'admin', secret(state, 'admin'));
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
   await page.goto('topology');
-  // Panel → host → server from left to right (UI-010).
+  // Panel → hosts → servers from top to bottom (UI-010, FB-15).
   await expect(page.getByRole('main')).toContainText('Panel');
   await expect(page.getByRole('main')).toContainText(/ · :8080 web · :8443 agents/);
   const hosts = page.getByRole('list', { name: 'Hosts' });
@@ -60,7 +60,7 @@ test('topology per role, live without reload (UI-010)', async ({ page, state, br
   const host1 = hostOf(page, 'survival').locator('a[href*="admin/agents"]');
   await expect(host1).toContainText(/Agent \S+ · connected/);
   await expect(host1).not.toContainText('host-1');
-  await expect(host1).not.toContainText('Major version');
+  await expect(host1).not.toContainText('older than panel');
   await expect(hosts.getByRole('link', { name: 'survival', exact: true })).toBeVisible();
   const rest = hosts.getByRole('listitem').filter({ hasText: 'Without agent' });
   const outpost = rest.getByRole('listitem').filter({ hasText: /^outpost/ });
@@ -74,15 +74,17 @@ test('topology per role, live without reload (UI-010)', async ({ page, state, br
     (
       await req.post('api/v1/auth/login', {
         data: { pseudonym: 'admin', password: secret(state, 'admin') },
-        headers,
+        headers: { ...rcd, ...headers },
       })
     ).status(),
   ).toBe(200);
-  const before = await (await req.get(`api/v1/servers/${state.servers.outpost}`)).json();
+  const before = await (
+    await req.get(`api/v1/servers/${state.servers.outpost}`, { headers: rcd })
+  ).json();
   const patch = async (port: number, version: string) => {
     const r = await req.patch(`api/v1/servers/${state.servers.outpost}`, {
       data: { port },
-      headers: { ...headers, 'If-Match': version },
+      headers: { ...rcd, ...headers, 'If-Match': version },
     });
     expect(r.status()).toBe(200);
     return (await r.json()).version as string;
@@ -119,28 +121,29 @@ test('the topology opens agent and server (UI-010)', async ({ page, state }) => 
   await expect(page).toHaveURL(/admin\/agents#/);
   await page.goBack();
   await hosts.getByRole('link', { name: 'survival' }).click();
-  await expect(page).toHaveURL(new RegExp(`servers/${state.servers.survival}`));
+  await expect(page).toHaveURL(new RegExp(`consoles/${state.servers.survival}`));
 });
 
-// UI-010: from 1024 px on the servers stand right of their host, below it
-// they stack under the host card.
-test('the topology stacks below 1024 px (UI-010)', async ({ page, state }) => {
+// FB-15: the servers stand straight below their host, the hosts in a row
+// below the panel, at every width; a narrow view scrolls the row.
+test('the topology puts the servers below their host (UI-010, FB-15)', async ({ page, state }) => {
   await login(page, 'admin', secret(state, 'admin'));
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
   await page.goto('topology');
   const host = hostOf(page, 'survival').locator('a[href*="admin/agents"]');
   const card = hostOf(page, 'survival').getByRole('link', { name: 'survival', exact: true });
-  for (const [width, right] of [
-    [1280, true],
-    [1000, false],
-  ] as const) {
+  const panel = page.locator('[data-node="panel"]');
+  for (const width of [1280, 1000]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(host).toBeVisible();
+    const p = await panel.boundingBox();
     const h = await host.boundingBox();
     const c = await card.boundingBox();
-    if (!h || !c) throw new Error('topology node not laid out');
-    if (right) expect(c.x).toBeGreaterThan(h.x + h.width);
-    else expect(c.y).toBeGreaterThan(h.y + h.height);
+    if (!p || !h || !c) throw new Error('topology node not laid out');
+    expect(h.y).toBeGreaterThan(p.y + p.height);
+    expect(c.y).toBeGreaterThan(h.y + h.height);
+    expect(c.x).toBeGreaterThanOrEqual(h.x);
+    expect(c.x).toBeLessThan(h.x + h.width);
   }
 });
 
@@ -159,8 +162,8 @@ for (const [user, servers] of [
   }) => {
     await login(page, user, secret(state, user));
     await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
-    await page.getByRole('navigation').getByRole('link', { name: 'Servers', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Servers', level: 1 })).toBeVisible();
+    await page.getByRole('navigation').getByRole('link', { name: 'Consoles', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Consoles', level: 1 })).toBeVisible();
     for (const name of servers) {
       const chips = page
         .getByRole('article', { name, exact: true })
@@ -184,8 +187,8 @@ for (const user of ['mod', 'sup']) {
   }) => {
     await login(page, user, secret(state, user));
     await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
-    await page.getByRole('navigation').getByRole('link', { name: 'Servers', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Servers', level: 1 })).toBeVisible();
+    await page.getByRole('navigation').getByRole('link', { name: 'Consoles', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Consoles', level: 1 })).toBeVisible();
     const card = page.getByRole('article', { name: 'survival', exact: true });
     await expect(card).toBeVisible();
     await expect(card.getByRole('list', { name: 'Ports' })).toHaveCount(0);

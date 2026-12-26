@@ -93,7 +93,7 @@ test('tracks and filter; others live (CMD-014)', async ({ page, state, browser }
     (id) =>
       fetch(`api/v1/servers/${id}/commands`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'X-RCD-Request': '1', 'Content-Type': 'application/json' },
         body: JSON.stringify({ command: 'say live from mod' }),
       }).then((r) => r.status),
     state.servers.survival,
@@ -184,7 +184,7 @@ test('favorites switch servers without a reload (CMD-001)', async ({ page, state
   });
   const bar = page.getByRole('navigation', { name: 'Favorites' });
   await bar.getByRole('link', { name: 'creative' }).click();
-  await expect(page).toHaveURL(new RegExp(`servers/${state.servers.creative}/console$`));
+  await expect(page).toHaveURL(new RegExp(`consoles/${state.servers.creative}/console$`));
   await expect(page.getByRole('heading', { name: 'creative', level: 1 })).toBeVisible();
   await send(page, 'say on creative');
   await expect(block(page, 'say on survival')).toHaveCount(0);

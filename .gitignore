@@ -18,10 +18,11 @@ coverage.out
 # placeholder is committed so go:embed always finds the directory)
 /internal/webui/dist/*
 !/internal/webui/dist/.gitkeep
-/web/node_modules/
+/web/node_modules
 /web/coverage/
 /web/test-results/
 /web/playwright-report/
+/web/overview-shots/
 
 # Local only: screenshots for reviews and the handover
 /docs/screenshots/
@@ -32,6 +33,7 @@ coverage.out
 /CLAUDE.local.md
 /.claude/commands
 /.claude/agents
+/.claude/skills
 /.claude/settings.local.json
 /.claude/worktrees/
 

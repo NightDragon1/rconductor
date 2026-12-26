@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Section } from '@/components/layout/Section';
 import { playerCount } from '@/lib/players';
-import { usePlayers } from '@/api/servers';
-import { useSession } from '@/api/session';
-import { ago, dateTime, decimal, gib, useNow } from '@/lib/format';
+import { usePlayers, useRoleHere } from '@/api/servers';
+import { ago, decimal, gib, useNow } from '@/lib/format';
 import { useTopic } from '@/lib/live-context';
 import { isAdmin, stripCodes } from '@/lib/serverpage';
 import { cardStatus } from '@/lib/status';
@@ -13,6 +13,7 @@ import { useServer } from '@/api/live-servers';
 import { PortChips } from '@/components/PortChips';
 import { portsOf } from '@/lib/ports';
 import { ForeignText } from '@/components/ForeignText';
+import { formatDateTime } from '@/lib/datetime';
 
 interface Metrics {
   cpu_percent: number;
@@ -26,18 +27,9 @@ interface Metrics {
   stale: boolean;
 }
 
-function Panel({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section aria-label={title} className="rounded-lg border border-border bg-surface p-4">
-      <h2 className="mb-3 text-sm font-semibold">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex justify-between gap-4 py-1 text-sm">
+    <div className="flex justify-between gap-4 py-1 text-body">
       <dt className="text-muted">{label}</dt>
       <dd className="font-mono">{children}</dd>
     </div>
@@ -51,11 +43,11 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 export function OverviewTab() {
   const { t, i18n } = useTranslation();
   const lng = i18n.language;
-  const { data: session } = useSession();
   const server = useServer();
   const now = useNow();
   const players = usePlayers(server?.id ?? '');
-  const withLoad = isAdmin(session?.user.role) && !!server?.agent_id;
+  const role = useRoleHere(server?.id);
+  const withLoad = isAdmin(role) && !!server?.agent_id;
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   useTopic(withLoad && server ? `server.${server.id}.metrics` : undefined, (m) => {
     if (m.type === 'event' && m.data && typeof m.data === 'object') setMetrics(m.data as Metrics);
@@ -68,38 +60,38 @@ export function OverviewTab() {
       : t('overview.bytes', { value: decimal(lng, bytes / 2 ** 20), unit: 'MB' });
   const p = players.data;
   const pc = playerCount(p);
-  const admin = isAdmin(session?.user.role);
+  const admin = isAdmin(role);
   const ports = admin ? portsOf(server) : [];
   const volumes = admin ? (server.runtime?.container?.volumes ?? []) : [];
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Panel title={t('overview.status')}>
+    <div className="grid gap-section lg:grid-cols-2">
+      <Section title={t('overview.status')}>
         <dl>
           <Row label={t('overview.status')}>{t(`status.${cardStatus(server)}`)}</Row>
           <Row label={t('overview.rcon')}>
-            {t('overview.since', { time: dateTime(lng, server.status_since) })}
+            {t('overview.since', { time: formatDateTime(server.status_since) })}
           </Row>
         </dl>
-      </Panel>
-      <Panel title={t('overview.players')}>
-        {p && !p.available && <p className="text-sm text-muted">{t('overview.noPlayerList')}</p>}
+      </Section>
+      <Section title={t('overview.players')}>
+        {p && !p.available && <p className="text-body text-muted">{t('overview.noPlayerList')}</p>}
         {p?.available && (
-          <p className="text-sm" data-testid="player-count">
+          <p className="text-body" data-testid="player-count">
             {pc.max
               ? t('overview.playerCountOf', { count: pc.count, max: pc.max })
               : t('overview.playerCount', { count: pc.count })}
           </p>
         )}
         {p?.available && pc.count === 0 && (
-          <p className="text-sm text-muted">{t('overview.noPlayers')}</p>
+          <p className="text-body text-muted">{t('overview.noPlayers')}</p>
         )}
-        {pc.noNames && <p className="text-sm text-muted">{t('overview.noNames')}</p>}
+        {pc.noNames && <p className="text-body text-muted">{t('overview.noNames')}</p>}
         {p?.available && p.players.length > 0 && (
           <ul className="flex flex-wrap gap-2">
             {p.players.map(stripCodes).map((name) => (
               <li
                 key={name}
-                className="rounded-md border border-border px-2 py-1 font-mono text-sm"
+                className="rounded-md border border-border px-2 py-1 font-mono text-body"
               >
                 <ForeignText text={name} />
               </li>
@@ -107,22 +99,22 @@ export function OverviewTab() {
           </ul>
         )}
         {p?.updated_at && (
-          <p className={p.stale ? 'mt-3 text-xs text-warn' : 'mt-3 text-xs text-muted'}>
+          <p className={p.stale ? 'text-hint text-warn' : 'text-hint text-muted'}>
             {t('overview.playersAt', { ago: ago(t, p.updated_at, now) })}
             {p.stale && ` · ${t('overview.stale')}`}
           </p>
         )}
-      </Panel>
+      </Section>
       {ports.length > 0 && (
-        <Panel title={t('ports.label')}>
+        <Section title={t('ports.label')}>
           <PortChips ports={ports} label={t('ports.label')} />
-        </Panel>
+        </Section>
       )}
       {volumes.length > 0 && (
-        <Panel title={t('volumes.label')}>
+        <Section title={t('volumes.label')}>
           <ul className="flex flex-col gap-1">
             {volumes.map((v) => (
-              <li key={v.name} className="flex flex-wrap justify-between gap-x-4 text-sm">
+              <li key={v.name} className="flex flex-wrap justify-between gap-x-4 text-body">
                 <bdi className="font-mono">
                   <ForeignText text={v.name} />
                 </bdi>
@@ -135,10 +127,10 @@ export function OverviewTab() {
               </li>
             ))}
           </ul>
-        </Panel>
+        </Section>
       )}
       {withLoad && (
-        <Panel title={t('overview.load')}>
+        <Section title={t('overview.load')}>
           {metrics ? (
             <>
               <dl>
@@ -161,15 +153,15 @@ export function OverviewTab() {
                   })}
                 </Row>
               </dl>
-              <p className={metrics.stale ? 'mt-3 text-xs text-warn' : 'mt-3 text-xs text-muted'}>
+              <p className={metrics.stale ? 'text-hint text-warn' : 'text-hint text-muted'}>
                 {t('overview.metricsAt', { ago: ago(t, metrics.at, now) })}
                 {metrics.stale && ` · ${t('overview.stale')}`}
               </p>
             </>
           ) : (
-            <p className="text-sm text-muted">{t('overview.noMetrics')}</p>
+            <p className="text-body text-muted">{t('overview.noMetrics')}</p>
           )}
-        </Panel>
+        </Section>
       )}
     </div>
   );

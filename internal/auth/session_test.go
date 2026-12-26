@@ -85,8 +85,8 @@ func (f *sessionFixture) count(t *testing.T, q string, args ...any) int {
 func TestLoginEndsSentAlongSession(t *testing.T) {
 	ctx := context.Background()
 	f := newSessionFixture(t, true)
-	f.user(t, storetest.User{Pseudonym: "Mod", Role: RoleModerator})
-	f.user(t, storetest.User{Pseudonym: "Sup", Role: RoleSupporter})
+	f.user(t, storetest.User{Pseudonym: "Mod"})
+	f.user(t, storetest.User{Pseudonym: "Sup"})
 	var ended [][]string
 	f.svc.OnSessionsEnded(func(h []string) { ended = append(ended, h) })
 	login := func(name, pw, sent string) (string, error) {
@@ -157,13 +157,13 @@ func TestLoginEndsSentAlongSession(t *testing.T) {
 func TestLoginAndAuthenticate(t *testing.T) {
 	ctx := context.Background()
 	f := newSessionFixture(t, true)
-	id := f.user(t, storetest.User{Pseudonym: "Mod", Role: RoleModerator})
+	id := f.user(t, storetest.User{Pseudonym: "Mod"})
 
 	token, p, err := f.svc.Login(ctx, "mod", testPassword, client) // pseudonym ignores case
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.UserID != id || p.Role != RoleModerator || p.Pseudonym != "Mod" {
+	if p.UserID != id || p.Role != "member" || p.Pseudonym != "Mod" { // account role of the model 1.4 (Design 9.3)
 		t.Errorf("principal = %+v", p)
 	}
 	if !p.ExpiresAt.Equal(f.now.Add(DefaultIdleTimeout)) {

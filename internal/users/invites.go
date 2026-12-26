@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -53,6 +52,18 @@ type Invite struct {
 	ExpiresAt      time.Time
 	UsedAt         *time.Time
 	UsedBy         string
+	// The rights model 1.4 (ROLE-015): status, zones, list, supporter
+	// right and the account that claimed it.
+	Status              string
+	ZoneIDs             []string
+	CommandListID       string
+	MayManageSupporters bool
+	ClaimedBy           string
+	// ClaimedPseudonym is the username of the account it is bound to;
+	// KeepLastZone marks one to an account its creator could not see
+	// before (F-RC4-1, D-282).
+	ClaimedPseudonym string
+	KeepLastZone     bool
 }
 
 // Invites creates and redeems invitations.
@@ -64,7 +75,7 @@ type Invites struct {
 
 // NewInvites returns the invitation service.
 func NewInvites(users *Service, h *password.Hasher) *Invites {
-	return &Invites{users: users, hasher: h, now: time.Now}
+	return &Invites{users: users, hasher: h, now: users.Now}
 }
 
 // EnsureDefaults stores the default user settings unless they exist.
@@ -101,35 +112,14 @@ func ValidPseudonym(p string) (string, error) {
 	return p, nil
 }
 
-// mayInvite: a role strictly below the caller's; a moderator invites
-// supporters only while supporters are enabled for him (ROLE-006).
-func (iv *Invites) mayInvite(ctx context.Context, req Request, role perm.Role) (bool, error) {
-	if !role.Valid() || !req.Actor.Role.Above(role) {
-		return false, nil
-	}
-	return iv.users.perm.MayManageUsers(ctx, req.Actor)
-}
-
-// Create makes an invitation and returns it with its token, which is
-// shown only now.
-func (iv *Invites) Create(ctx context.Context, req Request, role perm.Role, templateID string) (Invite, string, error) {
+// createMember makes an invitation for an account without a role, which
+// only the RCON admin makes (D-144), and returns it with its token, which
+// is shown only now.
+func (iv *Invites) createMember(ctx context.Context, req Request) (Invite, string, error) {
 	s := iv.users
-	ok, err := iv.mayInvite(ctx, req, role)
-	if err != nil {
-		return Invite{}, "", err
-	}
-	if !ok {
-		s.deniedOn(ctx, req, "invite.create", "invite", "", "forbidden", map[string]string{"role": string(role)})
+	if req.Actor.Role != perm.RCONAdmin {
+		s.deniedOn(ctx, req, "invite.create", "invite", "", "forbidden", map[string]string{"role": string(RoleMember)})
 		return Invite{}, "", ErrForbidden
-	}
-	if templateID != "" {
-		t, err := s.Get(ctx, req, templateID)
-		if err != nil {
-			return Invite{}, "", err
-		}
-		if t.Role != role {
-			return Invite{}, "", &InvalidError{Detail: "the template user must have the invited role"}
-		}
 	}
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
@@ -148,21 +138,20 @@ func (iv *Invites) Create(ctx context.Context, req Request, role perm.Role, temp
 	}
 	defer func() { _ = tx.Rollback() }()
 	if err := sqlitedb.New(tx).InsertInvite(ctx, sqlitedb.InsertInviteParams{
-		ID: id, TokenHash: auth.HashToken(token), CreatedBy: req.Actor.ID, Role: string(role),
-		TemplateUserID: sql.NullString{String: templateID, Valid: templateID != ""},
-		CreatedAt:      now.Format(store.TimeLayout), ExpiresAt: expires.Format(store.TimeLayout),
+		ID: id, TokenHash: auth.HashToken(token), CreatedBy: req.Actor.ID, Role: string(RoleMember),
+		CreatedAt: now.Format(store.TimeLayout), ExpiresAt: expires.Format(store.TimeLayout),
 	}); err != nil {
 		return Invite{}, "", err
 	}
 	if err := s.auditOn(ctx, tx, req, "invite.create", "invite", id, map[string]string{
-		"role": string(role), "template_user_id": templateID, "expires_at": expires.Format(time.RFC3339),
+		"role": string(RoleMember), "expires_at": expires.Format(time.RFC3339),
 	}); err != nil {
 		return Invite{}, "", err
 	}
 	if err := tx.Commit(); err != nil {
 		return Invite{}, "", err
 	}
-	return Invite{ID: id, CreatedBy: req.Actor.ID, Role: role, TemplateUserID: templateID, CreatedAt: now, ExpiresAt: expires}, token, nil
+	return Invite{ID: id, CreatedBy: req.Actor.ID, Role: RoleMember, CreatedAt: now, ExpiresAt: expires}, token, nil
 }
 
 func toInvite(r sqlitedb.ListInvitesRow) Invite {
@@ -177,33 +166,29 @@ func toInvite(r sqlitedb.ListInvitesRow) Invite {
 	return inv
 }
 
-// List returns the invitations of the caller; the RCON admin sees all.
-func (iv *Invites) List(ctx context.Context, req Request) ([]Invite, error) {
-	if err := iv.users.mayManageUsers(ctx, req, "invite.list"); err != nil {
-		return nil, err
-	}
-	rows, err := iv.users.st.Queries.ListInvites(ctx)
-	if err != nil {
-		return nil, err
-	}
-	out := []Invite{}
-	for _, r := range rows {
-		if req.Actor.Role == perm.RCONAdmin || r.CreatedBy == req.Actor.ID {
-			out = append(out, toInvite(r))
-		}
-	}
-	return out, nil
-}
-
 // Delete withdraws an unused invitation of the caller (any for the RCON
 // admin).
 func (iv *Invites) Delete(ctx context.Context, req Request, id string) error {
 	s := iv.users
-	if err := s.mayManageUsers(ctx, req, "invite.delete"); err != nil {
-		return err
-	}
 	r, err := s.st.Queries.GetInvite(ctx, id)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && req.Actor.Role != perm.RCONAdmin && r.CreatedBy != req.Actor.ID) {
+	allowed := err == nil && (req.Actor.Role == perm.RCONAdmin || r.CreatedBy == req.Actor.ID)
+	// byZones: an admin of the area withdraws an invitation into his zones.
+	var byZones *Invite
+	if err == nil && !allowed {
+		zr, err := s.st.Queries.GetZoneInvite(ctx, id)
+		if err != nil {
+			return err
+		}
+		inv, err := iv.loadZoneInvite(ctx, s.st.Queries, zr)
+		if err != nil {
+			return err
+		}
+		if allowed, err = iv.managesInvite(ctx, s.st.Queries, req, inv); err != nil {
+			return err
+		}
+		byZones = &inv
+	}
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && !allowed) {
 		s.deniedOn(ctx, req, "invite.delete", "invite", id, "not_found", nil)
 		return ErrNotFound
 	}
@@ -218,7 +203,13 @@ func (iv *Invites) Delete(ctx context.Context, req Request, id string) error {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if err := sqlitedb.New(tx).DeleteInvite(ctx, id); err != nil {
+	q := sqlitedb.New(tx)
+	if byZones != nil {
+		if err := iv.stillManages(ctx, q, req, *byZones); err != nil {
+			return err
+		}
+	}
+	if err := q.DeleteInvite(ctx, id); err != nil {
 		return err
 	}
 	if err := s.auditOn(ctx, tx, req, "invite.delete", "invite", id, nil); err != nil {
@@ -244,6 +235,26 @@ func (iv *Invites) Redeem(ctx context.Context, token, pseudonym, pw, requestID s
 	if err != nil || inv.UsedAt.Valid || !iv.now().Before(expires) {
 		return User{}, ErrInviteInvalid
 	}
+	// Under the model 1.4 an invitation into zones is used by its
+	// registration (ROLE-015); one waiting for approval or claimed by an
+	// account answers like an unknown one.
+	var zoneInv *Invite
+	{
+		r, err := s.st.Queries.GetZoneInvite(ctx, inv.ID)
+		if err != nil {
+			return User{}, err
+		}
+		if r.Status.Valid && r.Status.String != InviteOpen {
+			return User{}, ErrInviteInvalid
+		}
+		if r.Status.Valid {
+			z, err := iv.loadZoneInvite(ctx, s.st.Queries, r)
+			if err != nil {
+				return User{}, err
+			}
+			zoneInv = &z
+		}
+	}
 	if pseudonym, err = ValidPseudonym(pseudonym); err != nil {
 		return User{}, err
 	}
@@ -266,8 +277,11 @@ func (iv *Invites) Redeem(ctx context.Context, token, pseudonym, pw, requestID s
 	defer func() { _ = tx.Rollback() }()
 	q := sqlitedb.New(tx)
 	now := store.Now()
+	// Every account but the RCON admin is a member; the rights come from
+	// server admins and assignments only (D-147).
+	role := string(RoleMember)
 	if err := q.InsertUser(ctx, sqlitedb.InsertUserParams{
-		ID: id, Pseudonym: pseudonym, Role: inv.Role, PasswordHash: hash,
+		ID: id, Pseudonym: pseudonym, Role: role, PasswordHash: hash,
 		CreatedBy: sql.NullString{String: inv.CreatedBy, Valid: true}, CreatedAt: now, UpdatedAt: now,
 	}); err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
@@ -275,14 +289,34 @@ func (iv *Invites) Redeem(ctx context.Context, token, pseudonym, pw, requestID s
 		}
 		return User{}, err
 	}
-	n, err := q.UseInvite(ctx, sqlitedb.UseInviteParams{
-		UsedAt: sql.NullString{String: now, Valid: true}, UsedBy: sql.NullString{String: id, Valid: true}, ID: inv.ID,
-	})
+	var n int64
+	if zoneInv != nil {
+		n, err = q.RedeemZoneInvite(ctx, sqlitedb.RedeemZoneInviteParams{
+			UsedAt: sql.NullString{String: now, Valid: true}, UsedBy: sql.NullString{String: id, Valid: true}, ID: inv.ID,
+		})
+	} else {
+		n, err = q.UseInvite(ctx, sqlitedb.UseInviteParams{
+			UsedAt: sql.NullString{String: now, Valid: true}, UsedBy: sql.NullString{String: id, Valid: true}, ID: inv.ID,
+		})
+	}
 	if err != nil {
 		return User{}, err
 	}
 	if n != 1 {
 		return User{}, ErrInviteInvalid // redeemed concurrently
+	}
+	if zoneInv != nil {
+		// The registration accepts the invitation (Design 9.4).
+		if err := s.assignInviteTx(ctx, q, *zoneInv, id); err != nil {
+			return User{}, err
+		}
+	} else {
+		// A new account without assignment starts its countdown (ROLE-017).
+		if err := q.SetUnassignedSince(ctx, sqlitedb.SetUnassignedSinceParams{
+			UnassignedSince: sql.NullString{String: s.Now().Format(store.TimeLayout), Valid: true}, ID: id,
+		}); err != nil {
+			return User{}, err
+		}
 	}
 	if _, err := audit.Write(ctx, tx, audit.Entry{
 		Kind: audit.KindAuth, ActorID: id, ActorRole: inv.Role, TargetType: "invite", TargetID: inv.ID,
@@ -296,56 +330,5 @@ func (iv *Invites) Redeem(ctx context.Context, token, pseudonym, pw, requestID s
 	s.log.Info("invitation used", logging.Event(logging.AuthInviteUsed), slog.String(logging.KeyRequestID, requestID),
 		slog.String(logging.KeyUser, pseudonym), slog.String(logging.KeyRole, inv.Role))
 
-	if inv.TemplateUserID.Valid {
-		iv.copyTemplate(ctx, inv.CreatedBy, inv.TemplateUserID.String, id, requestID)
-	}
 	return s.load(ctx, id)
-}
-
-// copyTemplate gives the new user the template's assignments in the name
-// of the inviter, with the same checks as a manual assignment. A failure
-// leaves the user without them and is logged.
-func (iv *Invites) copyTemplate(ctx context.Context, inviter, template, user, requestID string) {
-	s := iv.users
-	r, err := s.perm.For(ctx, inviter)
-	if err != nil {
-		s.log.Error("template not applied", slog.Any("err", err))
-		return
-	}
-	req := Request{Actor: perm.Actor{ID: inviter, Role: r.Role}, RequestID: requestID}
-	a, err := s.assignments(ctx, template)
-	if err == nil {
-		groups := []string{}
-		for _, g := range a.Groups {
-			if gr, err := s.st.Queries.GetActiveGroup(ctx, g); err == nil && (req.Actor.Role == perm.RCONAdmin || gr.OwnerID == inviter) {
-				groups = append(groups, g)
-			}
-		}
-		up := AssignmentsUpdate{Groups: &groups}
-		if r.Role == perm.RCONAdmin && a.Role == perm.ServerAdmin {
-			up.AdminScopes = &a.AdminScopes
-		}
-		if a.Role == perm.Moderator {
-			grants := []Grant{}
-			for _, g := range a.Grants {
-				if slices.Contains(groups, g.GroupID) {
-					grants = append(grants, g)
-				}
-			}
-			up.Grants = &grants
-		}
-		if a.Role == perm.Supporter {
-			sg := []SupporterGrant{}
-			for _, g := range a.SupporterGrants {
-				if g.ModeratorID == inviter {
-					sg = append(sg, g)
-				}
-			}
-			up.SupporterGrants = &sg
-		}
-		_, err = s.UpdateAssignments(ctx, req, user, up)
-	}
-	if err != nil {
-		s.log.Error("template not applied", slog.String("user_id", user), slog.Any("err", err))
-	}
 }

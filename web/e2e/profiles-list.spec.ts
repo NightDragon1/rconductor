@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
-import { expect, login, secret, test, type StackState } from './fixtures';
+import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
 // The ordered profile list of a server (SRV-008, CAT-007, D-074): add with
 // "+", remove with "−", reorder by drag and drop; only profiles of the
@@ -23,7 +23,7 @@ async function admin(
 ) {
   const api = await playwright.request.newContext({
     baseURL: state.base_url,
-    extraHTTPHeaders: { Origin: new URL(state.base_url).origin },
+    extraHTTPHeaders: { ...rcd, Origin: new URL(state.base_url).origin },
   });
   const r = await api.post('api/v1/auth/login', {
     data: { pseudonym: 'admin', password: secret(state, 'admin') },
@@ -58,10 +58,12 @@ async function savedIds(api: APIRequestContext, id: string): Promise<string[]> {
 
 // open shows the details of a server on the admin page.
 async function open(page: Page, name: string): Promise<Locator> {
-  await expect(
-    page.getByRole('heading', { name: 'Servers and server groups', level: 1 }),
-  ).toBeVisible();
-  await page.getByRole('button', { name, exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Manage servers', level: 1 })).toBeVisible();
+  await page
+    .getByRole('row')
+    .filter({ has: page.getByText(name, { exact: true }) })
+    .getByRole('button', { name: 'Edit' })
+    .click();
   const panel = page.getByRole('complementary', { name: `Details of ${name}` });
   await expect(panel.getByTestId('profile-item').first()).toBeVisible();
   return panel;

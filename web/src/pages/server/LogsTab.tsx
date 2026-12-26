@@ -102,18 +102,23 @@ export function LogsView({ server }: { server: Server }) {
       {/* Two buttons a row on a phone, the filter below them. */}
       <div className="flex flex-wrap items-center gap-2 border-b border-border p-3 max-md:grid max-md:grid-cols-2">
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           aria-pressed={follow}
           onClick={() => setFollow((f) => !f)}
         >
           {t('logs.follow')}
         </Button>
-        <Button variant="outline" size="sm" aria-pressed={wrap} onClick={() => setWrap((w) => !w)}>
+        <Button
+          variant="secondary"
+          size="sm"
+          aria-pressed={wrap}
+          onClick={() => setWrap((w) => !w)}
+        >
           {t('logs.wrap')}
         </Button>
         <Button
-          variant="ghost"
+          variant="quiet"
           size="sm"
           onClick={() => updateBuffer(id, (b) => ({ ...b, logs: [] }))}
         >
@@ -134,7 +139,7 @@ export function LogsView({ server }: { server: Server }) {
           </label>
           <select
             id={opId}
-            className="h-9 rounded-md border border-control bg-surface px-2 text-sm max-md:h-11"
+            className="h-9 rounded-md border border-control bg-surface px-2 text-body max-md:h-11 max-md:w-full"
             value={op}
             onChange={(e) => setOp(e.target.value as LogOp)}
           >
@@ -155,12 +160,14 @@ export function LogsView({ server }: { server: Server }) {
         </div>
       </div>
       {!compiled.ok && (
-        <p role="status" className="border-b border-border px-3 py-2 text-sm text-warn">
+        <p role="status" className="border-b border-border px-3 py-2 text-body text-warn">
           {t(`logs.split.problem.${compiled.problem}`, { max: MAX_FILTER_LENGTH })}
         </p>
       )}
       {agentGone && (
-        <p className="border-b border-border px-3 py-2 text-sm text-warn">{t('logs.agentGone')}</p>
+        <p className="border-b border-border px-3 py-2 text-body text-warn">
+          {t('logs.agentGone')}
+        </p>
       )}
       <div
         ref={box}
@@ -172,7 +179,7 @@ export function LogsView({ server }: { server: Server }) {
       >
         {earlier !== 'done' && all.length < MAX_LOG_LINES && (
           <Button
-            variant="ghost"
+            variant="quiet"
             size="sm"
             className="mb-2"
             disabled={earlier === 'busy'}
@@ -182,18 +189,18 @@ export function LogsView({ server }: { server: Server }) {
           </Button>
         )}
         {problem && (
-          <p role="alert" className="mb-2 text-sm text-danger">
+          <p role="alert" className="mb-2 text-body text-danger">
             {problem}
           </p>
         )}
         {shown.length === 0 ? (
-          <p className="text-sm text-muted">{t(all.length ? 'logs.noMatch' : 'logs.empty')}</p>
+          <p className="text-body text-muted">{t(all.length ? 'logs.noMatch' : 'logs.empty')}</p>
         ) : (
           <pre
             ref={pre}
             aria-label={t('logs.lines')}
             className={cn(
-              'font-mono text-xs',
+              'font-mono text-hint',
               wrap ? 'whitespace-pre-wrap break-all' : 'whitespace-pre',
             )}
           >

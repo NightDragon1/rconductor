@@ -101,15 +101,15 @@ that passes is imported.
 
 ## Command lists
 
-Command lists live in the database and are managed under **Command lists**. An entry is
+Command lists live in the database and are managed under **Command lists**. The table has a column **Area**, and a new list takes the field **Area** (shown by its admins and zones, hidden if you have only one area). An entry is
 a path of whole tokens: `whitelist add` allows `whitelist add x`, but not `whitelist
 remove x`, and `op` does not allow `opfoo`. Comparison follows the game profiles of the
 server, by default without regard to case.
 
 | Topic | Behaviour |
 | --- | --- |
-| Which list applies | the list of the moderator group through which a moderator has the server; several ways to one server add up |
-| Supporters | the commands marked passable in the list of their moderator |
+| Which list applies | (changed in 1.4) the list of the assignment in the zone of the server; a list belongs to an area and serves only the zones of that area |
+| Supporters | (changed in 1.4) the list of a supporter assignment holds only commands marked passable; others are refused |
 | Precedence | wrapper commands of the server's game profiles are always blocked for moderators and supporters, whatever the list says |
 | Catalog check | with a catalog entry, moderators and supporters are also checked against its parameters: a player must be a player name, so selectors like `@a` are refused; a choice must be listed, a number in range |
 | Command separators | a profile can name them in `syntax.separators`, such as `;` on Source servers; moderators and supporters cannot send a command that holds one. Set this in your own profiles if the game's console splits commands |
@@ -168,21 +168,31 @@ the panel starts, but RCON passwords have to be entered again.
 Secrets never appear in logs. The one exception is the initial password of the emergency
 admin, printed once at the first start.
 
-## Removed assignments in the audit
+## Rights changes in the audit (changed in 1.4)
 
-A server scope, a moderator grant or a supporter grant ends with the server, server group
-or user group it names. Each removed assignment gets its own audit entry, kind
-Administration, action `assignment.remove`. The entry names the user who held it (or the
-user group, for a grant to the whole group) and the server, if there is one. The details
-show the section (`admin_scopes`, `grants`, `supporter_grants`), the ID of the
-assignment, what it named, and the cause:
+Every change of server admins, zones, assignments and invitations has its own audit
+entry of kind Administration; the entries of invitations never hold the token.
 
-| Cause | When | Actor |
-| --- | --- | --- |
-| `server.delete` | a server was deleted | the RCON admin who deleted it |
-| `server_group.delete` | a server group was deleted | the RCON admin who deleted it |
-| `group.delete` | a user group was deleted | the admin who deleted it |
-| `target_deleted` | the update to 1.1 removes assignments left behind by deletions in 1.0 | none |
+| Action | When |
+| --- | --- |
+| `server_admins.apply` | the RCON admin saved a change of server admins; the details name the effect on each zone |
+| `zone.create`, `zone.update`, `zone.move`, `zone.delete` | a zone was created, renamed or given a say prefix, got servers, or was deleted |
+| `assignment.create`, `assignment.update`, `assignment.approve`, `assignment.delete` | an assignment was made, changed, approved or removed by someone who manages the zone |
+| `assignment.leave` | someone left an assignment or a server admin role |
+| `invite.create`, `invite.approve`, `invite.claim`, `invite.accept`, `invite.decline`, `invite.delete` | the steps of an invitation |
+| `invite.delete` with cause `zone_dissolved` or `zones_in_several_areas` | an open invitation was withdrawn because its zone was dissolved or its zones now belong to different server admins; the actor is the RCON admin who changed the server admins |
+| `user.delete` with cause `unassigned` | an account was deleted at the end of its countdown; no actor |
 
-Entries without actor are filtered, paged and shown like any other; a server admin sees
-those about users he manages.
+A refused change is audited too, with the reason. Entries from before 1.4 keep their
+old form; the entries `assignment.remove` of 1.1 to 1.3 name the assignments that
+ended with a deleted server or group. Entries without actor are filtered, paged and
+shown like any other; a server admin sees those about users he manages.
+
+## Scripts that use the API (changed in 1.4)
+
+Every request to `/api/v1` needs the header `X-RCD-Request: 1`; without it the panel
+answers 403. The interface sends it itself. The WebSocket at `/api/v1/ws` needs none, but
+its `Origin` must be the panel's own address (`RCD_PUBLIC_URL`, or the host the request
+reached), otherwise it is refused with 403. Changes of a user (`PATCH /users/{id}`), an
+assignment or a zone need the version read before in `If-Match`; a stale one is
+answered with 409.

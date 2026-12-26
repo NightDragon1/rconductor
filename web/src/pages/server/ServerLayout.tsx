@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Link, Outlet } from '@tanstack/react-router';
-import { ChevronLeft, Star } from 'lucide-react';
+import { Star } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   useAgents,
@@ -9,15 +9,16 @@ import {
   useFavorites,
   useSetFavorites,
   useProfiles,
-  useServerGroups,
+  useRoleHere,
   type Server,
 } from '@/api/servers';
-import { useSession } from '@/api/session';
 import { DockerHost, dockerHostParts } from '@/components/DockerHost';
+import { PageHeader } from '@/components/PageHeader';
 import { ServerNumber } from '@/components/ServerNumber';
+import { TabBar } from '@/components/TabBar';
 import { useServer } from '@/api/live-servers';
+import { useZones } from '@/api/zones';
 import { decimal, gib, span, useNow } from '@/lib/format';
-import { usePhone } from '@/lib/phone';
 import { topProfile } from '@/lib/profiles';
 import { agentCan, isAdmin, stripCodes, tabsFor } from '@/lib/serverpage';
 import { cardStatus, toneOf, type Tone } from '@/lib/status';
@@ -81,7 +82,6 @@ function FavoriteStar({ id }: { id: string }) {
 function Head({ server, role }: { server: Server; role?: string }) {
   const { t, i18n } = useTranslation();
   const now = useNow();
-  const phone = usePhone();
   const admin = isAdmin(role);
   const profiles = useProfiles();
   const agents = useAgents(role === 'rcon_admin' && !!server.agent_id);
@@ -99,35 +99,22 @@ function Head({ server, role }: { server: Server; role?: string }) {
     <section
       aria-label={server.name}
       className={cn(
-        'flex flex-wrap items-start justify-between gap-4 rounded-lg border border-l-4 border-border bg-surface p-5 max-md:gap-2 max-md:p-3',
+        'flex flex-wrap items-start justify-between gap-4 rounded-lg border border-l-4 border-border bg-surface p-card max-md:gap-2 max-md:p-3',
         edge[tone],
       )}
     >
-      {phone && (
-        <Link
-          to="/servers"
-          aria-label={t('nav.servers')}
-          title={t('nav.servers')}
-          className="flex size-11 shrink-0 items-center justify-center rounded-md border border-control"
-        >
-          <ChevronLeft aria-hidden className="size-5" />
-        </Link>
-      )}
       <div className="flex min-w-0 flex-col gap-2 max-md:flex-1">
         <div className="flex flex-wrap items-center gap-3 max-md:gap-x-2 max-md:gap-y-0">
-          <h1 className="max-w-full wrap-anywhere md:truncate font-mono text-2xl font-semibold max-md:text-lg">
-            <ServerNumber number={server.number} />
-            <bdi>{server.name}</bdi>
-          </h1>
           {admin && <FavoriteStar id={server.id} />}
-          <span className={cn('flex items-center gap-1.5 text-sm', text[tone])}>
-            <span className={cn('size-2 rounded-full', dot[tone])} aria-hidden />
+          <span className={cn('flex items-center gap-1.5 text-body', text[tone])}>
+            {/* On a phone the edge shows the status, the path stands above (FB-26). */}
+            <span className={cn('size-2 rounded-full max-md:hidden', dot[tone])} aria-hidden />
             {status === 'running' && c?.started_at
               ? t('server.runningSince', { span: span(t, now - Date.parse(c.started_at)) })
               : t(`status.${status}`)}
           </span>
         </div>
-        <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm max-md:gap-x-3">
+        <div className="flex flex-wrap gap-x-5 gap-y-1 text-body max-md:gap-x-3">
           {profile && (
             <span className="max-md:hidden">
               <span className="text-muted">{t('server.profile')}</span> {profile}
@@ -192,49 +179,61 @@ function Head({ server, role }: { server: Server; role?: string }) {
 // head with status and actions, and the tabs of the role (Design 6.3).
 export function ServerLayout() {
   const { t } = useTranslation();
-  const { data: session } = useSession();
-  const role = session?.user.role;
   const server = useServer();
-  const groups = useServerGroups(isAdmin(role));
-  if (!server) return <p className="text-muted">{t('app.loading')}</p>;
-  const group = groups.data?.find((g) => server.groups.includes(g.id));
+  // Tabs, head and actions follow the role on this server (ROLE-011).
+  const role = useRoleHere(server?.id);
+  const zones = useZones(isAdmin(role));
+  if (!server || !role) return <p className="text-body text-muted">{t('app.loading')}</p>;
+  // The zone of the server, not the Unassigned one (Design 9.6).
+  const group = zones.data?.find((z) => !z.is_unassigned && z.server_ids.includes(server.id));
   const tabs = tabsFor(role, !!server.agent_id, agentCan(server, 'logs'));
+  // The head of every page (FB-13): the name, the breadcrumb as its line
+  // and the tabs; status, facts and actions follow below the tabs.
   return (
-    <div className="flex flex-col gap-5">
-      <nav aria-label={t('server.breadcrumb')} className="text-sm text-muted max-md:hidden">
-        <Link to="/servers" className="tap underline">
-          {t('nav.servers')}
-        </Link>
-        {group && (
-          <>
+    <div className="flex flex-col gap-section">
+      <PageHeader
+        title={
+          <span className="font-mono">
+            <ServerNumber number={server.number} />
+            <bdi>{server.name}</bdi>
+          </span>
+        }
+        titleText={server.name}
+        description={
+          <nav aria-label={t('server.breadcrumb')}>
+            {/* The path leads back, on a phone too: there is no back arrow (FB-26). */}
+            <Link
+              to="/consoles"
+              className="underline max-md:inline-flex max-md:min-h-11 max-md:items-center"
+            >
+              {t('nav.consoles')}
+            </Link>
+            {group && (
+              <>
+                {' / '}
+                <bdi className="uppercase">{group.name}</bdi>
+              </>
+            )}
             {' / '}
-            <bdi className="uppercase">{group.name}</bdi>
-          </>
-        )}
-        {' / '}
-        <bdi className="text-text">{server.name}</bdi>
-      </nav>
+            <bdi className="text-text">{server.name}</bdi>
+          </nav>
+        }
+        descriptionText={[t('nav.consoles'), group?.name.toUpperCase(), server.name]
+          .filter(Boolean)
+          .join(' / ')}
+        tabs={
+          <TabBar
+            label={t('server.tabs')}
+            exact={false}
+            tabs={tabs.map((tab) => ({
+              to: `/consoles/$serverId/${tab}`,
+              params: { serverId: server.id },
+              label: t(`server.tab.${tab}`),
+            }))}
+          />
+        }
+      />
       <Head server={server} role={role} />
-      <nav
-        aria-label={t('server.tabs')}
-        data-scrolls
-        className="flex gap-1 overflow-x-auto border-b border-border"
-      >
-        {tabs.map((tab) => (
-          <Link
-            key={tab}
-            to={`/servers/$serverId/${tab}`}
-            params={{ serverId: server.id }}
-            className="-mb-px border-b-2 border-transparent px-4 py-2.5 whitespace-nowrap text-muted hover:text-text"
-            activeProps={{
-              className: 'border-accent! text-text! font-semibold',
-              'aria-current': 'page',
-            }}
-          >
-            {t(`server.tab.${tab}`)}
-          </Link>
-        ))}
-      </nav>
       <Outlet />
     </div>
   );

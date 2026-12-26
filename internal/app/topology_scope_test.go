@@ -183,16 +183,14 @@ func TestTopologyScopeUI010(t *testing.T) {
 }
 
 // TestTopologyScopeRESTUI010 covers UI-010 with UI-006 over REST: the
-// server list, the server groups and the server itself show a server
-// admin only the servers in his scope, with their agent state but no
-// agent; moderator and supporter read no agent and no group and get their
-// servers without any agent part.
+// server list, the zones and the server itself show a server admin only
+// the servers in his scope, with their agent state but no agent;
+// moderator and supporter read no agent, see only the zones of their
+// servers (Design 9) and get their servers without any agent part.
 func TestTopologyScopeRESTUI010(t *testing.T) {
 	f := newRightsFixture(t)
 	agentID := pairAgent(t, f.as(rA), f.agentAddr, f.server2, &hostBackend{second: true})
 	f.as(rA).must(http.MethodPatch, "/servers/"+f.server, map[string]string{"agent_id": agentID, "container_name": "mc2"}, nil, http.StatusOK)
-	// A group with both servers, as the graph groups by server groups.
-	f.as(rA).must(http.MethodPost, "/server-groups", map[string]any{"name": "group-both", "server_ids": []string{f.server, f.server2}}, nil, http.StatusCreated)
 
 	listed := func(role string) ([]string, string) {
 		status, b := f.rawBody(role, http.MethodGet, "/servers", nil)
@@ -227,9 +225,9 @@ func TestTopologyScopeRESTUI010(t *testing.T) {
 		if status, _ := f.raw(role, http.MethodGet, "/servers/"+out, nil); status != http.StatusNotFound {
 			t.Errorf("%s: server outside the scope = %d, want 404", role, status)
 		}
-		status, groups := f.rawBody(role, http.MethodGet, "/server-groups", nil)
-		if status != http.StatusOK || strings.Contains(string(groups), out) {
-			t.Errorf("%s: server groups %d name a server outside the scope: %s", role, status, groups)
+		status, zones := f.rawBody(role, http.MethodGet, "/zones", nil)
+		if status != http.StatusOK || strings.Contains(string(zones), out) {
+			t.Errorf("%s: zones %d name a server outside the scope: %s", role, status, zones)
 		}
 		if status, _ := f.raw(role, http.MethodGet, "/agents", nil); status != http.StatusForbidden {
 			t.Errorf("%s reads the agents: %d", role, status)
@@ -249,10 +247,15 @@ func TestTopologyScopeRESTUI010(t *testing.T) {
 				}
 			}
 		}
-		for _, path := range []string{"/agents", "/agents/" + agentID, "/agents/" + agentID + "/containers", "/server-groups"} {
+		for _, path := range []string{"/agents", "/agents/" + agentID, "/agents/" + agentID + "/containers"} {
 			if status, _ := f.raw(role, http.MethodGet, path, nil); status != http.StatusForbidden {
 				t.Errorf("%s: GET %s = %d, want 403", role, path, status)
 			}
+		}
+		status, zones := f.rawBody(role, http.MethodGet, "/zones", nil)
+		if status != http.StatusOK || strings.Contains(string(zones), f.server2) || strings.Contains(string(zones), agentID) ||
+			strings.Contains(string(zones), "host-1") {
+			t.Errorf("%s: zones %d name a server outside the scope or agent data: %s", role, status, zones)
 		}
 	}
 }

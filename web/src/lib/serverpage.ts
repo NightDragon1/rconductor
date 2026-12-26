@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Server } from '@/api/servers';
 
-export type Role = 'rcon_admin' | 'server_admin' | 'moderator' | 'supporter';
+export type Role = 'rcon_admin' | 'server_admin' | 'moderator' | 'supporter' | 'member';
 export type Tab = 'overview' | 'console' | 'commands' | 'logs' | 'history';
 
 export const isAdmin = (role: string | undefined) =>
@@ -26,14 +26,18 @@ export function tabsFor(role: string | undefined, hasAgent: boolean, logs = true
       ? ['overview', 'console', 'logs', 'history']
       : ['overview', 'console', 'history'];
   }
-  if (role === 'moderator' || role === 'supporter') return ['overview', 'commands', 'history'];
+  // A member sees only the servers he moderates or supports (ROLE-011);
+  // his console replaces the former tab Commands (CMD-003 rev 2, D-263).
+  if (role === 'moderator' || role === 'supporter' || role === 'member') {
+    return ['overview', 'console', 'history'];
+  }
   return [];
 }
 
-// defaultTab is where the server page opens: the console for admins, the
-// commands for moderator and supporter (F12).
+// defaultTab is where the server page opens: the console, which is the
+// tab after the overview for every role (F12, CMD-003 rev 2).
 export function defaultTab(role: string | undefined): Tab {
-  return isAdmin(role) ? 'console' : 'commands';
+  return tabsFor(role, false)[1] ?? 'console';
 }
 
 export type ActionMode = 'none' | 'agent' | 'rcon';

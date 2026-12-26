@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Locator, Page } from '@playwright/test';
-import { expect, login, secret, test, type StackState } from './fixtures';
+import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
 // Docker host of the agents (AGT-014): the fake
 // daemon of host-1 names its host "<b>nas</b>-1" with a direction override
@@ -40,7 +40,7 @@ test.describe('docker host on', () => {
     state,
   }) => {
     await as(page, state, 'admin');
-    const r = await page.request.get('api/v1/agents');
+    const r = await page.request.get('api/v1/agents', { headers: rcd });
     expect(r.status()).toBe(200);
     const { items } = (await r.json()) as {
       items: { name: string; remote?: string; docker_host?: { name?: string; ip?: string } }[];
@@ -75,7 +75,7 @@ test.describe('docker host on', () => {
 
   test('a server admin gets neither name nor address', async ({ page, state }) => {
     await as(page, state, 'sadmin');
-    expect((await page.request.get('api/v1/agents')).status()).toBe(403);
+    expect((await page.request.get('api/v1/agents', { headers: rcd })).status()).toBe(403);
     await page.goto('topology');
     await expect(page.getByRole('link', { name: 'survival' })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Hosts' })).toContainText('connected');

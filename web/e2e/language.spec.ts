@@ -12,6 +12,8 @@ const dataTexts = [
   /^(admin|sadmin|mod|sup|[A-Z]{2})$/, // pseudonym and its initials
   /^Minecraft \(Java Edition\)$/, // name in the game profile
   /^SHA256:/, // key fingerprint
+  // An area in a select, where no <bdi> fits: its admins and zones.
+  /^(sadmin|hadmin)( \+ \S+)* \([^)]*\)$/,
 ];
 
 async function unmarked(page: Page, names: string[]) {
@@ -46,7 +48,7 @@ async function check(page: Page, state: StackState, what: string) {
 async function signIn(page: Page, user: string, password: string) {
   await page.goto('login');
   await page.getByLabel('⟦Username⟧').fill(user);
-  await page.getByLabel('⟦Password⟧', { exact: true }).fill(password);
+  await page.getByLabel(/^⟦Password⟧\*?$/).fill(password);
   await page.getByRole('button', { name: '⟦Sign in⟧' }).click();
   await expect(page.getByRole('navigation').first()).toBeVisible();
 }
@@ -67,7 +69,7 @@ test('the sign-in page and its error', async ({ page, state }) => {
   await page.goto('login');
   await check(page, state, 'login');
   await page.getByLabel('⟦Username⟧').fill('nobody');
-  await page.getByLabel('⟦Password⟧', { exact: true }).fill('wrong');
+  await page.getByLabel(/^⟦Password⟧\*?$/).fill('wrong');
   await page.getByRole('button', { name: '⟦Sign in⟧' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
   await check(page, state, 'failed sign-in');

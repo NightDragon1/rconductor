@@ -18,7 +18,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/NightDragon1/rconductor/internal/commands/sayconf"
 	"github.com/NightDragon1/rconductor/internal/config"
 	"github.com/NightDragon1/rconductor/internal/connmgr"
 	"github.com/NightDragon1/rconductor/internal/logging"
@@ -34,6 +33,7 @@ import (
 	"github.com/NightDragon1/rconductor/internal/store/secret"
 	"github.com/NightDragon1/rconductor/internal/store/storetest"
 	"github.com/NightDragon1/rconductor/internal/users"
+	"github.com/NightDragon1/rconductor/internal/zones"
 )
 
 type lockedLog struct {
@@ -53,9 +53,10 @@ func (l *lockedLog) String() string {
 	return l.b.String()
 }
 
-// world: one Minecraft test server s1; admin; server admin sa with scope
-// s1; moderator m in sa's group mg with list l (whitelist add passable,
-// kick, execute); supporter sup of m on s1.
+// world: one Minecraft test server s1; admin; server admin sa of s1;
+// moderator m in the zone of s1 with list l (whitelist add passable, kick,
+// execute) who manages supporters; supporter sup in the same zone with
+// list ls, the passable commands of l (Design 9.3).
 type world struct {
 	t        *testing.T
 	st       *store.Store
@@ -69,6 +70,10 @@ type world struct {
 	mu       sync.Mutex
 	game     *rcontest.Server
 	srv      *servers.Service
+	// zone is the zone of the server; assignments are the assignment IDs
+	// of m and sup.
+	zone        string
+	assignments map[string]string
 }
 
 func newWorld(t *testing.T) *world {
@@ -77,7 +82,7 @@ func newWorld(t *testing.T) *world {
 	st := storetest.New(t)
 	logs := &lockedLog{}
 	log := logging.New(logs, "panel", config.Log{Format: "json"}).Module("cmd")
-	w := &world{t: t, st: st, logs: logs, ids: map[string]string{}}
+	w := &world{t: t, st: st, logs: logs, ids: map[string]string{}, assignments: map[string]string{}}
 	for _, f := range []func(context.Context, *store.Store) error{perm.EnsureDefaults, EnsureDefaults} {
 		if err := f(ctx, st); err != nil {
 			t.Fatal(err)
@@ -126,6 +131,7 @@ func newWorld(t *testing.T) *world {
 	w.svc = NewService(st, w.c, conns, log)
 	w.srv = srvSvc
 	w.users = users.NewService(st, w.c, log, nil)
+	w.users.UseStructure(zones.New(st, w.c, log))
 
 	add := func(name, role, by string) {
 		w.ids[name] = storetest.CreateUser(t, st, storetest.User{Pseudonym: name, Role: role, CreatedBy: w.ids[by]})
@@ -145,20 +151,20 @@ func newWorld(t *testing.T) *world {
 		t.Fatal(err)
 	}
 	w.server = s.ID
-	w.exec(`INSERT INTO admin_scopes (id, user_id, server_id, assigned_by, created_at) VALUES ('as', ?, ?, ?, 't')`, w.ids["sa"], s.ID, w.ids["admin"])
-	w.exec(`INSERT INTO command_lists (id, name, owner_id, created_at, updated_at) VALUES ('l', 'l', ?, 't', 't')`, w.ids["sa"])
+	storetest.ServerAdmin(t, st, w.ids["sa"], s.ID)
+	w.exec(`INSERT INTO command_lists (id, name, owner_id, area_key, created_at, updated_at) VALUES ('l', 'l', ?, ?, 't', 't')`, w.ids["sa"], w.ids["sa"])
 	for i, e := range []struct {
 		path     string
 		passable int
 	}{{"whitelist add", 1}, {"kick", 0}, {"execute", 0}, {"time set", 1}} {
 		w.exec(`INSERT INTO command_list_entries (id, command_list_id, path, passable) VALUES (?, 'l', ?, ?)`, "e"+strconv.Itoa(i), e.path, e.passable)
 	}
-	w.exec(`INSERT INTO user_groups (id, name, kind, owner_id, command_list_id, created_at, updated_at) VALUES ('mg', 'mg', 'moderator', ?, 'l', 't', 't')`, w.ids["sa"])
-	w.exec(`INSERT INTO user_group_members (user_group_id, user_id, added_by, created_at) VALUES ('mg', ?, ?, 't')`, w.ids["m"], w.ids["sa"])
-	w.exec(`INSERT INTO grants (id, user_group_id, server_id, granted_by, created_at) VALUES ('g', 'mg', ?, ?, 't')`, s.ID, w.ids["sa"])
+	w.zone, w.assignments["m"] = storetest.Assign(t, st, storetest.Assignment{User: w.ids["m"], List: "l", Servers: []string{s.ID}, MayManageSupporters: true})
 	w.exec(`UPDATE settings SET value = 'true' WHERE key = 'supporters.enabled'`)
-	w.exec(`UPDATE users SET supporters_allowed = 1 WHERE id = ?`, w.ids["m"])
-	w.exec(`INSERT INTO supporter_grants (id, supporter_id, moderator_id, server_id, granted_by, created_at) VALUES ('sg', ?, ?, ?, ?, 't')`, w.ids["sup"], w.ids["m"], s.ID, w.ids["m"])
+	// The supporter's own list ls holds the passable commands of l.
+	w.exec(`INSERT INTO command_lists (id, name, owner_id, area_key, created_at, updated_at) VALUES ('ls', 'ls', ?, ?, 't', 't')`, w.ids["m"], w.ids["sa"])
+	w.exec(`INSERT INTO command_list_entries (id, command_list_id, path, passable) VALUES ('s0', 'ls', 'whitelist add', 1), ('s3', 'ls', 'time set', 1)`)
+	_, w.assignments["sup"] = storetest.Assign(t, st, storetest.Assignment{User: w.ids["sup"], Role: "supporter", List: "ls", Zone: w.zone})
 	w.c.Invalidate()
 
 	deadline := time.Now().Add(10 * time.Second)
@@ -247,7 +253,7 @@ func TestWrapperRefused(t *testing.T) {
 // through, and the command page leaves it out; admins may send it.
 func TestWrapperNamespacePrefixRefusedB1(t *testing.T) {
 	w := newWorld(t)
-	w.exec(`INSERT INTO command_list_entries (id, command_list_id, path, passable) VALUES ('ens', 'l', 'minecraft:execute', 1)`)
+	w.exec(`INSERT INTO command_list_entries (id, command_list_id, path, passable) VALUES ('ens', 'l', 'minecraft:execute', 1), ('ens-s', 'ls', 'minecraft:execute', 1)`)
 	w.c.Invalidate()
 	for _, who := range []string{"m", "sup"} {
 		if _, err := w.send(who, "minecraft:execute as @a run say hi"); reason(err) != ReasonWrapperBlocked {
@@ -739,21 +745,14 @@ func TestUnreadableProfileRefusesC23(t *testing.T) {
 
 // TestSayWithSender covers CMD-020 (D-081, D-082, D-083) in the pipeline:
 // "say <text>" goes to the game as tellraw
-// with the prefix of the first group by name and the sender; the checks
+// with the prefix of the server's zone (D-131) and the sender; the checks
 // run on the input, so a moderator without say in the list is refused; a
 // built command over the length of the profile is refused, never cut; the
 // audit holds input and sent command.
 func TestSayWithSender(t *testing.T) {
 	w := newWorld(t)
-	// Two groups with a prefix: "beta" before "gamma" by name; "alpha" has none.
-	for i, g := range []struct{ id, name, prefix string }{{"g1", "gamma", `"[G]"`}, {"g2", "beta", `"[B]"`}, {"g3", "alpha", ""}} {
-		w.exec(`INSERT INTO server_groups (id, name, created_at, updated_at) VALUES (?, ?, 't', 't')`, g.id, g.name)
-		w.exec(`INSERT INTO server_group_members (server_group_id, server_id) VALUES (?, ?)`, g.id, w.server)
-		if g.prefix != "" {
-			w.exec(`INSERT INTO settings (id, key, value, scope_type, scope_id, updated_at) VALUES (?, ?, ?, 'server_group', ?, 't')`,
-				"p"+strconv.Itoa(i), sayconf.Setting, g.prefix, g.id)
-		}
-	}
+	// The prefix of the server's zone (D-131).
+	w.exec(`UPDATE zones SET say_prefix = '[B]' WHERE id = ?`, w.zone)
 	r, err := w.send("admin", `say hi "]},{"text":"x"`)
 	if err != nil {
 		t.Fatal(err)

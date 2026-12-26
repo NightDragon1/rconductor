@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api/client';
-import { agentsKey, profilesKey, serverGroupsKey, serversKey } from '@/api/servers';
+import { agentsKey, profilesKey, serversKey } from '@/api/servers';
 import { sessionKey } from '@/api/session';
 import { UndoProvider } from '@/lib/undo';
 import { renderPage, setLanguage } from '@/test/render';
@@ -38,7 +38,6 @@ const data = (role: string): [readonly unknown[], unknown][] => [
     },
   ],
   [serversKey, [existing]],
-  [serverGroupsKey, []],
   [profilesKey, [{ id: 'p1', name: 'Minecraft' }]],
   [agentsKey, []],
 ];
@@ -63,9 +62,9 @@ const panel = () => screen.queryByRole('complementary');
 
 async function createOne() {
   fireEvent.click(screen.getByRole('button', { name: 'New server' }));
-  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'mc' } });
-  fireEvent.change(screen.getByLabelText('Host'), { target: { value: 'mc.lan' } });
-  fireEvent.change(screen.getByLabelText('RCON password'), { target: { value: 'typed-secret' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'mc' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Host' }), { target: { value: 'mc.lan' } });
+  fireEvent.change(screen.getByLabelText(/^RCON password/), { target: { value: 'typed-secret' } });
   fireEvent.click(screen.getByRole('button', { name: 'Create server' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Save as New' })).toBeTruthy());
 }
@@ -99,7 +98,7 @@ describe('Save as New in the server dialog (UI-017)', () => {
     } as never);
     await page();
     await createOne();
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'mc2' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'mc2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
     const [path, init] = patch.mock.calls[0] as unknown as [
@@ -121,7 +120,7 @@ describe('Save as New in the server dialog (UI-017)', () => {
       .mockResolvedValueOnce(answer('s2', 'mc-b') as never);
     await page();
     await createOne();
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'mc-b' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'mc-b' } });
     // Without the password nothing goes out.
     fireEvent.click(screen.getByRole('button', { name: 'Save as New' }));
     expect(screen.getByRole('alert').textContent).toBe(
@@ -155,7 +154,7 @@ describe('Save as New in the server dialog (UI-017)', () => {
       .mockImplementationOnce(() => new Promise((r) => (release = r)) as never);
     await page();
     await createOne();
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'mc-b' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'mc-b' } });
     fireEvent.change(screen.getByLabelText('New RCON password'), { target: { value: 'x' } });
     const button = screen.getByRole('button', { name: 'Save as New' });
     fireEvent.click(button);
@@ -176,11 +175,11 @@ describe('Save as New in the server dialog (UI-017)', () => {
     await page();
     await createOne();
     // An unsaved change asks first ...
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'mc-x' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'mc-x' } });
     fireEvent.click(screen.getByRole('button', { name: 'Close the details' }));
     expect(screen.getByText('Leave without saving?')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'mc' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'mc' } });
     // ... what is saved closes at once.
     fireEvent.click(screen.getByRole('button', { name: 'Close the details' }));
     await waitFor(() => expect(panel()).toBeNull());
@@ -191,8 +190,35 @@ describe('Save as New in the server dialog (UI-017)', () => {
     setLanguage('en');
     await page('server_admin');
     expect(screen.queryByRole('button', { name: 'New server' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'old' }));
+    fireEvent.click(
+      within(screen.getByRole('row', { name: /old/ })).getByRole('button', { name: 'Edit' }),
+    );
     expect(panel()).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save as New' })).toBeNull();
+  });
+});
+
+// Name, host and, for a new server, the RCON password are required: a
+// red * and aria-required, the form explains the * (FB-14).
+describe('required fields of the server form (FB-14)', () => {
+  const required = (field: HTMLElement, yes = true) => {
+    expect(field.getAttribute('aria-required')).toBe(yes ? 'true' : null);
+    const star = within(field.closest('div.flex-col') as HTMLElement).queryByText('*');
+    expect(star?.className.includes('text-danger') ?? false).toBe(yes);
+  };
+
+  it('marks them for a new server and the password no more once it exists', async () => {
+    setLanguage('en');
+    vi.spyOn(api, 'POST').mockResolvedValue(answer('s1', 'mc') as never);
+    await page();
+    fireEvent.click(screen.getByRole('button', { name: 'New server' }));
+    const form = panel() as HTMLElement;
+    required(within(form).getByRole('textbox', { name: 'Name' }));
+    required(within(form).getByRole('textbox', { name: 'Host' }));
+    required(within(form).getByLabelText(/^RCON password/));
+    required(within(form).getByRole('spinbutton', { name: 'RCON port' }), false);
+    expect(form.textContent).toContain('*required');
+    await createOne();
+    required(screen.getByLabelText('New RCON password'), false);
   });
 });

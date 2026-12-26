@@ -27,7 +27,7 @@ import (
 
 // Limits of the optional profile fields (AUTH-009).
 const (
-	maxRealName     = 64
+	maxName         = 64
 	maxContacts     = 8
 	maxContactValue = 128
 )
@@ -98,11 +98,77 @@ func NewProfiles(users *Service, h *password.Hasher, revokeOthers OtherSessionsR
 }
 
 // ProfileUpdate holds the changes of PATCH /me; nil fields stay. An empty
-// real name removes it.
+// first or last name removes it (FB-12).
 type ProfileUpdate struct {
 	Pseudonym *string
-	RealName  *string
+	FirstName *string
+	LastName  *string
 	Contacts  *map[string]string
+	// ApproveSupporterInvites is the R2 switch; it acts only for a server
+	// admin, under the rights model 1.4.
+	ApproveSupporterInvites *bool
+	// Email checks a change of the own address with password and code and
+	// returns what writes it (D-219); nil leaves the address. It runs after
+	// the other checks, and the write joins the one transaction.
+	Email func() (EmailWriter, error)
+}
+
+// EmailWriter writes a checked change of the own address in tx
+// (auth.EmailChange).
+type EmailWriter interface {
+	Write(ctx context.Context, tx *sql.Tx) error
+}
+
+// ErrPseudonymLocked refuses an own change of the username within
+// accounts.username_change_interval of the last one (D-214).
+var ErrPseudonymLocked = errors.New("the username was changed lately; it can change again later")
+
+// usernameInterval is accounts.username_change_interval.
+func (p *Profiles) usernameInterval(ctx context.Context) time.Duration {
+	return settingDuration(ctx, p.users.st, p.users.log, SettingUsernameChangeInterval, DefaultUsernameChangeInterval, MinUsernameChangeInterval)
+}
+
+// PseudonymChange returns the last own change of the username and from
+// when the next one may follow; after is nil once it may (D-214).
+func (p *Profiles) PseudonymChange(ctx context.Context, userID string) (changed, after *time.Time, err error) {
+	v, err := p.users.st.Queries.GetPseudonymChange(ctx, userID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	at, perr := time.Parse(store.TimeLayout, v)
+	if perr != nil {
+		// A broken entry blocks nothing.
+		return nil, nil, nil //nolint:nilerr
+	}
+	if next := at.Add(p.usernameInterval(ctx)); p.users.Now().Before(next) {
+		after = &next
+	}
+	return &at, after, nil
+}
+
+// UsernameInterval is accounts.username_change_interval (D-214).
+func (p *Profiles) UsernameInterval(ctx context.Context) time.Duration {
+	return p.usernameInterval(ctx)
+}
+
+// claimPseudonym records the own change in tx; it fails if the last one
+// is within the interval, also for a parallel save (D-220).
+func (p *Profiles) claimPseudonym(ctx context.Context, q *sqlitedb.Queries, userID string) error {
+	now := p.users.Now()
+	n, err := q.InsertPseudonymChange(ctx, sqlitedb.InsertPseudonymChangeParams{UserID: userID, ChangedAt: now.Format(store.TimeLayout)})
+	if err == nil && n == 0 {
+		n, err = q.RenewPseudonymChange(ctx, sqlitedb.RenewPseudonymChangeParams{
+			ChangedAt: now.Format(store.TimeLayout), UserID: userID,
+			ChangedAt_2: now.Add(-p.usernameInterval(ctx)).Format(store.TimeLayout),
+		})
+	}
+	if err == nil && n == 0 {
+		return ErrPseudonymLocked
+	}
+	return err
 }
 
 func plainText(s string, maxLen int, field string) (string, error) {
@@ -131,7 +197,7 @@ func (p *Profiles) Update(ctx context.Context, req Request, up ProfileUpdate) (U
 	if err != nil {
 		return User{}, err
 	}
-	pseudonym, realName, contacts := me.Pseudonym, me.RealName, me.Contacts
+	pseudonym, firstName, lastName, contacts := me.Pseudonym, me.FirstName, me.LastName, me.Contacts
 	if up.Pseudonym != nil && *up.Pseudonym != me.Pseudonym {
 		if me.IsEmergency {
 			return User{}, &InvalidError{Detail: "the emergency admin keeps his pseudonym"}
@@ -139,9 +205,20 @@ func (p *Profiles) Update(ctx context.Context, req Request, up ProfileUpdate) (U
 		if pseudonym, err = ValidPseudonym(*up.Pseudonym); err != nil {
 			return User{}, err
 		}
+		if _, after, err := p.PseudonymChange(ctx, me.ID); err != nil {
+			return User{}, err
+		} else if after != nil {
+			return User{}, ErrPseudonymLocked
+		}
 	}
-	if up.RealName != nil {
-		if realName, err = plainText(*up.RealName, maxRealName, "the real name"); err != nil {
+	renamed := pseudonym != me.Pseudonym
+	if up.FirstName != nil {
+		if firstName, err = plainText(*up.FirstName, maxName, "the first name"); err != nil {
+			return User{}, err
+		}
+	}
+	if up.LastName != nil {
+		if lastName, err = plainText(*up.LastName, maxName, "the last name"); err != nil {
 			return User{}, err
 		}
 	}
@@ -163,13 +240,31 @@ func (p *Profiles) Update(ctx context.Context, req Request, up ProfileUpdate) (U
 	if err != nil {
 		return User{}, err
 	}
+	// The password comes last: a save refused for another field must not
+	// spend the code (D-213).
+	var email EmailWriter
+	if up.Email != nil {
+		if email, err = up.Email(); err != nil {
+			return User{}, err
+		}
+	}
 	tx, err := s.st.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return User{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if renamed {
+		if err := p.claimPseudonym(ctx, sqlitedb.New(tx), me.ID); err != nil {
+			return User{}, err
+		}
+	}
+	if email != nil {
+		if err := email.Write(ctx, tx); err != nil {
+			return User{}, err
+		}
+	}
 	if err := sqlitedb.New(tx).UpdateProfile(ctx, sqlitedb.UpdateProfileParams{
-		Pseudonym: pseudonym, RealName: sql.NullString{String: realName, Valid: realName != ""},
+		Pseudonym: pseudonym, FirstName: nullable(firstName), LastName: nullable(lastName),
 		Contacts: string(b), UpdatedAt: store.Now(), ID: me.ID,
 	}); err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
@@ -177,14 +272,27 @@ func (p *Profiles) Update(ctx context.Context, req Request, up ProfileUpdate) (U
 		}
 		return User{}, err
 	}
+	if up.ApproveSupporterInvites != nil {
+		if err := sqlitedb.New(tx).SetApproveSupporterInvites(ctx, sqlitedb.SetApproveSupporterInvitesParams{
+			ApproveSupporterInvites: boolInt(*up.ApproveSupporterInvites), UpdatedAt: store.Now(), ID: me.ID,
+		}); err != nil {
+			return User{}, err
+		}
+	}
 	// The audit names the changed fields, not their content.
 	fields := []string{}
-	for name, changed := range map[string]bool{"pseudonym": up.Pseudonym != nil, "real_name": up.RealName != nil, "contacts": up.Contacts != nil} {
+	for name, changed := range map[string]bool{"pseudonym": up.Pseudonym != nil, "first_name": up.FirstName != nil, "last_name": up.LastName != nil,
+		"contacts":                  up.Contacts != nil,
+		"approve_supporter_invites": up.ApproveSupporterInvites != nil} {
 		if changed {
 			fields = append(fields, name)
 		}
 	}
-	if err := s.audit(ctx, tx, req, "profile.update", me.ID, map[string]any{"fields": fields}); err != nil {
+	payload := map[string]any{"fields": fields}
+	if renamed {
+		payload["pseudonym_old"], payload["pseudonym_new"] = me.Pseudonym, pseudonym
+	}
+	if err := s.audit(ctx, tx, req, "profile.update", me.ID, payload); err != nil {
 		return User{}, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -301,6 +409,10 @@ func (p *Profiles) Avatar(ctx context.Context, req Request, id string) ([]byte, 
 	s := p.users
 	if id != req.Actor.ID && req.Actor.Role != perm.RCONAdmin {
 		ok, err := s.perm.Manages(ctx, req.Actor, id)
+		if err == nil && !ok {
+			// A server admin sees the picture of a candidate (ROLE-016 Rev 3).
+			ok, err = s.candidateFor(ctx, req, id)
+		}
 		if err != nil {
 			return nil, "", err
 		}
@@ -401,4 +513,9 @@ func (p *Profiles) ResetSecondFactor(ctx context.Context, req Request, id string
 	s.log.Info("second factor off", logging.Event(logging.AuthTOTPDisabled), slog.String(logging.KeyRequestID, req.RequestID),
 		slog.String(logging.KeyUser, u.Pseudonym), slog.String("cause", "admin_reset"))
 	return s.rightsChanged(ctx, req, "totp.reset", id)
+}
+
+// nullable stores an empty name as NULL, as before.
+func nullable(v string) sql.NullString {
+	return sql.NullString{String: v, Valid: v != ""}
 }

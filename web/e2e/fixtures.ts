@@ -62,9 +62,17 @@ export function secret(state: StackState, user: string): string {
   return p;
 }
 
+// login returns once the panel answered the sign-in, whatever the answer:
+// a page.goto before that would abort the request and lose the session.
 export async function login(page: Page, pseudonym: string, password: string) {
   await page.goto('login');
   await page.getByLabel('Username').fill(pseudonym);
-  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByLabel(/^Password\*?$/).fill(password);
+  const answered = page.waitForResponse((r) => r.url().endsWith('/api/v1/auth/login'));
   await page.getByRole('button', { name: 'Sign in' }).click();
+  await answered;
 }
+
+// rcd is the header every API request of the panel's own client carries
+// (SEC-014, D-138); requests of the tests send it too.
+export const rcd = { 'X-RCD-Request': '1' };

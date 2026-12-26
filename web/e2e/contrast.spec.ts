@@ -22,13 +22,20 @@ async function check(page: Page, theme: string, what: string) {
   expect.soft(found, what).toEqual([]);
   // UI-001: no area or tile can be dragged around; only entries of a
   // sortable list may, marked with data-sortable-list inside a list, and
-  // each has the arrow buttons for keyboard and touch (D-075).
+  // each has the arrow buttons for keyboard and touch (D-075); and the
+  // server cards of the zones page, marked with data-zone-move, each with
+  // its menu that holds "Move to …" for keyboard and touch (D-132).
   await expect
     .soft(
-      page.locator('[draggable="true"]:not(ol > [data-sortable-list], ul > [data-sortable-list])'),
+      page.locator(
+        '[draggable="true"]:not(ol > [data-sortable-list], ul > [data-sortable-list], [data-zone-move])',
+      ),
       what,
     )
     .toHaveCount(0);
+  for (const card of await page.locator('[data-zone-move][draggable="true"]').all()) {
+    await expect.soft(card.getByRole('button', { name: /^Actions for / }), what).toHaveCount(1);
+  }
   for (const item of await page.locator('[data-sortable-list][draggable="true"]').all()) {
     await expect.soft(item.getByRole('button', { name: /^Move .* up$/ }), what).toHaveCount(1);
     await expect.soft(item.getByRole('button', { name: /^Move .* down$/ }), what).toHaveCount(1);
@@ -124,10 +131,12 @@ for (const theme of ['dark', 'light']) {
     test('a card is recognisable without its frame', async ({ page, state }) => {
       await login(page, 'admin', secret(state, 'admin'));
       await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+      await page.goto('consoles');
       await expect(page.getByRole('article')).not.toHaveCount(0);
       for (const card of await page.getByRole('article').all()) {
         await expect(card.getByRole('heading', { level: 3 })).toBeVisible();
-        await expect(card.locator('span.shrink-0').first()).not.toBeEmpty();
+        // The status line below the title (FB-15).
+        await expect(card.locator('h3 + p')).not.toBeEmpty();
       }
       for (const name of ['survival', 'lobby']) {
         const ring = await ringContrast(page, name);
@@ -153,19 +162,23 @@ for (const theme of ['dark', 'light']) {
       }
       await login(page, 'mod', secret(state, 'mod'));
       await expect(page.getByRole('navigation').first()).toBeVisible();
-      await page.goto(`servers/${state.server_id}/commands`);
+      await page.goto(`servers/${state.server_id}/console`);
       await page.waitForLoadState('networkidle').catch(() => undefined);
-      expect.soft(await weakFrames(page), 'commands').toEqual([]);
+      expect.soft(await weakFrames(page), 'member console').toEqual([]);
     });
 
     test('an open row keeps its text readable', async ({ page, state }) => {
       await login(page, 'admin', secret(state, 'admin'));
       await expect(page.getByRole('navigation').first()).toBeVisible();
       await page.goto('admin/users');
-      await page.getByRole('button', { name: 'mod', exact: true }).click();
+      await page.getByRole('button', { name: 'Edit mod', exact: true }).click();
       await check(page, theme, 'open user row');
       await page.goto('servers/manage');
-      await page.getByRole('button', { name: 'arena', exact: true }).click();
+      await page
+        .getByRole('row')
+        .filter({ has: page.getByText('arena', { exact: true }) })
+        .getByRole('button', { name: 'Edit' })
+        .click();
       await check(page, theme, 'open server row');
     });
 

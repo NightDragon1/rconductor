@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { createHmac } from 'node:crypto';
 import type { APIRequestContext, Page } from '@playwright/test';
-import { expect, login, secret, test } from './fixtures';
+import { expect, login, secret, test, rcd } from './fixtures';
 
 // code is the TOTP code of RFC 6238 (SHA-1, 6 digits, 30 s) for a base32
 // secret at the step now + offset.
@@ -23,7 +23,7 @@ function code(base32: string, offset = 0): string {
 
 const password = 'the password of the 2fa user';
 
-// freshUser invites a supporter-less moderator of its own, so that the
+// freshUser invites a member without role of its own, so that the
 // other tests keep their users.
 async function freshUser(
   admin: APIRequestContext,
@@ -32,14 +32,14 @@ async function freshUser(
 ): Promise<string> {
   const name = `tfa-${Date.now()}`;
   const created = await admin.post('api/v1/invites', {
-    data: { role: 'moderator' },
-    headers: { Origin: origin },
+    data: { role: 'member' },
+    headers: { ...rcd, Origin: origin },
   });
   expect(created.status()).toBe(201);
   const inv = await created.json();
   const r = await anon.post('api/v1/invites/redeem', {
     data: { token: inv.token, pseudonym: name, password },
-    headers: { Origin: origin },
+    headers: { ...rcd, Origin: origin },
   });
   expect(r.status()).toBe(201);
   return name;
@@ -68,8 +68,10 @@ test('two-factor sign-in: set up, sign in with the code, reset by the admin (AUT
   await page.goto('profile');
   const section = page.getByRole('region', { name: 'Two-factor sign-in' });
   await expect(section).toContainText('Off');
-  await section.getByLabel('Your password').fill(password);
   await section.getByRole('button', { name: 'Set up' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Confirm with your password' });
+  await dialog.getByLabel(/^Password\*?$/).fill(password);
+  await dialog.getByRole('button', { name: 'Apply changes' }).click();
   await expect(
     section.getByRole('img', { name: 'QR code for the authenticator app' }),
   ).toBeVisible();
@@ -90,10 +92,10 @@ test('two-factor sign-in: set up, sign in with the code, reset by the admin (AUT
   await signedIn(page);
 
   // The admin resets it; the session ends, the next login is one step.
-  const users = await (await adminPage.request.get('api/v1/users')).json();
+  const users = await (await adminPage.request.get('api/v1/users', { headers: rcd })).json();
   const id = users.items.find((u: { pseudonym: string }) => u.pseudonym === name).id;
   await adminPage.goto('admin/users');
-  await adminPage.getByRole('button', { name, exact: true }).click();
+  await adminPage.getByRole('button', { name: `Edit ${name}`, exact: true }).click();
   const panel = adminPage.getByRole('complementary', { name: `Details of ${name}` });
   await expect(panel).toContainText('Two-factor');
   await panel.getByRole('button', { name: 'Reset second factor' }).click();
@@ -123,10 +125,10 @@ test('a required second factor allows only its setup, after a forced password ch
   await anon.close();
   const headers = { Origin: origin };
   // Not before the admin has his own (D-104): 409 with its own reason.
-  const s0 = await req.get('api/v1/settings');
+  const s0 = await req.get('api/v1/settings', { headers: rcd });
   const refused = await req.patch('api/v1/settings', {
     data: { 'auth.totp_required': true },
-    headers: { ...headers, 'If-Match': s0.headers().etag ?? '' },
+    headers: { ...rcd, ...headers, 'If-Match': s0.headers().etag ?? '' },
   });
   expect(refused.status()).toBe(409);
   expect((await refused.json()).reason).toBe('own_totp_required');
@@ -135,22 +137,22 @@ test('a required second factor allows only its setup, after a forced password ch
   const setup = await (
     await req.post('api/v1/me/second-factor/setup', {
       data: { password: secret(state, 'admin') },
-      headers,
+      headers: { ...rcd, ...headers },
     })
   ).json();
   expect(
     (
       await req.post('api/v1/me/second-factor/confirm', {
         data: { code: code(setup.secret) },
-        headers,
+        headers: { ...rcd, ...headers },
       })
     ).status(),
   ).toBe(204);
   const setRequired = async (on: boolean) => {
-    const r0 = await req.get('api/v1/settings');
+    const r0 = await req.get('api/v1/settings', { headers: rcd });
     const r = await req.patch('api/v1/settings', {
       data: { 'auth.totp_required': on },
-      headers: { ...headers, 'If-Match': r0.headers().etag ?? '' },
+      headers: { ...rcd, ...headers, 'If-Match': r0.headers().etag ?? '' },
     });
     expect(r.status()).toBe(200);
   };
@@ -158,17 +160,19 @@ test('a required second factor allows only its setup, after a forced password ch
   try {
     await login(page, name, password);
     await expect(page.getByRole('heading', { name: 'Set up two-factor sign-in' })).toBeVisible();
-    await page.goto('servers');
+    await page.goto('consoles');
     await expect(page.getByRole('heading', { name: 'Set up two-factor sign-in' })).toBeVisible();
-    const r = await page.request.get('api/v1/servers');
+    const r = await page.request.get('api/v1/servers', { headers: rcd });
     expect(r.status()).toBe(403);
     expect((await r.json()).reason).toBe('totp_setup_required');
 
     // Both at once (AUTH-010, AUTH-008): first the new password, then the
     // second factor.
-    const users = await (await req.get('api/v1/users')).json();
+    const users = await (await req.get('api/v1/users', { headers: rcd })).json();
     const id = users.items.find((u: { pseudonym: string }) => u.pseudonym === name).id;
-    const reset = await req.post(`api/v1/users/${id}/password-reset`, { headers });
+    const reset = await req.post(`api/v1/users/${id}/password-reset`, {
+      headers: { ...rcd, ...headers },
+    });
     expect(reset.status()).toBe(200);
     const temp = (await reset.json()).password;
     const both = await browser.newContext({ baseURL: state.base_url });
@@ -176,13 +180,11 @@ test('a required second factor allows only its setup, after a forced password ch
     await login(p2, name, temp);
     await expect(p2.getByRole('heading', { name: 'Choose a new password' })).toBeVisible();
     await p2.getByLabel('Current password').fill(temp);
-    await p2
-      .getByLabel('New password', { exact: true })
-      .fill('the second password of the 2fa user');
+    await p2.getByLabel(/^New password\*?$/).fill('the second password of the 2fa user');
     await p2.getByLabel('Repeat the new password').fill('the second password of the 2fa user');
     await p2.getByRole('button', { name: 'Change password' }).click();
     await expect(p2.getByRole('heading', { name: 'Set up two-factor sign-in' })).toBeVisible();
-    const r2 = await p2.request.get('api/v1/servers');
+    const r2 = await p2.request.get('api/v1/servers', { headers: rcd });
     expect((await r2.json()).reason).toBe('totp_setup_required');
     await both.close();
   } finally {
@@ -191,7 +193,7 @@ test('a required second factor allows only its setup, after a forced password ch
       (
         await req.post('api/v1/me/second-factor/disable', {
           data: { password: secret(state, 'admin'), code: code(setup.secret, 1) },
-          headers,
+          headers: { ...rcd, ...headers },
         })
       ).status(),
     ).toBe(204);

@@ -6,14 +6,18 @@
 package app
 
 import (
+	"bufio"
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -26,8 +30,14 @@ import (
 	"github.com/NightDragon1/rconductor/internal/logtest"
 )
 
-// The Java runtime the pinned server JAR asks for (scripts/minecraft-server.sh).
-const javaImage = "eclipse-temurin:25-jre@sha256:ecdc0adb37bde1a281c4d245a3cd535004b1fc8322d560f5b09463b248c81df0"
+// The Java runtime each pinned server JAR asks for, by MINECRAFT_VERSION
+// (scripts/minecraft-server.sh); empty is the current version.
+var javaImages = map[string]string{
+	"":       "eclipse-temurin:25-jre@sha256:ecdc0adb37bde1a281c4d245a3cd535004b1fc8322d560f5b09463b248c81df0",
+	"26.3":   "eclipse-temurin:25-jre@sha256:ecdc0adb37bde1a281c4d245a3cd535004b1fc8322d560f5b09463b248c81df0",
+	"1.21.5": "eclipse-temurin:21-jre@sha256:29a28010cbba870b62ada5c495c258393aef8476c9ba886059de4901024bbd6b",
+	"1.7.10": "eclipse-temurin:8-jre@sha256:cba57bb506447fab0e462a01b9ef71b511a0c5cd182c5b05834702daa23cebff",
+}
 
 const serverProperties = `enable-rcon=true
 rcon.port=25575
@@ -44,6 +54,22 @@ simulation-distance=2
 // the address of its RCON port.
 func startMinecraft(t *testing.T) string {
 	t.Helper()
+	addr, _ := startMinecraftGame(t)
+	return addr
+}
+
+// startMinecraftGame is startMinecraft that also returns the address of the
+// game port, for a player.
+func startMinecraftGame(t *testing.T) (rconAddr, gameAddr string) {
+	t.Helper()
+	javaImage, ok := javaImages[os.Getenv("MINECRAFT_VERSION")]
+	if !ok {
+		t.Fatalf("no Java image for MINECRAFT_VERSION %q", os.Getenv("MINECRAFT_VERSION"))
+	}
+	props := serverProperties
+	if os.Getenv("MINECRAFT_VERSION") == "1.7.10" {
+		props += "level-type=FLAT\n" // the last value of a key counts
+	}
 	jar := os.Getenv("RCD_MINECRAFT_JAR")
 	if jar == "" {
 		t.Fatal("RCD_MINECRAFT_JAR is not set; scripts/minecraft-server.sh DIR fetches the JAR")
@@ -53,10 +79,10 @@ func startMinecraft(t *testing.T) string {
 	}
 	ctx := context.Background()
 	ctr, err := testcontainers.Run(ctx, javaImage,
-		testcontainers.WithExposedPorts("25575/tcp"),
+		testcontainers.WithExposedPorts("25575/tcp", "25565/tcp"),
 		testcontainers.WithFiles(
 			testcontainers.ContainerFile{HostFilePath: jar, ContainerFilePath: "/srv/server.jar", FileMode: 0o644},
-			testcontainers.ContainerFile{Reader: strings.NewReader(serverProperties), ContainerFilePath: "/srv/server.properties", FileMode: 0o644},
+			testcontainers.ContainerFile{Reader: strings.NewReader(props), ContainerFilePath: "/srv/server.properties", FileMode: 0o644},
 			// Accepted through MINECRAFT_ACCEPT_EULA above.
 			testcontainers.ContainerFile{Reader: strings.NewReader("eula=true\n"), ContainerFilePath: "/srv/eula.txt", FileMode: 0o644},
 		),
@@ -76,7 +102,11 @@ func startMinecraft(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return net.JoinHostPort(host, port.Port())
+	game, err := ctr.MappedPort(ctx, "25565/tcp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return net.JoinHostPort(host, port.Port()), net.JoinHostPort(host, game.Port())
 }
 
 // direct is a plain RCON client, independent of the panel's adapter: it
@@ -214,5 +244,182 @@ func TestMinecraft(t *testing.T) {
 	}
 	if n := logtest.WaitCount(t, s.logs, `"event":"rcon.connected"`, 1); n != 1 {
 		t.Errorf("rcon.connected %d times, want 1", n)
+	}
+}
+
+// TestMinecraftTellraw sends a say with sender through the panel, which
+// renders it as tellraw (D-083), and checks that the server of
+// MINECRAFT_VERSION takes the format (#235). From 1.13 on the server parses
+// the text before it looks for players, so with nobody online the answer
+// names the missing player, not a syntax error. 1.7.10 looks for the
+// player first, so a player joins and has to receive the message.
+func TestMinecraftTellraw(t *testing.T) {
+	rconAddr, gameAddr := startMinecraftGame(t)
+	s := newStack(t, rconAddr, "rconpw")
+	const text = `hello "from" \ rcd §`
+	if os.Getenv("MINECRAFT_VERSION") != "1.7.10" {
+		r, code := s.send("admin", "say "+text)
+		if code != http.StatusOK || r.Response != "No player was found" {
+			t.Fatalf("say = %d %q, want the answer for no player", code, r.Response)
+		}
+		return
+	}
+	chat := joinLegacy(t, gameAddr, "rcdbot")
+	r, code := s.send("admin", "say "+text)
+	if code != http.StatusOK || strings.Contains(r.Response, "Invalid json") {
+		t.Fatalf("say = %d %q", code, r.Response)
+	}
+	deadline := time.After(30 * time.Second)
+	for {
+		select {
+		case msg, ok := <-chat:
+			if !ok {
+				t.Fatal("the player lost the connection before the message")
+			}
+			parts, err := chatParts(msg)
+			if err == nil && slices.Equal(parts, []string{"admin: ", text}) {
+				return
+			}
+			t.Logf("chat: %s (%v)", msg, err)
+		case <-deadline:
+			t.Fatal("the player did not receive the message")
+		}
+	}
+}
+
+// chatParts returns the texts of the extra parts of a chat component. The
+// server writes them again in its own form: 1.7.10 compacts a part with
+// text only to a plain string, so both forms count.
+func chatParts(msg string) ([]string, error) {
+	var c struct{ Extra []json.RawMessage }
+	if err := json.Unmarshal([]byte(msg), &c); err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(c.Extra))
+	for _, raw := range c.Extra {
+		var s string
+		if json.Unmarshal(raw, &s) == nil {
+			out = append(out, s)
+			continue
+		}
+		var p struct{ Text string }
+		if err := json.Unmarshal(raw, &p); err != nil {
+			return nil, err
+		}
+		out = append(out, p.Text)
+	}
+	return out, nil
+}
+
+// joinLegacy joins a server of protocol 5 (Minecraft 1.7.6 to 1.7.10) in
+// offline mode as name and returns the chat messages it receives, as JSON.
+// It answers keep-alives until the test ends.
+func joinLegacy(t *testing.T, addr, name string) <-chan string {
+	t.Helper()
+	var d net.Dialer
+	conn, err := d.DialContext(context.Background(), "tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	host, port, _ := net.SplitHostPort(addr)
+	p, _ := strconv.Atoi(port)
+	hs := append(varint(nil, 5), mcString(host)...)
+	hs = binary.BigEndian.AppendUint16(hs, uint16(p)) //nolint:gosec // a port
+	hs = varint(hs, 2)
+	if err := writePacket(conn, 0x00, hs); err != nil {
+		t.Fatal(err)
+	}
+	if err := writePacket(conn, 0x00, mcString(name)); err != nil {
+		t.Fatal(err)
+	}
+	r := bufio.NewReader(conn)
+	_ = conn.SetReadDeadline(time.Now().Add(time.Minute))
+	// Login: success (0x02), then play: wait for join game (0x01).
+	for _, want := range []int32{0x02, 0x01} {
+		for {
+			id, _, err := readPacket(r)
+			if err != nil {
+				t.Fatalf("join: %v", err)
+			}
+			if id == want {
+				break
+			}
+			if want == 0x02 && id == 0x00 {
+				t.Fatal("join: the server refused the login")
+			}
+		}
+	}
+	_ = conn.SetReadDeadline(time.Time{})
+	chat := make(chan string, 16)
+	go func() {
+		defer close(chat)
+		for {
+			id, body, err := readPacket(r)
+			if err != nil {
+				return
+			}
+			switch id {
+			case 0x00: // keep-alive: the same ID back
+				if writePacket(conn, 0x00, body) != nil {
+					return
+				}
+			case 0x02: // chat message: one string
+				if n, k := binary.Uvarint(body); k > 0 && uint64(len(body)-k) >= n {
+					select {
+					case chat <- string(body[k : k+int(n)]): //nolint:gosec // bounded by the body
+					default:
+					}
+				}
+			}
+		}
+	}()
+	return chat
+}
+
+func varint(b []byte, v int32) []byte { return binary.AppendUvarint(b, uint64(uint32(v))) } //nolint:gosec // the protocol's unsigned form
+
+func mcString(s string) []byte { return append(varint(nil, int32(len(s))), s...) } //nolint:gosec // short test strings
+
+func writePacket(w io.Writer, id int32, body []byte) error {
+	p := append(varint(nil, id), body...)
+	_, err := w.Write(append(varint(nil, int32(len(p))), p...)) //nolint:gosec // short packets
+	return err
+}
+
+// readPacket reads one uncompressed packet of at most 2 MiB.
+func readPacket(r *bufio.Reader) (int32, []byte, error) {
+	n, err := binary.ReadUvarint(r)
+	if err != nil {
+		return 0, nil, err
+	}
+	if n == 0 || n > 2<<20 {
+		return 0, nil, fmt.Errorf("packet length %d", n)
+	}
+	b := make([]byte, n)
+	if _, err := io.ReadFull(r, b); err != nil {
+		return 0, nil, err
+	}
+	id, k := binary.Uvarint(b)
+	if k <= 0 {
+		return 0, nil, errors.New("packet ID")
+	}
+	return int32(id), b[k:], nil //nolint:gosec // packet IDs are small
+}
+
+// TestChatParts: the decoder of the chat check takes both forms of a part,
+// the plain string of 1.7.10 (nightly run of #235) and the object.
+func TestChatParts(t *testing.T) {
+	for _, msg := range []string{
+		`{"extra":["admin: ","hello \"from\" \\ rcd §"],"text":""}`,
+		`{"extra":[{"text":"admin: "},{"text":"hello \"from\" \\ rcd §"}],"text":""}`,
+	} {
+		got, err := chatParts(msg)
+		if err != nil || !slices.Equal(got, []string{"admin: ", `hello "from" \ rcd §`}) {
+			t.Errorf("chatParts(%s) = %q, %v", msg, got, err)
+		}
+	}
+	if _, err := chatParts(`{"extra":[1]}`); err == nil {
+		t.Error("a part that is neither string nor object passed")
 	}
 }

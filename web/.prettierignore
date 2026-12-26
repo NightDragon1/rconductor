@@ -7,3 +7,4 @@ e2e/.state-*.json
 test-results
 playwright-report
 .dist-language
+overview-shots

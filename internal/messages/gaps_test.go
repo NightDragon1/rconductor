@@ -11,33 +11,18 @@ import (
 	"testing"
 
 	"github.com/NightDragon1/rconductor/internal/perm"
+	"github.com/NightDragon1/rconductor/internal/store/storetest"
 	"github.com/NightDragon1/rconductor/internal/users"
 )
 
-// grantSupporter lets the supporter help mod1 on s1.
+// grantSupporter makes sup a supporter in the zone of s1 with mod1.
 func (w *world) grantSupporter(t *testing.T) {
 	t.Helper()
-	if _, err := w.s.st.DB.Exec(`INSERT INTO supporter_grants (id, supporter_id, moderator_id, server_id, granted_by, created_at) VALUES ('sg1', ?, ?, 's1', ?, 't')`,
-		w.sup.Actor.ID, w.mod1.Actor.ID, w.mod1.Actor.ID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := w.s.st.DB.Exec(`UPDATE users SET supporters_allowed = 1 WHERE id = ?`, w.mod1.Actor.ID); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := w.s.st.DB.Exec(`INSERT INTO settings (id, key, value, scope_type, scope_id, updated_at) VALUES ('se', ?, 'true', 'global', '', 't')
 		ON CONFLICT DO UPDATE SET value = excluded.value`, perm.SettingSupportersEnabled); err != nil {
 		t.Fatal(err)
 	}
-	// the moderator's group needs a command list for s1 to count
-	if _, err := w.s.st.DB.Exec(`INSERT INTO command_lists (id, name, owner_id, created_at, updated_at) VALUES ('l1', 'l1', ?, 't', 't')`, w.sa.Actor.ID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := w.s.st.DB.Exec(`INSERT INTO command_list_entries (id, command_list_id, path, passable) VALUES ('e1', 'l1', 'list', 1)`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := w.s.st.DB.Exec(`UPDATE user_groups SET command_list_id = 'l1' WHERE id = 'g1'`); err != nil {
-		t.Fatal(err)
-	}
+	storetest.Assign(t, w.s.st, storetest.Assignment{User: w.sup.Actor.ID, Role: "supporter", Zone: w.zone})
 }
 
 // TestResolutionCases covers MSG-001 and D-085: a supporter with a server

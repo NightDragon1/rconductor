@@ -381,30 +381,40 @@ func seedHosts(ctx context.Context, admin *client, panel, o, agentAddr, root, ga
 		return err
 	}
 	ids["hostile"] = hostile.ID
-	// hmod moderates only hostile, for the commands page (SEC-006).
-	hmodID, err := invite(admin, panel, o, "moderator", "hmod")
+	// hmod moderates only hostile, for the commands page (SEC-006). A list
+	// needs an area with a server admin, so hostile gets one of its own,
+	// hadmin, who never logs in.
+	hmodID, err := invite(admin, panel, o, "member", "hmod")
 	if err != nil {
 		return err
 	}
-	if err := admin.call(http.MethodPut, "/users/"+hmodID+"/assignments", map[string]any{
-		"groups": []string{st.moderators}, "grants": []map[string]string{{"group_id": st.moderators, "server_id": hostile.ID}},
-	}, nil); err != nil {
+	hadminID, err := invite(admin, panel, o, "member", "hadmin")
+	if err != nil {
+		return err
+	}
+	if err := setServerAdmins(admin, hostile.ID, []string{hadminID}); err != nil {
+		return err
+	}
+	hostileArea, err := areaOf(admin, hostile.ID)
+	if err != nil {
+		return err
+	}
+	hostileList, err := commandList(admin, "hostile", hostileArea, []map[string]any{
+		{"path": "list", "passable": true}, {"path": "kick", "passable": false}, {"path": "say", "passable": true},
+	})
+	if err != nil {
+		return err
+	}
+	hostileZone, err := zoneWith(admin, hostileArea, "hostile", hostile.ID)
+	if err != nil {
+		return err
+	}
+	if err := assign(admin, hmodID, hostileZone, "moderator", hostileList, false); err != nil {
 		return err
 	}
 	st.Users["hmod"] = userPassword
 	st.Servers = ids
-	for _, g := range []struct {
-		name    string
-		servers []string
-	}{
-		{"minecraft", []string{ids["survival"], ids["creative"], ids["lobby"]}},
-		{"events", []string{ids["arena"]}},
-	} {
-		if err := admin.call(http.MethodPost, "/server-groups", map[string]any{"name": g.name, "server_ids": g.servers}, nil); err != nil {
-			return err
-		}
-	}
-	lockedID, err := invite(admin, panel, o, "supporter", "locked")
+	lockedID, err := invite(admin, panel, o, "member", "locked")
 	if err != nil {
 		return err
 	}

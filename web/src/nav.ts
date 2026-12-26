@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
   BookOpen,
+  Boxes,
   Bot,
   FileClock,
   LayoutGrid,
@@ -11,7 +12,6 @@ import {
   ScrollText,
   Server,
   Settings,
-  ShieldCheck,
   UsersRound,
   type LucideIcon,
 } from 'lucide-react';
@@ -27,6 +27,20 @@ export interface NavContext {
   supportersAllowed: boolean;
 }
 
+type Session = components['schemas']['Session'];
+
+// roleOf is the role the interface shows and hides by (ROLE-011, UI-026):
+// the account role of the RCON admin; for a member the highest role the
+// session tells, server admin somewhere, else moderator while he manages
+// supporters, else member (moderator or supporter on the servers he
+// sees). It only hides; the backend decides per server.
+export function roleOf(s: Pick<Session, 'user' | 'ui'>): Role {
+  if (s.user.role !== 'member') return s.user.role;
+  if (s.ui.server_admin) return 'server_admin';
+  if (s.ui.supporters_enabled && s.ui.supporters_allowed) return 'moderator';
+  return 'member';
+}
+
 export interface NavEntry {
   to: string;
   key: string; // i18n key below nav.
@@ -37,7 +51,7 @@ export interface NavEntry {
 }
 
 // navContext takes what the entries need from the session.
-export function navContext(ui: components['schemas']['Session']['ui']): NavContext {
+export function navContext(ui: Session['ui']): NavContext {
   return {
     supportersEnabled: ui.supporters_enabled,
     supportersAllowed: ui.supporters_allowed,
@@ -54,8 +68,7 @@ const rconAdmin = (r: Role) => r === 'rcon_admin';
 
 export const mainNav: NavEntry[] = [
   { to: '/', key: 'overview', icon: LayoutGrid, allowed: () => true },
-  { to: '/servers', key: 'servers', icon: Server, allowed: () => true },
-  { to: '/topology', key: 'topology', icon: Network, allowed: admins },
+  { to: '/consoles', key: 'consoles', icon: Server, allowed: () => true },
   { to: '/audit', key: 'audit', icon: FileClock, allowed: admins },
   // Read only for every role (UI-020); the backend shows each role what it may see.
   { to: '/profiles', key: 'profiles', icon: BookOpen, allowed: () => true },
@@ -72,7 +85,10 @@ export const adminNav: NavEntry[] = [
     allowed: (r, me) =>
       admins(r) || (r === 'moderator' && me.supportersEnabled && me.supportersAllowed),
   },
-  { to: '/admin/groups', key: 'groups', icon: ShieldCheck, allowed: admins },
+  // Manage servers moved here from Servers, above Zones (FB-18, D-262).
+  { to: '/admin/servers', key: 'manageServers', icon: Server, allowed: admins },
+  // Zones replace the groups of the old model (UI-026, UI-028).
+  { to: '/admin/zones', key: 'zones', icon: Boxes, allowed: admins },
   { to: '/admin/command-lists', key: 'commandLists', icon: ListChecks, allowed: admins },
   { to: '/admin/agents', key: 'agents', icon: Bot, allowed: rconAdmin },
   { to: '/admin/settings', key: 'settings', icon: Settings, allowed: rconAdmin },
@@ -80,12 +96,12 @@ export const adminNav: NavEntry[] = [
   { to: '/admin/system-log', key: 'systemLog', icon: ScrollText, allowed: rconAdmin },
 ];
 
-// The tabs of the main entry Servers: the cards for every role, the
-// management of servers and server groups for the admins, read only for
-// the server admin as before (Design 6.2). The keys sit below servers.tab.
+// The tabs of the main entry Consoles (FB-18): the cards for every role,
+// the topology for the admins (Design 6.2). The keys sit below servers.tab.
 export const serverViews: NavEntry[] = [
-  { to: '/servers', key: 'cards', icon: LayoutGrid, allowed: () => true },
-  { to: '/servers/manage', key: 'manage', icon: Server, allowed: admins },
+  { to: '/consoles', key: 'cards', icon: LayoutGrid, allowed: () => true },
+  // Topology is a tab since 1.4 (D-222).
+  { to: '/consoles/topology', key: 'topology', icon: Network, allowed: admins },
 ];
 
 export function entryFor(path: string): NavEntry | undefined {

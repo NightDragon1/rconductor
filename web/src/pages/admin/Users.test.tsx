@@ -2,20 +2,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { serverGroupsKey, serversKey } from '@/api/servers';
+import { serversKey } from '@/api/servers';
 import { sessionKey } from '@/api/session';
-import {
-  assignmentsKey,
-  invitesKey,
-  managedUsersKey,
-  sameSections,
-  userGroupsKey,
-  type Assignments,
-} from '@/api/users';
+import { invitesKey, managedUsersKey } from '@/api/users';
+import { areasKey, zoneAssignmentsKey } from '@/api/zones';
 import { renderPage, setLanguage, unmarked } from '@/test/render';
 import { api } from '@/api/client';
-import { UndoProvider } from '@/lib/undo';
+import { formatDateTime } from '@/lib/datetime';
 import { UsersPage } from './Users';
+
+// menuItem opens the "More actions" menu of a row by the keyboard and
+// picks an item (FB-24).
+async function menuItem(row: HTMLElement, name: string) {
+  fireEvent.keyDown(within(row).getByRole('button', { name: 'More actions' }), { key: 'Enter' });
+  const item = await screen.findByRole('menuitem', { name });
+  fireEvent.click(item);
+  return item;
+}
 
 const now = new Date().toISOString();
 const later = new Date(Date.now() + 3600_000).toISOString();
@@ -23,9 +26,9 @@ const users = [
   {
     id: 'u1',
     pseudonym: 'nyx',
-    role: 'moderator',
+    role: 'member',
     contacts: { telegram: '@nyx' },
-    real_name: 'Nyx N',
+    first_name: 'Nyx N',
     has_avatar: false,
     disabled: false,
     is_emergency: false,
@@ -36,7 +39,7 @@ const users = [
   {
     id: 'u2',
     pseudonym: 'kiwi',
-    role: 'supporter',
+    role: 'member',
     contacts: {},
     has_avatar: false,
     disabled: true,
@@ -45,13 +48,21 @@ const users = [
     created_at: now,
   },
 ];
-const assignments = {
-  role: 'moderator',
-  admin_scopes: [],
-  groups: ['g1'],
-  grants: [],
-  supporter_grants: [],
-};
+// nyx moderates the zone mods, kiwi supports there (ROLE-014).
+const assignment = (id: string, user: string, role: string) => ({
+  id,
+  user_id: user,
+  zone_id: 'z1',
+  zone_name: 'mods',
+  role,
+  command_list_id: 'l1',
+  may_manage_supporters: false,
+  status: 'active',
+  assigned_by: 'a',
+  created_at: now,
+  version: '1',
+});
+const assignments = [assignment('a1', 'u1', 'moderator'), assignment('a2', 'u2', 'supporter')];
 
 const session = {
   user: { id: 'a', pseudonym: 'boss', role: 'rcon_admin' },
@@ -77,11 +88,9 @@ describe('users page on a phone (UI-012, candidate 26)', () => {
         invitesKey,
         [{ id: 'i1', created_by: 'a', role: 'supporter', created_at: now, expires_at: later }],
       ],
-      [userGroupsKey, []],
       [serversKey, []],
-      [serverGroupsKey, []],
-      [assignmentsKey('u1'), assignments],
-      [assignmentsKey('u2'), { ...assignments, role: 'supporter', groups: [] }],
+      [areasKey, []],
+      [zoneAssignmentsKey, assignments],
     ]);
     fireEvent.click(screen.getByRole('button', { name }));
   };
@@ -91,9 +100,6 @@ describe('users page on a phone (UI-012, candidate 26)', () => {
     await open('nyx');
     expect(screen.queryAllByRole('checkbox', { name: /Select/ })).toHaveLength(0);
     expect(names().filter(Boolean)).toEqual(['nyx', 'kiwi', 'End sessions']);
-    expect((screen.getByRole('combobox', { name: 'Role' }) as HTMLSelectElement).disabled).toBe(
-      true,
-    );
     fireEvent.click(screen.getByRole('button', { name: 'End sessions' }));
     expect(screen.getByRole('dialog').textContent).toContain('End the sessions of nyx?');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -127,174 +133,71 @@ describe('users page', () => {
         invitesKey,
         [{ id: 'i1', created_by: 'a', role: 'supporter', created_at: now, expires_at: later }],
       ],
-      [
-        userGroupsKey,
-        [{ id: 'g1', name: 'mods', kind: 'moderator', owner_id: 'a', members: ['u1'], grants: [] }],
-      ],
       [serversKey, [{ id: 's1', name: 'mc', groups: [], status: 'connected', status_since: now }]],
-      [serverGroupsKey, []],
-      [assignmentsKey('u1'), assignments],
-      [assignmentsKey('u2'), { ...assignments, role: 'supporter', groups: [] }],
+      [areasKey, []],
+      [zoneAssignmentsKey, assignments],
     ]);
     fireEvent.click(screen.getByRole('checkbox', { name: /nyx/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'nyx' }));
+    fireEvent.click(screen.getByRole('button', { name: /nyx/ }));
     // Data, not texts: pseudonyms, initials, names and contacts.
-    const data = /^(nyx|kiwi|NY|KI|mods|mc|Nyx N|telegram|@nyx|aria-label=.*|title=.*)$/;
+    const data = /^(nyx|kiwi|NY|KI|mods|mc|Nyx N|telegram|@nyx|···|aria-label=.*|title=.*)$/;
     expect(unmarked(container).filter((s) => !data.test(s))).toEqual([]);
   });
 });
 
-describe('sameSections (B2)', () => {
-  const base = {
-    role: 'server_admin',
-    admin_scopes: [{ server_id: 'a' }, { server_id: 'b' }],
-    groups: [],
-    grants: [],
-    supporter_grants: [],
-  } as unknown as Assignments;
-
-  // Undo of a save must not bring back what another admin withdrew.
-  it('sees a change of someone else, in any order', () => {
-    const turned = { ...base, admin_scopes: [{ server_id: 'b' }, { server_id: 'a' }] };
-    expect(sameSections(base, turned, ['admin_scopes'])).toBe(true);
-    const withdrawn = { ...base, admin_scopes: [] };
-    expect(sameSections(base, withdrawn, ['admin_scopes'])).toBe(false);
-    expect(sameSections(base, withdrawn, ['groups'])).toBe(true);
-  });
-});
-
-// Undo must not bring back what another admin changed in the five seconds.
-describe('undo after a change of someone else (B2)', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-  });
-
-  it('reports the conflict and sends nothing', async () => {
-    vi.stubGlobal('matchMedia', () => ({
-      matches: false,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }));
-    Element.prototype.scrollIntoView = () => undefined;
-    setLanguage('en');
-    const answer = (data: unknown) => ({ data, response: new Response(null, { status: 200 }) });
-    const saved = { ...assignments, groups: [] };
-    const put = vi.spyOn(api, 'PUT').mockResolvedValue(answer(saved) as never);
-    vi.spyOn(api, 'GET').mockResolvedValue(answer({ ...saved, groups: ['other'] }) as never);
-    await renderPage(
-      () => (
-        <UndoProvider>
-          <UsersPage />
-        </UndoProvider>
-      ),
-      [
-        [sessionKey, session],
-        [managedUsersKey, users],
-        [invitesKey, []],
-        [userGroupsKey, [{ id: 'g1', name: 'one', kind: 'moderator', members: [], grants: [] }]],
-        [serversKey, []],
-        [serverGroupsKey, []],
-        [assignmentsKey('u1'), assignments],
-        [assignmentsKey('u2'), { ...assignments, role: 'supporter', groups: [] }],
-      ],
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'nyx' }));
-    const panel = screen.getByRole('complementary', { name: 'Details of nyx' });
-    fireEvent.click(within(panel).getByRole('button', { name: 'Remove one' }));
-    fireEvent.click(within(panel).getByRole('button', { name: 'Save' }));
-    const undo = await screen.findByRole('button', { name: 'Undo' });
-    expect(put).toHaveBeenCalledOnce();
-    fireEvent.click(undo);
-    await waitFor(() => expect(panel.textContent).toContain('Changed by someone else'));
-    expect(put).toHaveBeenCalledOnce();
-  });
-});
-
-// The scope of a server admin shows exactly the stored state: no cached
-// list while it is read again, and no ID of an unknown server (O1).
-describe('server scope in the panel (O1)', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-  });
+// The role of a member is the highest he has somewhere, his scope the
+// servers he administers and the zones he is assigned to (ROLE-011, Design
+// 9.6); the role filter goes by it.
+describe('role and scope of members (ROLE-011)', () => {
+  afterEach(() => vi.unstubAllGlobals());
   const dead = '01a1b140-97ff-7839-a109-32e7e13cc60d';
-  const admin = { ...users[0], id: 'u3', pseudonym: 'sadm', role: 'server_admin' };
-  const scoped = (...ids: string[]) => ({
-    role: 'server_admin',
-    admin_scopes: ids.map((id) => ({ server_id: id })),
-    groups: [],
-    grants: [],
-    supporter_grants: [],
-  });
-  const open = async (stored: unknown) => {
+  const admin = { ...users[0], id: 'u3', pseudonym: 'sadm' };
+  const render = async () => {
     vi.stubGlobal('matchMedia', () => ({
       matches: false,
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
     }));
-    Element.prototype.scrollIntoView = () => undefined;
     setLanguage('en');
-    const r = await renderPage(
-      () => (
-        <UndoProvider>
-          <UsersPage />
-        </UndoProvider>
-      ),
+    await renderPage(UsersPage, [
+      [sessionKey, session],
+      [managedUsersKey, [...users, admin]],
+      [invitesKey, []],
       [
-        [sessionKey, session],
-        [managedUsersKey, [admin]],
-        [invitesKey, []],
-        [userGroupsKey, []],
+        serversKey,
         [
-          serversKey,
-          [
-            { id: 's1', name: 'Alpha' },
-            { id: 's3', name: 'MC GTNH 2.9.0' },
-          ],
+          { id: 's1', name: 'Alpha' },
+          { id: 's3', name: 'MC GTNH 2.9.0' },
         ],
-        [serverGroupsKey, []],
-        [assignmentsKey('u3'), stored],
       ],
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'sadm' }));
-    return r;
+      [
+        areasKey,
+        [{ key: 'u3', admins: [{ id: 'u3', pseudonym: 'sadm' }], server_ids: ['s1', dead, 's3'] }],
+      ],
+      [zoneAssignmentsKey, assignments],
+    ]);
   };
-  const scope = () =>
-    within(screen.getByRole('complementary', { name: 'Details of sadm' })).queryByRole('region', {
-      name: 'Server scope',
-    });
+  const row = (name: string) =>
+    screen.getByRole('button', { name: `Edit ${name}` }).closest('tr') as HTMLElement;
 
-  it('O1: shows no ID of an unknown server, in the panel and the list', async () => {
-    await open(scoped('s1', dead, 's3'));
-    const chips = within(scope() as HTMLElement)
-      .getAllByRole('listitem')
-      .map((li) => li.textContent);
-    expect(chips).toEqual(['Alpha', 'unknown server', 'MC GTNH 2.9.0']);
+  it('shows the highest role and the scope; no ID of an unknown server (O1)', async () => {
+    await render();
+    expect(row('sadm').textContent).toContain('Server admin');
+    expect(row('sadm').textContent).toContain('Alpha, unknown server, MC GTNH 2.9.0');
+    expect(row('nyx').textContent).toContain('Moderator');
+    expect(row('nyx').textContent).toContain('mods');
+    expect(row('kiwi').textContent).toContain('Supporter');
     expect(document.body.textContent).not.toContain(dead);
   });
 
-  it('O1: hides a cached list while it is read again; editing starts from the stored one', async () => {
-    let answer: (v: unknown) => void = () => undefined;
-    const get = vi.spyOn(api, 'GET').mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          answer = (data) => resolve({ data, response: new Response(null, { status: 200 }) });
-        }) as never,
-    );
-    const { qc } = await open(scoped('s1'));
-    void qc.invalidateQueries({ queryKey: assignmentsKey('u3') });
-    await waitFor(() => expect(get).toHaveBeenCalled());
-    expect(scope()).toBeNull();
-    answer(scoped('s1', 's3'));
-    await waitFor(() => expect(scope()).not.toBeNull());
-    const region = scope() as HTMLElement;
-    fireEvent.click(within(region).getByRole('button', { name: 'Remove Alpha' }));
-    expect(
-      within(scope() as HTMLElement)
-        .getAllByRole('listitem')
-        .map((li) => li.textContent),
-    ).toEqual(['MC GTNH 2.9.0']);
+  it('filters by that role', async () => {
+    await render();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter by role' }), {
+      target: { value: 'supporter' },
+    });
+    expect(screen.queryByRole('button', { name: 'Edit nyx' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit sadm' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Edit kiwi' })).toBeTruthy();
   });
 });
 
@@ -316,11 +219,9 @@ describe('open invitations in the user list (UI-008)', () => {
       [sessionKey, { ...session, user: who }],
       [managedUsersKey, users],
       [invitesKey, invites],
-      [userGroupsKey, []],
       [serversKey, []],
-      [serverGroupsKey, []],
-      [assignmentsKey('u1'), assignments],
-      [assignmentsKey('u2'), { ...assignments, role: 'supporter', groups: [] }],
+      [areasKey, []],
+      [zoneAssignmentsKey, assignments],
     ]);
   const rows = () => screen.getAllByTestId('invite') as [HTMLElement, HTMLElement];
 
@@ -344,38 +245,174 @@ describe('open invitations in the user list (UI-008)', () => {
       response: new Response(null, { status: 204 }),
     } as never);
     await render();
-    fireEvent.click(within(rows()[0]).getByRole('button', { name: 'Withdraw' }));
+    await menuItem(rows()[0], 'Withdraw');
     expect(screen.getByRole('dialog').textContent).toContain('Withdraw the invitation?');
     expect(del).not.toHaveBeenCalled();
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Withdraw' }));
     await waitFor(() => expect(del).toHaveBeenCalledOnce());
   });
 
+  // R2: an invitation of a moderator waits for an admin of the area, never
+  // its creator (ROLE-014, ROLE-015); the backend decides.
+  it('an admin approves an invitation waiting for approval', async () => {
+    setLanguage('en');
+    const post = vi.spyOn(api, 'POST').mockResolvedValue({
+      data: {},
+      response: new Response('{}', { status: 200 }),
+    } as never);
+    await renderPage(UsersPage, [
+      [sessionKey, session],
+      [managedUsersKey, users],
+      [invitesKey, [{ ...invites[0], id: 'i3', created_by: 'u1', status: 'pending_approval' }]],
+      [serversKey, []],
+      [areasKey, []],
+      [zoneAssignmentsKey, assignments],
+    ]);
+    const [row] = screen.getAllByTestId('invite') as [HTMLElement];
+    expect(row.textContent).toContain('Waiting for approval');
+    fireEvent.click(within(row).getByRole('button', { name: 'Approve' }));
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith('/invites/{id}/approve', {
+        params: { path: { id: 'i3' } },
+      }),
+    );
+  });
+
+  it('the creator does not approve his own invitation', async () => {
+    setLanguage('en');
+    await renderPage(UsersPage, [
+      [sessionKey, { ...session, user: { id: 'u1', pseudonym: 'nyx', role: 'member' } }],
+      [managedUsersKey, users],
+      [invitesKey, [{ ...invites[0], id: 'i3', created_by: 'u1', status: 'pending_approval' }]],
+      [serversKey, []],
+      [areasKey, []],
+      [zoneAssignmentsKey, assignments],
+    ]);
+    const [row] = screen.getAllByTestId('invite') as [HTMLElement];
+    expect(within(row).queryByRole('button', { name: 'Approve' })).toBeNull();
+  });
+
   it('a moderator withdraws his own, not those of others', async () => {
     setLanguage('en');
-    await render({ id: 'u1', pseudonym: 'nyx', role: 'moderator' });
+    await render({ id: 'u1', pseudonym: 'nyx', role: 'member' });
     const [foreign, own] = rows();
-    expect(within(foreign).queryByRole('button', { name: 'Withdraw' })).toBeNull();
-    expect(within(own).getByRole('button', { name: 'Withdraw' })).not.toBeNull();
+    expect(within(foreign).queryByRole('button', { name: 'More actions' })).toBeNull();
+    expect(await menuItem(own, 'Withdraw')).toBeTruthy();
+  });
+});
+
+// An invitation bound to an account the server admin could not see shows
+// only its username, picture, "invited" and the expiry until it accepts
+// (ROLE-016, F-RC4-1, FB-20); he can withdraw it.
+describe('invitation bound to an account (ROLE-016, FB-20)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+  const expires = new Date(Date.now() + 7 * 86400_000).toISOString();
+  const bound = {
+    id: 'i7',
+    created_by: 'a',
+    role: 'moderator',
+    created_at: now,
+    expires_at: expires,
+    status: 'claimed',
+    zone_ids: ['z1'],
+    claimed_by: 'u7',
+    claimed_pseudonym: 'ghost',
+  };
+
+  it('shows username, picture, invited and expiry, nothing more', async () => {
+    setLanguage('en');
+    URL.createObjectURL = vi.fn(() => 'blob:ghost');
+    URL.revokeObjectURL = vi.fn();
+    const fetch = vi.fn(async () => new Response(new Blob(['x']), { status: 200 }));
+    vi.stubGlobal('fetch', fetch);
+    await renderPage(UsersPage, [
+      [sessionKey, session],
+      [managedUsersKey, users],
+      [invitesKey, [bound]],
+      [serversKey, []],
+      [areasKey, []],
+      [zoneAssignmentsKey, assignments],
+    ]);
+    const [row] = screen.getAllByTestId('invite') as [HTMLElement];
+    expect(row.textContent).toContain('ghost');
+    expect(row.textContent).toContain('invited');
+    expect(row.textContent).toContain(`expires ${formatDateTime(expires)}`);
+    expect(row.textContent).not.toContain('Invitation open');
+    expect(row.textContent).not.toContain('never');
+    expect(row.textContent).not.toContain('@');
+    await waitFor(() => expect(row.querySelector('img')?.getAttribute('src')).toBe('blob:ghost'));
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/users/u7/avatar'),
+      expect.anything(),
+    );
+  });
+
+  it('shows a declined one as declined, not as invited, and does not count it as open', async () => {
+    setLanguage('en');
+    await renderPage(UsersPage, [
+      [sessionKey, session],
+      [managedUsersKey, users],
+      [invitesKey, [{ ...bound, status: 'declined' }]],
+      [serversKey, []],
+      [areasKey, []],
+      [zoneAssignmentsKey, assignments],
+    ]);
+    const [row] = screen.getAllByTestId('invite') as [HTMLElement];
+    expect(row.textContent).toContain('ghost');
+    expect(row.textContent).toContain('declined');
+    expect(row.textContent).not.toContain('invited');
+    expect(row.textContent).not.toContain('expires');
+    expect(screen.getByText(/invitations? open/).textContent).toContain('0 invitations open');
+  });
+
+  it('withdraws it after the question', async () => {
+    setLanguage('en');
+    const del = vi.spyOn(api, 'DELETE').mockResolvedValue({
+      data: undefined,
+      response: new Response(null, { status: 204 }),
+    } as never);
+    await renderPage(UsersPage, [
+      [sessionKey, session],
+      [managedUsersKey, users],
+      [invitesKey, [bound]],
+      [serversKey, []],
+      [areasKey, []],
+      [zoneAssignmentsKey, assignments],
+    ]);
+    const [row] = screen.getAllByTestId('invite') as [HTMLElement];
+    await menuItem(row, 'Withdraw');
+    expect(screen.getByRole('dialog').textContent).toContain('Withdraw the invitation?');
+    expect(del).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Withdraw' }));
+    await waitFor(() =>
+      expect(del).toHaveBeenCalledWith('/invites/{id}', { params: { path: { id: 'i7' } } }),
+    );
   });
 });
 
 // The description under the heading stays true for the role (O4): the
 // moderator sees his supporters only.
 describe('page description (O4)', () => {
-  const render = (role: string) =>
+  // A member is server admin somewhere or manages supporters (UI-026).
+  const render = (
+    role: string,
+    ui: { server_admin?: boolean; supporters_allowed?: boolean } = {},
+  ) =>
     renderPage(UsersPage, [
-      [sessionKey, { ...session, user: { ...session.user, role } }],
+      [sessionKey, { ...session, user: { ...session.user, role }, ui: { ...session.ui, ...ui } }],
       [managedUsersKey, users],
       [invitesKey, []],
-      [userGroupsKey, []],
       [serversKey, []],
-      [serverGroupsKey, []],
+      [areasKey, []],
+      [zoneAssignmentsKey, []],
     ]);
 
   it('names moderators and supporters for an admin', async () => {
     setLanguage('en');
-    await render('server_admin');
+    await render('member', { server_admin: true });
     expect(screen.getByRole('heading', { level: 1, name: 'Users' })).toBeTruthy();
     expect(
       screen.getByText(
@@ -396,11 +433,150 @@ describe('page description (O4)', () => {
 
   it('names only supporters for a moderator', async () => {
     setLanguage('en');
-    await render('moderator');
+    await render('member', { supporters_allowed: true });
     expect(
       screen.getByText(
         'Your supporters and your open invitations. Invite new supporters with an invitation link.',
       ),
     ).toBeTruthy();
+  });
+});
+
+// First and last name stand apart in the panel and the search finds a
+// user by either (FB-12, AUTH-009, D-239).
+describe('first and last name (FB-12)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const named = [{ ...users[0], first_name: 'Ada', last_name: 'Lovelace' }, users[1]];
+  const render = async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    setLanguage('en');
+    await renderPage(UsersPage, [
+      [sessionKey, session],
+      [managedUsersKey, named],
+      [invitesKey, []],
+      [serversKey, []],
+      [areasKey, []],
+      [zoneAssignmentsKey, []],
+    ]);
+  };
+  const search = (q: string) =>
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search users' }), {
+      target: { value: q },
+    });
+
+  it('shows first and last name apart in the panel', async () => {
+    await render();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit nyx' }));
+    const panel = screen.getByRole('complementary', { name: /nyx/ });
+    const fact = (term: string) =>
+      within(panel).getByText(term).closest('div')?.querySelector('dd')?.textContent;
+    expect(fact('First name')).toBe('Ada');
+    expect(fact('Last name')).toBe('Lovelace');
+  });
+
+  it('finds a user by first and by last name', async () => {
+    await render();
+    for (const q of ['ada', 'LOVELACE']) {
+      search(q);
+      expect(screen.getByRole('button', { name: 'Edit nyx' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Edit kiwi' })).toBeNull();
+    }
+    search('nobody');
+    expect(screen.queryByRole('button', { name: 'Edit nyx' })).toBeNull();
+  });
+});
+
+// Row actions after FB-24 (D-300, D-302): the name is plain text, the main
+// action of a row is a button in the actions column, the rest sits in the
+// menu "More actions"; destructive actions are danger.
+describe('row actions (FB-24)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+  const earlier = new Date(Date.now() - 7200_000).toISOString();
+  const render = (invites: unknown[] = []) => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    setLanguage('en');
+    return renderPage(UsersPage, [
+      [sessionKey, session],
+      [managedUsersKey, users],
+      [invitesKey, invites],
+      [serversKey, []],
+      [areasKey, []],
+      [zoneAssignmentsKey, assignments],
+    ]);
+  };
+
+  it('shows the name as text; the button Edit of the row opens the panel', async () => {
+    await render();
+    expect(screen.queryByRole('button', { name: 'nyx' })).toBeNull();
+    const row = screen.getByRole('row', { name: /nyx/ });
+    expect(within(row).getByText('nyx').closest('button')).toBeNull();
+    const edit = within(row).getByRole('button', { name: 'Edit nyx' });
+    expect(edit.textContent).toBe('Edit');
+    expect(edit.closest('td')?.className).toContain('whitespace-nowrap');
+    fireEvent.click(edit);
+    expect(screen.getByRole('complementary', { name: /nyx/ })).toBeTruthy();
+  });
+
+  it('no button on the page looks like a link', async () => {
+    const { container } = await render();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit nyx' }));
+    for (const b of container.querySelectorAll('button')) {
+      expect(b.className).not.toMatch(/underline|text-accent(\s|$)/);
+    }
+  });
+
+  it('an invitation shows Approve as its button and Withdraw only in the menu, as danger', async () => {
+    const post = vi.spyOn(api, 'POST').mockResolvedValue({
+      data: {},
+      response: new Response('{}', { status: 200 }),
+    } as never);
+    await render([
+      {
+        id: 'i3',
+        created_by: 'u1',
+        role: 'supporter',
+        created_at: earlier,
+        expires_at: later,
+        status: 'pending_approval',
+      },
+    ]);
+    const [row] = screen.getAllByTestId('invite') as [HTMLElement];
+    expect(within(row).queryByRole('button', { name: 'Withdraw' })).toBeNull();
+    const approve = within(row).getByRole('button', { name: 'Approve' });
+    expect(approve.closest('td')?.className).toContain('whitespace-nowrap');
+    fireEvent.keyDown(within(row).getByRole('button', { name: 'More actions' }), {
+      key: 'Enter',
+    });
+    const items = await screen.findAllByRole('menuitem');
+    expect(items.map((i) => i.textContent)).toEqual(['Withdraw']);
+    expect(items[0]?.className).toContain('text-danger');
+    fireEvent.keyDown(items[0] as HTMLElement, { key: 'Escape' });
+    fireEvent.click(approve);
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith('/invites/{id}/approve', {
+        params: { path: { id: 'i3' } },
+      }),
+    );
+  });
+
+  it('removing is a danger button, in the bar of the selection and in the panel', async () => {
+    await render();
+    fireEvent.click(screen.getByRole('checkbox', { name: /nyx/ }));
+    const bar = screen.getByRole('toolbar');
+    expect(within(bar).getByRole('button', { name: /^Remove/ }).className).toContain('bg-danger');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit nyx' }));
+    const panel = screen.getByRole('complementary', { name: /nyx/ });
+    expect(within(panel).getByRole('button', { name: /^Remove/ }).className).toContain('bg-danger');
   });
 });

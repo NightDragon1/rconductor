@@ -107,7 +107,7 @@ jobs:
       - run: scripts/check-spdx.sh
       # Every pull request, whatever its scope (NFR-019).
       - name: Acceptance checksums
-        run: 'echo "acceptance checksums: not applicable: 1.3 has no acceptance/, the acceptance tests came with the rights model of 1.4"'
+        run: scripts/check-acceptance-sums.sh
       # The REUSE image by digest, not by tag (NFR-021); Renovate keeps it.
       - uses: docker://fsfe/reuse:6.0.0@sha256:71d7cb4e153b8765e93280398a3447b0ef13d6766a0420033dc333ddb2f6d368
         with:
@@ -166,9 +166,6 @@ jobs:
       - run: scripts/ci-scope-test.sh
       - run: scripts/go-test-shard-test.sh
       - run: scripts/deny-rules-test.sh
-      - run: scripts/claude-guard-test.sh
-      - run: scripts/classify-test.sh
-      - run: scripts/classify-size-test.sh
       - run: scripts/format-hook-test.sh
       - run: scripts/hook-checks-test.sh
       - run: scripts/expected-red-test.sh
@@ -192,10 +189,6 @@ jobs:
       - run: scripts/image-tags-test.sh
       - run: scripts/weekly-checks-test.sh
       - run: scripts/shipped-test.sh
-      - run: go -C tools tool golangci-lint run ./claudeguard
-      - run: go -C tools test -race ./claudeguard
-        env:
-          CGO_ENABLED: "1"
 
   go-lint:
     name: Go lint
@@ -347,6 +340,10 @@ jobs:
       - run: node node_modules/eslint/bin/eslint.js -c eslint.config.js .
       - run: node scripts/fitness-render.ts
       - run: sh scripts/fitness-render-test.sh
+      # One date format (UI-001, FB-14): only src/lib/datetime.ts formats dates.
+      - run: node scripts/fitness-dates.ts
+      # An action is a button, a target a link (UI-012, FB-24).
+      - run: node scripts/fitness-actions.ts
       - name: API types are up to date
         run: |
           node node_modules/openapi-typescript/bin/cli.js --redocly scripts/fitness-render-redocly.yaml \
@@ -458,16 +455,30 @@ jobs:
       - run: scripts/pull-test-images.sh internal/integration
       - run: make integration-tests
 
-  # The black-box tests in acceptance/ came with 1.4 and check its rights
-  # model (NFR-019); 1.3 has none. The job keeps its name for the ruleset.
+  # Black-box tests of the acceptance criteria against panel and agent from
+  # the images, started with deploy/compose/all-in-one.yaml (NFR-019).
   acceptance:
     name: Acceptance tests
-    needs: scope
+    needs: [scope, image]
     if: needs.scope.outputs.code == 'true'
     runs-on: ${{ inputs.runner || vars.CI_RUNNER || 'ubuntu-26.04' }}
-    timeout-minutes: 5
+    timeout-minutes: 20
     steps:
-      - run: 'echo "acceptance tests: not applicable: 1.3 has no acceptance/, the acceptance tests check the rights model of 1.4"'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: images
+          path: ${{ runner.temp }}/images
+      - run: |
+          docker load --input "$RUNNER_TEMP/images/panel.tar"
+          docker load --input "$RUNNER_TEMP/images/agent.tar"
+      - run: scripts/acceptance-run.sh -v
 
   # Secret scan (SEC-012): a pull request scans its diff, a push to main the
   # commits of the push, every other run (nightly, manual, release) the full

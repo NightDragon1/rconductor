@@ -32,6 +32,10 @@ type syncBuffer struct {
 	buf bytes.Buffer
 }
 
+// panelStartTimeout bounds the start of a test panel: a busy runner with
+// the race detector needs most of ten seconds for the migrations alone.
+const panelStartTimeout = 30 * time.Second
+
 func (b *syncBuffer) Write(p []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -82,7 +86,7 @@ func startPanel(t *testing.T, cfg config.Panel, out, console *syncBuffer) (addr 
 	case err := <-errc:
 		cancel()
 		t.Fatalf("panel did not start: %v\n%s", err, out.String())
-	case <-time.After(10 * time.Second):
+	case <-time.After(panelStartTimeout):
 		cancel()
 		t.Fatalf("panel not ready in time:\n%s", out.String())
 	}
@@ -212,6 +216,7 @@ func TestInitialPasswordLifecycle(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		req.Header.Set("X-RCD-Request", "1")
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Origin", base)
 		if cookie != nil {
@@ -241,6 +246,7 @@ func TestInitialPasswordLifecycle(t *testing.T) {
 	// AUTH-010: the initial password forces a change before anything else.
 	getUsers := func() int {
 		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, base+"/api/v1/users", nil)
+		req.Header.Set("X-RCD-Request", "1")
 		req.AddCookie(cookie)
 		r, err := http.DefaultClient.Do(req)
 		if err != nil {
@@ -283,6 +289,7 @@ func TestEmergencyAdminRecovery(t *testing.T) {
 	login := func(addr, pw string) int {
 		req, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, "http://"+addr+"/api/v1/auth/login",
 			strings.NewReader(`{"pseudonym":"admin","password":"`+pw+`"}`))
+		req.Header.Set("X-RCD-Request", "1")
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Origin", "http://"+addr)
 		r, err := http.DefaultClient.Do(req)

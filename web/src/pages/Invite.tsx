@@ -5,10 +5,11 @@ import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { AuthFrame, FormError } from '@/components/AuthFrame';
+import { Field } from '@/components/layout/Field';
+import { RequiredLegend } from '@/components/layout/RequiredLegend';
 import { PasswordInput } from '@/components/PasswordInput';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 
 // takeToken reads the token from the fragment once and removes it from
 // the address bar: a fragment never reaches a server, and the token goes
@@ -51,56 +52,41 @@ export function InvitePage() {
   }
 
   return (
-    <main className="flex min-h-full items-center justify-center p-4">
-      <Card className="w-full max-w-sm">
-        <h1 className="mb-2 text-xl font-semibold">{t('invite.title')}</h1>
-        {done ? (
-          <>
-            <p role="status" className="mb-4 text-sm">
-              {t('invite.done')}
-            </p>
-            <Link to="/login" className="tap text-accent underline">
-              {t('login.submit')}
-            </Link>
-          </>
-        ) : !token ? (
-          <p role="alert" className="text-sm text-danger">
-            {t('invite.noToken')}
+    <AuthFrame
+      title={t('invite.title')}
+      description={!done && token ? t('invite.explain') : undefined}
+    >
+      {done ? (
+        <>
+          <p role="status" className="text-body">
+            {t('invite.done')}
           </p>
-        ) : (
-          <>
-            <p className="mb-6 text-sm text-muted">{t('invite.explain')}</p>
-            <form className="space-y-4" onSubmit={submit}>
-              <div className="space-y-1">
-                <Label htmlFor="pseudonym">{t('login.pseudonym')}</Label>
-                <Input
-                  id="pseudonym"
-                  name="pseudonym"
-                  autoComplete="username"
-                  required
-                  maxLength={64}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="password">{t('login.password')}</Label>
-                <PasswordInput id="password" name="password" autoComplete="new-password" required />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="repeat">{t('password.repeat')}</Label>
-                <PasswordInput id="repeat" name="repeat" autoComplete="new-password" required />
-              </div>
-              {error && (
-                <p role="alert" className="text-sm text-danger">
-                  {error}
-                </p>
-              )}
-              <Button type="submit" className="w-full" disabled={busy}>
-                {t('invite.submit')}
-              </Button>
-            </form>
-          </>
-        )}
-      </Card>
-    </main>
+          <Link to="/login" className="tap self-start text-body text-accent underline">
+            {t('login.submit')}
+          </Link>
+        </>
+      ) : !token ? (
+        <FormError text={t('invite.noToken')} />
+      ) : (
+        <form className="flex flex-col gap-stack" onSubmit={submit}>
+          <Field label={t('login.pseudonym')} required>
+            {(c) => (
+              <Input {...c} name="pseudonym" autoComplete="username" required maxLength={64} />
+            )}
+          </Field>
+          <Field label={t('login.password')} required>
+            {(c) => <PasswordInput {...c} name="password" autoComplete="new-password" required />}
+          </Field>
+          <Field label={t('password.repeat')} required>
+            {(c) => <PasswordInput {...c} name="repeat" autoComplete="new-password" required />}
+          </Field>
+          <RequiredLegend />
+          <FormError text={error} />
+          <Button type="submit" className="w-full" disabled={busy}>
+            {t('invite.submit')}
+          </Button>
+        </form>
+      )}
+    </AuthFrame>
   );
 }

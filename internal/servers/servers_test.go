@@ -144,21 +144,13 @@ func TestCreateServer(t *testing.T) {
 	}
 }
 
-// TestScope covers ROLE-003: a server admin sees exactly the servers of his
-// groups and single servers; others answer not found, logged and audited.
+// TestScope covers ROLE-003 and ROLE-012: a server admin sees exactly the
+// servers he administers; others answer not found, logged and audited.
 func TestScope(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	a, b, c := f.create("a"), f.create("b"), f.create("c")
-	g, err := f.svc.CreateGroup(ctx, f.as("admin"), "mc", []string{a.ID, b.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	// SRV-003: a server can be in several groups.
-	if _, err := f.svc.CreateGroup(ctx, f.as("admin"), "all", []string{a.ID, b.ID, c.ID}); err != nil {
-		t.Fatal(err)
-	}
-	f.exec(`INSERT INTO admin_scopes (id, user_id, server_group_id, assigned_by, created_at) VALUES ('x1', ?, ?, ?, 't')`, f.ids["sa"], g.ID, f.ids["admin"])
+	storetest.ServerAdmin(t, f.st, f.ids["sa"], a.ID, b.ID)
 	f.c.Invalidate()
 
 	list, err := f.svc.List(ctx, f.as("sa"))
@@ -168,8 +160,8 @@ func TestScope(t *testing.T) {
 	var names []string
 	for _, s := range list {
 		names = append(names, s.Name)
-		if slices.Contains(s.GroupIDs, "") || len(s.GroupIDs) != 1 {
-			t.Errorf("%s shows groups %v; only the group in scope is visible", s.Name, s.GroupIDs)
+		if len(s.GroupIDs) != 0 {
+			t.Errorf("%s shows groups %v; the model 1.4 has no server groups", s.Name, s.GroupIDs)
 		}
 	}
 	if !slices.Equal(names, []string{"a", "b"}) {
@@ -179,16 +171,11 @@ func TestScope(t *testing.T) {
 		t.Errorf("server outside the scope: %v", err)
 	}
 	logtest.Wait(t, f.logs, `"event":"perm.denied"`)
-	gs, _ := f.svc.Groups(ctx, f.as("sa"))
-	if len(gs) != 1 || gs[0].Name != "mc" {
-		t.Errorf("server admin sees groups %+v", gs)
-	}
-	all, _ := f.svc.Groups(ctx, f.as("admin"))
-	if len(all) != 2 {
-		t.Errorf("RCON admin sees %d groups", len(all))
+	if list, _ := f.svc.List(ctx, f.as("admin")); len(list) != 3 {
+		t.Errorf("RCON admin sees %d servers", len(list))
 	}
 	if list, _ := f.svc.List(ctx, f.as("m")); len(list) != 0 {
-		t.Errorf("moderator without grants sees %d servers", len(list))
+		t.Errorf("moderator without assignment sees %d servers", len(list))
 	}
 }
 
@@ -196,9 +183,7 @@ func TestModeratorSeesNoConnectionFields(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	s := f.create("mc")
-	f.exec(`INSERT INTO user_groups (id, name, kind, owner_id, created_at, updated_at) VALUES ('mg', 'mg', 'moderator', ?, 't', 't')`, f.ids["admin"])
-	f.exec(`INSERT INTO user_group_members (user_group_id, user_id, added_by, created_at) VALUES ('mg', ?, ?, 't')`, f.ids["m"], f.ids["admin"])
-	f.exec(`INSERT INTO grants (id, user_group_id, server_id, granted_by, created_at) VALUES ('g', 'mg', ?, ?, 't')`, s.ID, f.ids["admin"])
+	storetest.Assign(t, f.st, storetest.Assignment{User: f.ids["m"], Servers: []string{s.ID}})
 	f.c.Invalidate()
 	got, err := f.svc.Get(ctx, f.as("m"), s.ID)
 	if err != nil {

@@ -17,12 +17,15 @@ const (
 	// DBBindingReleased: an upgrade released a second binding of a
 	// container; the oldest server keeps it (D-105).
 	DBBindingReleased Code = "db.migrate.binding_released"
-	KeyCreated        Code = "key.created"
-	KeyLoaded         Code = "key.loaded"
-	BackupDone        Code = "backup.done"
-	BackupFailed      Code = "backup.failed"
-	AuditPurge        Code = "audit.purge"
-	AuditLost         Code = "audit.entry_lost"
+	// DBModel14Report: the upgrade to the rights model 1.4 replaced server
+	// groups and user groups by zones; counts of what changed (ROLE-018).
+	DBModel14Report Code = "db.migrate.rights_model_report"
+	KeyCreated      Code = "key.created"
+	KeyLoaded       Code = "key.loaded"
+	BackupDone      Code = "backup.done"
+	BackupFailed    Code = "backup.failed"
+	AuditPurge      Code = "audit.purge"
+	AuditLost       Code = "audit.entry_lost"
 	// SyslogLinesLost: lines of the panel log not kept in the system log
 	// (full queue or a failed write, D-091); the number since the last
 	// report and in all.
@@ -137,7 +140,7 @@ const (
 
 // AllCodes lists every defined code, in the order of Design 8.3.
 var AllCodes = []Code{
-	AppStart, AppReady, DBMigrateStart, DBMigrateDone, DBMigrateLockWt, DBBindingReleased,
+	AppStart, AppReady, DBMigrateStart, DBMigrateDone, DBMigrateLockWt, DBBindingReleased, DBModel14Report,
 	KeyCreated, KeyLoaded, BackupDone, BackupFailed, AuditPurge, AuditLost, SyslogLinesLost, SettingReadFailed,
 	AuthLoginOK, AuthLoginFailed, AuthLockout, AuthLogout, AuthSessionRevoked,
 	AuthInitialPassword, AuthInviteUsed, AuthEmergencyReset,

@@ -7,7 +7,7 @@ import { api } from '@/api/client';
 import { sessionKey } from '@/api/session';
 import { TwoFactorSetup } from '@/components/TwoFactorSetup';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { AuthFrame } from '@/components/AuthFrame';
 
 // SetupSecondFactorPage is the only page while the RCON admin requires the
 // second factor and the user has none (AUTH-008); the backend refuses
@@ -26,15 +26,15 @@ export function SetupSecondFactorPage() {
     await navigate({ to: '/login' });
   };
   return (
-    <main className="flex min-h-full items-center justify-center p-4">
-      <Card className="w-full max-w-md">
-        <h1 className="mb-2 text-xl font-semibold">{t('twofactor.requiredTitle')}</h1>
-        <p className="mb-6 text-sm text-muted">{t('twofactor.requiredExplain')}</p>
-        <TwoFactorSetup onDone={() => void done()} />
-        <Button variant="ghost" className="mt-4" onClick={() => void logout()}>
-          {t('nav.logout')}
-        </Button>
-      </Card>
-    </main>
+    <AuthFrame
+      title={t('twofactor.requiredTitle')}
+      description={t('twofactor.requiredExplain')}
+      wide
+    >
+      <TwoFactorSetup onDone={() => void done()} />
+      <Button variant="quiet" className="self-start" onClick={() => void logout()}>
+        {t('nav.logout')}
+      </Button>
+    </AuthFrame>
   );
 }

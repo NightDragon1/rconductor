@@ -248,7 +248,7 @@ func TestProviderServerLines(t *testing.T) {
 		`INSERT INTO game_profiles (id, slug, name, protocol, default_port, rules, source_file, content_hash, imported_at)
 			VALUES ('p1', 'g1', 'g1', 'source-rcon', 1, '{"log_masks":["(adminpass=)\\S+"]}', 'f', 'h', 't'),
 			('p2', 'g2', 'g2', 'source-rcon', 1, '{"log_masks":["(pw=)\\S+"]}', 'f', 'h', 't')`,
-		`INSERT INTO servers (id, name, created_at, updated_at) VALUES ('s1', 's1', 't', 't'), ('s2', 's2', 't', 't')`,
+		`INSERT INTO servers (id, name, created_at, updated_at, zone_id) VALUES ('s1', 's1', 't', 't', (SELECT id FROM zones WHERE area_key = '' AND is_unassigned = 1)), ('s2', 's2', 't', 't', (SELECT id FROM zones WHERE area_key = '' AND is_unassigned = 1))`,
 		`INSERT INTO server_profiles (server_id, profile_id, position) VALUES ('s1', 'p1', 0), ('s1', 'p2', 1), ('s2', 'p2', 0)`,
 	} {
 		if _, err := s.st.DB.Exec(q); err != nil {

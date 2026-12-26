@@ -39,16 +39,18 @@ describe('tabs (Design 6.3, UI-011)', () => {
     expect(tabsFor('rcon_admin', true)).toEqual(['overview', 'console', 'logs', 'history']);
     expect(tabsFor('server_admin', false)).toEqual(['overview', 'console', 'history']);
   });
-  it('gives moderator and supporter the commands', () => {
-    expect(tabsFor('moderator', true)).toEqual(['overview', 'commands', 'history']);
-    expect(tabsFor('supporter', false)).toEqual(['overview', 'commands', 'history']);
+  it('gives moderator and supporter the console, no commands and no logs (CMD-003)', () => {
+    for (const role of ['moderator', 'supporter', 'member']) {
+      expect(tabsFor(role, true)).toEqual(['overview', 'console', 'history']);
+      expect(tabsFor(role, false)).toEqual(['overview', 'console', 'history']);
+    }
     expect(tabsFor(undefined, true)).toEqual([]);
   });
   it('opens the main work of the role (F12)', () => {
     expect(defaultTab('rcon_admin')).toBe('console');
     expect(defaultTab('server_admin')).toBe('console');
-    expect(defaultTab('moderator')).toBe('commands');
-    expect(defaultTab('supporter')).toBe('commands');
+    expect(defaultTab('moderator')).toBe('console');
+    expect(defaultTab('supporter')).toBe('console');
   });
 });
 

@@ -8,11 +8,12 @@ import { aboutKey, useAbout, webUrl } from '@/api/about';
 import { api } from '@/api/client';
 import { sessionKey } from '@/api/session';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { AuthFrame, FormError } from '@/components/AuthFrame';
+import { Field } from '@/components/layout/Field';
+import { RequiredLegend } from '@/components/layout/RequiredLegend';
 import { Logo } from '@/components/Logo';
 import { PasswordInput } from '@/components/PasswordInput';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 
 export function LoginPage() {
   const { t } = useTranslation();
@@ -88,16 +89,17 @@ export function LoginPage() {
 
   if (code) {
     return (
-      <main className="flex min-h-full flex-col items-center justify-center gap-6 p-4">
-        <Logo />
-        <Card className="w-full max-w-sm">
-          <h1 className="mb-2 text-xl font-semibold">{t('login.codeTitle')}</h1>
-          <p className="mb-6 text-sm text-muted">{t('login.codeExplain')}</p>
-          <form className="space-y-4" onSubmit={(e) => void submitCode(e)}>
-            <div className="space-y-1">
-              <Label htmlFor="code">{t('twofactor.code')}</Label>
+      <AuthFrame
+        title={t('login.codeTitle')}
+        description={t('login.codeExplain')}
+        above={<Logo />}
+        below={<AboutLine />}
+      >
+        <form className="flex flex-col gap-stack" onSubmit={(e) => void submitCode(e)}>
+          <Field label={t('twofactor.code')} required>
+            {(c) => (
               <Input
-                id="code"
+                {...c}
                 name="code"
                 inputMode="numeric"
                 autoComplete="one-time-code"
@@ -105,51 +107,37 @@ export function LoginPage() {
                 autoFocus
                 required
               />
-            </div>
-            {error && (
-              <p role="alert" className="text-sm text-danger">
-                {error}
-              </p>
             )}
-            <Button type="submit" className="w-full" disabled={busy}>
-              {t('login.submit')}
-            </Button>
-          </form>
-          <Link to="/recover" className="tap mt-4 inline-block text-sm underline">
-            {t('login.lostFactor')}
-          </Link>
-        </Card>
-        <AboutLine />
-      </main>
-    );
-  }
-
-  return (
-    <main className="flex min-h-full flex-col items-center justify-center gap-6 p-4">
-      <Logo />
-      <Card className="w-full max-w-sm">
-        <h1 className="mb-6 text-xl font-semibold">{t('login.title')}</h1>
-        <form className="space-y-4" onSubmit={submit}>
-          <div className="space-y-1">
-            <Label htmlFor="pseudonym">{t('login.pseudonym')}</Label>
-            <Input id="pseudonym" name="pseudonym" autoComplete="username" required />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="password">{t('login.password')}</Label>
-            <PasswordInput id="password" name="password" autoComplete="current-password" required />
-          </div>
-          {error && (
-            <p role="alert" className="text-sm text-danger">
-              {error}
-            </p>
-          )}
+          </Field>
+          <RequiredLegend />
+          <FormError text={error} />
           <Button type="submit" className="w-full" disabled={busy}>
             {t('login.submit')}
           </Button>
         </form>
-      </Card>
-      <AboutLine />
-    </main>
+        <Link to="/recover" className="tap self-start text-body underline">
+          {t('login.lostFactor')}
+        </Link>
+      </AuthFrame>
+    );
+  }
+
+  return (
+    <AuthFrame title={t('login.title')} above={<Logo />} below={<AboutLine />}>
+      <form className="flex flex-col gap-stack" onSubmit={submit}>
+        <Field label={t('login.pseudonym')} required>
+          {(c) => <Input {...c} name="pseudonym" autoComplete="username" required />}
+        </Field>
+        <Field label={t('login.password')} required>
+          {(c) => <PasswordInput {...c} name="password" autoComplete="current-password" required />}
+        </Field>
+        <RequiredLegend />
+        <FormError text={error} />
+        <Button type="submit" className="w-full" disabled={busy}>
+          {t('login.submit')}
+        </Button>
+      </form>
+    </AuthFrame>
   );
 }
 
@@ -161,7 +149,7 @@ export function AboutLine() {
   if (!data) return null;
   const repo = webUrl(data.repo_url);
   return (
-    <p className="text-center text-xs text-muted">
+    <p className="text-center text-hint text-muted">
       {t('about.line', { name: data.name, version: data.version, license: data.license })}{' '}
       {repo ? (
         <a

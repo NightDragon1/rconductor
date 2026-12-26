@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { APIRequestContext, Page } from '@playwright/test';
-import { expect, login, secret, test, type StackState } from './fixtures';
+import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
 // The phone view (UI-012, Design 6.6): at 390 px no page scrolls sideways,
 // every control is a tap target of 44 px, and the administration reads.
@@ -40,6 +40,8 @@ const measure = (page: Page) =>
       // Screen reader text is 1 px wide; form controls scroll by themselves.
       if (e.clientWidth <= 1 || e.matches('input,select,textarea,option')) continue;
       if (e.closest('[data-scrolls]')) continue;
+      // A line cut on purpose keeps its full text in the title (FB-13).
+      if (e.hasAttribute('title')) continue;
       const css = getComputedStyle(e);
       const clips = css.textOverflow === 'ellipsis' || css.overflowX !== 'visible';
       if (clips && e.scrollWidth > e.clientWidth + 1) {
@@ -96,8 +98,8 @@ test('login fits a phone (UI-012)', async ({ page }) => {
 for (const [user, tabs] of [
   ['admin', ['overview', 'console', 'logs', 'history']],
   ['sadmin', ['overview', 'console', 'logs', 'history']],
-  ['mod', ['overview', 'commands', 'history']],
-  ['sup', ['overview', 'commands', 'history']],
+  ['mod', ['overview', 'console', 'history']],
+  ['sup', ['overview', 'console', 'history']],
 ] as const) {
   test(`pages of ${user} fit a phone (UI-012)`, async ({ page, state }) => {
     await enter(page, state, user);
@@ -218,33 +220,49 @@ test('server actions sit in the menu and ask first (AGT-008)', async ({ page, st
   await expect(page.getByRole('button', { name: 'Server actions' })).toHaveCount(0);
 });
 
-test('commands: one card open, players in the sheet (Design 6.6)', async ({ page, state }) => {
+test('member console: input like the admin console, one card open, players (Design 6.6, CMD-003)', async ({
+  page,
+  state,
+}) => {
   await enter(page, state, 'mod');
-  await page.goto(`servers/${state.servers.survival}/commands`);
+  await page.goto(`servers/${state.servers.survival}/console`);
+  // The input line and the palette are in reach as in the admin console.
+  const input = page.getByRole('textbox', { name: 'Command' });
+  await expect(input).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: /^Command palette/ })).toBeInViewport({ ratio: 1 });
+  const said = `say phone ${Date.now()}`;
+  await input.fill(said);
+  await page.getByRole('button', { name: 'Send' }).tap();
+  const console = page.getByRole('region', { name: 'Console' });
+  await expect(console.getByRole('listitem').filter({ hasText: said })).toBeInViewport();
+  await fits(page);
   const commands = page.getByRole('region', { name: 'Commands' });
   const card = (path: string) => commands.getByRole('form', { name: path, exact: true });
   await expect(card('list').getByRole('button', { name: 'Run' })).toBeVisible();
   // The first card with fields is open, the next opens in its place.
-  await expect(card('kick').getByLabel('player', { exact: true })).toBeVisible();
+  await expect(card('kick').getByLabel(/^player\*?$/)).toBeVisible();
   await expect(card('say').getByRole('button', { name: 'Run' })).toHaveCount(0);
   await card('say').getByRole('button', { expanded: false }).tap();
   await expect(card('say').getByRole('button', { name: 'Run' })).toBeVisible();
-  await expect(card('kick').getByLabel('player', { exact: true })).toHaveCount(0);
+  await expect(card('kick').getByLabel(/^player\*?$/)).toHaveCount(0);
   await card('kick').getByRole('button', { expanded: false }).tap();
   await fits(page);
   // The search opens the first match that has fields.
   const search = page.getByRole('searchbox', { name: 'Search commands' });
   await search.fill('whitelist');
-  await expect(card('whitelist add').getByLabel('player', { exact: true })).toBeVisible();
+  await expect(card('whitelist add').getByLabel(/^player\*?$/)).toBeVisible();
   await search.fill('');
 
   const sheet = page.getByRole('region', { name: 'Players online' });
+  await sheet.scrollIntoViewIfNeeded();
   await expect(sheet).toBeInViewport();
-  await card('kick').getByLabel('player', { exact: true }).tap();
+  await card('kick')
+    .getByLabel(/^player\*?$/)
+    .tap();
   await sheet.getByRole('button', { name: 'Steve' }).tap();
-  await expect(card('kick').getByLabel('player', { exact: true })).toHaveValue('Steve');
+  await expect(card('kick').getByLabel(/^player\*?$/)).toHaveValue('Steve');
   await card('kick').getByRole('button', { name: 'Run' }).tap();
-  await expect(page.getByRole('region', { name: 'My history' })).toContainText('kick Steve');
+  await expect(console).toContainText('kick Steve');
 
   await sheet.getByRole('button', { expanded: true }).tap();
   await expect(sheet.getByRole('button', { name: 'Steve' })).toHaveCount(0);
@@ -256,9 +274,11 @@ test('commands: one card open, players in the sheet (Design 6.6)', async ({ page
 // used would be a change.
 const reading = /^(Close the details)$/;
 
-async function readsOnly(page: Page, extra: RegExp = /^$/) {
+async function readsOnly(page: Page, extra: RegExp = /^$/, note = true) {
   await page.waitForLoadState('networkidle');
-  await expect(page.getByText('Read-only on a phone')).toBeVisible();
+  const hint = page.getByText('Read-only on a phone');
+  if (note) await expect(hint).toBeVisible();
+  else await expect(hint).toHaveCount(0);
   const main = page.getByRole('main');
   await expect(main.getByRole('table')).toHaveCount(0);
   for (const e of await main.getByRole('button').all()) {
@@ -275,14 +295,12 @@ async function readsOnly(page: Page, extra: RegExp = /^$/) {
 test('the administration reads on a phone (UI-012)', async ({ page, state }) => {
   await enter(page, state, 'admin');
 
-  await page.goto('admin/groups');
-  await readsOnly(page);
-  await page.getByRole('button', { name: 'moderators', exact: true }).tap();
-  const group = page.getByRole('complementary');
-  await expect(group).toBeInViewport();
-  await readsOnly(page);
-  await expect(group.getByRole('button', { name: /Remove/ })).toHaveCount(0);
-  await expect(group.getByRole('button', { name: /Delete/ })).toHaveCount(0);
+  // Zones read on a phone; only a server card moves with "Move to …"
+  // (D-128), so there is no note that the page only reads (FB-26). No
+  // zone settings, no deleting.
+  await page.goto('admin/zones');
+  await readsOnly(page, /^Actions for /, false);
+  await expect(page.getByRole('button', { name: /settings$/ })).toHaveCount(0);
 
   await page.goto('admin/command-lists');
   await readsOnly(page);
@@ -313,7 +331,7 @@ test('the administration reads on a phone (UI-012)', async ({ page, state }) => 
 });
 
 async function userId(request: APIRequestContext, base: string, name: string) {
-  const r = await request.get(`${base}api/v1/users`);
+  const r = await request.get(`${base}api/v1/users`, { headers: rcd });
   const { items } = (await r.json()) as { items: { id: string; pseudonym: string }[] };
   const id = items.find((u) => u.pseudonym === name)?.id;
   if (!id) throw new Error(`no user ${name}`);
@@ -339,7 +357,6 @@ test('users: search and details read; lock and end sessions ask (candidate 26)',
   await page.getByRole('button', { name: 'sup', exact: true }).tap();
   const panel = page.getByRole('complementary');
   await expect(panel).toBeInViewport();
-  await expect(panel.getByRole('combobox', { name: 'Role' })).toBeDisabled();
   for (const name of ['Reset password', 'Remove', 'Use as template']) {
     await expect(panel.getByRole('button', { name })).toHaveCount(0);
   }
@@ -363,8 +380,10 @@ test('users: search and details read; lock and end sessions ask (candidate 26)',
     await dialog.getByRole('button', { name: 'Unlock' }).tap();
     await expect(locked).not.toBeChecked();
   } finally {
+    const user = await page.request.get(`${state.base_url}api/v1/users/${id}`, { headers: rcd });
+    const { version } = (await user.json()) as { version: string };
     const r = await page.request.patch(`${state.base_url}api/v1/users/${id}`, {
-      headers: { Origin: new URL(state.base_url).origin },
+      headers: { ...rcd, Origin: new URL(state.base_url).origin, 'If-Match': version },
       data: { disabled: false },
     });
     expect(r.ok()).toBe(true);
@@ -376,11 +395,14 @@ test('a long server name fits a phone (SEC-006)', async ({ page, state }) => {
   const url = `${state.base_url}api/v1/servers/${state.servers.arena}`;
   // A change names the whole server and the version just read.
   const put = async (name: string) => {
-    const now = (await (await page.request.get(url)).json()) as Record<string, unknown> & {
+    const now = (await (await page.request.get(url, { headers: rcd })).json()) as Record<
+      string,
+      unknown
+    > & {
       version: string;
     };
     const r = await page.request.patch(url, {
-      headers: { Origin: new URL(state.base_url).origin, 'If-Match': now.version },
+      headers: { ...rcd, Origin: new URL(state.base_url).origin, 'If-Match': now.version },
       data: {
         name,
         profile_ids: now.profile_ids,
@@ -395,6 +417,8 @@ test('a long server name fits a phone (SEC-006)', async ({ page, state }) => {
   await put('x'.repeat(64));
   try {
     await page.goto('');
+    await fits(page);
+    await page.goto('consoles');
     await fits(page);
     await page.goto(`servers/${state.servers.arena}/console`);
     await fits(page);

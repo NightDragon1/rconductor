@@ -41,6 +41,11 @@ const (
 	SettingRecoveryPerHour    = "auth.recovery_per_hour"
 	DefaultRecoveryPerHour    = 3
 	MinRecoveryPerHour        = 1
+	// Failed public calls of a confirmation link per client and hour
+	// (D-261); a valid link never counts.
+	SettingEmailConfirmFailuresPerHour = "auth.email_confirm_failures_per_hour"
+	DefaultEmailConfirmFailuresPerHour = 10
+	MinEmailConfirmFailuresPerHour     = 1
 	// The background part of recovery requests runs in a pool of at most
 	// auth.recovery_workers jobs at a time, with at most
 	// auth.recovery_queue waiting; further jobs are dropped (D-077).
@@ -76,6 +81,11 @@ var (
 	ErrInvalidEmail = errors.New("not a plain mail address")
 	// ErrRecoveryInvalid means the recovery link does not hold.
 	ErrRecoveryInvalid = errors.New("the recovery link is not valid")
+	// The causes of a refused confirmation with password and code
+	// (D-213); each is an ErrInvalidCredentials.
+	ErrPasswordWrong = fmt.Errorf("%w: password wrong", ErrInvalidCredentials)
+	ErrCodeWrong     = fmt.Errorf("%w: code wrong", ErrInvalidCredentials)
+	ErrCodeUsed      = fmt.Errorf("%w: code used already, wait for the next one", ErrInvalidCredentials)
 )
 
 // Mailer sends the recovery mail; it returns the category of a failure or
@@ -93,6 +103,9 @@ type SecondFactor struct {
 	// it no recovery mail goes out: a link built from the request could
 	// point to any host the requester names.
 	LinkBase string
+	// EmailConfirm makes a new address wait for its link (AUTH-012); nil
+	// changes it at once.
+	EmailConfirm *EmailConfirm
 }
 
 type recoveryWindow struct {
@@ -110,6 +123,12 @@ type secondFactorState struct {
 	// users with an address and the second factor get a window, so the
 	// users table bounds it; it is never cleared early.
 	users map[string]*recoveryWindow
+	// confirmClients count the public calls of a confirmation link per
+	// client, with confirmOverflow like overflow (D-218); resendUsers the
+	// resent links per user (D-221).
+	confirmClients  map[netip.Addr]*recoveryWindow
+	confirmOverflow recoveryWindow
+	resendUsers     map[string]*recoveryWindow
 	// overflow is the one window that all new clients share while the
 	// client table is full; it has the limit of one client (D-077).
 	overflow recoveryWindow
@@ -142,7 +161,8 @@ type recoveryJob struct {
 
 // SetSecondFactor enables the second factor (AUTH-008).
 func (s *Service) SetSecondFactor(cfg SecondFactor) {
-	s.sf = &secondFactorState{cfg: cfg, clients: map[netip.Addr]*recoveryWindow{}, users: map[string]*recoveryWindow{}}
+	s.sf = &secondFactorState{cfg: cfg, clients: map[netip.Addr]*recoveryWindow{}, users: map[string]*recoveryWindow{},
+		confirmClients: map[netip.Addr]*recoveryWindow{}, resendUsers: map[string]*recoveryWindow{}}
 	s.sf.full = newWindowReport(fullReportGap, func(n int) {
 		s.log.Warn("recovery limit table full, new clients share one limit",
 			slog.Int("limit", maxRecoveryKeys), slog.Int("count", n), slog.Duration("window", fullReportGap))
@@ -168,12 +188,13 @@ func (s *Service) WaitMail() {
 // EnsureSecondFactorDefaults stores the defaults of the settings.
 func EnsureSecondFactorDefaults(ctx context.Context, st *store.Store) error {
 	for key, v := range map[string]any{
-		SettingTOTPRequired:       false,
-		SettingSecondFactorWindow: DefaultSecondFactorWindow.String(),
-		SettingRecoveryLifetime:   DefaultRecoveryLifetime.String(),
-		SettingRecoveryPerHour:    DefaultRecoveryPerHour,
-		SettingRecoveryWorkers:    DefaultRecoveryWorkers,
-		SettingRecoveryQueue:      DefaultRecoveryQueue,
+		SettingTOTPRequired:                false,
+		SettingSecondFactorWindow:          DefaultSecondFactorWindow.String(),
+		SettingRecoveryLifetime:            DefaultRecoveryLifetime.String(),
+		SettingRecoveryPerHour:             DefaultRecoveryPerHour,
+		SettingEmailConfirmFailuresPerHour: DefaultEmailConfirmFailuresPerHour,
+		SettingRecoveryWorkers:             DefaultRecoveryWorkers,
+		SettingRecoveryQueue:               DefaultRecoveryQueue,
 	} {
 		if _, err := st.EnsureDefault(ctx, key, v); err != nil {
 			return err
@@ -441,10 +462,20 @@ func (s *Service) SecondFactorOf(ctx context.Context, p Principal) (SecondFactor
 // the caller: a session alone must not lock its owner out (AUTH-008).
 // Wrong input counts to the login protection.
 func (s *Service) confirmSelf(ctx context.Context, p Principal, c Client, pw, code string) (sqlitedb.GetSecondFactorRow, error) {
+	r, _, err := s.confirmSelfStep(ctx, p, c, pw, code, true)
+	return r, err
+}
+
+// confirmSelfStep is confirmSelf; without spend the step of a right code
+// is only checked against the last one used and given back, for the
+// caller to spend in its own transaction (F-179).
+func (s *Service) confirmSelfStep(ctx context.Context, p Principal, c Client, pw, code string, spend bool) (sqlitedb.GetSecondFactorRow, int64, error) {
+	var used int64
 	r, err := s.st.Queries.GetSecondFactor(ctx, p.UserID)
 	if err != nil {
-		return r, err
+		return r, 0, err
 	}
+	why := ErrPasswordWrong
 	err = s.guarded(ctx, p.UserID, p.Pseudonym, c, "wrong_confirmation", func() (bool, error) {
 		if len(pw) > 4*password.MaxLength {
 			pw = ""
@@ -460,14 +491,25 @@ func (s *Service) confirmSelf(ctx context.Context, p Principal, c Client, pw, co
 		if err != nil {
 			return false, fmt.Errorf("open second factor: %w", err)
 		}
+		why = ErrCodeWrong
 		step, ok := totp.Verify([]byte(key), code, s.now())
 		if !ok {
 			return false, nil
 		}
+		why = ErrCodeUsed
+		if !spend {
+			used = step
+			return step > r.TotpLastStep, nil
+		}
 		n, err := s.st.Queries.UseTOTPStep(ctx, sqlitedb.UseTOTPStepParams{Step: step, ID: p.UserID})
 		return n == 1, err
 	})
-	return r, err
+	if errors.Is(err, ErrInvalidCredentials) {
+		// The cause, for the user to act on (D-213); it counts to the login
+		// protection all the same.
+		err = why
+	}
+	return r, used, err
 }
 
 // Setup is a new secret before its first code.
@@ -531,6 +573,9 @@ func (s *Service) ConfirmTOTP(ctx context.Context, p Principal, c Client, code s
 		step, ok = totp.Verify([]byte(key), code, s.now())
 		return ok, nil
 	})
+	if errors.Is(err, ErrInvalidCredentials) {
+		return ErrCodeWrong
+	}
 	if err != nil {
 		return err
 	}
@@ -684,42 +729,82 @@ func takeWindow(w *recoveryWindow, now time.Time, limit int) bool {
 // one overflow window with the limit of one client, while known clients
 // and all user windows keep their counts (D-076, D-077).
 func (s *Service) takeRecoveryClient(ctx context.Context, ip netip.Addr) bool {
-	limit := s.recoveryLimit(ctx)
-	key := netlimit.ClientKey(ip)
-	now := s.now()
-	s.sf.mu.Lock()
-	defer s.sf.mu.Unlock()
-	w := s.sf.clients[key]
-	if w == nil {
-		if len(s.sf.clients) >= maxRecoveryKeys {
-			for k, old := range s.sf.clients {
-				if now.Sub(old.start) >= time.Hour {
-					delete(s.sf.clients, k)
-				}
-			}
-		}
-		if len(s.sf.clients) >= maxRecoveryKeys {
-			s.sf.full.add()
-			return takeWindow(&s.sf.overflow, now, limit)
-		}
-		w = &recoveryWindow{start: now}
-		s.sf.clients[key] = w
-	}
-	return takeWindow(w, now, limit)
+	_, ok := spend(ctx, s, s.sf.clients, &s.sf.overflow, netlimit.ClientKey(ip))
+	return ok
 }
 
 // takeRecoveryUser counts a request for the user.
 func (s *Service) takeRecoveryUser(ctx context.Context, userID string) bool {
-	limit := s.recoveryLimit(ctx)
+	_, ok := spend(ctx, s, s.sf.users, nil, userID)
+	return ok
+}
+
+// confirmLimit is auth.email_confirm_failures_per_hour.
+func (s *Service) confirmLimit(ctx context.Context) int {
+	var v int
+	if err := s.st.GuardedSetting(ctx, s.log, SettingEmailConfirmFailuresPerHour, &v); err == nil {
+		return max(v, MinEmailConfirmFailuresPerHour)
+	}
+	return DefaultEmailConfirmFailuresPerHour
+}
+
+// reserveConfirm holds one failed public call of a confirmation link for
+// the client before the token is read, so that parallel calls cannot pass
+// the limit; release gives it back once the call did not fail (D-261).
+func (s *Service) reserveConfirm(ctx context.Context, ip netip.Addr) (release func(), wait time.Duration, ok bool) {
+	w, start, wait, ok := spendWithin(s, s.confirmLimit(ctx), s.sf.confirmClients, &s.sf.confirmOverflow, netlimit.ClientKey(ip))
+	if !ok {
+		return nil, wait, false
+	}
+	return func() {
+		s.sf.mu.Lock()
+		defer s.sf.mu.Unlock()
+		if w.start.Equal(start) && w.count > 0 {
+			w.count--
+		}
+	}, 0, true
+}
+
+// takeResendUser counts a resent link of the user (D-221).
+func (s *Service) takeResendUser(ctx context.Context, userID string) (time.Duration, bool) {
+	return spend(ctx, s, s.sf.resendUsers, nil, userID)
+}
+
+// spend spends one call of key in windows, within auth.recovery_per_hour;
+// refused, it returns the wait until the window ends. With an overflow
+// window the table holds at most maxRecoveryKeys keys (D-076, D-077).
+func spend[K comparable](ctx context.Context, s *Service, windows map[K]*recoveryWindow, overflow *recoveryWindow, key K) (time.Duration, bool) {
+	_, _, wait, ok := spendWithin(s, s.recoveryLimit(ctx), windows, overflow, key)
+	return wait, ok
+}
+
+// spendWithin is spend within limit; it returns the window and its start
+// for a call given back later.
+func spendWithin[K comparable](s *Service, limit int, windows map[K]*recoveryWindow, overflow *recoveryWindow, key K) (_ *recoveryWindow, start time.Time, _ time.Duration, _ bool) {
 	now := s.now()
 	s.sf.mu.Lock()
 	defer s.sf.mu.Unlock()
-	w := s.sf.users[userID]
+	w := windows[key]
 	if w == nil {
-		w = &recoveryWindow{start: now}
-		s.sf.users[userID] = w
+		if overflow != nil && len(windows) >= maxRecoveryKeys {
+			for k, old := range windows {
+				if now.Sub(old.start) >= time.Hour {
+					delete(windows, k)
+				}
+			}
+		}
+		if overflow != nil && len(windows) >= maxRecoveryKeys {
+			s.sf.full.add()
+			w = overflow
+		} else {
+			w = &recoveryWindow{start: now}
+			windows[key] = w
+		}
 	}
-	return takeWindow(w, now, limit)
+	if takeWindow(w, now, limit) {
+		return w, w.start, 0, true
+	}
+	return w, w.start, time.Hour - now.Sub(w.start), false
 }
 
 func domainOf(addr string) string {
@@ -890,3 +975,23 @@ func (s *Service) RedeemRecovery(ctx context.Context, token, pw string, c Client
 	}
 	return s.RevokeUser(ctx, r.UserID, "totp_recovery", c.RequestID)
 }
+
+// EmailConfirm makes a new own address wait for the link in a mail to it
+// (AUTH-012, D-134); without an SMTP setup the address changes at once as
+// before. The token is stored only as its hash and never logged.
+type EmailConfirm struct {
+	// Send mails subject and plain text body; it returns the category of
+	// a failure, or "".
+	Send func(ctx context.Context, to, subject, body string) string
+	// Configured reports whether an SMTP server is set up.
+	Configured func(ctx context.Context) bool
+	// Lifetime is the validity of a link (email.confirm_lifetime).
+	Lifetime func(ctx context.Context) time.Duration
+	// Now is the clock of the links.
+	Now func() time.Time
+	// Zone is the time zone of the panel for the mail; nil is time.Local.
+	Zone *time.Location
+}
+
+// ErrMailFailed means the confirmation mail did not go out.
+var ErrMailFailed = errors.New("the confirmation mail could not be sent")

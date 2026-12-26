@@ -79,7 +79,8 @@ func TestWriteInTransaction(t *testing.T) {
 	}
 	_ = tx.Rollback()
 	var n int
-	if err := s.DB.QueryRowContext(ctx, `SELECT count(*) FROM audit_log`).Scan(&n); err != nil || n != 0 {
+	// The migration to the model 1.4 writes its own report entry.
+	if err := s.DB.QueryRowContext(ctx, `SELECT count(*) FROM audit_log WHERE action = 'user.update'`).Scan(&n); err != nil || n != 0 {
 		t.Errorf("rolled back entry persisted: n=%d err=%v", n, err)
 	}
 }

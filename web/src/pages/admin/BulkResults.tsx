@@ -3,6 +3,7 @@
 import { useTranslation } from 'react-i18next';
 import type { Outcome, User } from '@/api/users';
 import { reasonText } from '@/lib/admin';
+import { ActionBar } from '@/components/layout/ActionBar';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -42,7 +43,7 @@ export function BulkResults({
           {results.map((r) => (
             <li
               key={r.id}
-              className="flex justify-between gap-3 border-t border-border py-2 text-sm"
+              className="flex justify-between gap-3 border-t border-border py-2 text-body"
             >
               <bdi className="font-mono">{name(r.id)}</bdi>
               <span className={r.ok ? 'text-ok' : 'text-danger'}>
@@ -51,11 +52,11 @@ export function BulkResults({
             </li>
           ))}
         </ul>
-        <div className="flex justify-end">
+        <ActionBar>
           <DialogClose asChild>
             <Button>{t('admin.close')}</Button>
           </DialogClose>
-        </div>
+        </ActionBar>
       </DialogContent>
     </Dialog>
   );

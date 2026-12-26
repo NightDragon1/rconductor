@@ -16,11 +16,12 @@ für RCON-fähige Spieleserver. Lizenz GNU AGPL-3.0.
   shadcn/ui mit Tailwind, i18next (Englisch). Statisch ins Panel-Binary eingebettet.
 - Logging: log/slog. Jedes prüfrelevante Ereignis als JSON-Zeile mit festem
   Ereigniscode (internal/logging). Neue Codes nur ergänzen, nie umbenennen.
-- Jede Codeänderung nennt die Anforderungs-ID(s) in der Commit-Nachricht,
-  z. B. "feat(cmd): Token-Pfad-Abgleich (CMD-004)".
+- PR title: type(scope): what, English, max. 128 characters, core in the first 50, no IDs.
+  IDs in the first line of the PR text.
 
 ## Repository-Struktur
 - cmd/panel, cmd/agent   Einstiegspunkte
+- acceptance/            Abnahmetests (Black-Box, eigenes Modul, SHA256SUMS)
 - internal/              gesamter Go-Code, nach Modulen
 - web/                   Oberfläche
 - api/openapi.yaml       API-Beschreibung
@@ -44,21 +45,24 @@ für RCON-fähige Spieleserver. Lizenz GNU AGPL-3.0.
 ## Kern, Feature-Flags und Fitness Functions
 - Kernbereiche (Sicherheitskern): authz, cmd, render, redact, audit, input. Welche Pfade
   zum Kern gehören, legt allein die Klassendatei .github/core-paths.yml fest.
-- Ein PR, der Kernpfade, api/openapi.yaml, migrations/, .github/ oder Regeldateien
-  (CLAUDE.md, CONTRIBUTING.md, .claude/, Release-Skripte) berührt, ist ein Kern-PR:
-  höchstens 400 geänderte Zeilen, Draft bis bereit, Merge nur durch den Maintainer.
-- Neue Funktionen außerhalb des Kerns liegen hinter einem Feature-Flag, Standard aus.
+- PR-Größe: Soll höchstens 400 geänderte Zeilen ohne generierte Dateien; darüber setzt
+  die CI das Label over-limit mit Warnung, der PR-Text nennt den Grund.
+- Unfertiges liegt hinter einem Feature-Flag (Standard aus); das Flag fällt weg, sobald das
+  Feature fertig ist, spätestens im Folgerelease.
 - Code außerhalb des Kerns nutzt die Kernbereiche nur über ihre Schnittstellen und baut
   sie nicht nach. Fitness Functions in der CI prüfen das. Ihre Ausnahmeliste darf nur
   schrumpfen; neue Einträge sind nicht erlaubt.
 
 ## Tests und Prüfung
 - Go: go test ./..., Integrationstests mit testcontainers-go.
+- Abnahmetests: scripts/acceptance-run.sh; neue trägt make sums-add in acceptance/SHA256SUMS ein. Die Datei
+  ist gesperrt: die Prüfsumme eines geänderten oder entfernten Tests trägt der Supervisor ein.
 - Oberfläche: Vitest, Abläufe mit Playwright.
 - Vor jedem Commit: Lint und Tests der geänderten Pakete (Go mit -race), über den
   Pre-Commit-Hook. Vor jedem Push: scripts/check.sh --no-tests (golangci-lint, ESLint,
   Prettier, generierter Code, ohne Tests), über den Pre-Push-Hook; make check bleibt
   vollständig und manuell; einmal je Klon aktivieren mit git config core.hooksPath .githooks.
+- Prüfungen nicht abschwächen: make guard stoppt es; Ausnahme nur mit Trailer "Guard-Allow: <Grund>".
 - Tests lokal gezielt:
   - Während eines Teilschritts nur betroffene Tests: go test der geänderten
     Pakete, vitest related, playwright --grep auf die betroffenen Specs.

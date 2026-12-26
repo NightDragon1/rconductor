@@ -4,7 +4,10 @@
 version: "2"
 sql:
   - engine: sqlite
-    schema: migrations/sqlite
+    schema:
+      - migrations/sqlite
+      # The final form of the tables 00027 builds again (Design 9.1).
+      - migrations/sqlite_final
     queries: internal/store/queries/sqlite
     gen:
       go:

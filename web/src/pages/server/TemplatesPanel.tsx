@@ -9,6 +9,8 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Field } from '@/components/layout/Field';
+import { RequiredLegend } from '@/components/layout/RequiredLegend';
 import { reasonText } from '@/lib/admin';
 import type { Values } from '@/lib/commandform';
 import { stripCodes } from '@/lib/serverpage';
@@ -35,8 +37,6 @@ function TemplateEditor({
   const save = useSaveTemplate(serverId);
   const [name, setName] = useState(from?.name ?? '');
   const [text, setText] = useState(from?.template ?? '');
-  const nameId = useId();
-  const textId = useId();
   const submit = (e: FormEvent) => {
     e.preventDefault();
     save.mutate({ from, name, template: text }, { onSuccess: onDone });
@@ -45,30 +45,33 @@ function TemplateEditor({
     <form
       onSubmit={submit}
       aria-label={from ? t('templates.edit') : t('templates.new')}
-      className="flex flex-col gap-3 rounded-lg border border-border bg-surface-raised p-4"
+      className="flex flex-col gap-stack rounded-lg border border-border bg-surface-raised p-card"
     >
-      <div className="flex flex-col gap-1">
-        <label htmlFor={nameId} className="text-sm text-muted">
-          {t('templates.name')}
-        </label>
-        <Input id={nameId} maxLength={64} value={name} onChange={(e) => setName(e.target.value)} />
-      </div>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={textId} className="text-sm text-muted">
-          {t('templates.text')}
-        </label>
-        <Input
-          id={textId}
-          className="font-mono"
-          autoComplete="off"
-          spellCheck={false}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-        <p className="text-xs text-muted">{t('templates.textHelp')}</p>
-      </div>
+      <Field label={t('templates.name')} required width="short">
+        {(control) => (
+          <Input
+            {...control}
+            maxLength={64}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        )}
+      </Field>
+      <Field label={t('templates.text')} hint={t('templates.textHelp')} required>
+        {(control) => (
+          <Input
+            {...control}
+            className="font-mono"
+            autoComplete="off"
+            spellCheck={false}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        )}
+      </Field>
+      <RequiredLegend />
       {save.isError && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-body text-danger">
           {refusal(t, save.error)}
         </p>
       )}
@@ -76,7 +79,7 @@ function TemplateEditor({
         <Button type="submit" disabled={!name.trim() || !text.trim() || save.isPending}>
           {t('templates.save')}
         </Button>
-        <Button type="button" variant="ghost" onClick={onDone}>
+        <Button type="button" variant="quiet" onClick={onDone}>
           {t('actions.cancel')}
         </Button>
       </div>
@@ -134,7 +137,7 @@ export function TemplatesPanel({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <Button variant="outline" onClick={() => setEditing('new')}>
+          <Button variant="secondary" onClick={() => setEditing('new')}>
             {t('templates.new')}
           </Button>
         </div>
@@ -146,16 +149,16 @@ export function TemplatesPanel({
             onDone={() => setEditing(null)}
           />
         )}
-        {templates.isPending && <p className="text-muted">{t('app.loading')}</p>}
+        {templates.isPending && <p className="text-body text-muted">{t('app.loading')}</p>}
         {templates.isSuccess && templates.data.length === 0 && (
-          <p className="text-muted">{t('templates.none')}</p>
+          <p className="text-body text-muted">{t('templates.none')}</p>
         )}
         {remove.isError && (
-          <p role="alert" className="text-sm text-danger">
+          <p role="alert" className="text-body text-danger">
             {refusal(t, remove.error)}
           </p>
         )}
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-stack">
           {shown.map((x) => (
             <TemplateCard
               key={x.id}
@@ -178,7 +181,7 @@ export function TemplatesPanel({
               <div className="flex shrink-0 gap-1">
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="quiet"
                   size="sm"
                   aria-label={t('templates.editName', { name: x.name })}
                   onClick={() => setEditing(x)}
@@ -187,7 +190,7 @@ export function TemplatesPanel({
                 </Button>
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="quiet"
                   size="sm"
                   aria-label={t('templates.deleteName', { name: x.name })}
                   onClick={() => setDeleting(x)}

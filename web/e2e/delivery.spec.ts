@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { expect, login, secret, test } from './fixtures';
+import { expect, login, secret, test, rcd } from './fixtures';
 
 // Issue #88 (NFR-003): reloading a deep link loads every asset, also below
 // the base path; SEC-009: the headers are on every answer and the page runs
@@ -27,7 +27,7 @@ test('every answer carries the security headers', async ({ page, request, state 
   expect(csp).toContain("script-src 'self'");
   expect(csp).not.toContain('unsafe-inline');
   expect(csp).toContain("frame-ancestors 'none'");
-  const api = await request.get(`${state.base_url}api/v1/auth/session`);
+  const api = await request.get(`${state.base_url}api/v1/auth/session`, { headers: rcd });
   if (!ui) throw new Error('no answer for the page');
   for (const r of [ui, api]) {
     expect(r.headers()['x-content-type-options']).toBe('nosniff');
@@ -48,7 +48,7 @@ test('every answer carries the security headers', async ({ page, request, state 
     `${state.base_url}assets/does-not-exist.js`,
     `${state.base_url}api/v1/users`,
   ]) {
-    const r = await request.get(url);
+    const r = await request.get(url, { headers: rcd });
     expect(r.headers()['x-content-type-options'], url).toBe('nosniff');
     expect(r.headers()['referrer-policy'], url).toBe('no-referrer');
     expect(r.headers()['content-security-policy'], url).toContain("frame-ancestors 'none'");
@@ -62,6 +62,7 @@ test('X-Forwarded-For counts only from a trusted proxy', async ({ playwright, st
   const client = await playwright.request.newContext({
     baseURL: state.base_url,
     extraHTTPHeaders: {
+      ...rcd,
       Origin: new URL(state.base_url).origin,
       'X-Forwarded-For': '203.0.113.9',
     },

@@ -33,15 +33,16 @@ func TestUsersAPI(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("list = %d %s", rec.Code, rec.Body.String())
 	}
-	if len(list.Items) != 1 || list.Items[0].Pseudonym != "Mod" {
+	// The RCON admin sees everyone, himself included (Design 9.3).
+	if len(list.Items) != 2 || list.Items[0].Pseudonym != "Boss" || list.Items[1].Pseudonym != "Mod" {
 		t.Errorf("admin lists %+v", list.Items)
 	}
 
-	// A moderator without supporter release has no user administration
-	// (Design 2.2, 3.6).
+	// A member sees only himself; any other user is outside his
+	// visibility and answers 404 (Design 9.3, ROLE-016).
 	rec = f.do(t, call{method: http.MethodGet, path: "/api/v1/users/" + f.adminID, cookies: []*http.Cookie{mod}})
-	if rec.Code != http.StatusForbidden {
-		t.Errorf("moderator reads the admin = %d", rec.Code)
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("member reads the admin = %d", rec.Code)
 	}
 	// ROLE-008: no promotion to the caller's level.
 	rec = f.do(t, call{method: http.MethodPatch, path: "/api/v1/users/" + f.userID, body: `{"role":"rcon_admin"}`,
@@ -49,14 +50,25 @@ func TestUsersAPI(t *testing.T) {
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("promotion = %d %s", rec.Code, rec.Body.String())
 	}
-	rec = f.do(t, call{method: http.MethodPatch, path: "/api/v1/users/" + f.userID, body: `{"role":"supporter"}`,
-		cookies: []*http.Cookie{admin}, origin: "http://panel.lan"})
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"role":"supporter"`) {
-		t.Errorf("demotion = %d %s", rec.Code, rec.Body.String())
+	var cur api.User
+	if rec := f.do(t, call{method: http.MethodGet, path: "/api/v1/users/" + f.userID, cookies: []*http.Cookie{admin}}); json.Unmarshal(rec.Body.Bytes(), &cur) != nil || cur.Version == nil {
+		t.Fatalf("read the version: %d %s", rec.Code, rec.Body.String())
 	}
-	// W2: the changed user's session has ended.
-	if rec := f.do(t, call{method: http.MethodGet, path: "/api/v1/auth/session", cookies: []*http.Cookie{mod}}); rec.Code != http.StatusUnauthorized {
-		t.Errorf("session after rights change = %d", rec.Code)
+	// ROLE-019: the version read before is required.
+	rec = f.do(t, call{method: http.MethodPatch, path: "/api/v1/users/" + f.userID, body: `{"role":"member"}`,
+		cookies: []*http.Cookie{admin}, origin: "http://panel.lan"})
+	if rec.Code != http.StatusPreconditionRequired {
+		t.Errorf("change without If-Match = %d", rec.Code)
+	}
+	// The account role of a member stays member (Design 9.1).
+	rec = f.do(t, call{method: http.MethodPatch, path: "/api/v1/users/" + f.userID, body: `{"role":"member"}`,
+		cookies: []*http.Cookie{admin}, origin: "http://panel.lan", headers: map[string]string{"If-Match": `"` + *cur.Version + `"`}})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"role":"member"`) {
+		t.Errorf("change = %d %s", rec.Code, rec.Body.String())
+	}
+	// D-129: a change of rights ends no session.
+	if rec := f.do(t, call{method: http.MethodGet, path: "/api/v1/auth/session", cookies: []*http.Cookie{mod}}); rec.Code != http.StatusOK {
+		t.Errorf("session after the change = %d", rec.Code)
 	}
 }
 
@@ -125,14 +137,15 @@ func TestProfilesAPI(t *testing.T) {
 
 // TestProfilePortsByRole covers D-056 for GET /profiles: the RCON port
 // only for the RCON admin, game ports also for server admins, no port
-// field at all for moderators.
+// field at all for others.
 func TestProfilePortsByRole(t *testing.T) {
 	f := newAPIFixture(t, Proxies{})
 	var hash string
 	if err := f.st.DB.QueryRow(`SELECT password_hash FROM users WHERE id = ?`, f.userID).Scan(&hash); err != nil {
 		t.Fatal(err)
 	}
-	storetest.CreateUser(t, f.st, storetest.User{Pseudonym: "SA", Role: "server_admin", PasswordHash: hash, CreatedBy: f.adminID})
+	sa := storetest.CreateUser(t, f.st, storetest.User{Pseudonym: "SA", PasswordHash: hash, CreatedBy: f.adminID})
+	storetest.ServerAdmin(t, f.st, sa, storetest.CreateServer(t, f.st, "", "mc"))
 	for who, want := range map[string][2]bool{"Boss": {true, true}, "SA": {false, true}, "Mod": {false, false}} {
 		rec := f.do(t, call{method: http.MethodGet, path: "/api/v1/profiles", cookies: []*http.Cookie{f.login(t, who)}})
 		var raw struct {

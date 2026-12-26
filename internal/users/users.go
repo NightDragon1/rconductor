@@ -13,14 +13,19 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/mail"
+	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/NightDragon1/rconductor/internal/audit"
 	"github.com/NightDragon1/rconductor/internal/features"
 	"github.com/NightDragon1/rconductor/internal/perm"
 	"github.com/NightDragon1/rconductor/internal/store"
 	"github.com/NightDragon1/rconductor/internal/store/sqlitedb"
+	"github.com/NightDragon1/rconductor/internal/zones"
 )
 
 var (
@@ -72,6 +77,13 @@ type Service struct {
 	// beforeTx runs between the checks before a write and its transaction;
 	// tests only, to change the state in that window (nil in the panel).
 	beforeTx func()
+	// clock is the time of the countdown and of other deadlines of the
+	// rights model 1.4; nil means time.Now (tests set a test clock).
+	clock func() time.Time
+	// zones is the structure of the rights model 1.4 (Design 9.8).
+	zones Structure
+	// candidates counts the searches "Existing user" (ROLE-016 Rev 3).
+	candidates candidateLimit
 }
 
 // NewService returns the user administration.
@@ -87,7 +99,8 @@ type User struct {
 	ID                string
 	Pseudonym         string
 	Role              perm.Role
-	RealName          string
+	FirstName         string
+	LastName          string
 	Contacts          map[string]string
 	HasAvatar         bool
 	Disabled          bool
@@ -99,14 +112,29 @@ type User struct {
 	// and of the address, never the address itself (AUTH-008).
 	TOTPEnabled bool
 	EmailSet    bool
+	// Version is raised by every change of a manager (ROLE-019).
+	Version int64
+	// UnassignedSince starts the countdown of an account without
+	// assignment (ROLE-017); DeletionAt is its end, set by load under the
+	// rights model 1.4 only.
+	UnassignedSince *time.Time
+	DeletionAt      *time.Time
+	// ApproveSupporterInvites is the R2 switch of a server admin.
+	ApproveSupporterInvites bool
 }
 
 func toUser(r sqlitedb.ListUsersRow) User {
 	u := User{
-		ID: r.ID, Pseudonym: r.Pseudonym, Role: perm.Role(r.Role), RealName: r.RealName.String,
+		ID: r.ID, Pseudonym: r.Pseudonym, Role: perm.Role(r.Role), FirstName: r.FirstName.String, LastName: r.LastName.String,
 		Contacts: map[string]string{}, HasAvatar: r.HasAvatar == 1, Disabled: r.DisabledAt.Valid,
-		IsEmergency: r.IsEmergency == 1, SupportersAllowed: r.SupportersAllowed == 1,
+		IsEmergency: r.IsEmergency == 1,
 		TOTPEnabled: r.TotpEnabled == 1, EmailSet: r.EmailSet == 1,
+		Version: r.Version, ApproveSupporterInvites: r.ApproveSupporterInvites == 1,
+	}
+	if r.UnassignedSince.Valid {
+		if t, err := time.Parse(store.TimeLayout, r.UnassignedSince.String); err == nil {
+			u.UnassignedSince = &t
+		}
 	}
 	_ = json.Unmarshal([]byte(r.Contacts), &u.Contacts)
 	u.CreatedAt, _ = time.Parse(store.TimeLayout, r.CreatedAt)
@@ -121,42 +149,49 @@ func toUser(r sqlitedb.ListUsersRow) User {
 // Filter narrows List.
 type Filter struct {
 	Role  perm.Role // empty: all
-	Query string    // part of pseudonym or real name, ignoring case
+	Query string    // part of pseudonym, first or last name, ignoring case
 }
 
 // List returns the users the caller manages.
 func (s *Service) List(ctx context.Context, req Request, f Filter) ([]User, error) {
-	if err := s.mayManageUsers(ctx, req, "user.list"); err != nil {
-		return nil, err
-	}
-	managed, err := s.perm.Managed(ctx, req.Actor)
+	var rows []sqlitedb.ListUsersRow
+	managed := map[string]bool{}
+	visible, err := s.listV2(ctx, req, false)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.st.Queries.ListUsers(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list users: %w", err)
+	for _, r := range visible {
+		managed[r.ID] = true
+	}
+	rows = visible
+	// The account holds rcon_admin or member; the other roles come from
+	// the servers (D-147), so the filter takes their holders.
+	hasRole := func(r sqlitedb.ListUsersRow) bool { return f.Role == "" || perm.Role(r.Role) == f.Role }
+	if f.Role != "" && f.Role != perm.RCONAdmin && f.Role != RoleMember {
+		holders, err := s.perm.RoleHolders(ctx, s.st.Queries, nil, f.Role)
+		if err != nil {
+			return nil, err
+		}
+		hasRole = func(r sqlitedb.ListUsersRow) bool { return slices.Contains(holders, r.ID) }
 	}
 	q := strings.ToLower(f.Query)
 	out := []User{}
 	for _, r := range rows {
-		if !managed[r.ID] || (f.Role != "" && perm.Role(r.Role) != f.Role) {
+		if !managed[r.ID] || !hasRole(r) {
 			continue
 		}
-		if q != "" && !strings.Contains(strings.ToLower(r.Pseudonym), q) && !strings.Contains(strings.ToLower(r.RealName.String), q) {
+		if q != "" && !strings.Contains(strings.ToLower(r.Pseudonym), q) &&
+			!strings.Contains(strings.ToLower(r.FirstName.String), q) && !strings.Contains(strings.ToLower(r.LastName.String), q) {
 			continue
 		}
-		out = append(out, toUser(r))
+		out = append(out, s.present(toUser(r)))
 	}
 	return out, nil
 }
 
 // Get returns a managed user.
 func (s *Service) Get(ctx context.Context, req Request, id string) (User, error) {
-	if err := s.mustManage(ctx, req, id, "user.read"); err != nil {
-		return User{}, err
-	}
-	return s.load(ctx, id)
+	return s.getV2(ctx, req, id)
 }
 
 func (s *Service) load(ctx context.Context, id string) (User, error) {
@@ -172,7 +207,11 @@ func (s *Service) loadQ(ctx context.Context, q *sqlitedb.Queries, id string) (Us
 	if err != nil {
 		return User{}, fmt.Errorf("load user: %w", err)
 	}
-	return toUser(sqlitedb.ListUsersRow(r)), nil
+	u := s.present(toUser(sqlitedb.ListUsersRow(r)))
+	if err := s.countdown(ctx, q, &u); err != nil {
+		return User{}, err
+	}
+	return u, nil
 }
 
 // managedTx tells whether the caller still manages target, read through
@@ -182,36 +221,11 @@ func (s *Service) managedTx(ctx context.Context, q *sqlitedb.Queries, req Reques
 	return m[target], err
 }
 
-// mayManageUsers rejects callers without user administration with
-// ErrForbidden, logged as perm.denied and audited (Design 2.2, 3.6).
-func (s *Service) mayManageUsers(ctx context.Context, req Request, action string) error {
-	ok, err := s.perm.MayManageUsers(ctx, req.Actor)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		s.deniedOn(ctx, req, action, "user", "", "forbidden", nil)
-		return ErrForbidden
-	}
-	return nil
-}
-
 // mustManage rejects callers without user administration with
 // ErrForbidden and targets outside the caller's scope with ErrNotFound,
 // logged as perm.denied and audited (ROLE-004, ROLE-008).
 func (s *Service) mustManage(ctx context.Context, req Request, target, action string) error {
-	if err := s.mayManageUsers(ctx, req, action); err != nil {
-		return err
-	}
-	ok, err := s.perm.Manages(ctx, req.Actor, target)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		s.denied(ctx, req, action, target, "not_found", nil)
-		return ErrNotFound
-	}
-	return nil
+	return s.mustManageV2(ctx, req, target, action)
 }
 
 func (s *Service) denied(ctx context.Context, req Request, action, target, reason string, payload any) {
@@ -237,35 +251,41 @@ func (s *Service) deniedOn(ctx context.Context, req Request, action, targetType,
 type Update struct {
 	Role     *perm.Role
 	Disabled *bool
-	// SupportersAllowed releases supporters for a moderator; only a server
-	// admin or the RCON admin sets it (ROLE-006).
+	// SupportersAllowed is refused: the supporter release is set at the
+	// assignment (D-130).
 	SupportersAllowed *bool
+	// FirstName, LastName and Email are account fields only the RCON
+	// admin sets (D-141, FB-12); an empty value removes them.
+	FirstName *string
+	LastName  *string
+	Email     *string
+	// Version is the version read before, from If-Match (ROLE-019); a
+	// write without it is refused (428), a stale one too (409).
+	Version *int64
 }
 
-// Update changes role or lock state of a managed user. A new role must
-// stay below the caller's (ROLE-008); it drops the assignments of the old
-// role. Locking ends the user's sessions.
+// Update changes account fields, lock state or the role of a managed
+// user; the role only the RCON admin sets, and only to member (D-141).
+// Locking ends the user's sessions.
 func (s *Service) Update(ctx context.Context, req Request, id string, u Update) (User, error) {
 	if err := s.mustManage(ctx, req, id, "user.update"); err != nil {
 		return User{}, err
 	}
-	cur, err := s.load(ctx, id)
-	if err != nil {
+	if _, err := s.load(ctx, id); err != nil {
 		return User{}, err
 	}
-	if u.Role != nil && (!u.Role.Valid() || !req.Actor.Role.Above(*u.Role)) {
+	var cur User
+	if err := s.checkUpdate(ctx, req, id, &u); err != nil {
+		return User{}, err
+	}
+	if u.Role != nil && req.Actor.Role != perm.RCONAdmin {
 		s.denied(ctx, req, "user.update", id, "forbidden", map[string]string{"role": string(*u.Role)})
 		return User{}, ErrForbidden
 	}
 
-	affected := []string{id}
-	if u.SupportersAllowed != nil && *u.SupportersAllowed != cur.SupportersAllowed {
-		if cur.Role != perm.Moderator || (req.Actor.Role != perm.ServerAdmin && req.Actor.Role != perm.RCONAdmin) {
-			s.denied(ctx, req, "user.update", id, "forbidden", map[string]bool{"supporters_allowed": *u.SupportersAllowed})
-			return User{}, ErrForbidden
-		}
+	if err := checkValues(&u); err != nil {
+		return User{}, err
 	}
-
 	changes := map[string]any{}
 	if s.beforeTx != nil {
 		s.beforeTx()
@@ -289,37 +309,20 @@ func (s *Service) Update(ctx context.Context, req Request, id string, u Update) 
 	if cur, err = s.loadQ(ctx, q, id); err != nil {
 		return User{}, err
 	}
-	if u.SupportersAllowed != nil && *u.SupportersAllowed != cur.SupportersAllowed && cur.Role != perm.Moderator {
-		_ = tx.Rollback()
-		s.denied(ctx, req, "user.update", id, "forbidden", map[string]bool{"supporters_allowed": *u.SupportersAllowed})
-		return User{}, ErrForbidden
-	}
-	// A moderator whose supporters lose what he passed on (the switch, a
-	// new role, a lock): their sessions end too, read in the transaction
-	// before the grants go (ROLE-006, AUTH-006).
-	if cur.Role == perm.Moderator && ((u.SupportersAllowed != nil && *u.SupportersAllowed != cur.SupportersAllowed) ||
-		(u.Role != nil && *u.Role != cur.Role) || (u.Disabled != nil && *u.Disabled && !cur.Disabled)) {
-		sups, err := q.ListSupportersOfModerator(ctx, id)
-		if err != nil {
+	// The version decides inside the lock: a change since the read gives
+	// 409 and writes nothing (ROLE-019).
+	if u.Version != nil {
+		if v, err := q.GetUserVersion(ctx, id); err != nil {
 			return User{}, err
+		} else if v != *u.Version {
+			return User{}, ErrConflict
 		}
-		affected = append(affected, sups...)
 	}
-	if u.SupportersAllowed != nil && *u.SupportersAllowed != cur.SupportersAllowed {
-		v := int64(0)
-		if *u.SupportersAllowed {
-			v = 1
-		}
-		if err := q.SetSupportersAllowed(ctx, sqlitedb.SetSupportersAllowedParams{SupportersAllowed: v, UpdatedAt: now, ID: id}); err != nil {
-			return User{}, err
-		}
-		changes["supporters_allowed"] = *u.SupportersAllowed
+	if err := s.updateAccountFields(ctx, q, id, cur, u, now, changes); err != nil {
+		return User{}, err
 	}
 	if u.Role != nil && *u.Role != cur.Role {
 		if err := q.SetUserRole(ctx, sqlitedb.SetUserRoleParams{Role: string(*u.Role), UpdatedAt: now, ID: id}); err != nil {
-			return User{}, err
-		}
-		if err := clearAssignments(ctx, q, id); err != nil {
 			return User{}, err
 		}
 		changes["role"] = map[string]string{"from": string(cur.Role), "to": string(*u.Role)}
@@ -340,7 +343,14 @@ func (s *Service) Update(ctx context.Context, req Request, id string, u Update) 
 	if err := tx.Commit(); err != nil {
 		return User{}, fmt.Errorf("update user: %w", err)
 	}
-	if err := s.rightsChanged(ctx, req, "user.update", affected...); err != nil {
+	// Account fields change no rights; under the model 1.4 only a lock
+	// ends sessions (D-129).
+	if locked, lock := changes["disabled"]; lock && locked == true {
+		err = s.rightsChanged(ctx, req, "user.update", id)
+	} else {
+		s.perm.Invalidate()
+	}
+	if err != nil {
 		return User{}, err
 	}
 	return s.load(ctx, id)
@@ -369,31 +379,7 @@ func (s *Service) Delete(ctx context.Context, req Request, id string) error {
 		s.denied(ctx, req, "user.delete", id, "not_found", nil)
 		return ErrNotFound
 	}
-	// Deleted meanwhile by another call: as for an unknown user (D-106).
-	n, err := q.SoftDeleteUser(ctx, sqlitedb.SoftDeleteUserParams{DeletedAt: sql.NullString{String: now, Valid: true}, UpdatedAt: now, ID: id})
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return ErrNotFound
-	}
-	// The supporters of a moderator lose what he passed on: their sessions
-	// end too (ROLE-006, AUTH-006).
-	supporters, err := q.ListSupportersOfModerator(ctx, id)
-	if err != nil {
-		return err
-	}
-	if err := clearAssignments(ctx, q, id); err != nil {
-		return err
-	}
-	// The counts of the last hour have no use for a removed user (MSG-001, MSG-003).
-	if err := q.DeleteUserMessageSends(ctx, id); err != nil {
-		return err
-	}
-	if err := q.DeleteUserCommentSends(ctx, id); err != nil {
-		return err
-	}
-	owned, members, err := deleteOwned(ctx, tx, req, id, now)
+	affected, owned, err := s.removeTx(ctx, tx, req, id, now)
 	if err != nil {
 		return err
 	}
@@ -403,7 +389,54 @@ func (s *Service) Delete(ctx context.Context, req Request, id string) error {
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("delete user: %w", err)
 	}
-	return s.rightsChanged(ctx, req, "user.delete", append(append([]string{id}, members...), supporters...)...)
+	return s.rightsChanged(ctx, req, "user.delete", affected...)
+}
+
+// removeTx soft-deletes a user in tx with what hangs on him and returns
+// the users whose sessions end and what was deleted with him (D-106).
+func (s *Service) removeTx(ctx context.Context, tx *sql.Tx, req Request, id, now string) ([]string, map[string]any, error) {
+	q := sqlitedb.New(tx)
+	// Deleted meanwhile by another call: as for an unknown user (D-106).
+	n, err := q.SoftDeleteUser(ctx, sqlitedb.SoftDeleteUserParams{DeletedAt: sql.NullString{String: now, Valid: true}, UpdatedAt: now, ID: id})
+	if err != nil {
+		return nil, nil, err
+	}
+	if n == 0 {
+		return nil, nil, ErrNotFound
+	}
+	// The counts of the last hour have no use for a removed user (MSG-001, MSG-003).
+	if err := q.DeleteUserMessageSends(ctx, id); err != nil {
+		return nil, nil, err
+	}
+	if err := q.DeleteUserCommentSends(ctx, id); err != nil {
+		return nil, nil, err
+	}
+	// Lists belong to an area, not to the person who made them (M-9).
+	if err := q.DeleteUserAssignments(ctx, id); err != nil {
+		return nil, nil, err
+	}
+	// His unused invitations go with him, as if withdrawn (D-106).
+	invites, err := q.DeleteUserOpenInvites(ctx, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	// A deleted server admin leaves his servers as by Leave: co-admins
+	// inherit his zones, a zone without admin is kept (M-2, M-6 a).
+	admin, err := q.ListServerAdminServerIDs(ctx, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(admin) > 0 {
+		if err := s.zones.LeaveServerAdmin(ctx, tx, zones.Actor{UserID: id, Role: string(RoleMember),
+			SessionID: req.SessionID, RequestID: req.RequestID}, admin); err != nil {
+			return nil, nil, err
+		}
+	}
+	owned := map[string]any{}
+	if len(invites) > 0 {
+		owned["invites"] = invites
+	}
+	return []string{id}, owned, nil
 }
 
 // EndSessions ends all sessions of a managed user (AUTH-006, revision 2.4
@@ -428,20 +461,6 @@ func (s *Service) EndSessions(ctx context.Context, req Request, id string) error
 		return nil
 	}
 	return s.revoke(ctx, id, "user.sessions.end", req.RequestID)
-}
-
-func clearAssignments(ctx context.Context, q *sqlitedb.Queries, id string) error {
-	grants := func(ctx context.Context, id string) error {
-		return q.DeleteUserGrants(ctx, sql.NullString{String: id, Valid: true})
-	}
-	for _, f := range []func(context.Context, string) error{
-		q.DeleteUserScopes, q.DeleteUserMemberships, grants, q.DeleteUserSupporterGrants,
-	} {
-		if err := f(ctx, id); err != nil {
-			return fmt.Errorf("remove assignments: %w", err)
-		}
-	}
-	return nil
 }
 
 func (s *Service) audit(ctx context.Context, tx *sql.Tx, req Request, action, target string, payload any) error {
@@ -470,4 +489,121 @@ func (s *Service) rightsChanged(ctx context.Context, req Request, cause string, 
 		}
 	}
 	return nil
+}
+
+// checkUpdate checks what the rights model 1.4 adds to a change of a
+// user, after the check of scope: account fields only for the RCON admin
+// (D-141); under the model 1.4 the role is rcon_admin or member, and the
+// supporter release lives at the assignment (D-130).
+func (s *Service) checkUpdate(ctx context.Context, req Request, id string, u *Update) error {
+	if (u.FirstName != nil || u.LastName != nil || u.Email != nil) && req.Actor.Role != perm.RCONAdmin {
+		s.denied(ctx, req, "user.update", id, "forbidden", map[string]bool{"account_fields": true})
+		return ErrForbidden
+	}
+	if u.SupportersAllowed != nil {
+		return &InvalidError{Detail: "the supporter release is set at the assignment"}
+	}
+	if u.Role != nil {
+		// Nobody makes an equal role (ROLE-008): no promotion to RCON admin.
+		if *u.Role == perm.RCONAdmin {
+			s.denied(ctx, req, "user.update", id, "forbidden", map[string]string{"role": string(*u.Role)})
+			return ErrForbidden
+		}
+		if *u.Role != RoleMember {
+			return &InvalidError{Detail: "role must be member"}
+		}
+		r, err := s.st.Queries.GetUser(ctx, id)
+		if err != nil {
+			return ErrNotFound
+		}
+		if perm.Role(r.Role) == perm.RCONAdmin {
+			m := RoleMember
+			u.Role = &m
+		} else {
+			u.Role = nil
+		}
+	}
+	return nil
+}
+
+// checkValues checks the version (428) and the account fields (422) of a
+// change, after role and scope.
+func checkValues(u *Update) error {
+	if u.Version == nil {
+		return ErrPreconditionRequired
+	}
+	for _, f := range []struct {
+		v    **string
+		what string
+	}{{&u.FirstName, "the first name"}, {&u.LastName, "the last name"}} {
+		if *f.v == nil {
+			continue
+		}
+		v, err := plainText(**f.v, maxName, f.what)
+		if err != nil {
+			return err
+		}
+		*f.v = &v
+	}
+	if u.Email != nil {
+		v := strings.TrimSpace(*u.Email)
+		if v != "" || *u.Email != "" {
+			a, err := mail.ParseAddress(v)
+			if len(v) > 254 || err != nil || a.Name != "" || a.Address != v || strings.ContainsFunc(*u.Email, unicode.IsControl) {
+				return &InvalidError{Detail: "email must be one plain address"}
+			}
+		}
+		u.Email = &v
+	}
+	return nil
+}
+
+// updateAccountFields writes first and last name and mail address of a user in the
+// transaction of Update and notes them in changes; the address itself
+// stays out of the audit (AUTH-008).
+func (s *Service) updateAccountFields(ctx context.Context, q *sqlitedb.Queries, id string, cur User, u Update, now string, changes map[string]any) error {
+	first, last := cur.FirstName, cur.LastName
+	if u.FirstName != nil {
+		first = *u.FirstName
+	}
+	if u.LastName != nil {
+		last = *u.LastName
+	}
+	if first != cur.FirstName || last != cur.LastName {
+		if err := q.SetUserNames(ctx, sqlitedb.SetUserNamesParams{FirstName: nullable(first), LastName: nullable(last), UpdatedAt: now, ID: id}); err != nil {
+			return err
+		}
+		if first != cur.FirstName {
+			changes["first_name"] = true
+		}
+		if last != cur.LastName {
+			changes["last_name"] = true
+		}
+	}
+	if u.Email != nil {
+		if err := q.SetUserEmailByAdmin(ctx, sqlitedb.SetUserEmailByAdminParams{Email: *u.Email, UpdatedAt: now, ID: id}); err != nil {
+			return err
+		}
+		changes["email"] = map[string]bool{"set": *u.Email != ""}
+	}
+	return nil
+}
+
+// maxNameLen bounds names of lists.
+const maxNameLen = 64
+
+func validName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || utf8.RuneCountInString(name) > maxNameLen {
+		return "", &InvalidError{Detail: fmt.Sprintf("a name has 1 to %d characters", maxNameLen)}
+	}
+	return name, nil
+}
+
+func keys(m map[string]bool) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
 }

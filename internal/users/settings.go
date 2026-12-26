@@ -83,6 +83,13 @@ const (
 	MinSMTPTestPerMinute     = 1
 )
 
+// Searches "Existing user" per user and minute (ROLE-016 Rev 3, D-264).
+const (
+	SettingCandidatesPerMinute = "users.candidates_per_minute"
+	DefaultCandidatesPerMinute = 60
+	MinCandidatesPerMinute     = 1
+)
+
 // Messages (MSG-001 to MSG-003, D-085): length of a text in characters,
 // user IDs of one message, users an audience may resolve to, and messages
 // per sender and hour.
@@ -227,28 +234,30 @@ var settingRules = map[string]rule{
 	agentview.SettingVolumeInterval: durationRule(agentview.MinVolumeInterval, 7*24*time.Hour),
 	agentview.SettingVolumeStale:    durationRule(agentview.MinVolumeStale, 30*24*time.Hour),
 	// Second factor (AUTH-008).
-	auth.SettingTOTPRequired:       boolRule,
-	auth.SettingSecondFactorWindow: durationRule(auth.MinSecondFactorWindow, time.Hour),
-	auth.SettingRecoveryLifetime:   durationRule(auth.MinRecoveryLifetime, 24*time.Hour),
-	auth.SettingRecoveryPerHour:    intRule(auth.MinRecoveryPerHour, 100),
-	auth.SettingRecoveryWorkers:    intRule(auth.MinRecoveryWorkers, 64),
-	auth.SettingRecoveryQueue:      intRule(auth.MinRecoveryQueue, 10000),
-	SettingSMTPTimeout:             durationRule(MinSMTPTimeout, 5*time.Minute),
-	SettingSMTPTestPerMinute:       intRule(MinSMTPTestPerMinute, 60),
-	SettingMessagesMaxText:         intRule(MinMessagesMaxText, 8192),
-	SettingMessagesMaxRecipients:   intRule(1, 500),
-	SettingMessagesMaxResolved:     intRule(1, 100000),
-	SettingMessagesPerHour:         intRule(1, 1000),
-	SettingAgentDisplayNameMax:     intRule(MinAgentDisplayNameMax, 256),
-	SettingSystemLogMaxBytes:       intRule(MinSystemLogMaxBytes, 1<<30),
-	SettingDiagnosticsMaxBytes:     intRule(MinDiagnosticsMaxBytes, diagconf.MaxMaxBytes),
-	SettingDiagnosticsParallel:     intRule(MinDiagnosticsParallel, diagconf.MaxParallel),
-	SettingMessagesMaxComment:      intRule(1, 4096),
-	SettingCommentsPerHour:         intRule(1, 3600),
-	SettingMessagesRetentionDays:   intRule(MinMessagesRetentionDays, 3650),
-	SettingTemplatesPerServer:      intRule(MinTemplatesPerServer, limits.MaxTemplatesPerServer),
-	SettingMultiMaxServers:         intRule(MinMultiMaxServers, limits.MaxMultiMaxServers),
-	SettingMultiParallel:           intRule(MinMultiParallel, limits.MaxMultiParallel),
+	auth.SettingTOTPRequired:                boolRule,
+	auth.SettingSecondFactorWindow:          durationRule(auth.MinSecondFactorWindow, time.Hour),
+	auth.SettingRecoveryLifetime:            durationRule(auth.MinRecoveryLifetime, 24*time.Hour),
+	auth.SettingRecoveryPerHour:             intRule(auth.MinRecoveryPerHour, 100),
+	auth.SettingEmailConfirmFailuresPerHour: intRule(auth.MinEmailConfirmFailuresPerHour, 100),
+	auth.SettingRecoveryWorkers:             intRule(auth.MinRecoveryWorkers, 64),
+	auth.SettingRecoveryQueue:               intRule(auth.MinRecoveryQueue, 10000),
+	SettingSMTPTimeout:                      durationRule(MinSMTPTimeout, 5*time.Minute),
+	SettingSMTPTestPerMinute:                intRule(MinSMTPTestPerMinute, 60),
+	SettingCandidatesPerMinute:              intRule(MinCandidatesPerMinute, 600),
+	SettingMessagesMaxText:                  intRule(MinMessagesMaxText, 8192),
+	SettingMessagesMaxRecipients:            intRule(1, 500),
+	SettingMessagesMaxResolved:              intRule(1, 100000),
+	SettingMessagesPerHour:                  intRule(1, 1000),
+	SettingAgentDisplayNameMax:              intRule(MinAgentDisplayNameMax, 256),
+	SettingSystemLogMaxBytes:                intRule(MinSystemLogMaxBytes, 1<<30),
+	SettingDiagnosticsMaxBytes:              intRule(MinDiagnosticsMaxBytes, diagconf.MaxMaxBytes),
+	SettingDiagnosticsParallel:              intRule(MinDiagnosticsParallel, diagconf.MaxParallel),
+	SettingMessagesMaxComment:               intRule(1, 4096),
+	SettingCommentsPerHour:                  intRule(1, 3600),
+	SettingMessagesRetentionDays:            intRule(MinMessagesRetentionDays, 3650),
+	SettingTemplatesPerServer:               intRule(MinTemplatesPerServer, limits.MaxTemplatesPerServer),
+	SettingMultiMaxServers:                  intRule(MinMultiMaxServers, limits.MaxMultiMaxServers),
+	SettingMultiParallel:                    intRule(MinMultiParallel, limits.MaxMultiParallel),
 }
 
 // Rate limits per role (Design 3.4, 5.6): ratelimit.<role>.per_minute and
@@ -267,6 +276,7 @@ func EnsureAuditDefaults(ctx context.Context, st *store.Store) error {
 		SettingWSMaxSockets:          DefaultWSMaxSockets,
 		SettingWSMaxSubs:             DefaultWSMaxSubs,
 		SettingConnectionTests:       DefaultConnectionTests,
+		SettingCandidatesPerMinute:   DefaultCandidatesPerMinute,
 		SettingTemplatesPerServer:    DefaultTemplatesPerServer,
 		SettingMultiMaxServers:       DefaultMultiMaxServers,
 		SettingMultiParallel:         DefaultMultiParallel,
@@ -295,6 +305,10 @@ func EnsureAuditDefaults(ctx context.Context, st *store.Store) error {
 	return nil
 }
 
+// ownEndpoint are settings kept through endpoints of their own, not shown
+// with the general ones: the trust in the SMTP certificate (D-217).
+var ownEndpoint = map[string]bool{"smtp.trust": true, "smtp.ca_pem": true, "smtp.pin_sha256": true}
+
 // Settings returns the global settings; only the RCON admin reads them.
 // Stored values of flags this build no longer has stay unread (NFR-019).
 func (s *Service) Settings(ctx context.Context, req Request) (map[string]json.RawMessage, error) {
@@ -308,7 +322,7 @@ func (s *Service) Settings(ctx context.Context, req Request) (map[string]json.Ra
 	}
 	out := map[string]json.RawMessage{}
 	for _, r := range rows {
-		if r.Key == SettingLogMasking || (strings.HasPrefix(r.Key, features.KeyPrefix) && !s.features.Known(r.Key)) {
+		if r.Key == SettingLogMasking || ownEndpoint[r.Key] || (strings.HasPrefix(r.Key, features.KeyPrefix) && !s.features.Known(r.Key)) {
 			continue
 		}
 		out[r.Key] = json.RawMessage(r.Value)
@@ -341,6 +355,9 @@ func (s *Service) UpdateSettings(ctx context.Context, req Request, in map[string
 	values := map[string]string{}
 	for k, raw := range in {
 		r, ok := settingRules[k]
+		if !ok {
+			r, ok = modelV2Rules[k]
+		}
 		if !ok && s.features.Known(k) {
 			r, ok = flagRule, true
 		}
@@ -407,17 +424,7 @@ func (s *Service) UpdateSettings(ctx context.Context, req Request, in map[string
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
-	if _, ok := changes[perm.SettingSupportersEnabled]; ok {
-		sups, err := s.st.Queries.ListSupporterIDs(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if values[perm.SettingSupportersEnabled] == "false" {
-			if err := s.rightsChanged(ctx, req, "settings.update", sups...); err != nil {
-				return nil, err
-			}
-		}
-	}
+	// The supporter switch changes rights live, sessions stay (D-129).
 	s.perm.Invalidate()
 	return s.Settings(ctx, req)
 }

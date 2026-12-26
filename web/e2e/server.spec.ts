@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Page } from '@playwright/test';
-import { expect, login, secret, test, type StackState } from './fixtures';
+import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
-const tabs = (page: Page) =>
-  page.getByRole('navigation', { name: 'Server tabs' }).getByRole('link');
+const tabs = (page: Page) => page.getByRole('tablist', { name: 'Server tabs' }).getByRole('tab');
 const actions = (page: Page) => page.getByRole('group', { name: 'Server actions' });
 
 async function open(page: Page, state: StackState, user: string, server: string, tab = '') {
@@ -19,24 +18,22 @@ test('tabs and start tab per role (UI-011, Design 6.3)', async ({ page, state })
     ['admin', 'survival', ['Overview', 'Console', 'Logs', 'History'], 'console'],
     ['admin', 'outpost', ['Overview', 'Console', 'History'], 'console'],
     ['sadmin', 'survival', ['Overview', 'Console', 'Logs', 'History'], 'console'],
-    ['mod', 'survival', ['Overview', 'Commands', 'History'], 'commands'],
-    ['sup', 'survival', ['Overview', 'Commands', 'History'], 'commands'],
+    ['mod', 'survival', ['Overview', 'Console', 'History'], 'console'],
+    ['sup', 'survival', ['Overview', 'Console', 'History'], 'console'],
   ];
   for (const [user, server, names, start] of want) {
     await open(page, state, user, server);
-    await expect(page).toHaveURL(new RegExp(`servers/${state.servers[server]}/${start}$`));
+    await expect(page).toHaveURL(new RegExp(`consoles/${state.servers[server]}/${start}$`));
     await expect(tabs(page)).toHaveText(names);
     await expect(page.getByRole('heading', { name: server, level: 1 })).toBeVisible();
   }
 });
 
 test('a tab or server outside the role does not exist', async ({ page, state }) => {
+  // The former tab commands leads to the console (D-272, console-member.spec).
   const denied: [string, string, string][] = [
-    ['mod', 'survival', 'console'],
     ['mod', 'survival', 'logs'],
-    ['sup', 'survival', 'console'],
-    ['admin', 'survival', 'commands'],
-    ['sadmin', 'survival', 'commands'],
+    ['sup', 'survival', 'logs'],
   ];
   for (const [user, server, tab] of denied) {
     await page.context().clearCookies();
@@ -63,6 +60,25 @@ test('a tab or server outside the role does not exist', async ({ page, state }) 
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
   await open(page, state, 'sadmin', 'outpost');
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+  // The role on a server comes from its own command list (ROLE-011); outside
+  // the scope nothing of the server is asked, not even that list.
+  for (const tab of ['console', 'logs', 'history']) {
+    await page.context().clearCookies();
+    await login(page, 'sadmin', secret(state, 'sadmin'));
+    await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+    const calls: string[] = [];
+    page.on('response', (r) => {
+      const u = new URL(r.url());
+      if (u.pathname.includes(`/api/v1/servers/${state.servers.outpost}`)) {
+        calls.push(u.pathname);
+      }
+    });
+    await page.goto(`consoles/${state.servers.outpost}/${tab}`);
+    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    expect(calls, `sadmin outpost ${tab}`).toEqual([]);
+    page.removeAllListeners('response');
+  }
 });
 
 test('actions only for admins in scope (AGT-008)', async ({ page, state }) => {
@@ -140,11 +156,11 @@ test('history by role, with the switch for own commands (ROLE-009)', async ({ pa
 
 test('server list with search (F13)', async ({ page, state }) => {
   await login(page, 'mod', secret(state, 'mod'));
-  await page.getByRole('link', { name: 'Servers', exact: true }).first().click();
-  await expect(page.getByRole('heading', { name: 'Servers', level: 1 })).toBeVisible();
+  await page.getByRole('link', { name: 'Consoles', exact: true }).first().click();
+  await expect(page.getByRole('heading', { name: 'Consoles', level: 1 })).toBeVisible();
   await expect(page.getByRole('article')).toHaveCount(1);
   await page.getByRole('article', { name: 'survival' }).getByRole('link').click();
-  await expect(page).toHaveURL(new RegExp(`servers/${state.servers.survival}/commands$`));
+  await expect(page).toHaveURL(new RegExp(`consoles/${state.servers.survival}/console$`));
 });
 
 test('an older agent hides what it cannot do (AGT-013)', async ({ browser, page, state }) => {
@@ -155,7 +171,7 @@ test('an older agent hides what it cannot do (AGT-013)', async ({ browser, page,
   await expect(adminPage.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
   const headers = { Origin: new URL(state.base_url).origin };
   const outpost = await (
-    await adminPage.request.get(`api/v1/servers/${state.servers.outpost}`)
+    await adminPage.request.get(`api/v1/servers/${state.servers.outpost}`, { headers: rcd })
   ).json();
   const created = await adminPage.request.post('api/v1/servers', {
     data: {
@@ -167,7 +183,7 @@ test('an older agent hides what it cannot do (AGT-013)', async ({ browser, page,
       agent_id: state.legacy_agent_id,
       container_name: 'mc-legacy',
     },
-    headers,
+    headers: { ...rcd, ...headers },
   });
   expect(created.status()).toBe(201);
   const id = (await created.json()).id as string;
@@ -190,12 +206,14 @@ test('an older agent hides what it cannot do (AGT-013)', async ({ browser, page,
     // The backend refuses on its own.
     const r = await adminPage.request.post(`api/v1/servers/${id}/actions`, {
       data: { action: 'restart' },
-      headers,
+      headers: { ...rcd, ...headers },
     });
     expect(r.status()).toBe(409);
     expect((await r.json()).reason).toBe('agent_unsupported');
   } finally {
-    const d = await adminPage.request.delete(`api/v1/servers/${id}`, { headers });
+    const d = await adminPage.request.delete(`api/v1/servers/${id}`, {
+      headers: { ...rcd, ...headers },
+    });
     expect(d.status()).toBe(204);
     await admin.close();
   }

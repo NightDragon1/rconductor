@@ -18,24 +18,6 @@ func (q *Queries) DeleteCommandListRecord(ctx context.Context, id string) error 
 	return err
 }
 
-const deleteGroupRecord = `-- name: DeleteGroupRecord :exec
-DELETE FROM user_groups WHERE id = ? AND deleted_at IS NOT NULL
-`
-
-func (q *Queries) DeleteGroupRecord(ctx context.Context, id string) error {
-	_, err := q.db.ExecContext(ctx, deleteGroupRecord, id)
-	return err
-}
-
-const deleteServerGroupRecord = `-- name: DeleteServerGroupRecord :exec
-DELETE FROM server_groups WHERE id = ? AND deleted_at IS NOT NULL
-`
-
-func (q *Queries) DeleteServerGroupRecord(ctx context.Context, id string) error {
-	_, err := q.db.ExecContext(ctx, deleteServerGroupRecord, id)
-	return err
-}
-
 const deleteServerRecord = `-- name: DeleteServerRecord :exec
 DELETE FROM servers WHERE id = ? AND deleted_at IS NOT NULL
 `
@@ -61,62 +43,6 @@ SELECT id FROM command_lists l WHERE l.deleted_at IS NOT NULL
 
 func (q *Queries) ListPurgeableCommandLists(ctx context.Context) ([]string, error) {
 	rows, err := q.db.QueryContext(ctx, listPurgeableCommandLists)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []string{}
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listPurgeableGroups = `-- name: ListPurgeableGroups :many
-SELECT id FROM user_groups g WHERE g.deleted_at IS NOT NULL
-  AND NOT EXISTS (SELECT 1 FROM audit_log a WHERE a.target_type = 'user_group' AND a.target_id = g.id)
-`
-
-func (q *Queries) ListPurgeableGroups(ctx context.Context) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listPurgeableGroups)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []string{}
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listPurgeableServerGroups = `-- name: ListPurgeableServerGroups :many
-SELECT id FROM server_groups g WHERE g.deleted_at IS NOT NULL
-  AND NOT EXISTS (SELECT 1 FROM audit_log a WHERE a.target_type = 'server_group' AND a.target_id = g.id)
-`
-
-func (q *Queries) ListPurgeableServerGroups(ctx context.Context) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listPurgeableServerGroups)
 	if err != nil {
 		return nil, err
 	}

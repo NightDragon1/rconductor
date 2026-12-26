@@ -13,6 +13,7 @@ import (
 	"github.com/NightDragon1/rconductor/internal/agenthub"
 	"github.com/NightDragon1/rconductor/internal/agentproto"
 	"github.com/NightDragon1/rconductor/internal/connmgr"
+	"github.com/NightDragon1/rconductor/internal/store/storetest"
 	"github.com/NightDragon1/rconductor/internal/users"
 )
 
@@ -126,7 +127,7 @@ func TestActionsRights(t *testing.T) {
 	for _, s := range []Server{in, out} {
 		f.exec(`UPDATE servers SET agent_id = 'a1', container_name = ? WHERE id = ?`, "c-"+s.Name, s.ID)
 	}
-	f.exec(`INSERT INTO admin_scopes (id, user_id, server_id, assigned_by, created_at) VALUES ('s1', ?, ?, ?, 't')`, f.ids["sa"], in.ID, f.ids["admin"])
+	storetest.ServerAdmin(t, f.st, f.ids["sa"], in.ID)
 	f.c.Invalidate()
 	agents := &fakeAgents{connected: true, code: agentproto.CodeOK}
 	f.svc.SetActions(agents, &fakeRCON{})
@@ -140,10 +141,7 @@ func TestActionsRights(t *testing.T) {
 	if _, err := f.svc.Action(ctx, f.as("sa"), out.ID, "stop"); !errors.Is(err, users.ErrNotFound) {
 		t.Errorf("server admin out of scope: %v", err)
 	}
-	f.exec(`INSERT INTO command_lists (id, name, owner_id, created_at, updated_at) VALUES ('l', 'l', ?, 't', 't')`, f.ids["admin"])
-	f.exec(`INSERT INTO user_groups (id, name, kind, owner_id, command_list_id, created_at, updated_at) VALUES ('mg', 'mg', 'moderator', ?, 'l', 't', 't')`, f.ids["admin"])
-	f.exec(`INSERT INTO user_group_members (user_group_id, user_id, added_by, created_at) VALUES ('mg', ?, ?, 't')`, f.ids["m"], f.ids["admin"])
-	f.exec(`INSERT INTO grants (id, user_group_id, server_id, granted_by, created_at) VALUES ('g', 'mg', ?, ?, 't')`, in.ID, f.ids["admin"])
+	storetest.Assign(t, f.st, storetest.Assignment{User: f.ids["m"], Servers: []string{in.ID}})
 	f.c.Invalidate()
 	if _, err := f.svc.Action(ctx, f.as("m"), in.ID, "restart"); !errors.Is(err, users.ErrForbidden) {
 		t.Errorf("moderator: %v", err)
@@ -246,7 +244,7 @@ func TestT9TailBoundedWhileCollecting(t *testing.T) {
 	if _, err := f.st.DB.ExecContext(ctx, `INSERT INTO agents (id, name, public_key, fingerprint, status, created_at) VALUES ('a1', 'a1', x'00', 'fp', 'active', 't')`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.st.DB.ExecContext(ctx, `INSERT INTO servers (id, name, agent_id, container_name, created_at, updated_at) VALUES ('s9', 's9', 'a1', 'mc', 't', 't')`); err != nil {
+	if _, err := f.st.DB.ExecContext(ctx, `INSERT INTO servers (id, name, agent_id, container_name, zone_id, created_at, updated_at) VALUES ('s9', 's9', 'a1', 'mc', ?, 't', 't')`, storetest.NoAdminZone(t, f.st)); err != nil {
 		t.Fatal(err)
 	}
 	f.svc.SetActions(&floodAgent{}, &fakeRCON{})

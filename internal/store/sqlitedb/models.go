@@ -8,15 +8,6 @@ import (
 	"database/sql"
 )
 
-type AdminScope struct {
-	ID            string
-	UserID        string
-	ServerGroupID sql.NullString
-	ServerID      sql.NullString
-	AssignedBy    string
-	CreatedAt     string
-}
-
 type Agent struct {
 	ID           string
 	Name         string
@@ -41,6 +32,20 @@ type AgentToken struct {
 	ExpiresAt string
 	UsedAt    sql.NullString
 	AgentID   sql.NullString
+}
+
+type Assignment struct {
+	ID                  string
+	UserID              string
+	ZoneID              string
+	Role                string
+	CommandListID       string
+	MayManageSupporters int64
+	Status              string
+	AssignedBy          string
+	CreatedAt           string
+	Version             int64
+	KeepLastZone        int64
 }
 
 type AuditLog struct {
@@ -77,6 +82,7 @@ type CommandList struct {
 	UpdatedAt string
 	DeletedAt sql.NullString
 	Version   int64
+	AreaKey   sql.NullString
 }
 
 type CommandListEntry struct {
@@ -108,6 +114,14 @@ type Counter struct {
 	Value int64
 }
 
+type EmailChange struct {
+	UserID    string
+	NewEmail  string
+	TokenHash string
+	CreatedAt string
+	ExpiresAt string
+}
+
 type GameProfile struct {
 	ID          string
 	Slug        string
@@ -123,26 +137,26 @@ type GameProfile struct {
 	LastErrorAt sql.NullString
 }
 
-type Grant struct {
-	ID            string
-	UserGroupID   string
-	UserID        sql.NullString
-	ServerGroupID sql.NullString
-	ServerID      sql.NullString
-	GrantedBy     string
-	CreatedAt     string
+type Invite struct {
+	ID                  string
+	TokenHash           string
+	CreatedBy           string
+	Role                string
+	TemplateUserID      sql.NullString
+	CreatedAt           string
+	ExpiresAt           string
+	UsedAt              sql.NullString
+	UsedBy              sql.NullString
+	Status              sql.NullString
+	CommandListID       sql.NullString
+	MayManageSupporters int64
+	ClaimedBy           sql.NullString
+	KeepLastZone        int64
 }
 
-type Invite struct {
-	ID             string
-	TokenHash      string
-	CreatedBy      string
-	Role           string
-	TemplateUserID sql.NullString
-	CreatedAt      string
-	ExpiresAt      string
-	UsedAt         sql.NullString
-	UsedBy         sql.NullString
+type InviteZone struct {
+	InviteID string
+	ZoneID   string
 }
 
 type LoginPending struct {
@@ -184,6 +198,11 @@ type MessageSend struct {
 	SentAt string
 }
 
+type PseudonymChange struct {
+	UserID    string
+	ChangedAt string
+}
+
 type Server struct {
 	ID             string
 	Name           string
@@ -201,20 +220,19 @@ type Server struct {
 	TlsFingerprint string
 	TlsNotAfter    sql.NullString
 	Number         sql.NullInt64
+	ZoneID         string
 }
 
-type ServerGroup struct {
-	ID        string
-	Name      string
-	CreatedAt string
-	UpdatedAt string
-	DeletedAt sql.NullString
-	Version   int64
+type ServerAdmin struct {
+	ServerID   string
+	UserID     string
+	AssignedBy string
+	CreatedAt  string
 }
 
-type ServerGroupMember struct {
-	ServerGroupID string
-	ServerID      string
+type ServerAdminsVersion struct {
+	ID      int64
+	Version int64
 }
 
 type ServerProfile struct {
@@ -259,15 +277,6 @@ type SmtpSetting struct {
 	UpdatedAt  string
 }
 
-type SupporterGrant struct {
-	ID          string
-	SupporterID string
-	ModeratorID string
-	ServerID    string
-	GrantedBy   string
-	CreatedAt   string
-}
-
 type SystemLog struct {
 	ID    int64
 	Ts    string
@@ -285,28 +294,33 @@ type TotpRecovery struct {
 }
 
 type User struct {
-	ID                 string
-	Pseudonym          string
-	RealName           sql.NullString
-	Contacts           string
-	Avatar             []byte
-	AvatarType         sql.NullString
-	Role               string
-	AuthSource         string
-	PasswordHash       string
-	IsEmergency        int64
-	SupportersAllowed  int64
-	CreatedBy          sql.NullString
-	CreatedAt          string
-	UpdatedAt          string
-	LastLoginAt        sql.NullString
-	DisabledAt         sql.NullString
-	DeletedAt          sql.NullString
-	MustChangePassword int64
-	TotpSecret         []byte
-	TotpPending        []byte
-	TotpLastStep       int64
-	Email              string
+	ID                      string
+	Pseudonym               string
+	FirstName               sql.NullString
+	Contacts                string
+	Avatar                  []byte
+	AvatarType              sql.NullString
+	Role                    string
+	AuthSource              string
+	PasswordHash            string
+	IsEmergency             int64
+	CreatedBy               sql.NullString
+	CreatedAt               string
+	UpdatedAt               string
+	LastLoginAt             sql.NullString
+	DisabledAt              sql.NullString
+	DeletedAt               sql.NullString
+	MustChangePassword      int64
+	TotpSecret              []byte
+	TotpPending             []byte
+	TotpLastStep            int64
+	Email                   string
+	UnassignedSince         sql.NullString
+	DeletionMailsSent       int64
+	LastZoneID              sql.NullString
+	ApproveSupporterInvites int64
+	Version                 int64
+	LastName                sql.NullString
 }
 
 type UserFavorite struct {
@@ -315,21 +329,14 @@ type UserFavorite struct {
 	Position int64
 }
 
-type UserGroup struct {
-	ID            string
-	Name          string
-	Kind          string
-	OwnerID       string
-	CommandListID sql.NullString
-	CreatedAt     string
-	UpdatedAt     string
-	DeletedAt     sql.NullString
-	Version       int64
-}
-
-type UserGroupMember struct {
-	UserGroupID string
-	UserID      string
-	AddedBy     string
-	CreatedAt   string
+type Zone struct {
+	ID           string
+	AreaKey      string
+	Name         string
+	IsUnassigned int64
+	SayPrefix    string
+	Version      int64
+	CreatedBy    sql.NullString
+	CreatedAt    string
+	DeletedAt    sql.NullString
 }

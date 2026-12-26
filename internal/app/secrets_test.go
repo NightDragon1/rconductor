@@ -40,7 +40,7 @@ func TestNoSecretsInTheLogs(t *testing.T) {
 	anon.must(http.MethodPost, "/auth/login", map[string]string{"pseudonym": "admin", "password": wrong}, nil, http.StatusUnauthorized)
 
 	var inv struct{ Token string }
-	admin.must(http.MethodPost, "/invites", map[string]string{"role": "moderator"}, &inv, http.StatusCreated)
+	admin.must(http.MethodPost, "/invites", map[string]string{"role": "member"}, &inv, http.StatusCreated)
 	const invited = "the password of the invited user"
 	var user struct{ ID string }
 	anon.must(http.MethodPost, "/invites/redeem", map[string]string{"token": inv.Token, "pseudonym": "mod", "password": invited}, &user, http.StatusCreated)
@@ -145,6 +145,7 @@ func reloginWith(t *testing.T, base string, cookie *http.Cookie, pseudonym, pass
 	if err != nil {
 		t.Fatal(err)
 	}
+	req.Header.Set("X-RCD-Request", "1")
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", base)
 	req.AddCookie(cookie)

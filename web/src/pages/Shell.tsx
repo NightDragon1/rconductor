@@ -26,7 +26,8 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/s
 import { bufferOwner } from '@/lib/console';
 import { cn } from '@/lib/utils';
 import { applyTheme, storedTheme, themes, type Theme } from '@/lib/theme';
-import { adminNav, mainNav, navContext, shown, type NavEntry } from '@/nav';
+import { adminNav, mainNav, navContext, roleOf, shown, type NavEntry } from '@/nav';
+import { DeletionBanner } from '@/components/DeletionBanner';
 
 const collapsedKey = 'rcd.nav.collapsed';
 
@@ -72,7 +73,7 @@ export function Shell() {
         <Brand collapsed={collapsed} />
         <Navigation collapsed={collapsed} />
         <Button
-          variant="ghost"
+          variant="quiet"
           className={cn('mx-2 mb-2', collapsed ? 'px-0' : 'justify-start')}
           onClick={toggle}
           aria-label={t(collapsed ? 'nav.expand' : 'nav.collapse')}
@@ -90,7 +91,7 @@ export function Shell() {
         <header className="flex items-center gap-2 border-b border-border bg-surface px-2 md:hidden">
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label={t('nav.menu')}>
+              <Button variant="quiet" size="icon" aria-label={t('nav.menu')}>
                 <Menu aria-hidden />
               </Button>
             </SheetTrigger>
@@ -109,6 +110,7 @@ export function Shell() {
         <main className="min-w-0 flex-1 p-4 md:p-8">
           <LiveProvider key={account?.user.id}>
             <UndoProvider>
+              <DeletionBanner />
               <Outlet />
             </UndoProvider>
           </LiveProvider>
@@ -132,7 +134,7 @@ function Navigation({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?
   const unread = useUnreadMessages(!!session).data ?? 0;
   if (!session) return null;
   const ctx = navContext(session.ui);
-  const visible = (list: NavEntry[]) => list.filter((e) => shown(e, session.user.role, ctx));
+  const visible = (list: NavEntry[]) => list.filter((e) => shown(e, roleOf(session), ctx));
   const admin = visible(adminNav);
   const item = (e: NavEntry) => (
     <li key={e.to}>
@@ -216,7 +218,7 @@ function Initials({ name }: { name: string }) {
   return (
     <span
       aria-hidden
-      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent/20 text-xs font-semibold text-accent"
+      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent/20 text-xs font-semibold text-text"
     >
       {name.slice(0, 2).toUpperCase()}
     </span>
@@ -283,12 +285,12 @@ function UserBlock({ collapsed }: { collapsed: boolean }) {
         ) : (
           <span className="min-w-0 leading-tight">
             <span className="block wrap-anywhere md:truncate text-sm font-medium">{name}</span>
-            <span className="block text-xs text-muted">{t(`role.${session.user.role}`)}</span>
+            <span className="block text-xs text-muted">{t(`role.${roleOf(session)}`)}</span>
           </span>
         )}
       </Link>
       <Button
-        variant="ghost"
+        variant="quiet"
         size="icon"
         aria-label={themeLabel}
         title={themeLabel}
@@ -305,7 +307,7 @@ function UserBlock({ collapsed }: { collapsed: boolean }) {
         </p>
       )}
       <Button
-        variant="ghost"
+        variant="quiet"
         size="icon"
         aria-label={t('nav.logout')}
         title={t('nav.logout')}

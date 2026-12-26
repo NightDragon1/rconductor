@@ -8,78 +8,21 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/pressly/goose/v3"
-
-	"github.com/NightDragon1/rconductor/migrations"
+	"github.com/NightDragon1/rconductor/internal/store"
 )
 
-// TestO1DeleteGroupEndsGrants covers ROLE-004: deleting a moderator group
-// removes its grants, to the group and to a member by name, in the same
-// transaction with one audit entry each; the user's assignments no longer
-// name the group, and grants of other groups stay.
-func TestO1DeleteGroupEndsGrants(t *testing.T) {
-	f := withMore(t)
-	ctx := context.Background()
-	f.exec(`INSERT INTO grants (id, user_group_id, user_id, server_id, server_group_id, granted_by, created_at) VALUES
-		('g-all', 'mg', NULL, 's2', NULL, ?, 't'), ('g-m', 'mg', ?, NULL, 'mc', ?, 't'), ('g-other', 'mg0', ?, 's1', NULL, ?, 't')`,
-		f.ids["sa"], f.ids["m"], f.ids["sa"], f.ids["m"], f.ids["sa"])
-	before := f.count(`SELECT count(*) FROM grants WHERE user_group_id = 'mg'`)
-	if before < 2 {
-		t.Fatalf("fixture: %d grants of mg", before)
-	}
-	if err := f.svc.DeleteGroup(ctx, f.as("sa"), "mg"); err != nil {
-		t.Fatal(err)
-	}
-	if n := f.count(`SELECT count(*) FROM grants WHERE user_group_id = 'mg'`); n != 0 {
-		t.Errorf("%d grants outlive their group", n)
-	}
-	if n := f.count(`SELECT count(*) FROM grants WHERE id = 'g-other'`); n != 1 {
-		t.Error("the grant of another group went too")
-	}
-	if n := f.count(`SELECT count(*) FROM audit_log WHERE action = 'assignment.remove' AND result = 'ok'
-		AND actor_id = ? AND json_extract(payload, '$.cause') = 'group.delete'
-		AND json_extract(payload, '$.entry.group_id') = 'mg'`, f.ids["sa"]); n != before {
-		t.Errorf("%d audit entries for %d removed grants", n, before)
-	}
-	if n := f.count(`SELECT count(*) FROM audit_log WHERE action = 'assignment.remove' AND json_extract(payload, '$.id') = 'g-m'
-		AND target_type = 'user' AND target_id = ? AND server_id IS NULL
-		AND json_extract(payload, '$.entry.server_group_id') = 'mc'`, f.ids["m"]); n != 1 {
-		t.Error("the grant to the member by name is not audited on him")
-	}
-	if n := f.count(`SELECT count(*) FROM audit_log WHERE action = 'assignment.remove' AND json_extract(payload, '$.id') = 'g-all'
-		AND target_type = 'user_group' AND target_id = 'mg' AND server_id = 's2'`); n != 1 {
-		t.Error("the grant to the whole group is not audited on the group")
-	}
-	a, err := f.svc.Assignments(ctx, f.as("admin"), f.ids["m"])
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, g := range a.Grants {
-		if g.GroupID == "mg" {
-			t.Errorf("assignments still name the deleted group: %+v", a.Grants)
-		}
-	}
-}
-
 // TestO1MigrationEntriesInScopedAudit covers AUD-004 for the entries of
-// migration 00018: a server admin sees those about users he manages, like
-// any entry about them, and not those about others; the RCON admin sees
-// all.
+// migration 00018 (no actor): a server admin sees those about users he
+// manages, like any entry about them, and not those about others; the
+// RCON admin sees all. The entries are written as 00018 wrote them: the
+// old tables are gone with 00028.
 func TestO1MigrationEntriesInScopedAudit(t *testing.T) {
-	f := withMore(t)
+	f := newFixture(t)
 	ctx := context.Background()
-	f.exec(`INSERT INTO servers (id, name, created_at, updated_at, deleted_at) VALUES ('gone', 'gone', 't', 't', 't')`)
-	f.exec(`INSERT INTO grants (id, user_group_id, user_id, server_id, granted_by, created_at) VALUES ('o-m', 'mg', ?, 'gone', ?, 't')`, f.ids["m"], f.ids["sa"])
-	f.exec(`INSERT INTO admin_scopes (id, user_id, server_id, assigned_by, created_at) VALUES ('o-sa2', ?, 'gone', ?, 't')`, f.ids["sa2"], f.ids["admin"])
-	p, err := goose.NewProvider(goose.DialectSQLite3, f.st.DB, migrations.SQLite(), goose.WithGoMigrations(migrations.SQLiteGo()...))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.DownTo(ctx, 17); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.Up(ctx); err != nil {
-		t.Fatal(err)
+	for _, e := range [][2]string{{"o-m", "m"}, {"o-sa2", "sa2"}} {
+		f.exec(`INSERT INTO audit_log (id, ts, kind, target_type, target_id, action, payload, result)
+			VALUES (?, ?, 'admin', 'user', ?, ?, ?, 'ok')`, "audit-"+e[0], store.Now(), f.ids[e[1]], ActionAssignmentRemoved,
+			`{"section":"grants","id":"`+e[0]+`","entry":{"server_id":"gone"},"cause":"target_deleted"}`)
 	}
 	seen := func(actor string) []string {
 		t.Helper()

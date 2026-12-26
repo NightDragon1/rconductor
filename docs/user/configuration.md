@@ -1,7 +1,7 @@
 # Configuration
 
-> **Version:** applies to RCONductor 1.3. Parts marked (new in 1.1)
-> are not in 1.0.
+> **Version:** applies to RCONductor 1.4. Parts marked (new in 1.4) are not in 1.3,
+> parts marked (new in 1.1) are not in 1.0.
 
 Only start-up and infrastructure are set by environment variables; everything
 that changes during operation is a setting in the panel. All variables are
@@ -132,10 +132,13 @@ are written like `24h`, `15m`, `30s`.
 | `auth.second_factor_window` (new in 1.1) | duration | 5m | 1m to 1h | time for the code after the right password; 5 wrong codes end it too |
 | `auth.recovery_lifetime` (new in 1.1) | duration | 30m | 5m to 24h | validity of a recovery link for the second factor; only the last one requested holds |
 | `auth.recovery_per_hour` (new in 1.1) | number | 3 | 1 to 100 | recovery requests per user and per client address (IPv6 per /64) and hour; while the table of client addresses is full, all new addresses share one such limit |
+| `auth.email_confirm_failures_per_hour` (new in 1.4) | number | 10 | 1 to 100 | failed calls of the page that confirms a new mail address (unknown, expired or used link) per client address (IPv6 per /64) and hour; then every call of that address is refused until the hour ends; a valid link never counts |
 | `auth.recovery_workers` (new in 1.1) | number | 4 | 1 to 64 | recovery requests worked on at the same time in the background |
 | `auth.recovery_queue` (new in 1.1) | number | 100 | 1 to 10000 | recovery requests waiting in the background; further ones are dropped with the same answer and logged as `auth.recovery.dropped` |
+| `auth.email_confirm_failures_per_hour` (new in 1.4) | number | 10 | 1 to 100 | failed tries per client address and hour on the public page that confirms an email address; a valid link never counts; then the page answers 429 |
 | `smtp.timeout` (new in 1.1) | duration | 10s | 1s to 5m | longest time for one mail, from connecting to the end |
 | `smtp.test_per_minute` (new in 1.1) | number | 5 | 1 to 60 | test mails per user and minute |
+| `users.candidates_per_minute` (new in 1.4) | number | 60 | 1 to 600 | searches for an existing user to assign, per user and minute |
 | `messages.max_text` (new in 1.2) | number | 2000 | 100 to 8192 | characters of a message; at most 8 KiB in UTF-8 in any case |
 | `messages.max_recipients` (new in 1.2) | number | 100 | 1 to 500 | users chosen one by one for a message |
 | `messages.max_resolved_recipients` (new in 1.2) | number | 5000 | 1 to 100000 | users a message may go to; a larger audience is refused, never cut |
@@ -147,6 +150,18 @@ are written like `24h`, `15m`, `30s`.
 | `diagnostics.parallel` (new in 1.2) | number | 2 | 1 to 16 | diagnostic packages built at the same time; one more is refused with 503 and Retry-After |
 | `system_log.max_bytes` (new in 1.2) | number | 67108864 | 1048576 to 1073741824 | bytes of the stored log lines in all (the database needs some more); beyond it the oldest entries are deleted first; entries older than 7 days go anyway |
 | `ui.shortcuts_enabled` | boolean | off | on, off | keyboard shortcuts for everyone |
+
+## Settings of accounts (new in 1.4)
+
+Two more settings in the panel, set by the RCON admin under Settings. Both are
+durations; the interface calls them "Accounts without role kept for" and "Email
+confirmation lifetime".
+
+| Setting | Type | Default | Allowed | Purpose |
+| --- | --- | --- | --- | --- |
+| `accounts.unassigned_retention` | duration | 90 days | 8 days to 10 years | how long an account without assignment lasts before it is deleted; mails go out 14, 7 and 2 days before |
+| `email.confirm_lifetime` | duration | 24h | 10m to 7 days | validity of the link that confirms a new mail address |
+| `accounts.username_change_interval` | duration | 14 days | 24h to 365 days | after a user changes his own username, how long until he can change it again (new in 1.4) |
 
 ## Mail (SMTP) (new in 1.1)
 
@@ -162,8 +177,30 @@ without the password.
 | User, Password | text | empty | up to 256 and 512 characters | sign-in at the SMTP server; only with STARTTLS or SSL/TLS. The password is stored encrypted with the master key and never shown again; a new host or port keeps it |
 | Sender address | mail address | empty | one plain address | the From of the panel's mail |
 
+### Trust the server's certificate (new in 1.4)
+
+Only the RCON admin sees this section. The panel checks the mail server's certificate
+before it sends a password or a mail. A mail server in a home or company network often
+uses a certificate of its own CA, which the panel does not know. Choose how to trust it:
+
+| Option | Use it when | What happens |
+| --- | --- | --- |
+| **Public CA** (default) | the server has a certificate from a public CA | the roots of the panel's system decide |
+| **Upload root CA** | you have the root certificate of your own CA as a PEM file | the file (CA certificate only, up to 64 KiB) is stored in the database and trust switches to this CA at once |
+| **Root CA from URL** | your CA publishes its root at an https address | **Fetch** reads it once (PEM or DER, no change of host); it counts only after you compare the shown fingerprint with your CA's and press **Trust this CA**; trust then switches to this CA at once |
+| **Accept an unknown certificate** | no CA is at hand | **Show the server's certificate**, compare its SHA-256 fingerprint with the one on your mail server, then **Trust this certificate**; the server's certificate is pinned and the panel accepts only that certificate, and a changed one is refused until you trust the new fingerprint (less safe) |
+
+The panel never falls back to plain text. The settings and the pinned fingerprint
+are changes in the audit, the log names only fingerprint and subject.
+
 "Send a test mail" sends a fixed mail to an address you type in. A failure names
 only its kind: `auth` (user or password refused), `tls` (STARTTLS missing or the
 certificate not trusted), `connect`, `timeout` or `rejected` (sender or recipient
-refused). The log notes the same with the codes `mail.sent` and `mail.failed`,
+refused). (new in 1.4) The message also says why a secure connection failed: the
+server offers no STARTTLS on the port, the certificate is not trusted (it names the
+issuer; upload the root CA), no certificate is pinned yet, or the server shows another
+than the pinned one. If mail delivery is set up wrongly, users who ask for a mail (for example to confirm
+a new address) see "Email delivery is not set up correctly. An administrator has to
+check the mail settings."; a timeout or a refusal by the server still shows "Try again
+later". The log notes the same with the codes `mail.sent` and `mail.failed`,
 with the recipient's domain only.

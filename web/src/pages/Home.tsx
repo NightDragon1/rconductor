@@ -1,42 +1,317 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAgents, useServers, useUsers } from '@/api/servers';
+import { api, must } from '@/api/client';
+import { useLiveServers } from '@/api/live-servers';
+import { useMe } from '@/api/me';
+import { messagesKey, messageTitle } from '@/api/messages';
+import { useAgents, useUsers, type Server } from '@/api/servers';
 import { useSession } from '@/api/session';
-import { HealthOverview } from '@/components/HealthOverview';
-import { ServerBoard } from '@/components/ServerBoard';
+import { useInvites } from '@/api/users';
+import { useZoneAssignments } from '@/api/zones';
+import { ForeignText } from '@/components/ForeignText';
+import { PageHeader } from '@/components/PageHeader';
+import { LinkList, type LinkListItem } from '@/components/layout/LinkList';
+import { Section } from '@/components/layout/Section';
+import { ago, useNow } from '@/lib/format';
+import { cardStatus, summaryOf, toneOf, type CardStatus } from '@/lib/status';
+import { cn } from '@/lib/utils';
+import { roleOf } from '@/nav';
+import { formatDateTime } from '@/lib/datetime';
 
-// HomePage is the landing page of every role (UI-002, Gesamtkonzept 5):
-// the RCON admin gets the health overview and all cards, the server admin
-// the cards of his scope, moderator and supporter reduced cards of their
-// servers, all by host (UI-021). The cards stay live over servers.overview.
+// The pages the overview leads to; the router builds them from the navigation.
+const agentsPage = '/admin/agents' as LinkListItem['to'];
+const usersPage = '/admin/users' as LinkListItem['to'];
+const messagesPage: string = '/messages';
+const yoursMax = 8;
+const latestMax = 3;
+
+const dot = { ok: 'bg-ok', warn: 'bg-warn', danger: 'bg-danger', muted: 'bg-muted' };
+
+function Tile({
+  label,
+  value,
+  sub,
+  alert,
+}: {
+  label: string;
+  value: string;
+  sub?: ReactNode;
+  alert?: boolean;
+}) {
+  return (
+    <section
+      aria-label={label}
+      className={cn(
+        'rounded-lg border bg-surface p-card',
+        alert ? 'border-danger' : 'border-border',
+      )}
+    >
+      <h2 className="text-body text-muted">{label}</h2>
+      <p className={cn('font-mono text-2xl font-semibold', alert && 'text-danger')}>{value}</p>
+      {sub && <p className="text-body text-muted">{sub}</p>}
+    </section>
+  );
+}
+
+// Rows are the lines of a list in a Section, a line between them.
+const row = 'border-t border-border py-2.5 text-body';
+
+// A notice is one row of "Needs attention"; the whole row is the link to
+// its object (FB-24).
+interface Notice {
+  key: string;
+  tone: 'warn' | 'danger' | 'muted';
+  name: ReactNode;
+  text: string;
+  time?: string;
+  to: LinkListItem['to'];
+  params?: LinkListItem['params'];
+  hash?: string;
+}
+
+const link = 'tap text-accent underline';
+
+// reason tells why a server is in error (UI-003).
+function reason(t: (k: string) => string, s: Server, st: CardStatus): string {
+  if (st === 'restartLoop') return t('health.restartLoop');
+  let base = t(`status.${st}`);
+  if (st === 'authFailed' || s.status === 'auth_failed') base = t('health.rconAuth');
+  else if (st === 'certMismatch' || s.status === 'cert_mismatch') base = t('health.certMismatch');
+  else if (st === 'rconError' || st === 'offline') base = t('health.rconOffline');
+  return st === 'rconError' ? `${base} · ${t('health.containerRunning')}` : base;
+}
+
+// HomePage is the overview of every role (UI-002, D-222): what needs the
+// user now, the latest messages and his servers as short links; the full
+// list is under Servers. Each part reads only what the role reads through
+// the API today: agents for the RCON admin (UI-003), approvals for who may
+// give them (R2). It only hides; the backend decides on every request.
 export function HomePage() {
   const { t } = useTranslation();
+  const now = useNow();
   const { data: session } = useSession();
   const rconAdmin = session?.user.role === 'rcon_admin';
-  const servers = useServers();
+  const approver = !!session && (rconAdmin || roleOf(session) === 'server_admin');
+  const servers = useLiveServers();
   const agents = useAgents(rconAdmin);
   const users = useUsers(rconAdmin);
+  const assignments = useZoneAssignments(approver);
+  const invites = useInvites(approver);
+  const messages = useQuery({
+    queryKey: [...messagesKey, 'latest'],
+    queryFn: async () =>
+      must(await api.GET('/messages', { params: { query: { limit: latestMax } } })),
+    enabled: !!session,
+  });
+  const me = useMe();
+  const myId = session?.user.id;
+
+  const all = servers.data ?? [];
+  const states = all.map((s) => [s, cardStatus(s)] as const);
+  const count = (part: 'running' | 'stopped' | 'error') =>
+    states.filter(([, st]) => summaryOf(st) === part).length;
+  const failing = states.filter(([, st]) => summaryOf(st) === 'error');
+  const active = (agents.data ?? []).filter((a) => a.status === 'active');
+  const gone = active.filter((a) => !a.connected);
+  // Approvals another one asked for; nobody approves his own (R2).
+  const waitingAssignments = approver
+    ? (assignments.data ?? []).filter(
+        (a) => a.status === 'pending_approval' && a.assigned_by !== myId,
+      )
+    : [];
+  const waitingInvites = approver
+    ? (invites.data ?? []).filter((i) => i.status === 'pending_approval' && i.created_by !== myId)
+    : [];
+  const waiting = waitingAssignments.length + waitingInvites.length;
+
+  const notices: Notice[] = [
+    ...failing.map(([s, st]) => ({
+      key: `server-${s.id}`,
+      tone: toneOf[st] === 'warn' ? ('warn' as const) : ('danger' as const),
+      name: <bdi>{s.name}</bdi>,
+      text: reason(t, s, st),
+      time: t('health.since', { time: formatDateTime(s.status_since) }),
+      to: '/consoles/$serverId' as const,
+      params: { serverId: s.id },
+    })),
+    ...(rconAdmin ? gone : []).map((a) => ({
+      key: `agent-${a.id}`,
+      tone: 'danger' as const,
+      name: <ForeignText text={a.name} />,
+      text: t('health.agentGone'),
+      time: a.last_seen_at
+        ? t('health.since', { time: formatDateTime(a.last_seen_at) })
+        : undefined,
+      to: agentsPage,
+      hash: a.id,
+    })),
+    ...(rconAdmin ? (users.data ?? []).filter((u) => u.disabled) : []).map((u) => ({
+      key: `user-${u.id}`,
+      tone: 'muted' as const,
+      name: <bdi>{u.pseudonym}</bdi>,
+      text: t('health.userLocked'),
+      to: usersPage,
+      hash: u.id,
+    })),
+    ...waitingAssignments.map((a) => ({
+      key: `assignment-${a.id}`,
+      tone: 'warn' as const,
+      name: <bdi>{a.zone_name ?? ''}</bdi>,
+      text: t('landing.assignmentWaits', { role: t(`role.${a.role}`) }),
+      to: usersPage,
+      hash: a.user_id,
+    })),
+    ...waitingInvites.map((i) => ({
+      key: `invite-${i.id}`,
+      tone: 'warn' as const,
+      name: t('landing.invite'),
+      text: t('landing.inviteWaits', { role: t(`role.${i.role}`) }),
+      to: usersPage,
+    })),
+    ...(me.data?.pending_email
+      ? [
+          {
+            key: 'email',
+            tone: 'muted' as const,
+            name: <bdi>{me.data.pending_email}</bdi>,
+            text: t('landing.emailWaits'),
+            to: '/profile' as const,
+          },
+        ]
+      : []),
+  ];
+
+  const latest = (messages.data?.items ?? []).slice(0, latestMax);
+
   return (
-    <ServerBoard
-      title={t('home.title')}
-      description={t('home.explain')}
-      hosts
-      summary={[
-        rconAdmin && agents.data
-          ? t('home.summaryAgents', {
-              count: agents.data.filter((a) => a.status === 'active').length,
-            })
-          : undefined,
-      ]}
-      head={
-        rconAdmin &&
-        servers.data &&
-        agents.data &&
-        users.data && (
-          <HealthOverview servers={servers.data} agents={agents.data} users={users.data} />
-        )
-      }
-    />
+    <div className="flex flex-col gap-section">
+      <PageHeader title={t('home.title')} description={t('home.explain')} />
+      <div className="grid grid-cols-2 gap-stack xl:grid-cols-4">
+        <Tile
+          label={t('health.servers')}
+          value={String(all.length)}
+          sub={t('landing.serversSub', {
+            running: count('running'),
+            stopped: count('stopped'),
+            error: count('error'),
+          })}
+          alert={failing.length > 0}
+        />
+        {rconAdmin && (
+          <Tile
+            label={t('landing.agents')}
+            value={`${active.length - gone.length} / ${active.length}`}
+            sub={t('health.agentsSub')}
+            alert={gone.length > 0}
+          />
+        )}
+        {approver && (
+          <Tile
+            label={t('landing.waiting')}
+            value={String(waiting)}
+            sub={t('landing.waitingSub')}
+          />
+        )}
+        <Tile label={t('landing.unread')} value={String(messages.data?.unread ?? 0)} />
+      </div>
+
+      <Section title={t('landing.attention')}>
+        {notices.length === 0 ? (
+          <p className="text-body text-muted">{t('landing.nothing')}</p>
+        ) : (
+          <LinkList
+            label={t('landing.attention')}
+            items={notices.map((n) => ({
+              key: n.key,
+              to: n.to,
+              params: n.params,
+              hash: n.hash,
+              children: (
+                // On a phone the time wraps below the text.
+                <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span className="flex min-w-0 flex-1 basis-64 items-baseline gap-x-3 max-md:flex-wrap">
+                    <span
+                      className={cn('size-2 shrink-0 self-center rounded-full', dot[n.tone])}
+                      aria-hidden
+                    />
+                    <span className="min-w-0 wrap-break-word md:truncate font-mono font-semibold">
+                      {n.name}
+                    </span>
+                    <span className="min-w-0 text-muted">{n.text}</span>
+                  </span>
+                  {n.time && <span className="ml-5 text-muted sm:ml-auto">{n.time}</span>}
+                </span>
+              ),
+            }))}
+          />
+        )}
+      </Section>
+
+      <div className="grid grid-cols-1 gap-section lg:grid-cols-2">
+        <Section
+          title={t('landing.latest')}
+          actions={
+            <Link to={messagesPage} className={link}>
+              {t('landing.allMessages')}
+            </Link>
+          }
+        >
+          {latest.length === 0 ? (
+            <p className="text-body text-muted">{t('landing.noMessages')}</p>
+          ) : (
+            <ul>
+              {latest.map((m) => (
+                <li key={m.id} className={row}>
+                  <p className={cn('wrap-anywhere', !m.read && 'font-semibold')}>
+                    <ForeignText text={messageTitle(m.text)} />
+                  </p>
+                  <p className="text-muted">
+                    <bdi>{m.sender.pseudonym}</bdi> · {ago(t, m.created_at, now)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+
+        <Section
+          title={t('landing.yours')}
+          actions={
+            <Link to="/consoles" className={link}>
+              {t('landing.allServers')}
+            </Link>
+          }
+        >
+          {all.length === 0 ? (
+            <p className="text-body text-muted">
+              {t(servers.isPending ? 'app.loading' : 'home.empty')}
+            </p>
+          ) : (
+            <ul className="flex flex-wrap gap-2">
+              {states.slice(0, yoursMax).map(([s, st]) => (
+                <li key={s.id} className="max-w-full min-w-0">
+                  <Link
+                    to="/consoles/$serverId"
+                    params={{ serverId: s.id }}
+                    data-status={st}
+                    className="flex min-h-11 items-center gap-2 rounded-md border border-border px-3 font-mono text-body wrap-anywhere hover:bg-surface-raised md:min-h-9"
+                  >
+                    <span
+                      className={cn('size-2 shrink-0 rounded-full', dot[toneOf[st]])}
+                      aria-hidden
+                    />
+                    <bdi>{s.name}</bdi>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+      </div>
+    </div>
   );
 }

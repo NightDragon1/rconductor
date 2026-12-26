@@ -58,6 +58,9 @@ func readPendingCookie(r *http.Request) string {
 var whileTOTPSetup = map[string]bool{
 	"GetSession": true, "Logout": true, "GetSecondFactor": true, "SetupSecondFactor": true, "ConfirmSecondFactor": true,
 	"GetAbout": true,
+	// The mail link is public; a session in the same browser must not
+	// block it (D-211, F-178).
+	"LookupEmailConfirmation": true, "ConfirmEmail": true,
 }
 
 func (s *apiServer) authClient(ctx context.Context) auth.Client {
@@ -77,8 +80,12 @@ func secondFactorError(err error) error {
 	switch {
 	case errors.As(err, &locked):
 		return lockedProblem(locked)
+	case errors.Is(err, auth.ErrCodeUsed):
+		return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodeCodeUsed, detail: "code used already, wait for the next one"}
+	case errors.Is(err, auth.ErrCodeWrong):
+		return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodeCodeWrong, detail: "code wrong"}
 	case errors.Is(err, auth.ErrInvalidCredentials):
-		return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodeInvalid, detail: "password or code wrong"}
+		return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodePasswordWrong, detail: "password wrong"}
 	case errors.Is(err, auth.ErrInvalidEmail):
 		return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodeInvalid, detail: err.Error()}
 	case errors.Is(err, auth.ErrTOTPActive), errors.Is(err, auth.ErrTOTPRequired), errors.Is(err, auth.ErrNoPending):
@@ -164,21 +171,6 @@ func (s *apiServer) DisableSecondFactor(ctx context.Context, req api.DisableSeco
 		return nil, secondFactorError(err)
 	}
 	return api.DisableSecondFactor204Response{}, nil
-}
-
-func (s *apiServer) SetEmail(ctx context.Context, req api.SetEmailRequestObject) (api.SetEmailResponseObject, error) {
-	if req.Body == nil {
-		return nil, bodyRequired()
-	}
-	p, _ := principal(ctx)
-	code := ""
-	if req.Body.Code != nil {
-		code = *req.Body.Code
-	}
-	if err := s.auth.SetEmail(ctx, p, s.authClient(ctx), req.Body.Email, deref(req.Body.Password), code); err != nil {
-		return nil, secondFactorError(err)
-	}
-	return api.SetEmail204Response{}, nil
 }
 
 // RequestRecovery answers alike for everyone (AUTH-008).

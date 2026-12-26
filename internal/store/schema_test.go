@@ -53,30 +53,19 @@ func TestIdentitySchema(t *testing.T) {
 	}
 
 	mustOK("admin", exec(user, "u1", "admin", "rcon_admin", 1, nil))
-	mustOK("moderator", exec(user, "u2", "Mod", "moderator", 0, nil))
+	mustOK("member", exec(user, "u2", "Mod", "member", 0, nil))
 	mustFail("unknown role", exec(user, "u3", "x", "player", 0, nil))
-	mustFail("pseudonym unique ignoring case", exec(user, "u4", "MOD", "moderator", 0, nil))
-	mustOK("pseudonym of a deleted user is free again", exec(user, "u5", "old", "moderator", 0, "t"))
-	mustOK("reuse deleted pseudonym", exec(user, "u6", "OLD", "moderator", 0, nil))
+	mustFail("role of the old model", exec(user, "u3", "x", "moderator", 0, nil))
+	mustFail("pseudonym unique ignoring case", exec(user, "u4", "MOD", "member", 0, nil))
+	mustOK("pseudonym of a deleted user is free again", exec(user, "u5", "old", "member", 0, "t"))
+	mustOK("reuse deleted pseudonym", exec(user, "u6", "OLD", "member", 0, nil))
 	mustFail("second emergency admin", exec(user, "u7", "admin2", "rcon_admin", 1, nil))
-	mustFail("emergency admin must be rcon_admin", exec(user, "u8", "em", "moderator", 1, nil))
+	mustFail("emergency admin must be rcon_admin", exec(user, "u8", "em", "member", 1, nil))
 
-	mustOK("server", exec(`INSERT INTO servers (id, name, created_at, updated_at) VALUES ('s1', 'mc', 't', 't')`))
-	mustOK("server group", exec(`INSERT INTO server_groups (id, name, created_at, updated_at) VALUES ('g1', 'Minecraft', 't', 't')`))
-	mustFail("admin scope with server and group",
-		exec(`INSERT INTO admin_scopes (id, user_id, server_group_id, server_id, assigned_by, created_at) VALUES ('a1', 'u2', 'g1', 's1', 'u1', 't')`))
-	mustFail("admin scope without target",
-		exec(`INSERT INTO admin_scopes (id, user_id, assigned_by, created_at) VALUES ('a2', 'u2', 'u1', 't')`))
-
+	// The tables of server groups, user groups, admin scopes and grants
+	// went with the model 1.4 (00028); its own constraints are in
+	// TestModel14Schema.
 	mustOK("command list", exec(`INSERT INTO command_lists (id, name, owner_id, created_at, updated_at) VALUES ('l1', 'basic', 'u1', 't', 't')`))
-	mustFail("general group with command list",
-		exec(`INSERT INTO user_groups (id, name, kind, owner_id, command_list_id, created_at, updated_at) VALUES ('ug0', 'x', 'general', 'u1', 'l1', 't', 't')`))
-	mustOK("moderator group",
-		exec(`INSERT INTO user_groups (id, name, kind, owner_id, command_list_id, created_at, updated_at) VALUES ('ug1', 'mods', 'moderator', 'u1', 'l1', 't', 't')`))
-	mustOK("grant to group", exec(`INSERT INTO grants (id, user_group_id, server_id, granted_by, created_at) VALUES ('gr1', 'ug1', 's1', 'u1', 't')`))
-	mustOK("direct grant names the group", exec(`INSERT INTO grants (id, user_group_id, user_id, server_id, granted_by, created_at) VALUES ('gr2', 'ug1', 'u2', 's1', 'u1', 't')`))
-	mustFail("duplicate grant", exec(`INSERT INTO grants (id, user_group_id, server_id, granted_by, created_at) VALUES ('gr3', 'ug1', 's1', 'u1', 't')`))
-	mustFail("grant without group", exec(`INSERT INTO grants (id, user_id, server_id, granted_by, created_at) VALUES ('gr4', 'u2', 's1', 'u1', 't')`))
 
 	mustFail("invite for rcon_admin",
 		exec(`INSERT INTO invites (id, token_hash, created_by, role, created_at, expires_at) VALUES ('i1', 'h1', 'u1', 'rcon_admin', 't', 't')`))
@@ -109,8 +98,11 @@ func TestServerProfileSchema(t *testing.T) {
 	if exec(`INSERT INTO catalog_commands (id, profile_id, position, path) VALUES ('c2', 'p1', 1, 'list')`) == nil {
 		t.Error("duplicate catalog path accepted")
 	}
-	if err := exec(`INSERT INTO servers (id, name, host, port, secret, created_at, updated_at)
-		VALUES ('s1', 'mc', 'mc.lan', 25575, x'00', 't', 't')`); err != nil {
+	if err := exec(`INSERT INTO zones (id, area_key, name, is_unassigned, created_at) VALUES ('z0', '', 'Unassigned', 1, 't')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec(`INSERT INTO servers (id, name, host, port, secret, zone_id, created_at, updated_at)
+		VALUES ('s1', 'mc', 'mc.lan', 25575, x'00', 'z0', 't', 't')`); err != nil {
 		t.Fatal(err)
 	}
 	if err := exec(`INSERT INTO server_profiles (server_id, profile_id, position) VALUES ('s1', 'p1', 0)`); err != nil {
@@ -120,7 +112,7 @@ func TestServerProfileSchema(t *testing.T) {
 	if err := s.DB.QueryRowContext(ctx, `SELECT protocol FROM servers WHERE id = 's1'`).Scan(&protocol); err != nil || protocol != "source-rcon" {
 		t.Errorf("default protocol = %q, %v", protocol, err)
 	}
-	if err := exec(`INSERT INTO servers (id, name, created_at, updated_at) VALUES ('s2', 'x', 't', 't')`); err != nil {
+	if err := exec(`INSERT INTO servers (id, name, zone_id, created_at, updated_at) VALUES ('s2', 'x', 'z0', 't', 't')`); err != nil {
 		t.Fatal(err)
 	}
 	if exec(`INSERT INTO server_profiles (server_id, profile_id, position) VALUES ('s2', 'nope', 0)`) == nil {
@@ -142,18 +134,7 @@ func TestServersAgentFK(t *testing.T) {
 	ctx := context.Background()
 	var logs syncBuffer
 	// Up to 00006 only: the SQL files before the Go migration.
-	upTo6 := fstest.MapFS{}
-	entries, err := fs.ReadDir(migrations.SQLite(), ".")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, e := range entries {
-		if e.Name() <= "00006_~" {
-			b, _ := fs.ReadFile(migrations.SQLite(), e.Name())
-			upTo6[e.Name()] = &fstest.MapFile{Data: b}
-		}
-	}
-	if _, err := s.Migrate(ctx, testLogger(&logs), MigrateOptions{FS: upTo6}); err != nil {
+	if _, err := s.Migrate(ctx, testLogger(&logs), MigrateOptions{FS: sqlFilesUpTo(t, "00006_~")}); err != nil {
 		t.Fatal(err)
 	}
 	exec := func(q string, args ...any) {
@@ -170,12 +151,14 @@ func TestServersAgentFK(t *testing.T) {
 	exec(`INSERT INTO server_group_members (server_group_id, server_id) VALUES ('g', 's1')`)
 	exec(`INSERT INTO admin_scopes (id, user_id, server_id, assigned_by, created_at) VALUES ('as', 'u', 's1', 'u', 't')`)
 
-	res, err := s.Migrate(ctx, testLogger(&logs), MigrateOptions{})
+	// With the Go migrations up to 00027: 00028 would drop the tables
+	// whose rows this test follows.
+	p, err := goose.NewProvider(goose.DialectSQLite3, s.DB, migrations.SQLite(), goose.WithGoMigrations(migrations.SQLiteGo()...))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.To < 7 {
-		t.Fatalf("migrated to %d", res.To)
+	if _, err := p.UpTo(ctx, 27); err != nil {
+		t.Fatal(err)
 	}
 	count := func(q string) int {
 		t.Helper()
@@ -229,7 +212,8 @@ func TestServerProfilesMigration(t *testing.T) {
 		VALUES ('p1', 'mc', 'mc', 'source-rcon', 25575, '{}', 'f', 'h', 't')`)
 	exec(`INSERT INTO servers (id, name, profile_id, created_at, updated_at) VALUES ('with', 'with', 'p1', 't', 't')`)
 	exec(`INSERT INTO servers (id, name, created_at, updated_at) VALUES ('without', 'without', 't', 't')`)
-	if _, err := p.Up(ctx); err != nil {
+	// Up to the schema before the model 1.4, which this test goes back from.
+	if _, err := p.UpTo(ctx, 26); err != nil {
 		t.Fatal(err)
 	}
 	count := func(q string) int {
@@ -405,4 +389,22 @@ func TestOneBindingMigration(t *testing.T) {
 	if err := exec(`UPDATE servers SET agent_id = 'ag', container_name = 'mc', deleted_at = NULL WHERE id = 'b-new'`); err != nil {
 		t.Errorf("down left the index: %v", err)
 	}
+}
+
+// sqlFilesUpTo is the embedded SQLite set with the SQL files up to last
+// (by name); the Go migrations come with Migrate as always.
+func sqlFilesUpTo(t *testing.T, last string) fstest.MapFS {
+	t.Helper()
+	out := fstest.MapFS{}
+	entries, err := fs.ReadDir(migrations.SQLite(), ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if e.Name() <= last {
+			b, _ := fs.ReadFile(migrations.SQLite(), e.Name())
+			out[e.Name()] = &fstest.MapFile{Data: b}
+		}
+	}
+	return out
 }
