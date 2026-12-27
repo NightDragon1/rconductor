@@ -19,7 +19,7 @@ import (
 // Every refusal has a code of its own beside its English text (NFR-007).
 
 // codedPackages are the packages below internal whose refusals have codes.
-var codedPackages = []string{"users", "zones"}
+var codedPackages = []string{"agents", "commands", "diag", "logmask", "mail", "messages", "servers", "users", "zones"}
 
 // codedLater are files that get their codes in a later step.
 var codedLater = map[string]bool{"users/settings.go": true}

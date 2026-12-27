@@ -296,7 +296,7 @@ func (s *Service) SetDisplayName(ctx context.Context, req users.Request, id stri
 	// The field is required: null or "" removes the name, a body without
 	// it changes nothing and is refused (UI-021).
 	if !present {
-		return Agent{}, &users.InvalidError{Detail: "display_name is required"}
+		return Agent{}, &users.InvalidError{Code: "agent.name_required", Detail: "display_name is required"}
 	}
 	var v string
 	if name != nil {
@@ -308,9 +308,9 @@ func (s *Service) SetDisplayName(ctx context.Context, req users.Request, id stri
 	}
 	switch {
 	case strings.ContainsFunc(v, unicode.IsControl):
-		return Agent{}, &users.InvalidError{Detail: "a display name must not contain control characters"}
+		return Agent{}, &users.InvalidError{Code: "agent.name_control", Detail: "a display name must not contain control characters"}
 	case utf8.RuneCountInString(v) > limit:
-		return Agent{}, &users.InvalidError{Detail: fmt.Sprintf("a display name has at most %d characters", limit)}
+		return Agent{}, &users.InvalidError{Code: "agent.name_length", Detail: fmt.Sprintf("a display name has at most %d characters", limit), Params: map[string]any{"max": limit}}
 	}
 	tx, err := s.st.DB.BeginTx(ctx, nil)
 	if err != nil {
