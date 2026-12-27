@@ -4,11 +4,12 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Section } from '@/components/layout/Section';
 import { playerCount } from '@/lib/players';
-import { usePlayers, useRoleHere } from '@/api/servers';
+import { usePlayers, useRoleHere, type Server } from '@/api/servers';
 import { ago, decimal, gib, useNow } from '@/lib/format';
 import { useTopic } from '@/lib/live-context';
 import { isAdmin, stripCodes } from '@/lib/serverpage';
-import { cardStatus } from '@/lib/status';
+import { serverFacts } from '@/lib/status';
+import { useMemoryText, useStatusText } from '@/lib/facttext';
 import { useServer } from '@/api/live-servers';
 import { PortChips } from '@/components/PortChips';
 import { portsOf } from '@/lib/ports';
@@ -17,6 +18,8 @@ import { formatDateTime } from '@/lib/datetime';
 
 interface Metrics {
   cpu_percent: number;
+  // CPU of what the container may use (D-354); an agent before 1.5 has none.
+  cpu_load?: number;
   mem_bytes: number;
   mem_limit: number;
   net_rx: number;
@@ -36,6 +39,10 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+function StatusText({ server }: { server: Server }) {
+  return useStatusText(serverFacts(server));
+}
+
 // OverviewTab shows status, the players online and, for admins of a
 // server with agent, the load (Design 6.3); for admins also the ports and
 // the volumes with their size and its age (UI-005). Values that are old
@@ -45,6 +52,7 @@ export function OverviewTab() {
   const lng = i18n.language;
   const server = useServer();
   const now = useNow();
+  const memory = useMemoryText();
   const players = usePlayers(server?.id ?? '');
   const role = useRoleHere(server?.id);
   const withLoad = isAdmin(role) && !!server?.agent_id;
@@ -67,7 +75,9 @@ export function OverviewTab() {
     <div className="grid gap-section lg:grid-cols-2">
       <Section title={t('overview.status')}>
         <dl>
-          <Row label={t('overview.status')}>{t(`status.${cardStatus(server)}`)}</Row>
+          <Row label={t('overview.status')}>
+            <StatusText server={server} />
+          </Row>
           <Row label={t('overview.rcon')}>
             {t('overview.since', { time: formatDateTime(server.status_since, i18n.language) })}
           </Row>
@@ -135,14 +145,11 @@ export function OverviewTab() {
             <>
               <dl>
                 <Row label={t('overview.cpu')}>
-                  {t('card.percent', { value: Math.round(metrics.cpu_percent) })}
-                </Row>
-                <Row label={t('overview.ram')}>
-                  {t('card.memory', {
-                    used: decimal(lng, gib(metrics.mem_bytes)),
-                    limit: decimal(lng, gib(metrics.mem_limit)),
+                  {t('card.percent', {
+                    value: Math.round(metrics.cpu_load ?? metrics.cpu_percent),
                   })}
                 </Row>
+                <Row label={t('overview.ram')}>{memory(metrics.mem_bytes, metrics.mem_limit)}</Row>
                 <Row label={t('overview.net')}>
                   {t('overview.netValue', { rx: mb(metrics.net_rx), tx: mb(metrics.net_tx) })}
                 </Row>

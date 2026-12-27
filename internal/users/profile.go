@@ -107,6 +107,8 @@ type ProfileUpdate struct {
 	// ApproveSupporterInvites is the R2 switch; it acts only for a server
 	// admin, under the rights model 1.4.
 	ApproveSupporterInvites *bool
+	// Language is one of Languages (NFR-007).
+	Language *string
 	// Email checks a change of the own address with password and code and
 	// returns what writes it (D-219); nil leaves the address. It runs after
 	// the other checks, and the write joins the one transaction.
@@ -171,14 +173,24 @@ func (p *Profiles) claimPseudonym(ctx context.Context, q *sqlitedb.Queries, user
 	return err
 }
 
-func plainText(s string, maxLen int, field string) (string, error) {
+// textField is a free text of an account: its name in the English texts and
+// the codes of its refusals.
+type textField struct{ name, lengthCode, controlCode string }
+
+var (
+	firstNameField = textField{name: "the first name", lengthCode: "user.first_name_length", controlCode: "user.first_name_control"}
+	lastNameField  = textField{name: "the last name", lengthCode: "user.last_name_length", controlCode: "user.last_name_control"}
+	contactField   = textField{name: "a contact", lengthCode: "user.contact_length", controlCode: "user.contact_control"}
+)
+
+func plainText(s string, maxLen int, field textField) (string, error) {
 	s = strings.TrimSpace(s)
 	if utf8.RuneCountInString(s) > maxLen {
-		return "", &InvalidError{Detail: fmt.Sprintf("%s has at most %d characters", field, maxLen)}
+		return "", &InvalidError{Code: field.lengthCode, Detail: fmt.Sprintf("%s has at most %d characters", field.name, maxLen), Params: map[string]any{"max": maxLen}}
 	}
 	for _, r := range s {
 		if unicode.IsControl(r) {
-			return "", &InvalidError{Detail: field + " must not contain control characters"}
+			return "", &InvalidError{Code: field.controlCode, Detail: field.name + " must not contain control characters"}
 		}
 	}
 	return s, nil
@@ -200,7 +212,7 @@ func (p *Profiles) Update(ctx context.Context, req Request, up ProfileUpdate) (U
 	pseudonym, firstName, lastName, contacts := me.Pseudonym, me.FirstName, me.LastName, me.Contacts
 	if up.Pseudonym != nil && *up.Pseudonym != me.Pseudonym {
 		if me.IsEmergency {
-			return User{}, &InvalidError{Detail: "the emergency admin keeps his pseudonym"}
+			return User{}, &InvalidError{Code: "user.emergency_pseudonym", Detail: "the emergency admin keeps his pseudonym"}
 		}
 		if pseudonym, err = ValidPseudonym(*up.Pseudonym); err != nil {
 			return User{}, err
@@ -213,27 +225,32 @@ func (p *Profiles) Update(ctx context.Context, req Request, up ProfileUpdate) (U
 	}
 	renamed := pseudonym != me.Pseudonym
 	if up.FirstName != nil {
-		if firstName, err = plainText(*up.FirstName, maxName, "the first name"); err != nil {
+		if firstName, err = plainText(*up.FirstName, maxName, firstNameField); err != nil {
 			return User{}, err
 		}
 	}
 	if up.LastName != nil {
-		if lastName, err = plainText(*up.LastName, maxName, "the last name"); err != nil {
+		if lastName, err = plainText(*up.LastName, maxName, lastNameField); err != nil {
 			return User{}, err
 		}
 	}
 	if up.Contacts != nil {
 		if len(*up.Contacts) > maxContacts {
-			return User{}, &InvalidError{Detail: fmt.Sprintf("at most %d contacts", maxContacts)}
+			return User{}, &InvalidError{Code: "user.contact_count", Detail: fmt.Sprintf("at most %d contacts", maxContacts), Params: map[string]any{"max": maxContacts}}
 		}
 		contacts = map[string]string{}
 		for k, v := range *up.Contacts {
 			if !contactKey.MatchString(k) {
-				return User{}, &InvalidError{Detail: "a contact name has 1 to 32 characters a-z, 0-9 and _"}
+				return User{}, &InvalidError{Code: "user.contact_name", Detail: "a contact name has 1 to 32 characters a-z, 0-9 and _"}
 			}
-			if contacts[k], err = plainText(v, maxContactValue, "a contact"); err != nil {
+			if contacts[k], err = plainText(v, maxContactValue, contactField); err != nil {
 				return User{}, err
 			}
+		}
+	}
+	if up.Language != nil {
+		if err := validLanguage(*up.Language); err != nil {
+			return User{}, err
 		}
 	}
 	b, err := json.Marshal(contacts)
@@ -268,7 +285,7 @@ func (p *Profiles) Update(ctx context.Context, req Request, up ProfileUpdate) (U
 		Contacts: string(b), UpdatedAt: store.Now(), ID: me.ID,
 	}); err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
-			return User{}, &InvalidError{Detail: "this pseudonym is taken"}
+			return User{}, &InvalidError{Code: "user.pseudonym_taken", Detail: "this pseudonym is taken"}
 		}
 		return User{}, err
 	}
@@ -279,10 +296,17 @@ func (p *Profiles) Update(ctx context.Context, req Request, up ProfileUpdate) (U
 			return User{}, err
 		}
 	}
+	if up.Language != nil {
+		if err := sqlitedb.New(tx).SetUserLanguage(ctx, sqlitedb.SetUserLanguageParams{
+			Language: nullable(*up.Language), UpdatedAt: store.Now(), ID: me.ID,
+		}); err != nil {
+			return User{}, err
+		}
+	}
 	// The audit names the changed fields, not their content.
 	fields := []string{}
 	for name, changed := range map[string]bool{"pseudonym": up.Pseudonym != nil, "first_name": up.FirstName != nil, "last_name": up.LastName != nil,
-		"contacts":                  up.Contacts != nil,
+		"contacts": up.Contacts != nil, "language": up.Language != nil,
 		"approve_supporter_invites": up.ApproveSupporterInvites != nil} {
 		if changed {
 			fields = append(fields, name)
@@ -299,6 +323,11 @@ func (p *Profiles) Update(ctx context.Context, req Request, up ProfileUpdate) (U
 		return User{}, err
 	}
 	return s.load(ctx, me.ID)
+}
+
+// passwordLength refuses a password of the wrong length (password.Validate).
+func passwordLength(err error) error {
+	return &InvalidError{Code: "password.length", Detail: err.Error(), Params: map[string]any{"min": password.MinLength, "max": password.MaxLength}}
 }
 
 // ChangePassword replaces the caller's password after checking the current
@@ -323,11 +352,11 @@ func (p *Profiles) ChangePassword(ctx context.Context, req Request, current, nex
 	}
 	p.tries.reset(req.Actor.ID)
 	if err := password.Validate(next); err != nil {
-		return &InvalidError{Detail: err.Error()}
+		return passwordLength(err)
 	}
 	// An initial or temporary password is known to someone else (AUTH-010).
 	if next == current {
-		return &InvalidError{Detail: "the new password must differ from the current one"}
+		return &InvalidError{Code: "password.same", Detail: "the new password must differ from the current one"}
 	}
 	newHash, err := p.hasher.Hash(ctx, next)
 	if err != nil {

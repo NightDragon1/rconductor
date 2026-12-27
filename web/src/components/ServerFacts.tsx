@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Cpu, MemoryStick, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { formatDateTime } from '@/lib/datetime';
-import { decimal, gib } from '@/lib/format';
-import type { ServerFacts, Tone } from '@/lib/status';
+import { useMemoryText, useStatusText } from '@/lib/facttext';
+import type { Load, LoadValue, ServerFacts, Tone } from '@/lib/status';
 import { cn } from '@/lib/utils';
 
 const text: Record<Tone, string> = {
@@ -28,11 +27,7 @@ export function StatusLine({
   id?: string;
   title?: boolean;
 }) {
-  const { t, i18n } = useTranslation();
-  const status = t(`status.${facts.status}`);
-  const line = facts.since
-    ? t('card.statusSince', { status, date: formatDateTime(facts.since, i18n.language) })
-    : status;
+  const line = useStatusText(facts);
   return (
     <p
       id={id}
@@ -44,42 +39,96 @@ export function StatusLine({
   );
 }
 
-// LoadFact is one load value with its icon (FB-15); value and icon take
-// the warning colour from the threshold (D-238).
+const line: Record<Tone, string> = {
+  ok: 'bg-ok',
+  warn: 'bg-warn',
+  danger: 'bg-danger',
+  muted: 'bg-control',
+};
+
+// StatusEdge is the short line in the status colour on the left edge of a
+// card or a topology node (UI-029); it covers the frame there.
+export function StatusEdge({ tone, node = false }: { tone: Tone; node?: boolean }) {
+  return (
+    <span
+      aria-hidden
+      data-edge
+      className={cn(
+        'pointer-events-none absolute -left-px w-1 rounded-r',
+        node ? 'top-1/2 h-9 -translate-y-1/2' : 'top-[17px] h-11',
+        line[tone],
+      )}
+    />
+  );
+}
+
+// LoadFact is one load value with its icon and, where it has a share, its
+// bar; bar and value take the warning colour in a lasting overload (UI-029,
+// UI-030). In a card the parts are cells of the grid of LoadLine, so both
+// bars are as long; in a node they stand in one line.
 function LoadFact({
   icon: Icon,
   label,
   shown,
-  warn,
+  load,
+  node,
 }: {
   icon: LucideIcon;
   label: string;
   shown: string;
-  warn: boolean;
+  load: LoadValue;
+  node: boolean;
 }) {
   return (
-    <span className={cn('flex items-center gap-1.5', warn && 'text-warn')}>
-      <Icon className={cn('size-4 shrink-0', !warn && 'text-muted')} aria-hidden />
+    <span className={node ? 'flex flex-auto items-center gap-1.5' : 'contents'}>
+      <Icon className="size-4 shrink-0 text-muted" aria-hidden />
       <span className="sr-only">{label}</span>
-      <span className="font-mono">{shown}</span>
+      {load.share !== undefined && (
+        <span
+          aria-hidden
+          data-bar
+          className="block h-1.5 min-w-0 flex-1 overflow-hidden rounded-[3px] bg-surface-raised"
+        >
+          <span
+            className={cn('block h-full rounded-[3px]', load.warn ? 'bg-warn' : 'bg-accent')}
+            style={{ width: `${load.share}%` }}
+          />
+        </span>
+      )}
+      <span
+        data-value
+        className={cn(
+          'text-right font-mono whitespace-nowrap',
+          load.warn ? 'text-warn' : 'text-text',
+          node ? 'text-hint' : 'col-start-3 text-body',
+        )}
+      >
+        {shown}
+      </span>
     </span>
   );
 }
 
 // LoadLine is CPU and RAM of a server, a dash where there is no value; no
 // line without container data (UI-006). Card and topology node share it
-// (FB-22).
-export function LoadLine({ facts, className }: { facts: ServerFacts; className?: string }) {
-  const { t, i18n } = useTranslation();
-  const load = facts.load;
+// (FB-22): the card has a row for each, the node one line for both.
+export function LoadLine({ load, node = false }: { load?: Load; node?: boolean }) {
+  const { t } = useTranslation();
+  const memory = useMemoryText();
   if (!load) return null;
-  const lng = i18n.language;
   return (
-    <div className={cn('flex flex-wrap gap-x-4 gap-y-1 text-body', className)}>
+    <div
+      className={
+        node
+          ? 'flex h-5 items-center gap-3'
+          : 'grid grid-cols-[1rem_1fr_auto] items-center gap-x-2.5 gap-y-1.5'
+      }
+    >
       <LoadFact
         icon={Cpu}
         label={t('card.cpu')}
-        warn={load.cpu.warn}
+        load={load.cpu}
+        node={node}
         shown={
           load.cpu.value === undefined
             ? t('card.none')
@@ -89,16 +138,10 @@ export function LoadLine({ facts, className }: { facts: ServerFacts; className?:
       <LoadFact
         icon={MemoryStick}
         label={t('card.ram')}
-        warn={load.ram.warn}
+        load={load.ram}
+        node={node}
         shown={
-          load.ram.value === undefined
-            ? t('card.none')
-            : load.ram.limit
-              ? t('card.memory', {
-                  used: decimal(lng, gib(load.ram.value)),
-                  limit: decimal(lng, gib(load.ram.limit)),
-                })
-              : t('card.gb', { value: decimal(lng, gib(load.ram.value)) })
+          load.ram.value === undefined ? t('card.none') : memory(load.ram.value, load.ram.limit)
         }
       />
     </div>

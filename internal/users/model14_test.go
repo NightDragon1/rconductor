@@ -36,7 +36,7 @@ func TestMemberInviteModelV2(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	u, err := iv.Redeem(ctx, token, "Lonely", goodPassword, "req")
+	u, err := iv.Redeem(ctx, token, "Lonely", goodPassword, "req", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

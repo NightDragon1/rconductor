@@ -248,7 +248,7 @@ func newPlan(ctx context.Context, q *sqlitedb.Queries, changes []AdminSet, chose
 			return nil, ErrNotFound
 		}
 		if _, twice := p.admins[c.ServerID]; twice {
-			return nil, &InvalidError{Detail: "servers: server " + c.ServerID + " is listed twice"}
+			return nil, &InvalidError{Code: "zone.server_twice", Detail: "servers: server " + c.ServerID + " is listed twice", Params: map[string]any{"id": c.ServerID}}
 		}
 		ids := slices.Compact(slices.Sorted(slices.Values(c.AdminIDs)))
 		for _, id := range ids {
@@ -301,7 +301,7 @@ func newPlan(ctx context.Context, q *sqlitedb.Queries, changes []AdminSet, chose
 func adminCandidate(ctx context.Context, q *sqlitedb.Queries, id string) error {
 	u, err := q.GetRightsUser(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) || err == nil && (u.DeletedAt.Valid || u.DisabledAt.Valid || perm.Role(u.Role) == perm.RCONAdmin) {
-		return &InvalidError{Detail: "admin_ids: " + id + " cannot be a server admin"}
+		return &InvalidError{Code: "zone.admin_not_possible", Detail: "admin_ids: " + id + " cannot be a server admin", Params: map[string]any{"id": id}}
 	}
 	return err
 }

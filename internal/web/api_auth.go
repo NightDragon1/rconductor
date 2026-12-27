@@ -6,6 +6,7 @@ package web
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"math"
 	"net/http"
 	"time"
@@ -78,6 +79,14 @@ func (s *apiServer) sessionOf(ctx context.Context, p auth.Principal) api.Session
 		if s.store.LoggedSetting(ctx, s.log, perm.SettingSupportersEnabled, &supporters) == nil {
 			out.Ui.SupportersEnabled = supporters
 		}
+	}
+	if s.users != nil {
+		l, err := s.users.Language(ctx, p.UserID)
+		if err != nil {
+			// The interface keeps the language it has.
+			s.log.Error("language not read", slog.Any("err", err))
+		}
+		out.User.Language = strPtr(l)
 	}
 	s.modelUI(ctx, p, &out)
 	return out
