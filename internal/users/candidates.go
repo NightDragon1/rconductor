@@ -120,10 +120,10 @@ func (s *Service) AssignmentCandidates(ctx context.Context, req Request, text st
 		return nil, &RateLimitedError{RetryAfter: wait}
 	}
 	if n := utf8.RuneCountInString(text); n < minCandidateQuery || n > maxCandidateQuery {
-		return nil, &InvalidError{Detail: "q must have 2 to 64 characters"}
+		return nil, &InvalidError{Code: "candidate.query_length", Detail: "q must have 2 to 64 characters", Params: map[string]any{"min": minCandidateQuery, "max": maxCandidateQuery}}
 	}
 	if len(zoneIDs) > maxCandidateZones {
-		return nil, &InvalidError{Detail: "at most 50 zones"}
+		return nil, &InvalidError{Code: "candidate.zone_count", Detail: "at most 50 zones", Params: map[string]any{"max": maxCandidateZones}}
 	}
 	q := s.st.Queries
 	skip := map[string]bool{req.Actor.ID: true}

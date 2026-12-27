@@ -98,7 +98,7 @@ func (iv *Invites) CreateInZones(ctx context.Context, req Request, in ZoneInvite
 		return iv.createMember(ctx, req)
 	}
 	if len(in.ZoneIDs) == 0 || len(in.ZoneIDs) > maxInviteZones {
-		return Invite{}, "", &InvalidError{Detail: fmt.Sprintf("an invitation names 1 to %d zones", maxInviteZones)}
+		return Invite{}, "", &InvalidError{Code: "invite.zone_count", Detail: fmt.Sprintf("an invitation names 1 to %d zones", maxInviteZones), Params: map[string]any{"max": maxInviteZones}}
 	}
 	ids := slices.Compact(slices.Sorted(slices.Values(in.ZoneIDs)))
 	area, manage := "", true
@@ -110,10 +110,10 @@ func (iv *Invites) CreateInZones(ctx context.Context, req Request, in ZoneInvite
 		}
 		rights[i] = r
 		if i > 0 && z.AreaKey != area {
-			return Invite{}, "", &InvalidError{Detail: "the zones of an invitation are of one area"}
+			return Invite{}, "", &InvalidError{Code: "invite.one_area", Detail: "the zones of an invitation are of one area"}
 		}
 		if z.IsUnassigned {
-			return Invite{}, "", &InvalidError{Detail: "no invitation into the zone Unassigned"}
+			return Invite{}, "", &InvalidError{Code: "invite.unassigned", Detail: "no invitation into the zone Unassigned"}
 		}
 		area, manage = z.AreaKey, manage && r.manage
 	}
@@ -124,10 +124,10 @@ func (iv *Invites) CreateInZones(ctx context.Context, req Request, in ZoneInvite
 		return Invite{}, "", ErrForbidden
 	}
 	if !validRole(in.Role) {
-		return Invite{}, "", &InvalidError{Detail: "role must be member, moderator or supporter"}
+		return Invite{}, "", &InvalidError{Code: "invite.role", Detail: "role must be member, moderator or supporter"}
 	}
 	if in.Role == perm.Supporter && in.MayManageSupporters {
-		return Invite{}, "", &InvalidError{Detail: "only a moderator may manage supporters"}
+		return Invite{}, "", &InvalidError{Code: "assignment.manage_supporters", Detail: "only a moderator may manage supporters"}
 	}
 	if in.UserID != "" {
 		if err := iv.bindable(ctx, s.st.Queries, req, in.UserID); err != nil {
@@ -485,7 +485,7 @@ func (s *Service) assignInviteTx(ctx context.Context, q *sqlitedb.Queries, inv I
 	for _, z := range inv.ZoneIDs {
 		zone, err := q.GetZone(ctx, z)
 		if errors.Is(err, sql.ErrNoRows) {
-			return &InvalidError{Detail: "a zone or the list of the invitation is gone"}
+			return &InvalidError{Code: "invite.target_gone", Detail: "a zone or the list of the invitation is gone"}
 		}
 		if err != nil {
 			return err
@@ -509,7 +509,7 @@ func (s *Service) assignInviteTx(ctx context.Context, q *sqlitedb.Queries, inv I
 				return ErrAlreadyAssigned
 			}
 			if strings.Contains(err.Error(), "FOREIGN KEY") {
-				return &InvalidError{Detail: "a zone or the list of the invitation is gone"}
+				return &InvalidError{Code: "invite.target_gone", Detail: "a zone or the list of the invitation is gone"}
 			}
 			return err
 		}

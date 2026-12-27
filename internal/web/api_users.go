@@ -38,7 +38,7 @@ func adminError(err error) error {
 		return &problem{status: http.StatusNotFound, reason: api.ReasonCodeNotFound}
 	case errors.As(err, &conflict):
 		// A double assignment names its reason (ROLE-014 Rev 3).
-		return &problem{status: http.StatusConflict, reason: api.ReasonCode(conflict.Code), detail: conflict.Detail}
+		return &problem{status: http.StatusConflict, reason: api.ReasonCode(conflict.Reason()), detail: conflict.Detail}
 	case errors.Is(err, users.ErrConflict):
 		return &problem{status: http.StatusConflict, reason: api.ReasonCodeConflict, detail: "changed by someone else since it was read"}
 	case errors.Is(err, users.ErrOwnTOTPRequired):
