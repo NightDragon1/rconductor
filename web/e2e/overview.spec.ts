@@ -146,7 +146,7 @@ test('cards show only fields with a source (UI-004)', async ({ page, state }) =>
   const lobby = card(page, 'lobby');
   await expect(lobby).toHaveAttribute('data-status', 'stopped');
   await expect(lobby.getByText('CPU', { exact: true }).locator('..')).toHaveText('CPU–');
-  await expect(lobby).not.toContainText('since');
+  await expect(lobby).toContainText(/stopped · since \d{1,2} [A-Z][a-z]{2} \d{4}, \d\d:\d\d/);
   // The game version comes from the agent's version search (AGT-006);
   // cards without a match show no field.
   await expect(survival).toContainText('Version 26.3');
