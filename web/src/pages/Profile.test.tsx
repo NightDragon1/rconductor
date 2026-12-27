@@ -156,7 +156,7 @@ describe('account details card (FB-12, FB-14; D-212, D-213)', () => {
     const box = within(card()).getByRole('region', { name: 'Pending confirmation' });
     expect(
       within(box).getByText(
-        `We sent a link to new@example.org. Until you confirm it, old@example.org stays in use. The link is valid until ${formatDateTime('2027-01-05T10:00:00Z')}.`,
+        `We sent a link to new@example.org. Until you confirm it, old@example.org stays in use. The link is valid until ${formatDateTime('2027-01-05T10:00:00Z', 'en')}.`,
       ),
     ).toBeTruthy();
     fireEvent.click(within(box).getByRole('button', { name: 'Resend link' }));
@@ -177,7 +177,7 @@ describe('account details card (FB-12, FB-14; D-212, D-213)', () => {
     expect((field('Username') as HTMLInputElement).disabled).toBe(true);
     expect(
       within(card()).getByText(
-        `You can change it once every 14 days. Next change: ${formatDateTime('2027-01-15T10:00:00Z')}`,
+        `You can change it once every 14 days. Next change: ${formatDateTime('2027-01-15T10:00:00Z', 'en')}`,
       ),
     ).toBeTruthy();
   });

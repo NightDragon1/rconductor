@@ -333,7 +333,9 @@ describe('topology (UI-010)', () => {
       const fact = (id: string, name: 'CPU' | 'RAM') =>
         within(node(id)).getByText(name).parentElement as HTMLElement;
       // Status · since when it runs, with its tone.
-      const calm = within(node('calm')).getByText(`running · since ${formatDateTime(started)}`);
+      const calm = within(node('calm')).getByText(
+        `running · since ${formatDateTime(started, 'en')}`,
+      );
       expect(calm.className).toContain('text-ok');
       expect(fact('calm', 'CPU').textContent).toBe('CPU38 %');
       expect(fact('calm', 'RAM').textContent).toBe('RAM5.0 / 8.0 GB');

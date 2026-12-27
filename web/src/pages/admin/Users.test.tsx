@@ -339,7 +339,7 @@ describe('invitation bound to an account (ROLE-016, FB-20)', () => {
     const [row] = screen.getAllByTestId('invite') as [HTMLElement];
     expect(row.textContent).toContain('ghost');
     expect(row.textContent).toContain('invited');
-    expect(row.textContent).toContain(`expires ${formatDateTime(expires)}`);
+    expect(row.textContent).toContain(`expires ${formatDateTime(expires, 'en')}`);
     expect(row.textContent).not.toContain('Invitation open');
     expect(row.textContent).not.toContain('never');
     expect(row.textContent).not.toContain('@');

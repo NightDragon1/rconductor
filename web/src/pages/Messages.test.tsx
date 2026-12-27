@@ -383,7 +383,7 @@ describe('messages (MSG-001 to MSG-003, D-085)', () => {
     await screen.findByRole('region');
     // Names, texts and times are data.
     const texts = unmarked(container).filter(
-      (s) => !['boss', 'text m1', formatDateTime(now)].includes(s) && /\p{L}/u.test(s),
+      (s) => !['boss', 'text m1', formatDateTime(now, 'en')].includes(s) && /\p{L}/u.test(s),
     );
     expect(texts).toEqual([]);
     setLanguage('en');

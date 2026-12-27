@@ -22,7 +22,7 @@ export function UnassignedUsers({
   rconAdmin: boolean;
   readOnly: boolean;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const q = useQuery({
     queryKey: unassignedKey,
     queryFn: async () => {
@@ -43,7 +43,7 @@ export function UnassignedUsers({
               <span className="text-muted">
                 {' · '}
                 {t('userZones.deletedOn', {
-                  date: formatDateTime(u.deletion_at),
+                  date: formatDateTime(u.deletion_at, i18n.language),
                 })}
               </span>
             )}

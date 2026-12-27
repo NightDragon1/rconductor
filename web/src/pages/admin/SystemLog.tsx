@@ -13,7 +13,7 @@ import { Field } from '@/components/layout/Field';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/PageHeader';
-import { formatDateTime } from '@/lib/datetime';
+import { formatIso } from '@/lib/datetime';
 
 type Level = components['schemas']['SystemLogLevel'];
 type LogPage = components['schemas']['SystemLogPage'];
@@ -229,7 +229,7 @@ export function SystemLogPage() {
               <li key={e.id ?? i} className="flex gap-2 py-0.5 max-md:flex-wrap">
                 {e.time && (
                   <time dateTime={e.time} className="shrink-0 text-muted">
-                    {formatDateTime(e.time)}
+                    {formatIso(e.time)}
                   </time>
                 )}
                 {e.level && (
