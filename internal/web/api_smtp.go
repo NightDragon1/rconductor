@@ -68,7 +68,7 @@ func (s *apiServer) UpdateSMTPSettings(ctx context.Context, req api.UpdateSMTPSe
 		return nil, errors.New("mail not configured")
 	}
 	if req.Body == nil {
-		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "body required"}
+		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, code: "request.body_required", detail: "body required"}
 	}
 	b := req.Body
 	in := mail.Input{Host: b.Host, Port: b.Port, Username: b.Username, From: b.From, Pin: b.PinSha256}
@@ -98,7 +98,7 @@ func (s *apiServer) TestSMTP(ctx context.Context, req api.TestSMTPRequestObject)
 		return nil, errors.New("mail not configured")
 	}
 	if req.Body == nil {
-		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "body required"}
+		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, code: "request.body_required", detail: "body required"}
 	}
 	r, err := s.mail.Test(ctx, adminRequest(ctx), req.Body.To)
 	if err != nil {
@@ -113,7 +113,7 @@ func (s *apiServer) SetSMTPCA(ctx context.Context, req api.SetSMTPCARequestObjec
 		return nil, errors.New("mail not configured")
 	}
 	if req.Body == nil {
-		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "body required"}
+		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, code: "request.body_required", detail: "body required"}
 	}
 	v, err := s.mail.SetCA(ctx, adminRequest(ctx), req.Body.Pem, req.Body.Sha256)
 	if err != nil {
@@ -128,7 +128,7 @@ func (s *apiServer) FetchSMTPCA(ctx context.Context, req api.FetchSMTPCARequestO
 		return nil, errors.New("mail not configured")
 	}
 	if req.Body == nil {
-		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "body required"}
+		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, code: "request.body_required", detail: "body required"}
 	}
 	f, err := s.mail.FetchCA(ctx, adminRequest(ctx), req.Body.Url)
 	if err != nil {

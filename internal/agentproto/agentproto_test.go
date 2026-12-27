@@ -7,8 +7,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/NightDragon1/rconductor/internal/buildinfo"
 )
@@ -221,5 +223,49 @@ func TestC210HelloVersionLengthBeforeCut(t *testing.T) {
 	_ = h.Clean() // the version alone is under test
 	if h.Version != buildinfo.Unknown {
 		t.Errorf("version = %q, want unknown", h.Version)
+	}
+}
+
+// TestHostMetricPlausible covers AGT-004 and SEC-006: values no host can
+// have are refused.
+func TestHostMetricPlausible(t *testing.T) {
+	for name, c := range map[string]struct {
+		h    HostMetric
+		want bool
+	}{
+		"idle":             {HostMetric{0, 0, 1}, true},
+		"full":             {HostMetric{100, 8, 8}, true},
+		"over 100 %":       {HostMetric{100.1, 1, 8}, false},
+		"negative CPU":     {HostMetric{-0.1, 1, 8}, false},
+		"no number":        {HostMetric{math.NaN(), 1, 8}, false},
+		"infinite":         {HostMetric{math.Inf(1), 1, 8}, false},
+		"used over total":  {HostMetric{5, 9, 8}, false},
+		"negative memory":  {HostMetric{5, -1, 8}, false},
+		"no memory at all": {HostMetric{5, 0, 0}, false},
+	} {
+		if got := c.h.Plausible(); got != c.want {
+			t.Errorf("%s: plausible = %v, want %v", name, got, c.want)
+		}
+	}
+}
+
+// TestContainerCleanNewValues covers SEC-006 for the values of 1.5.
+func TestContainerCleanNewValues(t *testing.T) {
+	for _, bad := range []float64{-1, math.NaN(), math.Inf(1), 1e9} {
+		c := Container{CPUCores: bad}
+		if c.Clean(); c.CPUCores != 0 {
+			t.Errorf("cpu_cores %v kept as %v", bad, c.CPUCores)
+		}
+	}
+	stopped := time.Now().UTC().Add(-time.Hour)
+	c := Container{CPUCores: 1.5, FinishedAt: stopped}
+	if c.Clean(); c.CPUCores != 1.5 || !c.FinishedAt.Equal(stopped) {
+		t.Errorf("plausible values changed: %+v", c)
+	}
+	for _, bad := range []time.Time{time.Date(1, 1, 1, 0, 0, 5, 0, time.UTC), time.Now().AddDate(1, 0, 0)} {
+		c := Container{FinishedAt: bad}
+		if c.Clean(); !c.FinishedAt.IsZero() {
+			t.Errorf("finished_at %v kept", bad)
+		}
 	}
 }

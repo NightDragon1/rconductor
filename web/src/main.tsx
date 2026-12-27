@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client';
 import { setNonce } from 'get-nonce';
 import { isUnauthenticated } from '@/api/session';
 import { browserLanguage, initI18n, switchLanguage } from '@/i18n';
+import { followSession } from '@/i18n/session';
 import { bufferOwner } from '@/lib/console';
 import { startTheme } from '@/lib/theme';
 import { makeRouter } from '@/router';
@@ -36,6 +37,7 @@ const queryClient: QueryClient = new QueryClient({
     },
   }),
 });
+followSession(queryClient);
 const router = makeRouter(queryClient);
 
 const root = document.getElementById('root');

@@ -53,6 +53,14 @@ type fakeDocker struct {
 	// inspectErr fails Inspect.
 	health     *container.Health
 	inspectErr error
+	// limits are the limits in the configuration of every container, nil
+	// for none; finished is when it stopped last.
+	limits   *container.HostConfig
+	finished string
+	// statsTime is how long one sample takes; busy and most count the
+	// samples at the same time.
+	statsTime  time.Duration
+	busy, most int
 }
 
 func (f *fakeDocker) Info(context.Context, client.InfoOptions) (client.SystemInfoResult, error) {
@@ -93,7 +101,8 @@ func (f *fakeDocker) ContainerInspect(context.Context, string, client.ContainerI
 	defer f.mu.Unlock()
 	return client.ContainerInspectResult{Container: container.InspectResponse{
 		Config: &container.Config{Tty: f.tty}, RestartCount: 2,
-		State: &container.State{StartedAt: "2026-11-03T10:00:00.5Z", Health: f.health},
+		State:      &container.State{StartedAt: "2026-11-03T10:00:00.5Z", FinishedAt: f.finished, Health: f.health},
+		HostConfig: f.limits,
 	}}, f.inspectErr
 }
 
@@ -119,6 +128,14 @@ func (f *fakeDocker) ContainerRestart(_ context.Context, id string, _ client.Con
 }
 
 func (f *fakeDocker) ContainerStats(context.Context, string, client.ContainerStatsOptions) (client.ContainerStatsResult, error) {
+	f.mu.Lock()
+	f.busy++
+	f.most = max(f.most, f.busy)
+	f.mu.Unlock()
+	time.Sleep(f.statsTime)
+	f.mu.Lock()
+	f.busy--
+	f.mu.Unlock()
 	b, _ := json.Marshal(sample())
 	return client.ContainerStatsResult{Body: io.NopCloser(bytes.NewReader(b))}, nil
 }
@@ -209,7 +226,7 @@ func newTestDocker(t *testing.T) (*Docker, *fakeDocker, *lockedBuf) {
 	}}
 	logs := &lockedBuf{}
 	log := logging.New(logs, "agent", config.Log{Format: "json"}).Root()
-	return newDocker(fd, config.Agent{LabelKey: "rconductor.manage", LabelValue: "true"}, log), fd, logs
+	return newDocker(fd, config.Agent{LabelKey: "rconductor.manage", LabelValue: "true", DockerHost: "unix:///var/run/docker.sock"}, log), fd, logs
 }
 
 func order(t *testing.T, d *Docker, typ string, payload any) (agentproto.Result, *recorder) {
@@ -344,7 +361,8 @@ func TestFollowLogs(t *testing.T) {
 }
 
 func TestMetrics(t *testing.T) {
-	d, _, _ := newTestDocker(t)
+	d, fd, _ := newTestDocker(t)
+	fd.limits = &container.HostConfig{Resources: container.Resources{Memory: 2000}}
 	m, err := d.collect(context.Background())
 	if err != nil || len(m.Containers) != 1 {
 		t.Fatalf("metrics = %+v %v", m, err)

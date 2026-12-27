@@ -22,15 +22,14 @@ func commandError(err error) error {
 	case errors.As(err, &denied):
 		switch denied.Reason {
 		case commands.ReasonInvalid:
-			detail := denied.Detail
-			if detail == "" {
-				detail = "empty or too long after cleaning"
+			if denied.Detail == "" {
+				return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodeInvalid, code: "command.length", detail: "empty or too long after cleaning"}
 			}
-			return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodeInvalid, detail: detail}
+			return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodeInvalid, code: denied.Code, detail: denied.Detail, params: denied.Params}
 		case commands.ReasonMessageTooLong:
 			// The message with sender and prefix is longer than the server
 			// takes; it is never cut (CMD-020, D-081).
-			return &problem{status: http.StatusBadRequest, reason: api.ReasonCodeMessageTooLong, detail: "message too long for the server"}
+			return &problem{status: http.StatusBadRequest, reason: api.ReasonCodeMessageTooLong, code: "command.too_long", detail: "message too long for the server"}
 		case commands.ReasonRateLimited:
 			return &problem{status: http.StatusTooManyRequests, reason: api.ReasonCodeRateLimited,
 				retryAfter: max(1, int(math.Ceil(denied.RetryAfter.Seconds())))}
@@ -42,7 +41,7 @@ func commandError(err error) error {
 	case errors.Is(err, commands.ErrBusy):
 		return &problem{status: http.StatusServiceUnavailable, reason: api.ReasonCodeBusy, retryAfter: 1}
 	case errors.Is(err, commands.ErrTimeout):
-		return &problem{status: http.StatusGatewayTimeout, reason: api.ReasonCodeTimeout, detail: err.Error()}
+		return &problem{status: http.StatusGatewayTimeout, reason: api.ReasonCodeTimeout, code: "command.timeout", detail: err.Error()}
 	}
 	return adminError(err)
 }

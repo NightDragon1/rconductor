@@ -47,6 +47,12 @@ type hostBackend struct {
 	// second adds a container mc2 like mc, for a second server: a
 	// container belongs to one server only (D-105).
 	second bool
+	// cores is the CPU limit of the containers, load the one of the host.
+	cores float64
+	load  *agentproto.HostMetric
+	// quiet sends no metrics; events are changes of a container.
+	quiet  bool
+	events chan agentproto.Container
 }
 
 func (b *hostBackend) Host(context.Context) *agentproto.DockerHost {
@@ -73,7 +79,7 @@ func (b *hostBackend) Run(ctx context.Context, out agent.Sender) error {
 		state = "running"
 	}
 	snap := agentproto.Snapshot{Containers: []agentproto.Container{{ID: "c1", Name: "mc", State: state, Image: "mc",
-		StartedAt: time.Now().UTC().Add(-time.Minute), Volumes: []string{"mc-data"}, Ports: b.ports}}}
+		StartedAt: time.Now().UTC().Add(-time.Minute), Volumes: []string{"mc-data"}, Ports: b.ports, CPUCores: b.cores}}}
 	if b.second {
 		snap.Containers = append(snap.Containers, agentproto.Container{ID: "c2", Name: "mc2", State: state, Image: "mc",
 			StartedAt: time.Now().UTC().Add(-time.Minute)})
@@ -87,12 +93,19 @@ func (b *hostBackend) Run(ctx context.Context, out agent.Sender) error {
 		select {
 		case <-ctx.Done():
 			return nil
+		case c := <-b.events:
+			if err := out.Send(ctx, agentproto.TypeContainerEvent, "", agentproto.ContainerEvent{Container: c}); err != nil {
+				return err
+			}
 		case <-t.C:
+			if b.quiet {
+				continue
+			}
 			m := []agentproto.Metric{{Name: "mc", CPUPercent: 42, MemBytes: 1 << 20}}
 			if b.second {
 				m = append(m, agentproto.Metric{Name: "mc2", CPUPercent: 42, MemBytes: 1 << 20})
 			}
-			if out.Send(ctx, agentproto.TypeMetrics, "", agentproto.Metrics{Containers: m}) == nil {
+			if out.Send(ctx, agentproto.TypeMetrics, "", agentproto.Metrics{Containers: m, Host: b.load}) == nil {
 				b.samples.Add(1)
 			}
 		}

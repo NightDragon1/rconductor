@@ -26,6 +26,7 @@ import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/PageHeader';
 import { roleOf } from '@/nav';
 import { formatDateTime } from '@/lib/datetime';
+import { detailText } from '@/lib/problem';
 
 const pageSize = 50;
 
@@ -41,7 +42,7 @@ const audiences: Record<string, MessageAudience[]> = {
 // 501), so the reason shows instead of a success.
 function failText(t: TFunction, e: unknown): string {
   const p = e instanceof ApiError ? e.problem : undefined;
-  const why = p?.detail?.trim() || p?.title?.trim();
+  const why = detailText(t, p) || p?.title?.trim();
   return why ? t('messages.failedWith', { reason: why }) : t('messages.failed');
 }
 

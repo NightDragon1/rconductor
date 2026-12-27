@@ -41,16 +41,24 @@ type Bus interface {
 // ContainerRuntime is the agent part of a server's runtime data; only
 // RCON admin and server admin see it (UI-006).
 type ContainerRuntime struct {
-	Name           string     `json:"name"`
-	Image          string     `json:"image,omitempty"`
-	State          string     `json:"state"`
-	Health         string     `json:"health,omitempty"` // healthcheck result, empty without one
-	StartedAt      *time.Time `json:"started_at,omitempty"`
-	RestartCount   int        `json:"restart_count"`
-	RestartLoop    bool       `json:"restart_loop"`
-	CPUPercent     *float64   `json:"cpu_percent,omitempty"`
-	MemBytes       *uint64    `json:"mem_bytes,omitempty"`
-	MemLimit       *uint64    `json:"mem_limit,omitempty"`
+	Name         string     `json:"name"`
+	Image        string     `json:"image,omitempty"`
+	State        string     `json:"state"`
+	Health       string     `json:"health,omitempty"` // healthcheck result, empty without one
+	StartedAt    *time.Time `json:"started_at,omitempty"`
+	RestartCount int        `json:"restart_count"`
+	RestartLoop  bool       `json:"restart_loop"`
+	CPUPercent   *float64   `json:"cpu_percent,omitempty"`
+	MemBytes     *uint64    `json:"mem_bytes,omitempty"`
+	MemLimit     *uint64    `json:"mem_limit,omitempty"`
+	// CPULoad is the CPU in percent of what the container may use (D-354),
+	// missing from an agent before 1.5; the two others tell a lasting load
+	// over the limit (UI-030).
+	CPULoad       *float64  `json:"cpu_load,omitempty"`
+	CPUOverloaded *bool     `json:"cpu_overloaded,omitempty"`
+	MemOverloaded *bool     `json:"mem_overloaded,omitempty"`
+	Host          *HostLoad `json:"host,omitempty"`
+
 	MetricsAt      *time.Time `json:"metrics_at,omitempty"`
 	Stale          bool       `json:"stale"`
 	AgentConnected bool       `json:"agent_connected"`
@@ -66,8 +74,11 @@ type ContainerRuntime struct {
 // Runtime is what cards and the server head show (revision 2.4 candidates
 // 3 and 4); kind is runtime in servers.overview.
 type Runtime struct {
-	Kind         string     `json:"kind"`
-	ServerID     string     `json:"server_id"`
+	Kind     string `json:"kind"`
+	ServerID string `json:"server_id"`
+	// State and StateSince are for every role in scope (SRV-009, UI-006).
+	State        string     `json:"state,omitempty"`
+	StateSince   *time.Time `json:"state_since,omitempty"`
 	Players      *int       `json:"players,omitempty"`
 	PlayersAt    *time.Time `json:"players_at,omitempty"`
 	PlayersStale bool       `json:"players_stale,omitempty"`
@@ -107,7 +118,10 @@ type View struct {
 	log    *slog.Logger
 
 	players *cache.Cache
-	in      *insight
+	reach   Reachability
+	// pub orders the runtime events: the last one sent is the newest.
+	pub sync.Mutex
+	in  *insight
 
 	mu      sync.Mutex
 	follows map[string]*follow // by server ID
@@ -150,21 +164,31 @@ func (v *View) RuntimeFor(ctx context.Context, serverID string, level Level) Run
 		}
 	}
 	rt.GameVersion = v.gameVersion(serverID)
-	if level < LevelServerAdmin {
-		return rt
-	}
 	srv, err := v.st.Queries.GetServer(ctx, serverID)
-	if err != nil || !srv.AgentID.Valid || !srv.ContainerName.Valid {
+	bound := err == nil && srv.AgentID.Valid && srv.ContainerName.Valid
+	agentID, name := srv.AgentID.String, srv.ContainerName.String
+	var c *cache.ContainerView
+	if bound {
+		if cv, ok := v.data.Container(agentID, name); ok {
+			c = &cv
+		}
+	}
+	state, since := v.stateOf(serverID, c)
+	rt.State = state
+	if !since.IsZero() {
+		since = since.UTC()
+		rt.StateSince = &since
+	}
+	if level < LevelServerAdmin || !bound {
 		return rt
 	}
-	agentID, name := srv.AgentID.String, srv.ContainerName.String
 	var snapshot []agentproto.Port
 	cr := &ContainerRuntime{Name: name, State: cache.StateUnknown, AgentConnected: v.data.Connected(agentID), Stale: true}
 	if caps, ok := v.agents.Capabilities(agentID); ok {
 		c := append([]string{}, caps...)
 		cr.Capabilities = &c
 	}
-	if c, ok := v.data.Container(agentID, name); ok {
+	if c != nil {
 		cr.State, cr.Image, cr.RestartCount, cr.RestartLoop = c.State, c.Image, c.RestartCount, c.RestartLoop
 		if c.State == "running" {
 			cr.Health = c.Health
@@ -181,7 +205,12 @@ func (v *View) RuntimeFor(ctx context.Context, serverID string, level Level) Run
 	if m, ok := v.data.Metric(agentID, name); ok {
 		cpu, mem, limit, at := m.CPUPercent, m.MemBytes, m.MemLimit, m.At
 		cr.CPUPercent, cr.MemBytes, cr.MemLimit, cr.MetricsAt, cr.Stale = &cpu, &mem, &limit, &at, m.Stale
+		cr.MemOverloaded = &m.MemOverloaded
+		if m.CPULoad != nil {
+			cr.CPULoad, cr.CPUOverloaded = m.CPULoad, &m.CPUOverloaded
+		}
 	}
+	cr.Host = v.Host(agentID)
 	if ports := v.portsOf(ctx, srv, snapshot, level); len(ports) > 0 {
 		cr.Ports = ports
 	}
@@ -207,6 +236,8 @@ func (v *View) Containers(agentID string) ([]Container, bool) {
 }
 
 func (v *View) publishRuntime(ctx context.Context, serverID string) {
+	v.pub.Lock()
+	defer v.pub.Unlock()
 	v.bus.PublishRuntime(serverID, v.RuntimeFor(ctx, serverID, LevelRCONAdmin),
 		v.RuntimeFor(ctx, serverID, LevelServerAdmin), v.RuntimeFor(ctx, serverID, LevelPlayers))
 }
@@ -215,7 +246,9 @@ func (v *View) publishRuntime(ctx context.Context, serverID string) {
 func New(st *store.Store, data *cache.AgentData, agents Agents, bus Bus, log *slog.Logger) *View {
 	v := &View{st: st, data: data, agents: agents, bus: bus, log: log, follows: map[string]*follow{},
 		orders: map[string]*logOrders{}, run: strconv.FormatInt(time.Now().UnixNano(), 36), in: newInsight()}
+	data.UseLoadLimits(v.loadLimits)
 	data.OnMetrics(v.metrics)
+	data.OnHost(v.host)
 	data.OnChange(func(agentID, container string) {
 		v.metrics(agentID, []string{container})
 		v.in.wake()

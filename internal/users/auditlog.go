@@ -63,7 +63,7 @@ func DecodeCursor(c string) (ts, id string, err error) {
 	b, err := base64.RawURLEncoding.DecodeString(c)
 	ts, id, ok := strings.Cut(string(b), "|")
 	if err != nil || !ok {
-		return "", "", &InvalidError{Detail: "invalid cursor"}
+		return "", "", &InvalidError{Code: "request.cursor", Detail: "invalid cursor"}
 	}
 	return ts, id, nil
 }

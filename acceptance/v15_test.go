@@ -177,8 +177,8 @@ func TestUI032GamePorts(t *testing.T) {
 		t.Fatalf("servers of the server admin = %d, want 1", len(list.Items))
 	}
 	has("switched off, server list", list.Items[0], false)
-	has("switched off, answer to a change", ar.admin.do(http.MethodPatch, path, map[string]any{"name": uniq("ren")},
-		"If-Match", etagOf(get(ar.admin).str(t, "version"))).want(t, "rename", http.StatusOK).object(t), false)
+	has("switched off, answer to a change", ar.admin.do(http.MethodPatch, path, map[string]any{"profile_ids": []string{rconProfile(t, a)}},
+		"If-Match", etagOf(get(ar.admin).str(t, "version"))).want(t, "change profiles", http.StatusOK).object(t), false)
 }
 
 // UI-006, SRV-009: a moderator gets state and instant of a server, and

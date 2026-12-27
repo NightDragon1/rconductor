@@ -9,7 +9,6 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"errors"
-	"fmt"
 	"net/mail"
 	"strings"
 	"time"
@@ -39,28 +38,6 @@ type EmailConfirmation struct {
 	Email     string
 	Pseudonym string
 	ExpiresAt time.Time
-}
-
-// The confirmation mail is plain text without tracking, fixed but for the
-// account, the link and its validity (D-215). The token is in the fragment
-// of the link and never logged.
-const (
-	confirmSubject = "Confirm your email address for RCONductor"
-	confirmBody    = "Someone asked to use this address for the RCONductor account %s.\r\n\r\n" +
-		"To confirm it, open this link:\r\n\r\n%s\r\n\r\n" +
-		"The link is valid until %s and works once. A newer request replaces it.\r\n\r\n" +
-		"If you did not ask for this, ignore this mail. Nothing changes without your confirmation.\r\n"
-)
-
-// confirmMail is the body of the mail for the account with the link,
-// valid until the time in the panel's time zone.
-func (ec *EmailConfirm) confirmMail(account, link string, until time.Time) string {
-	zone := ec.Zone
-	if zone == nil {
-		zone = time.Local
-	}
-	at := until.In(zone)
-	return fmt.Sprintf(confirmBody, account, link, at.Format("2 January 2006, 15:04")+" ("+at.Format("MST")+")")
 }
 
 // EmailChange is a checked change of the own address: built by
@@ -181,7 +158,11 @@ func (e *EmailChange) Send(ctx context.Context, linkBase string) error {
 func (s *Service) sendLink(ctx context.Context, userID, email, account, token string, expires time.Time, linkBase string, prev *sqlitedb.GetEmailChangeOfUserRow) error {
 	ec := s.sf.cfg.EmailConfirm
 	link := strings.TrimRight(linkBase, "/") + "/confirm-email#" + token
-	category := ec.Send(ctx, email, confirmSubject, ec.confirmMail(account, link, expires))
+	zone := ec.Zone
+	if zone == nil {
+		zone = time.Local
+	}
+	category := ec.Send(ctx, userID, email, account, link, expires.In(zone))
 	if category == "" {
 		return nil
 	}
@@ -195,7 +176,7 @@ func (s *Service) sendLink(ctx context.Context, userID, email, account, token st
 	} else {
 		_, err = q.DropEmailChangeToken(ctx, sqlitedb.DropEmailChangeTokenParams{UserID: userID, TokenHash: HashToken(token)})
 	}
-	return errors.Join(fmt.Errorf("%w: %s", ErrMailFailed, category), err)
+	return errors.Join(&MailFailedError{Category: category}, err)
 }
 
 // RequestEmail changes the own address alone (PUT /me/email): with SMTP

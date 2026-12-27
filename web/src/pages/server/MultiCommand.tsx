@@ -14,6 +14,7 @@ import { Field } from '@/components/layout/Field';
 import { RequiredLegend } from '@/components/layout/RequiredLegend';
 import { reasonText } from '@/lib/admin';
 import { stripCodes } from '@/lib/serverpage';
+import { detailText } from '@/lib/problem';
 
 const tone: Record<MultiResult['items'][number]['result'], string> = {
   ok: 'text-ok',
@@ -149,7 +150,9 @@ export function MultiCommand({
                     <span className={tone[it.result]}>
                       {t(`multi.result.${it.result}`)}
                       {it.reason && it.result !== 'not_found' && (
-                        <span className="ml-1 font-mono text-hint">({it.reason})</span>
+                        <span className="ml-1 font-mono text-hint">
+                          ({detailText(t, it) || it.reason})
+                        </span>
                       )}
                     </span>
                   </div>

@@ -207,7 +207,7 @@ func TestDelivery(t *testing.T) {
 				t.Fatalf("test = %+v %v", res, err)
 			}
 			cmds, msgs, plain := srv.seen()
-			if len(msgs) != 1 || !strings.Contains(msgs[0], "Subject: "+testSubject) || !strings.Contains(msgs[0], testBody) {
+			if len(msgs) != 1 || !strings.Contains(msgs[0], "Subject: RCONductor test mail\r\n") || !strings.Contains(msgs[0], "This is a test mail from RCONductor. The panel can send mail over the configured SMTP server.\r\n") {
 				t.Errorf("messages = %q", msgs)
 			}
 			if tc.auth && !contains(cmds, "AUTH") {

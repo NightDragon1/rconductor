@@ -11,6 +11,7 @@ import (
 
 	"github.com/NightDragon1/rconductor/internal/api"
 	"github.com/NightDragon1/rconductor/internal/auth"
+	"github.com/NightDragon1/rconductor/internal/mail"
 )
 
 // The own mail address (AUTH-008) and its confirmation by a link
@@ -40,8 +41,15 @@ func (s *apiServer) SetEmail(ctx context.Context, req api.SetEmailRequestObject)
 // emailError maps the errors of a change of the own address: a failed
 // mail is 503 with its cause, never a wrong password (FB-8).
 func emailError(err error) error {
-	if errors.Is(err, auth.ErrMailFailed) {
-		return &problem{status: http.StatusServiceUnavailable, reason: api.ReasonCodeBusy, retryAfter: 60, detail: err.Error()}
+	var failed *auth.MailFailedError
+	if errors.As(err, &failed) {
+		// Only a time-out or a refusal is worth another try; any other
+		// category means the mail setup is wrong (FB-16, D-260).
+		code := "email.mail_setup"
+		if failed.Category == mail.CategoryTimeout || failed.Category == mail.CategoryRejected {
+			code = "email.mail_failed"
+		}
+		return &problem{status: http.StatusServiceUnavailable, reason: api.ReasonCodeBusy, retryAfter: 60, code: code, detail: err.Error()}
 	}
 	return secondFactorError(err)
 }
@@ -107,7 +115,7 @@ func (s *apiServer) ResendEmailConfirmation(ctx context.Context, _ api.ResendEma
 	err := s.auth.ResendEmail(ctx, p, s.linkBase(ctx))
 	switch {
 	case errors.Is(err, auth.ErrNoPendingEmail):
-		return nil, &problem{status: http.StatusNotFound, reason: api.ReasonCodeNotFound, detail: err.Error()}
+		return nil, &problem{status: http.StatusNotFound, reason: api.ReasonCodeNotFound, code: "email.no_pending", detail: err.Error()}
 	case err != nil && !errors.Is(err, auth.ErrMailFailed):
 		_, err = confirmError(err)
 		return nil, err
