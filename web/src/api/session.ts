@@ -18,6 +18,14 @@ export function useSession() {
   return useQuery({ queryKey: sessionKey, queryFn: fetchSession, staleTime: 60_000, retry: false });
 }
 
+// useHidden tells which values the panel hides from server admins (UI-032):
+// it sends the switches only to them. Hidden is not the same as unknown, so
+// the interface leaves the value out instead of showing a dash.
+export function useHidden(): { cpu: boolean; mem: boolean } {
+  const ui = useSession().data?.ui;
+  return { cpu: ui?.display_cpu === false, mem: ui?.display_mem === false };
+}
+
 export function isUnauthenticated(e: unknown): boolean {
   return e instanceof ApiError && e.status === 401;
 }

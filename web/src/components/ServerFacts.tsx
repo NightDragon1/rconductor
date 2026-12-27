@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Cpu, MemoryStick, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useHidden } from '@/api/session';
 import { useMemoryText, useStatusText } from '@/lib/facttext';
 import type { Load, LoadValue, ServerFacts, Tone } from '@/lib/status';
 import { cn } from '@/lib/utils';
@@ -93,11 +94,13 @@ function LoadFact({
 
 // LoadLine is CPU and RAM of a server, a dash where there is no value; no
 // line without container data (UI-006). Card and topology node share it
-// (FB-22): the card has a row for each, the node one line for both.
+// (FB-22): the card has a row for each, the node one line for both. A value
+// the panel hides is left out (UI-032), with both there is no line.
 export function LoadLine({ load, node = false }: { load?: Load; node?: boolean }) {
   const { t } = useTranslation();
   const memory = useMemoryText();
-  if (!load) return null;
+  const hidden = useHidden();
+  if (!load || (hidden.cpu && hidden.mem)) return null;
   return (
     <div
       className={
@@ -106,26 +109,30 @@ export function LoadLine({ load, node = false }: { load?: Load; node?: boolean }
           : 'grid grid-cols-[1rem_1fr_auto] items-center gap-x-2.5 gap-y-1.5'
       }
     >
-      <LoadFact
-        icon={Cpu}
-        label={t('card.cpu')}
-        load={load.cpu}
-        node={node}
-        shown={
-          load.cpu.value === undefined
-            ? t('card.none')
-            : t('card.percent', { value: Math.round(load.cpu.value) })
-        }
-      />
-      <LoadFact
-        icon={MemoryStick}
-        label={t('card.ram')}
-        load={load.ram}
-        node={node}
-        shown={
-          load.ram.value === undefined ? t('card.none') : memory(load.ram.value, load.ram.limit)
-        }
-      />
+      {!hidden.cpu && (
+        <LoadFact
+          icon={Cpu}
+          label={t('card.cpu')}
+          load={load.cpu}
+          node={node}
+          shown={
+            load.cpu.value === undefined
+              ? t('card.none')
+              : t('card.percent', { value: Math.round(load.cpu.value) })
+          }
+        />
+      )}
+      {!hidden.mem && (
+        <LoadFact
+          icon={MemoryStick}
+          label={t('card.ram')}
+          load={load.ram}
+          node={node}
+          shown={
+            load.ram.value === undefined ? t('card.none') : memory(load.ram.value, load.ram.limit)
+          }
+        />
+      )}
     </div>
   );
 }

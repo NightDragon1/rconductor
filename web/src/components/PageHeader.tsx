@@ -1,13 +1,15 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { ReactNode } from 'react';
+import { cn } from '@/lib/utils';
 
 // PageHeader is the one head of every page (FB-13, FB-14): the title row
 // with the actions on the right, one line of description in grey and the
-// place of the tab bar. Title row and description have a fixed height; a
-// longer text ends in an ellipsis and keeps its full text in the title
-// attribute, so the tab bar stands at one height on every tab and page.
-// On a phone the description wraps and shows in full (FB-26).
+// place of the tab bar. Texts of the interface are never cut (D-329): they
+// fit their line on a desktop, so the tab bar stands at one height on every
+// tab and page, and wrap where the view is narrower. A title or description
+// with names people gave comes with its full text: it is cut from md on and
+// keeps the full text in the title attribute; on a phone it wraps (FB-26).
 // Further lines (counts, notes) follow below the tab bar.
 export function PageHeader({
   title,
@@ -19,23 +21,21 @@ export function PageHeader({
   children,
 }: {
   title: ReactNode;
-  // The full title as text, when title is not a string.
+  // The full title as text, when it holds a name.
   titleText?: string;
   description: ReactNode;
-  // The full description as text, when description is not a string.
+  // The full description as text, when it holds names.
   descriptionText?: string;
   actions?: ReactNode;
   tabs?: ReactNode;
   children?: ReactNode;
 }) {
-  const text = (node: ReactNode, full?: string) =>
-    full ?? (typeof node === 'string' ? node : undefined);
   return (
     <div className="flex flex-col">
-      <div className="flex h-head-title items-center justify-between gap-3">
+      <div className="flex min-h-head-title items-center justify-between gap-3">
         <h1
-          title={text(title, titleText)}
-          className="min-w-0 truncate text-page-title font-semibold"
+          title={titleText}
+          className={cn('min-w-0 text-page-title font-semibold', titleText && 'truncate')}
         >
           {title}
         </h1>
@@ -43,8 +43,11 @@ export function PageHeader({
       </div>
       <div
         data-page-description
-        title={text(description, descriptionText)}
-        className="text-body text-muted max-md:wrap-anywhere md:h-head-line md:truncate"
+        title={descriptionText}
+        className={cn(
+          'min-h-head-line text-body text-muted max-md:wrap-anywhere',
+          descriptionText && 'md:truncate',
+        )}
       >
         {description}
       </div>
