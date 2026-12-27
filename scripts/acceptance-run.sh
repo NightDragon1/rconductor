@@ -15,7 +15,7 @@ cd "$root"
 scripts/check-acceptance-sums.sh
 
 project=rcd-acceptance
-compose=(docker compose -p "$project" -f deploy/compose/all-in-one.yaml)
+compose=(docker compose -p "$project" -f "$root/deploy/compose/all-in-one.yaml")
 export RCD_IMAGE_REPO=acceptance.local RCD_VERSION=acceptance RCD_WEB_PORT=${RCD_WEB_PORT:-18080}
 DOCKER_GID=$(stat -c %g /var/run/docker.sock)
 export DOCKER_GID
@@ -38,4 +38,4 @@ pw=$("${compose[@]}" logs panel 2>/dev/null | sed -n 's/.*password: \([^ "]*\).*
 
 cd acceptance
 RCD_ACCEPTANCE_URL=http://localhost:$RCD_WEB_PORT RCD_ACCEPTANCE_ADMIN_PASSWORD=$pw \
-  go test -count=1 "$@" ./...
+  go test -count=1 -tags rcd15 "$@" ./...
