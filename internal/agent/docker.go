@@ -51,6 +51,9 @@ const (
 	MetricsInterval = 10 * time.Second
 	followFlush     = 500 * time.Millisecond
 	maxFollows      = 16
+	// sampleParallel are the containers sampled at once: one sample takes
+	// up to 2 s, and a round has to end long before values are stale.
+	sampleParallel = 8
 )
 
 // Docker is the backend for Docker hosts; it sees only containers with the
@@ -70,6 +73,7 @@ type Docker struct {
 	// selfID is the agent's own container, empty outside a container
 	// (D-091); only its logs are allowed without the label.
 	selfID string
+	host   hostLoad
 
 	mu      sync.Mutex
 	follows map[string]context.CancelFunc
@@ -129,6 +133,7 @@ func newDocker(api dockerAPI, cfg config.Agent, log *slog.Logger) *Docker {
 	}
 	return &Docker{
 		api: api, log: log, labelKey: cfg.LabelKey, labelValue: cfg.LabelValue, maxFollows: follows,
+		host:    hostLoad{proc: "/proc", local: strings.HasPrefix(cfg.DockerHost, "unix://")},
 		limiter: newOrderLimiter(orders, burst), followLimiter: newOrderLimiter(followRate, followBurst), metrics: metrics, follows: map[string]context.CancelFunc{},
 	}
 }
@@ -143,6 +148,9 @@ func (d *Docker) Capabilities() []string {
 	if d.selfID != "" {
 		caps = append(caps, agentproto.CapSelfLogs)
 	}
+	if d.host.local || d.selfID != "" {
+		caps = append(caps, agentproto.CapHostMetrics)
+	}
 	return caps
 }
 
@@ -155,6 +163,7 @@ func (d *Docker) Host(ctx context.Context) *agentproto.DockerHost {
 		d.log.Warn("docker host not read", slog.Any("err", err))
 		return nil
 	}
+	d.host.cores.Store(int64(r.Info.NCPU))
 	h := &agentproto.DockerHost{Name: r.Info.Name, IP: r.Info.Swarm.NodeAddr}
 	h.Clean()
 	if h.Name == "" && h.IP == "" {
@@ -199,8 +208,9 @@ func toContainer(s container.Summary) agentproto.Container {
 	return c
 }
 
-// withStart adds start time, restart count and health from an inspect;
-// without them the panel shows none of them (revision 2.4 candidate 2).
+// withStart adds start and stop time, restart count, health and CPU limit
+// from an inspect; without them the panel shows none of them (revision 2.4
+// candidate 2).
 func (d *Docker) withStart(ctx context.Context, c agentproto.Container) agentproto.Container {
 	ictx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
@@ -217,8 +227,32 @@ func (d *Docker) withStart(ctx context.Context, c agentproto.Container) agentpro
 		if t, err := time.Parse(time.RFC3339Nano, r.Container.State.StartedAt); err == nil && t.Year() > 1 {
 			c.StartedAt = t.UTC()
 		}
+		if t, err := time.Parse(time.RFC3339Nano, r.Container.State.FinishedAt); err == nil && t.Year() > 1 {
+			c.FinishedAt = t.UTC()
+		}
 	}
+	c.CPUCores = cpuCores(r.Container.HostConfig, d.hostCores())
 	return c
+}
+
+// cpuCores is the CPU a container may use: its limit, without one every
+// core of the host; 0 while neither is known (D-354).
+func cpuCores(hc *container.HostConfig, host float64) float64 {
+	limit := 0.0
+	if hc != nil {
+		switch period := float64(hc.CPUPeriod); {
+		case hc.NanoCPUs > 0:
+			limit = float64(hc.NanoCPUs) / 1e9
+		case hc.CPUQuota > 0 && period > 0:
+			limit = float64(hc.CPUQuota) / period
+		case hc.CPUQuota > 0:
+			limit = float64(hc.CPUQuota) / 100_000 // the default period
+		}
+	}
+	if limit == 0 || (host > 0 && limit > host) {
+		return host
+	}
+	return limit
 }
 
 // resolve finds an allowed container by name; a container without the
@@ -355,6 +389,8 @@ func (d *Docker) events(ctx context.Context, res client.EventsResult, out Sender
 var statusActions = map[events.Action]bool{
 	"create": true, "start": true, "stop": true, "die": true, "kill": true, "restart": true,
 	"pause": true, "unpause": true, "destroy": true, "rename": true,
+	// docker update changes the CPU limit.
+	"update":                         true,
 	events.ActionHealthStatusHealthy: true, events.ActionHealthStatusUnhealthy: true,
 	events.ActionHealthStatusRunning: true, events.ActionHealthStatus: true,
 }
@@ -391,6 +427,7 @@ func (d *Docker) event(ctx context.Context, out Sender, m events.Message) {
 func (d *Docker) metricsLoop(ctx context.Context, out Sender) {
 	t := time.NewTicker(d.metrics)
 	defer t.Stop()
+	d.hostMetric(ctx) // CPU needs a first reading to compare with
 	for {
 		select {
 		case <-ctx.Done():
@@ -408,26 +445,60 @@ func (d *Docker) metricsLoop(ctx context.Context, out Sender) {
 	}
 }
 
-// collect reads one sample of every running allowed container (AGT-003).
+// collect reads one sample of the host and of every running allowed
+// container (AGT-003, AGT-018), sampleParallel containers at a time.
 func (d *Docker) collect(ctx context.Context) (agentproto.Metrics, error) {
 	items, err := d.list(ctx, d.labelFilter().Add("status", "running"))
 	if err != nil {
 		return agentproto.Metrics{}, err
 	}
-	m := agentproto.Metrics{Containers: []agentproto.Metric{}}
-	for _, s := range items {
-		c := toContainer(s)
-		st, err := d.stats(ctx, s.ID)
-		if err != nil {
-			d.log.Debug("stats not read", slog.String("container", c.Name), slog.Any("err", err))
-			continue
+	if len(items) > agentproto.MaxContainers {
+		items = items[:agentproto.MaxContainers]
+	}
+	m := agentproto.Metrics{Containers: []agentproto.Metric{}, Host: d.hostMetric(ctx)}
+	samples := make([]*agentproto.Metric, len(items))
+	slots := make(chan struct{}, sampleParallel)
+	var wg sync.WaitGroup
+	for i, s := range items {
+		slots <- struct{}{}
+		wg.Go(func() {
+			defer func() { <-slots }()
+			c := toContainer(s)
+			mt, err := d.sample(ctx, s.ID)
+			if err != nil {
+				d.log.Debug("stats not read", slog.String("container", c.Name), slog.Any("err", err))
+				return
+			}
+			mt.Name = c.Name
+			samples[i] = &mt
+		})
+	}
+	wg.Wait()
+	for _, s := range samples {
+		if s != nil {
+			m.Containers = append(m.Containers, *s)
 		}
-		mt := metricOf(st)
-		mt.Name = c.Name
-		m.Containers = append(m.Containers, mt)
-		if len(m.Containers) == agentproto.MaxContainers {
-			break
-		}
+	}
+	return m, nil
+}
+
+// sample reads the usage of a container and its memory limit. The limit
+// comes from the configuration: the stats give the memory of the host for
+// a container without one (D-360).
+func (d *Docker) sample(ctx context.Context, id string) (agentproto.Metric, error) {
+	st, err := d.stats(ctx, id)
+	if err != nil {
+		return agentproto.Metric{}, err
+	}
+	ictx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	r, err := d.api.ContainerInspect(ictx, id, client.ContainerInspectOptions{})
+	if err != nil {
+		return agentproto.Metric{}, err
+	}
+	m := metricOf(st)
+	if hc := r.Container.HostConfig; hc != nil && hc.Memory > 0 {
+		m.MemLimit = uint64(hc.Memory)
 	}
 	return m, nil
 }
@@ -449,7 +520,7 @@ func (d *Docker) stats(ctx context.Context, id string) (container.StatsResponse,
 
 // metricOf turns a Docker sample into the numbers of Design 1.5: CPU as
 // percent of one core times the cores, memory without the page cache,
-// network and block I/O as totals.
+// network and block I/O as totals; the memory limit is not in it.
 func metricOf(st container.StatsResponse) agentproto.Metric {
 	var m agentproto.Metric
 	cpu := float64(st.CPUStats.CPUUsage.TotalUsage) - float64(st.PreCPUStats.CPUUsage.TotalUsage)
@@ -465,7 +536,6 @@ func metricOf(st container.StatsResponse) agentproto.Metric {
 	if cache, ok := st.MemoryStats.Stats["inactive_file"]; ok && cache < m.MemBytes {
 		m.MemBytes -= cache
 	}
-	m.MemLimit = st.MemoryStats.Limit
 	for _, n := range st.Networks {
 		m.NetRx += n.RxBytes
 		m.NetTx += n.TxBytes
