@@ -52,13 +52,37 @@ export function summaryOf(st: CardStatus): 'running' | 'stopped' | 'error' {
 // isUp: the server runs and answers over RCON.
 export const isUp = (s: Server) => toneOf[cardStatus(s)] === 'ok';
 
-// cardStatus is the status of a server card (UI-004). With container data
-// (admins, server with agent) the container state leads and RCON tells a
-// running container's health; without it the status comes from the RCON
-// reachability alone (UI-006). A running container with a healthcheck
-// shows its result instead of running (UI-021, UI-011); paused, restarting
-// and dead keep their own name, every other state is stopped.
+type State = NonNullable<NonNullable<Server['runtime']>['state']>;
+
+const ofState: Record<State, CardStatus> = {
+  running: 'running',
+  stopped: 'stopped',
+  paused: 'paused',
+  restarting: 'restarting',
+  dead: 'dead',
+  rcon_error: 'rconError',
+  online: 'online',
+  offline: 'offline',
+  auth_failed: 'authFailed',
+  cert_mismatch: 'certMismatch',
+};
+
+// cardStatus is the status of a server card (UI-004). The panel gives every
+// role the state (SRV-009, UI-006); for admins a restart loop leads while
+// the container runs, and a running container with a healthcheck shows its
+// result instead of running (UI-021, UI-011). Without a state it comes from
+// the container and the RCON reachability.
 export function cardStatus(s: Server): CardStatus {
+  const state = s.runtime?.state;
+  const c = s.runtime?.container;
+  if (!state) return derivedStatus(s);
+  if ((state === 'running' || state === 'rcon_error') && c?.restart_loop) return 'restartLoop';
+  if (state === 'running' && c?.health) return c.health;
+  return ofState[state];
+}
+
+// derivedStatus is the status while the panel sent no state.
+function derivedStatus(s: Server): CardStatus {
   const c = s.runtime?.container;
   if (!c) {
     if (s.status === 'connected') return 'online';
@@ -75,11 +99,13 @@ export function cardStatus(s: Server): CardStatus {
 
 // rconFailing reports an RCON problem that the overview lists (UI-003): a
 // server that should answer but does not, also in a restart loop. Without
-// an agent, or while its agent is gone (state unknown), nothing tells that
-// the server is stopped, so RCON offline is an error. Only a container
-// known to be stopped is not one.
+// an agent, or while its agent is gone, nothing tells that the server is
+// stopped, so RCON offline is an error. Only a container known to be
+// stopped is not one.
 export function rconFailing(s: Server): boolean {
   if (s.status === 'connected') return false;
+  const state = s.runtime?.state;
+  if (state) return !['stopped', 'paused', 'restarting', 'dead'].includes(state);
   const c = s.runtime?.container;
   return !c || c.state === 'running' || c.state === 'unknown';
 }
@@ -92,12 +118,12 @@ export function shownImage(s: Server): string | undefined {
   return img;
 }
 
-// sinceOf is the instant a card's status holds since (FB-15): a fault
-// counts from the status change, a running or starting container from its
-// start. A stopped card, an unknown state and a card without container data
-// get none: the API sends no matching instant. The one place to change
-// when it does.
+// sinceOf is the instant a card's status holds since (SRV-009), as the panel
+// gives it to every role; missing where it knows none. Without a state a
+// fault counts from the status change, a running or starting container from
+// its start, everything else has none (FB-15).
 export function sinceOf(s: Server): string | undefined {
+  if (s.runtime?.state) return s.runtime.state_since;
   const c = s.runtime?.container;
   if (!c) return undefined;
   const st = cardStatus(s);
@@ -108,32 +134,22 @@ export function sinceOf(s: Server): string | undefined {
   return undefined;
 }
 
-// loadWarn is the fixed warning threshold for CPU and RAM in percent
-// (D-238).
-export const loadWarn = 90;
-
 export type LoadValue = { value?: number; warn: boolean };
 export type Load = { cpu: LoadValue; ram: LoadValue & { limit?: number } };
 
-// loadOf is the load of a card (FB-15): CPU in percent and RAM in bytes,
-// each warned from loadWarn, RAM only against its limit. A stopped server
-// and stale values have no value; without a container part, which the API
-// sends only to the RCON admin and the server admin in scope (UI-006),
-// there is no load.
+// loadOf is the load of a card: CPU in percent of what the container may
+// use (D-354), from an agent before 1.5 the plain value, and RAM in bytes.
+// The panel tells a lasting overload (UI-030). A stopped server and stale
+// values have no value; without a container part, which the API sends only
+// to the RCON admin and the server admin in scope (UI-006), there is no
+// load.
 export function loadOf(s: Server): Load | undefined {
   const c = s.runtime?.container;
   if (!c) return undefined;
   if (c.state !== 'running' || c.stale) return { cpu: { warn: false }, ram: { warn: false } };
-  const cpu = c.cpu_percent;
-  const mem = c.mem_bytes;
-  const limit = c.mem_limit || undefined;
   return {
-    cpu: { value: cpu, warn: cpu !== undefined && cpu >= loadWarn },
-    ram: {
-      value: mem,
-      limit,
-      warn: mem !== undefined && limit !== undefined && (mem / limit) * 100 >= loadWarn,
-    },
+    cpu: { value: c.cpu_load ?? c.cpu_percent, warn: !!c.cpu_overloaded },
+    ram: { value: c.mem_bytes, limit: c.mem_limit || undefined, warn: !!c.mem_overloaded },
   };
 }
 

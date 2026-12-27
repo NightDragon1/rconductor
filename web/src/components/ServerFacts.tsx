@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Cpu, MemoryStick, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { formatDateTime } from '@/lib/datetime';
-import { decimal, gib } from '@/lib/format';
+import { useMemoryText, useStatusText } from '@/lib/facttext';
 import type { ServerFacts, Tone } from '@/lib/status';
 import { cn } from '@/lib/utils';
 
@@ -28,11 +27,7 @@ export function StatusLine({
   id?: string;
   title?: boolean;
 }) {
-  const { t, i18n } = useTranslation();
-  const status = t(`status.${facts.status}`);
-  const line = facts.since
-    ? t('card.statusSince', { status, date: formatDateTime(facts.since, i18n.language) })
-    : status;
+  const line = useStatusText(facts);
   return (
     <p
       id={id}
@@ -45,7 +40,7 @@ export function StatusLine({
 }
 
 // LoadFact is one load value with its icon (FB-15); value and icon take
-// the warning colour from the threshold (D-238).
+// the warning colour in a lasting overload (UI-030).
 function LoadFact({
   icon: Icon,
   label,
@@ -70,10 +65,10 @@ function LoadFact({
 // line without container data (UI-006). Card and topology node share it
 // (FB-22).
 export function LoadLine({ facts, className }: { facts: ServerFacts; className?: string }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const memory = useMemoryText();
   const load = facts.load;
   if (!load) return null;
-  const lng = i18n.language;
   return (
     <div className={cn('flex flex-wrap gap-x-4 gap-y-1 text-body', className)}>
       <LoadFact
@@ -91,14 +86,7 @@ export function LoadLine({ facts, className }: { facts: ServerFacts; className?:
         label={t('card.ram')}
         warn={load.ram.warn}
         shown={
-          load.ram.value === undefined
-            ? t('card.none')
-            : load.ram.limit
-              ? t('card.memory', {
-                  used: decimal(lng, gib(load.ram.value)),
-                  limit: decimal(lng, gib(load.ram.limit)),
-                })
-              : t('card.gb', { value: decimal(lng, gib(load.ram.value)) })
+          load.ram.value === undefined ? t('card.none') : memory(load.ram.value, load.ram.limit)
         }
       />
     </div>
