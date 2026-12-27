@@ -144,7 +144,7 @@ func (s *apiServer) UpdateAgent(ctx context.Context, req api.UpdateAgentRequestO
 	a, err := s.agents.SetDisplayName(ctx, adminRequest(ctx), req.Id.String(), req.Body.DisplayName, !req.Body.DisplayNameMissing())
 	// The contract answers an invalid display name with 400 (D-089).
 	if inv := (*users.InvalidError)(nil); errors.As(err, &inv) {
-		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: inv.Detail}
+		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, code: inv.Code, detail: inv.Detail, params: inv.Params}
 	}
 	if err != nil {
 		return nil, adminError(err)

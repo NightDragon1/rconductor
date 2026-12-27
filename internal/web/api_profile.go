@@ -65,7 +65,7 @@ func (s *apiServer) meView(ctx context.Context, u users.User) (api.User, error) 
 
 func (s *apiServer) UpdateMe(ctx context.Context, req api.UpdateMeRequestObject) (api.UpdateMeResponseObject, error) {
 	if req.Body == nil {
-		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "body required"}
+		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, code: "request.body_required", detail: "body required"}
 	}
 	b := req.Body
 	up := users.ProfileUpdate{
@@ -86,7 +86,7 @@ func (s *apiServer) UpdateMe(ctx context.Context, req api.UpdateMeRequestObject)
 	u, err := s.profiles.Update(ctx, adminRequest(ctx), up)
 	switch {
 	case errors.Is(err, users.ErrPseudonymLocked):
-		return nil, &problem{status: http.StatusConflict, reason: api.ReasonCodeConflict, detail: err.Error()}
+		return nil, &problem{status: http.StatusConflict, reason: api.ReasonCodeConflict, code: "user.pseudonym_locked", detail: err.Error()}
 	case errors.Is(err, auth.ErrInvalidCredentials), errors.Is(err, auth.ErrInvalidEmail), errors.As(err, new(*auth.LockedError)),
 		errors.Is(err, password.ErrBusy):
 		return nil, secondFactorError(err)
@@ -108,14 +108,14 @@ func (s *apiServer) UpdateMe(ctx context.Context, req api.UpdateMeRequestObject)
 
 func (s *apiServer) ChangePassword(ctx context.Context, req api.ChangePasswordRequestObject) (api.ChangePasswordResponseObject, error) {
 	if req.Body == nil {
-		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "body required"}
+		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, code: "request.body_required", detail: "body required"}
 	}
 	err := s.profiles.ChangePassword(ctx, adminRequest(ctx), req.Body.CurrentPassword, req.Body.NewPassword)
 	switch {
 	case errors.Is(err, users.ErrTooManyTries):
 		return nil, &problem{status: http.StatusTooManyRequests, reason: api.ReasonCodeRateLimited, retryAfter: 60}
 	case errors.Is(err, users.ErrWrongPassword):
-		return nil, &problem{status: http.StatusForbidden, reason: api.ReasonCodeForbidden, detail: err.Error()}
+		return nil, &problem{status: http.StatusForbidden, reason: api.ReasonCodeForbidden, code: "password.current_wrong", detail: err.Error()}
 	case errors.Is(err, password.ErrBusy):
 		return nil, errBusy()
 	case err != nil:
@@ -127,7 +127,7 @@ func (s *apiServer) ChangePassword(ctx context.Context, req api.ChangePasswordRe
 func (s *apiServer) SetMyAvatar(ctx context.Context, req api.SetMyAvatarRequestObject) (api.SetMyAvatarResponseObject, error) {
 	data, err := io.ReadAll(io.LimitReader(req.Body, users.MaxAvatarBytes+1))
 	if err != nil {
-		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "cannot read the image"}
+		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, code: "avatar.unreadable", detail: "cannot read the image"}
 	}
 	if err := s.profiles.SetAvatar(ctx, adminRequest(ctx), data); err != nil {
 		return nil, adminError(err)

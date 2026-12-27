@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useId, useState, type FormEvent } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { usePlayers } from '@/api/servers';
@@ -19,7 +20,7 @@ import { TemplateCard } from './CommandsTab';
 import { suggestable } from '@/lib/players';
 import { plainText } from '@/lib/foreign';
 
-function refusal(t: (k: string) => string, e: unknown): string {
+function refusal(t: TFunction, e: unknown): string {
   return reasonText(t, e instanceof ApiError ? e.problem : undefined);
 }
 

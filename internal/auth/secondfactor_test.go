@@ -26,7 +26,7 @@ type fakeMailer struct {
 	sent []sentMail
 }
 
-func (m *fakeMailer) SendRecovery(_ context.Context, to, link string) string {
+func (m *fakeMailer) SendRecovery(_ context.Context, _, to, link string) string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.sent = append(m.sent, sentMail{to, link})
