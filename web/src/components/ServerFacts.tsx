@@ -6,37 +6,19 @@ import { useMemoryText, useStatusText } from '@/lib/facttext';
 import type { Load, LoadValue, ServerFacts, Tone } from '@/lib/status';
 import { cn } from '@/lib/utils';
 
-const text: Record<Tone, string> = {
+// toneText is the text colour of a tone.
+const toneText: Record<Tone, string> = {
   ok: 'text-ok',
   warn: 'text-warn',
   danger: 'text-danger',
   muted: 'text-muted',
 };
 
-// StatusLine is the status of a server in its tone, with since when it
-// holds where known (FB-15, D-249); card and topology node share it (FB-22).
-// With title the full line stays readable where it is cut (FB-13).
-export function StatusLine({
-  facts,
-  className,
-  id,
-  title,
-}: {
-  facts: ServerFacts;
-  className?: string;
-  id?: string;
-  title?: boolean;
-}) {
-  const line = useStatusText(facts);
-  return (
-    <p
-      id={id}
-      title={title ? line : undefined}
-      className={cn('text-body', text[facts.tone], className)}
-    >
-      {line}
-    </p>
-  );
+// StatusLine is the status of a server in its tone (FB-15, D-249), on the
+// card with since when it holds.
+export function StatusLine({ facts }: { facts: ServerFacts }) {
+  const text = useStatusText(facts);
+  return <p className={cn('text-body', toneText[facts.tone])}>{text}</p>;
 }
 
 const line: Record<Tone, string> = {

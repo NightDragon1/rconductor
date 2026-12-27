@@ -24,30 +24,37 @@ export type AgentHost = {
 
 // byAgent sorts the servers by their agent for the topology (UI-010): the
 // display name of the host comes from the agent, if the role may read it,
-// else from the host group of its servers (D-089). Named hosts first by
-// name, the others after them in the order of the answer; servers without
-// an agent come apart as the rest.
+// else from the host group of its servers (D-089). names holds the agents
+// the role may read; one without a server is a host too (AGT-018). Named
+// hosts first by name, the others after them in the order of the answer;
+// servers without an agent come apart as the rest.
 export function byAgent(
   servers: Server[],
   names: Map<string, string | undefined> = new Map(),
+  lng = 'en',
 ): { hosts: AgentHost[]; rest: Server[] } {
   const groups = new Map<string, AgentHost>();
   const rest: Server[] = [];
+  const group = (agentId: string) => {
+    let g = groups.get(agentId);
+    if (!g) {
+      g = { agentId, displayName: names.get(agentId), servers: [] };
+      groups.set(agentId, g);
+    }
+    return g;
+  };
   for (const s of servers) {
     if (!s.agent_id) {
       rest.push(s);
       continue;
     }
-    let g = groups.get(s.agent_id);
-    if (!g) {
-      g = { agentId: s.agent_id, servers: [] };
-      groups.set(s.agent_id, g);
-    }
-    g.displayName ??= names.get(s.agent_id) ?? s.host_group?.display_name;
+    const g = group(s.agent_id);
+    g.displayName ??= s.host_group?.display_name;
     g.servers.push(s);
   }
+  for (const id of names.keys()) group(id);
   const hosts = [...groups.values()];
   const named = hosts.filter((g) => g.displayName);
-  named.sort((a, b) => (a.displayName ?? '').localeCompare(b.displayName ?? ''));
+  named.sort((a, b) => (a.displayName ?? '').localeCompare(b.displayName ?? '', lng));
   return { hosts: [...named, ...hosts.filter((g) => !g.displayName)], rest };
 }

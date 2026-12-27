@@ -7,9 +7,11 @@ import { useTranslation } from 'react-i18next';
 import { useLiveServers } from '@/api/live-servers';
 import { useAgents, type Agent, type Server } from '@/api/servers';
 import { useSession } from '@/api/session';
+import { plainText } from '@/lib/foreign';
 import { ForeignText } from '@/components/ForeignText';
 import { byAgent } from '@/lib/hostgroups';
-import { serverFacts, type Tone } from '@/lib/status';
+import { hostLoadOf, serverFacts, type Load, type Tone } from '@/lib/status';
+import { formatDateTime } from '@/lib/datetime';
 import {
   agentOlder,
   layoutTopology,
@@ -17,7 +19,7 @@ import {
   type Box,
   type TopologyLayout,
 } from '@/lib/topology';
-import { LoadLine, StatusEdge, StatusLine } from '@/components/ServerFacts';
+import { LoadLine, StatusEdge } from '@/components/ServerFacts';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/PageHeader';
 
@@ -43,9 +45,13 @@ const box =
 // place puts a node where the layout function says (FB-15).
 const place = (b: Box) => ({ left: b.x, top: b.y, width: b.width, height: b.height });
 
-// serverLines is the number of text lines of a server node: name and
-// status, and the load where the server has container data (FB-22).
-const serverLines = (s: Server) => (serverFacts(s).load ? 3 : 2);
+// The text lines of a server node: name, status, since when, load. All have
+// the same height, a line without a value stays empty (D-355).
+const serverLines = 4;
+
+// The hosts without a server come from the agents alone, which no live
+// topic brings: the page asks for them as often as an agent measures.
+const agentsEvery = 30_000;
 
 // ServerNodes are the servers of a host as small cards like on the
 // overview: the status line on the left, the status with since when
@@ -70,10 +76,10 @@ function ServerNodes({ servers, column }: { servers: Server[]; column: Placed })
 }
 
 // ServerNode is one server of a column. The whole node is the link to the
-// server, so it is one tap target at its own height (UI-012) and the lines
-// keep their place on a phone (FB-22); the name names the link, the status
-// describes it.
+// server, so it is one tap target at its own height (UI-012); the name
+// names the link, status and since describe it.
 function ServerNode({ server: s, box: b }: { server: Server; box: Box }) {
+  const { t, i18n } = useTranslation();
   const id = useId();
   const facts = serverFacts(s);
   return (
@@ -90,14 +96,19 @@ function ServerNode({ server: s, box: b }: { server: Server; box: Box }) {
         to="/consoles/$serverId"
         params={{ serverId: s.id }}
         aria-labelledby={`${id}-name`}
-        aria-describedby={`${id}-status`}
+        aria-describedby={`${id}-status ${id}-since`}
         className="flex h-full min-w-0 flex-col gap-0.5 py-2 pr-3 pl-4"
       >
-        <bdi id={`${id}-name`} className="truncate font-mono group-hover:underline">
+        <bdi id={`${id}-name`} title={s.name} className="truncate font-mono group-hover:underline">
           {s.name}
         </bdi>
-        <StatusLine id={`${id}-status`} facts={facts} className="truncate" title />
-        <LoadLine load={facts.load} node />
+        <span id={`${id}-status`} className={text[facts.tone]}>
+          {t(`status.${facts.status}`)}
+        </span>
+        <span id={`${id}-since`} className="h-5 text-muted">
+          {facts.since && t('overview.since', { time: formatDateTime(facts.since, i18n.language) })}
+        </span>
+        {facts.load ? <LoadLine load={facts.load} node /> : <span className="h-5" />}
       </Link>
     </li>
   );
@@ -108,19 +119,25 @@ function ServerNode({ server: s, box: b }: { server: Server; box: Box }) {
 // number of its servers; the version, the warning of an agent older than
 // the panel and the link to the agent only for the RCON admin, who may read
 // the agents (F10, UI-005). The status line shows the warning, else the
-// connection state. No load values of the host (FB-15).
+// connection state. The load of the host is the third line, the warning a
+// fourth (D-356).
 function HostNode({
   name,
+  title,
   agent,
   connected,
   count,
+  load,
   panelVersion,
   box: b,
 }: {
   name: ReactNode;
+  // The full name, which is foreign data and may be cut.
+  title?: string;
   agent?: Agent;
   connected?: boolean;
   count: number;
+  load: Load;
   panelVersion: string;
   box: Box;
 }) {
@@ -132,31 +149,23 @@ function HostNode({
   const body = (
     <>
       <StatusEdge tone={older ? 'warn' : tone} node />
-      <span className="truncate font-semibold">{name}</span>
-      <span
-        className="truncate text-muted"
-        title={[
-          t('topology.agent'),
-          agent?.version,
-          t('topology.sep'),
-          t(`topology.state.${state}`),
-          t('topology.sep'),
-          t('topology.servers', { count }),
-        ]
-          .filter(Boolean)
-          .join(' ')}
-      >
+      <span title={title} className="truncate font-semibold">
+        {name}
+      </span>
+      <span className="flex gap-1 whitespace-nowrap text-muted">
         {t('topology.agent')}{' '}
         {agent && (
           <>
-            <bdi className="font-mono text-text">
+            <bdi title={plainText(agent.version)} className="min-w-0 truncate font-mono text-text">
               <ForeignText text={agent.version} />
             </bdi>{' '}
           </>
         )}
-        {t('topology.sep')} <span className={text[tone]}>{t(`topology.state.${state}`)}</span>{' '}
-        {t('topology.sep')} {t('topology.servers', { count })}
+        <span>{t('topology.sep')}</span>{' '}
+        <span className={text[tone]}>{t(`topology.state.${state}`)}</span>{' '}
+        <span>{t('topology.sep')}</span> <span>{t('topology.servers', { count })}</span>
       </span>
+      <LoadLine load={load} node />
       {older && (
         <span className="flex items-center gap-1 text-warn">
           <TriangleAlert aria-hidden className="size-4 shrink-0" />
@@ -206,44 +215,46 @@ function useWidth() {
 // or kept (FB-15). It follows servers.overview like the cards; the
 // backend decides what the role gets.
 export function TopologyPage({ tabs }: { tabs?: ReactNode } = {}) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { data: session } = useSession();
   const rcon = session?.user.role === 'rcon_admin';
   const panelVersion = session?.panel_version ?? '';
   const servers = useLiveServers();
-  const agentList = useAgents(rcon);
+  const agentList = useAgents(rcon, agentsEvery);
   const [ref, width] = useWidth();
   // Agent data only for the RCON admin (F10), even if a cache held them.
   const agents = new Map(rcon ? (agentList.data ?? []).map((a) => [a.id, a]) : []);
   const all = servers.data ?? [];
   const { hosts, rest } = byAgent(
     all,
-    new Map([...agents.values()].map((a) => [a.id, a.display_name])),
+    new Map(
+      [...agents.values()].filter((a) => a.status === 'active').map((a) => [a.id, a.display_name]),
+    ),
+    i18n.language,
   );
-  // The heights of the nodes follow their lines (FB-22): a host has name
-  // and agent with state and count, the warning line only for an older
-  // agent.
+  const empty = hosts.length === 0 && rest.length === 0;
+  // The heights of the nodes follow their lines (FB-22): a host has name,
+  // agent with state and count, and load, the warning line only for an
+  // older agent.
   const older = (id: string) => {
     const a = agents.get(id);
     return a ? agentOlder(a.version, panelVersion) : false;
   };
   const columns = hosts.map((h) => ({
-    host: nodeHeight(older(h.agentId) ? 3 : 2),
-    servers: h.servers.map((s) => nodeHeight(serverLines(s))),
+    host: nodeHeight(older(h.agentId) ? 4 : 3),
+    servers: h.servers.map(() => nodeHeight(serverLines)),
   }));
   if (rest.length > 0)
-    columns.push({ host: nodeHeight(2), servers: rest.map((s) => nodeHeight(serverLines(s))) });
+    columns.push({ host: nodeHeight(2), servers: rest.map(() => nodeHeight(serverLines)) });
   const layout = layoutTopology(columns, width);
   let unnamed = 0;
   return (
     <div className="flex flex-col gap-section">
       <PageHeader title={t('nav.consoles')} description={t('topology.explain')} tabs={tabs} />
       {servers.isPending && <p className="text-body text-muted">{t('app.loading')}</p>}
-      {!servers.isPending && all.length === 0 && (
-        <p className="text-body text-muted">{t('home.empty')}</p>
-      )}
+      {!servers.isPending && empty && <p className="text-body text-muted">{t('home.empty')}</p>}
       <div ref={ref} className="overflow-x-auto">
-        {all.length > 0 && (
+        {!empty && (
           <div className="relative" style={{ width: layout.width, height: layout.height }}>
             <svg
               aria-hidden
@@ -261,7 +272,7 @@ export function TopologyPage({ tabs }: { tabs?: ReactNode } = {}) {
               style={place(layout.panel)}
             >
               <span className="font-semibold">{t('topology.panel')}</span>
-              <span className="truncate text-muted">
+              <span className="text-muted">
                 {t('topology.panelInfo', { version: panelVersion, ...panelPorts })}
               </span>
             </div>
@@ -281,9 +292,10 @@ export function TopologyPage({ tabs }: { tabs?: ReactNode } = {}) {
                     </li>
                   );
                 const agent = agents.get(h.agentId);
-                const connected =
-                  agent?.connected ??
-                  h.servers.find((s) => s.runtime?.container)?.runtime?.container?.agent_connected;
+                // The servers bring the state and the load of their host live.
+                const containers = h.servers.flatMap((s) => s.runtime?.container ?? []);
+                const connected = agent?.connected ?? containers[0]?.agent_connected;
+                const load = hostLoadOf(containers.find((c) => c.host)?.host ?? agent?.host);
                 return (
                   <li key={h.agentId} className="absolute" style={place(column.box)}>
                     <HostNode
@@ -294,9 +306,11 @@ export function TopologyPage({ tabs }: { tabs?: ReactNode } = {}) {
                           t('home.hostUnnamed', { n: ++unnamed })
                         )
                       }
+                      title={h.displayName && plainText(h.displayName)}
                       agent={agent}
                       connected={connected}
                       count={h.servers.length}
+                      load={load}
                       panelVersion={panelVersion}
                       box={column.box}
                     />
