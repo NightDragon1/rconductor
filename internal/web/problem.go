@@ -76,9 +76,7 @@ func WriteProblemCode(w http.ResponseWriter, status int, reason api.ReasonCode, 
 	if code != "" {
 		p.Code = &code
 	}
-	if len(params) > 0 {
-		p.Params = &params
-	}
+	p.Params = paramsPtr(params)
 	if detail != "" {
 		p.Detail = &detail
 	}
@@ -89,4 +87,12 @@ func WriteProblemCode(w http.ResponseWriter, status int, reason api.ReasonCode, 
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(p)
+}
+
+// paramsPtr leaves empty values out of an answer.
+func paramsPtr(params map[string]any) *map[string]any {
+	if len(params) == 0 {
+		return nil
+	}
+	return &params
 }

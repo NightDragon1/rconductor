@@ -83,8 +83,10 @@ func (z fakeZones) LeaveServerAdmin(ctx context.Context, tx *sql.Tx, a zones.Act
 }
 
 type notice struct {
-	to   []string
-	text string
+	to     []string
+	text   string
+	code   string
+	params map[string]any
 }
 
 type fakeNotices struct {
@@ -92,10 +94,10 @@ type fakeNotices struct {
 	sent []notice
 }
 
-func (n *fakeNotices) SystemTx(_ context.Context, _ *sql.Tx, to []string, text string) (string, error) {
+func (n *fakeNotices) SystemTx(_ context.Context, _ *sql.Tx, to []string, code, text string, params map[string]any) (string, error) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	n.sent = append(n.sent, notice{to, text})
+	n.sent = append(n.sent, notice{to, text, code, params})
 	return "msg", nil
 }
 
@@ -332,7 +334,7 @@ func TestLeaveAndDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(f.notices.sent) != 1 || !slices.Contains(f.notices.sent[0].to, f.ids["za"]) || !slices.Contains(f.notices.sent[0].to, f.ids["zm"]) ||
-		!strings.Contains(f.notices.sent[0].text, "left the zone Z") {
+		!strings.Contains(f.notices.sent[0].text, "left the zone Z") || !strings.HasSuffix(f.notices.sent[0].code, "_left") || f.notices.sent[0].params["zone"] != "Z" {
 		t.Fatalf("notices = %+v", f.notices.sent)
 	}
 	if f.count(`SELECT count(*) FROM users WHERE id = ? AND unassigned_since IS NOT NULL AND last_zone_id = 'zz'`, f.ids["u1"]) != 1 {

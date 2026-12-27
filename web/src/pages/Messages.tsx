@@ -26,7 +26,7 @@ import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/PageHeader';
 import { roleOf } from '@/nav';
 import { formatDateTime } from '@/lib/datetime';
-import { detailText } from '@/lib/problem';
+import { detailText, noticeText } from '@/lib/problem';
 
 const pageSize = 50;
 
@@ -329,7 +329,7 @@ function MessageItem({
         )}
       >
         <span className="truncate">
-          <ForeignText text={messageTitle(m.text)} />
+          <ForeignText text={messageTitle(noticeText(t, m))} />
         </span>
         <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-hint">
           {!m.read && (
@@ -410,7 +410,7 @@ function MessageView({ message: m, onBack }: { message: Message; onBack: () => v
         )}
       </header>
       <p className="whitespace-pre-wrap wrap-anywhere">
-        <ForeignText text={m.text} />
+        <ForeignText text={noticeText(t, m)} />
       </p>
       {note && (
         <p role="alert" className="text-danger wrap-anywhere">

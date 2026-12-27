@@ -1489,7 +1489,8 @@
     "sent": "Invitation sent to {{name}}",
     "duplicate": "The user already has an assignment in one of these zones.",
     "alreadyAssigned": "already assigned",
-    "serverAdminOfArea": "The user is server admin of this area and cannot be moderator or supporter here."
+    "serverAdminOfArea": "The user is server admin of this area and cannot be moderator or supporter here.",
+    "zones": "Zones"
   },
   "userCombobox": {
     "placeholder": "Type at least 2 characters of the username",
@@ -1805,5 +1806,32 @@
       "server_twice": "This server is listed twice: {{id}}",
       "unassigned_rename": "The Unassigned zone cannot be renamed."
     }
+  },
+  "notice": {
+    "zone_moved": "The zone {{zone}} now belongs to other server admins.",
+    "moderator_left": "{{name}} left the zone {{zone}} as moderator.",
+    "supporter_left": "{{name}} left the zone {{zone}} as supporter.",
+    "admin_left_one": "{{name}} is no longer server admin of {{count}} server.",
+    "admin_left_other": "{{name}} is no longer server admin of {{count}} servers.",
+    "last_admin_left_one": "{{name}} left as the last server admin of {{count}} server; it has no server admin now.",
+    "last_admin_left_other": "{{name}} left as the last server admin of {{count}} servers; they have no server admin now."
+  },
+  "effect": {
+    "zone_moves": "The zone {{zone}} moves to its new admins as a whole.",
+    "new_unassigned_one": "{{count}} server goes to the Unassigned zone of its new admins.",
+    "new_unassigned_other": "{{count}} servers go to the Unassigned zone of their new admins.",
+    "zone_split_one": "The zone {{zone}} is split between {{count}} admin set.",
+    "zone_split_other": "The zone {{zone}} is split between {{count}} admin sets.",
+    "last_admin": "The zone {{zone}} loses its last admin.",
+    "promotion_one": "{{count}} person of the zone {{zone}} becomes its admin; the assignment ends.",
+    "promotion_other": "{{count}} people of the zone {{zone}} become its admins; their assignments end.",
+    "admin_gains_one": "An admin gains {{count}} server.",
+    "admin_gains_other": "An admin gains {{count}} servers.",
+    "admin_loses_one": "An admin loses {{count}} server.",
+    "admin_loses_other": "An admin loses {{count}} servers.",
+    "people_lose_one": "{{count}} person of the old zone loses access, servers: {{servers}}.",
+    "people_lose_other": "{{count}} people of the old zone lose access, servers: {{servers}}.",
+    "people_gain_one": "{{count}} person of the zone {{zone}} gains access, servers: {{servers}}.",
+    "people_gain_other": "{{count}} people of the zone {{zone}} gain access, servers: {{servers}}."
   }
 }
