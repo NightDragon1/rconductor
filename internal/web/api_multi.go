@@ -67,13 +67,10 @@ func (s *apiServer) SendMultiCommand(ctx context.Context, req api.SendMultiComma
 	for _, it := range items {
 		sid, _ := uuid.Parse(it.ServerID)
 		item := api.MultiCommandItem{ServerId: sid, Result: api.MultiCommandItemResult(it.Result), RequestId: uuidPtr(it.RequestID),
-			Detail: strPtr(it.Detail), Code: strPtr(it.Code), Command: strPtr(it.Command), Response: strPtr(it.Response)}
+			Detail: strPtr(it.Detail), Code: strPtr(it.Code), Params: paramsPtr(it.Params), Command: strPtr(it.Command), Response: strPtr(it.Response)}
 		if it.Reason != "" {
 			r := api.ReasonCode(it.Reason)
 			item.Reason = &r
-		}
-		if len(it.Params) > 0 {
-			item.Params = &it.Params
 		}
 		if it.Truncated {
 			item.Truncated = &it.Truncated

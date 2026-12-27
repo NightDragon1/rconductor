@@ -34,7 +34,8 @@ func isCodeName(name string) bool {
 }
 
 // refusals lists the codes a Go file names: as a value of a field, a
-// variable or a constant named code, and in a call of WriteProblemCode.
+// variable or a constant named code, and in a call of WriteProblemCode or
+// SystemTx.
 func refusals(file *ast.File) []refusal {
 	var out []refusal
 	add := func(e ast.Expr, params ast.Expr, open bool) {
@@ -48,7 +49,7 @@ func refusals(file *ast.File) []refusal {
 		case *ast.CompositeLit:
 			// Only a refusal itself names its values where it names its code.
 			name := lastName(v.Type)
-			open := name != "InvalidError" && name != "ConflictError" && name != "problem"
+			open := name != "InvalidError" && name != "ConflictError" && name != "problem" && name != "Effect"
 			var params ast.Expr
 			for _, e := range v.Elts {
 				if kv, ok := e.(*ast.KeyValueExpr); ok && strings.EqualFold(lastName(kv.Key), "params") {
@@ -58,6 +59,22 @@ func refusals(file *ast.File) []refusal {
 			for _, e := range v.Elts {
 				if kv, ok := e.(*ast.KeyValueExpr); ok && isCodeName(lastName(kv.Key)) {
 					add(kv.Value, params, open)
+				}
+			}
+			// An effect without a code of its own goes by its kind (D-339).
+			if name == "Effect" {
+				var kind string
+				coded := false
+				for _, e := range v.Elts {
+					if kv, ok := e.(*ast.KeyValueExpr); ok {
+						coded = coded || lastName(kv.Key) == "Code"
+						if lastName(kv.Key) == "Kind" {
+							kind, _ = text(kv.Value)
+						}
+					}
+				}
+				if names, known := paramNames(params); !coded && kind != "" {
+					out = append(out, refusal{"effect." + kind, names, !known})
 				}
 			}
 		case *ast.AssignStmt:
@@ -74,6 +91,9 @@ func refusals(file *ast.File) []refusal {
 			}
 		case *ast.CallExpr:
 			if lastName(v.Fun) == "WriteProblemCode" && len(v.Args) == 6 {
+				add(v.Args[3], v.Args[5], false)
+			}
+			if lastName(v.Fun) == "SystemTx" && len(v.Args) == 6 {
 				add(v.Args[3], v.Args[5], false)
 			}
 		}
@@ -131,11 +151,15 @@ func untranslated(refused []refusal, texts map[string]any) []string {
 	return out
 }
 
-// lookup finds the text of a code such as server.name_taken; one with
+// lookup finds the text of a code such as server.name_taken below error,
+// that of a notice or an effect by itself; one with
 // plural forms is found by its form other.
 func lookup(texts map[string]any, code string) (string, bool) {
 	area, reason, _ := strings.Cut(code, ".")
-	in, _ := texts[area].(map[string]any)
+	in, ok := texts[area].(map[string]any)
+	if errors, _ := texts["error"].(map[string]any); !ok || area != "notice" && area != "effect" {
+		in, _ = errors[area].(map[string]any)
+	}
 	for _, k := range []string{reason, reason + "_other"} {
 		if s, ok := in[k].(string); ok && s != "" {
 			return s, true
@@ -149,8 +173,8 @@ func TestNFR007EveryCodeHasAText(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var file struct{ Error map[string]any }
-	if err := json.Unmarshal(raw, &file); err != nil {
+	var texts map[string]any
+	if err := json.Unmarshal(raw, &texts); err != nil {
 		t.Fatal(err)
 	}
 	all := map[string]bool{}
@@ -159,18 +183,21 @@ func TestNFR007EveryCodeHasAText(t *testing.T) {
 		for _, r := range found {
 			all[r.code] = true
 		}
-		for _, p := range untranslated(found, file.Error) {
+		for _, p := range untranslated(found, texts) {
 			t.Error(p)
 		}
 	})
-	if !all["server.name_taken"] || !all["request.invalid"] || !all["user.contact_length"] {
+	if !all["server.name_taken"] || !all["request.invalid"] || !all["user.contact_length"] || !all["notice.zone_moved"] || !all["notice.admin_left"] || !all["effect.zone_split"] {
 		t.Errorf("only %d codes found: %v", len(all), slices.Sorted(maps.Keys(all)))
 	}
 }
 
 // The check itself finds a missing text and wrong placeholders.
 func TestNFR007UntranslatedFinds(t *testing.T) {
-	texts := map[string]any{"a": map[string]any{"plain": "Text", "max": "At most {{max}}", "n_one": "One", "n_other": "{{count}} of them"}}
+	texts := map[string]any{
+		"error":  map[string]any{"a": map[string]any{"plain": "Text", "max": "At most {{max}}", "n_one": "One", "n_other": "{{count}} of them"}},
+		"effect": map[string]any{"split": "{{zone}} is split"},
+	}
 	for expr, want := range map[string]int{
 		`&InvalidError{Code: "a.plain", Detail: "x"}`:                                   0,
 		`&InvalidError{Code: "a.other", Detail: "x"}`:                                   1,
@@ -183,6 +210,9 @@ func TestNFR007UntranslatedFinds(t *testing.T) {
 		`func() { d.Code, d.Detail = "a.none", "x" }`:                                   1,
 		`WriteProblemCode(w, 400, "invalid", "a.max", "x", nil)`:                        1,
 		`WriteProblemCode(w, 400, "invalid", "a.max", "x", map[string]any{"max": 1})`:   0,
+		`Effect{Kind: "split", Params: map[string]any{"zone": "x"}}`:                    0,
+		`Effect{Kind: "split"}`:                                                         1,
+		`s.SystemTx(ctx, tx, to, "notice.none", "x", nil)`:                              1,
 		`audit.Entry{Action: "a.none"}`:                                                 0,
 	} {
 		file, err := parser.ParseFile(token.NewFileSet(), "x.go", "package x\nvar _ = "+expr+"\n", 0)
