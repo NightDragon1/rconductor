@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { useText, type Say } from '@/lib/message';
 
 // PasswordConfirmDialog asks for the password, and with the second factor
 // on for a code, before changes that need it apply (D-213). apply returns
@@ -32,18 +33,18 @@ export function PasswordConfirmDialog({
   items: string[];
   others?: boolean;
   code: boolean;
-  onApply: (password: string, code: string) => Promise<string | null>;
+  onApply: (password: string, code: string) => Promise<Say | null>;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const [error, setError] = useState('');
+  const [error, setError] = useText();
   const [busy, setBusy] = useState(false);
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     setBusy(true);
-    setError('');
+    setError();
     const refused = await onApply(String(f.get('password')), String(f.get('code') ?? ''));
     setBusy(false);
     if (refused) setError(refused);
@@ -54,7 +55,7 @@ export function PasswordConfirmDialog({
       open={open}
       onOpenChange={(o) => {
         if (!o) {
-          setError('');
+          setError();
           onClose();
         }
       }}

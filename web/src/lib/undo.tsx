@@ -16,13 +16,14 @@ import type { Outcome } from '@/api/users';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { reasonText } from '@/lib/admin';
 import { Button } from '@/components/ui/button';
+import { useText, type Say } from '@/lib/message';
 
 // UNDO_MS is how long Undo stays offered after a save (UI-008, D-048).
 export const UNDO_MS = 5000;
 
 interface Note {
   id: number;
-  label: string;
+  label: string | Say;
   // revert sends the previous state as a new change; without it the note
   // only tells that the change is saved.
   revert?: () => void;
@@ -31,7 +32,7 @@ interface Note {
 }
 
 interface Undo {
-  saved: (label: string, revert?: () => void) => void;
+  saved: (label: string | Say, revert?: () => void) => void;
   undoLast: () => void;
   // guard runs leave at once, or after a question while something is
   // unsaved; for what leaves a panel without leaving the page.
@@ -66,7 +67,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
   // waiting hides the question while a leave waits for a save; error is
   // the refusal of that save, shown in the question.
   const [waiting, setWaiting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useText();
   const turn = useRef(0);
   const blocker = useBlocker({
     shouldBlockFn: () => {
@@ -114,7 +115,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
         if (mine !== turn.current) return;
         setWaiting(false);
         if (failed) {
-          setError(reasonText(t, failed));
+          setError((t) => reasonText(t, failed));
           ask();
           return;
         }
@@ -122,12 +123,12 @@ export function UndoProvider({ children }: { children: ReactNode }) {
         setSettled((n) => n + 1);
       });
     },
-    [settle, t],
+    [settle, setError],
   );
 
   const drop = useCallback((id: number) => setNotes((n) => n.filter((x) => x.id !== id)), []);
   const saved = useCallback(
-    (label: string, revert?: () => void) => {
+    (label: string | Say, revert?: () => void) => {
       const id = ++seq.current;
       const timer = setTimeout(() => drop(id), UNDO_MS);
       setNotes((n) => [...n, { id, label, revert, timer, until: Date.now() + UNDO_MS }]);
@@ -185,14 +186,14 @@ export function UndoProvider({ children }: { children: ReactNode }) {
         action={t('undo.leave')}
         onClose={() => {
           setLeaving(null);
-          setError(null);
+          setError();
           blocker.reset?.();
         }}
         onConfirm={() => {
           dirty.current.clear();
           leaving?.();
           setLeaving(null);
-          setError(null);
+          setError();
           blocker.proceed?.();
         }}
       >
@@ -210,7 +211,9 @@ export function UndoProvider({ children }: { children: ReactNode }) {
               role="status"
               className="flex items-center gap-4 rounded-lg border border-border bg-surface-raised px-4 py-3 text-sm shadow-lg"
             >
-              <span>{t('undo.saved', { what: n.label })}</span>
+              <span>
+                {t('undo.saved', { what: typeof n.label === 'string' ? n.label : n.label(t) })}
+              </span>
               {n.revert && (
                 <>
                   <Button type="button" variant="quiet" size="sm" onClick={() => undo(n.id)}>

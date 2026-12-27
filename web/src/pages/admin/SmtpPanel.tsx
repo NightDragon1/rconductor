@@ -23,6 +23,7 @@ import { reasonText } from '@/lib/admin';
 import { usePhone } from '@/lib/phone';
 import { TrustSection } from './SmtpPanelTrust';
 import { choiceOf, failText, trustOf, type Choice, type TestResult } from './SmtpPanelTrustLib';
+import { useNote } from '@/lib/message';
 
 type SMTP = components['schemas']['SMTPSettings'];
 type Encryption = SMTP['encryption'];
@@ -62,7 +63,7 @@ export function SmtpPanel() {
   });
   const [draft, setDraft] = useState<Draft | null>(null);
   const [removePassword, setRemovePassword] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [message, setMessage] = useNote();
   const [testOpen, setTestOpen] = useState(false);
   // seen is the last certificate a test mail or probe showed (FB-2).
   const [seen, setSeen] = useState<TestResult | null>(null);
@@ -93,7 +94,8 @@ export function SmtpPanel() {
       const problem = r.error as { reason?: string; detail?: string } | undefined;
       setMessage({
         ok: false,
-        text: problem?.reason === 'conflict' ? t('admin.conflict') : reasonText(t, problem),
+        text: (t) =>
+          problem?.reason === 'conflict' ? t('admin.conflict') : reasonText(t, problem),
       });
       if (problem?.reason === 'conflict') void qc.invalidateQueries({ queryKey: smtpKey });
       return;
@@ -101,7 +103,7 @@ export function SmtpPanel() {
     setDraft(null);
     setRemovePassword(false);
     qc.setQueryData(smtpKey, r.data);
-    setMessage({ ok: true, text: t('admin.saved') });
+    setMessage({ ok: true, text: (t) => t('admin.saved') });
     // A first pin needs the server's fingerprint: show it right away.
     if (r.data.trust === 'pin' && !r.data.pin_sha256) {
       try {
@@ -292,7 +294,7 @@ function TestDialog({
   const { t } = useTranslation();
   const [to, setTo] = useState('');
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [result, setResult] = useNote();
   const send = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -300,12 +302,16 @@ function TestDialog({
     try {
       const r = must(await api.POST('/settings/smtp/test', { body: { to: to.trim() } }));
       onResult(r);
-      setResult(r.ok ? { ok: true, text: t('smtp.sent') } : { ok: false, text: failText(t, r) });
+      setResult(
+        r.ok
+          ? { ok: true, text: (t) => t('smtp.sent') }
+          : { ok: false, text: (t) => failText(t, r) },
+      );
     } catch (err) {
       const reason = err instanceof ApiError ? err.problem?.reason : undefined;
       setResult({
         ok: false,
-        text:
+        text: (t) =>
           reason === 'rate_limited'
             ? t('smtp.rateLimited')
             : reasonText(t, err instanceof ApiError ? err.problem : undefined),

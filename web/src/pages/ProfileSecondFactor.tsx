@@ -10,6 +10,7 @@ import { confirmProblem } from '@/lib/confirmProblem';
 import { TwoFactorSetup, type Setup } from '@/components/TwoFactorSetup';
 import { Section } from '@/components/layout/Section';
 import { Button } from '@/components/ui/button';
+import { useText, type Say } from '@/lib/message';
 
 const key = ['me', 'second-factor'] as const;
 
@@ -26,23 +27,26 @@ export function ProfileSecondFactor() {
   });
   const [asking, setAsking] = useState<'on' | 'off' | null>(null);
   const [setup, setSetup] = useState<Setup | null>(null);
-  const [done, setDone] = useState('');
+  const [done, setDone] = useText();
   if (!sf.data) return null;
   const on = sf.data.enabled;
 
-  const refused = (e: unknown) =>
-    confirmProblem(t, e) ??
-    (e instanceof ApiError && e.problem?.reason === 'conflict'
-      ? t('twofactor.requiredOn')
-      : t('admin.reason.other'));
+  const refused = (e: unknown): Say =>
+    confirmProblem(e) ??
+    ((t) =>
+      t(
+        e instanceof ApiError && e.problem?.reason === 'conflict'
+          ? 'twofactor.requiredOn'
+          : 'admin.reason.other',
+      ));
 
-  const apply = async (password: string, code: string): Promise<string | null> => {
+  const apply = async (password: string, code: string): Promise<Say | null> => {
     try {
       if (asking === 'on') {
         setSetup(must(await api.POST('/me/second-factor/setup', { body: { password } })));
       } else {
         must(await api.POST('/me/second-factor/disable', { body: { password, code } }));
-        setDone(t('twofactor.off'));
+        setDone((t) => t('twofactor.off'));
         await qc.invalidateQueries({ queryKey: key });
         await qc.invalidateQueries({ queryKey: meKey });
       }
@@ -71,7 +75,7 @@ export function ProfileSecondFactor() {
           initial={setup}
           onDone={() => {
             setSetup(null);
-            setDone(t('twofactor.nowOn'));
+            setDone((t) => t('twofactor.nowOn'));
             void qc.invalidateQueries({ queryKey: key });
             void qc.invalidateQueries({ queryKey: meKey });
           }}

@@ -15,6 +15,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { TabBar } from '@/components/TabBar';
 import { Button } from '@/components/ui/button';
 import { reasonText } from '@/lib/admin';
+import { useText } from '@/lib/message';
 
 type Leave = { id: string; title: string; text: string };
 type Row = {
@@ -35,7 +36,7 @@ export function ProfileAssignmentsPage() {
   const me = useMe();
   const servers = useServers();
   const [leave, setLeave] = useState<Leave | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useText();
   const serverNames = (ids: string[]) =>
     ids.map((id) => servers.data?.find((s) => s.id === id)?.name ?? id).join(', ');
 
@@ -45,13 +46,13 @@ export function ProfileAssignmentsPage() {
     }
   };
   const run = async (call: () => Promise<{ error?: unknown; response: Response }>) => {
-    setError('');
+    setError();
     try {
       const r = await call();
       if (!r.response.ok) must(r);
       refresh();
     } catch (e) {
-      setError(reasonText(t, e instanceof ApiError ? e.problem : undefined));
+      setError((t) => reasonText(t, e instanceof ApiError ? e.problem : undefined));
     }
   };
   const doLeave = (id: string) => {

@@ -10,6 +10,7 @@ import { AuthFrame, FormError } from '@/components/AuthFrame';
 import { Field } from '@/components/layout/Field';
 import { RequiredLegend } from '@/components/layout/RequiredLegend';
 import { Input } from '@/components/ui/input';
+import { useText } from '@/lib/message';
 
 // tokenOf reads the recovery token from the URL fragment, which the
 // browser never sends to a server (D-046).
@@ -24,7 +25,7 @@ export function RecoverPage() {
   const { t } = useTranslation();
   const [token] = useState(tokenOf);
   const [state, setState] = useState<'form' | 'sent' | 'reset'>('form');
-  const [error, setError] = useState('');
+  const [error, setError] = useText();
   const [busy, setBusy] = useState(false);
 
   const request = async (e: FormEvent<HTMLFormElement>) => {
@@ -39,13 +40,13 @@ export function RecoverPage() {
   const redeem = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setBusy(true);
-    setError('');
+    setError();
     const r = await api.POST('/auth/recovery/redeem', {
       body: { token, password: String(new FormData(e.currentTarget).get('password')) },
     });
     setBusy(false);
     if (!r.response.ok) {
-      setError(t(r.response.status === 429 ? 'login.locked' : 'recover.failed'));
+      setError((t) => t(r.response.status === 429 ? 'login.locked' : 'recover.failed'));
       return;
     }
     // The token must not stay in the address bar or the history.
