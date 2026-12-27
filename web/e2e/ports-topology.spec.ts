@@ -22,6 +22,8 @@ test('ports and volumes per role (UI-005)', async ({ page, state }) => {
     const volumes = page.getByRole('region', { name: 'Volumes' });
     await expect(volumes).toContainText('mc-survival-data');
     await expect(volumes).toContainText(/7\.0 GB, measured/);
+    // CPU of its four cores, as in the head (UI-030).
+    await expect(page.getByRole('region', { name: 'Load', exact: true })).toContainText('CPU38 %');
   }
   // The card carries the game ports only.
   await page.goto('consoles');
