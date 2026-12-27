@@ -72,6 +72,8 @@ const keyTexts = [
   'diagnostics_max_bytes',
   'diagnostics_parallel',
   'invite_lifetime',
+  'load_warn_duration',
+  'load_warn_percent',
   'login_lockout_duration',
   'login_max_client_failures',
   'login_max_failures',
