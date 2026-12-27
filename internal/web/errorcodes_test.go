@@ -21,9 +21,6 @@ import (
 // codedPackages are the packages below internal whose refusals have codes.
 var codedPackages = []string{"agents", "auth", "commands", "diag", "logmask", "mail", "messages", "servers", "users", "web", "webui", "zones"}
 
-// codedLater are files that get their codes in a later step.
-var codedLater = map[string]bool{"users/settings.go": true, "web/api_servers.go": true}
-
 var codeFormat = regexp.MustCompile(`^[a-z0-9_]+(\.[a-z0-9_]+)+$`)
 
 // uncoded lists the refusals in a Go file without a code: an InvalidError
@@ -98,7 +95,7 @@ func eachFile(t *testing.T, run func(fset *token.FileSet, file *ast.File)) {
 			t.Fatalf("%s: %d files, %v", pkg, len(files), err)
 		}
 		for _, name := range files {
-			if strings.HasSuffix(name, "_test.go") || codedLater[pkg+"/"+filepath.Base(name)] {
+			if strings.HasSuffix(name, "_test.go") {
 				continue
 			}
 			src, err := os.ReadFile(name)

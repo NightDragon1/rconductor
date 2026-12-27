@@ -1573,7 +1573,8 @@
       "name_length": "A display name has at most {{max}} characters.",
       "name_required": "Enter a display name.",
       "no_own_log": "The agent does not send its own log.",
-      "unavailable": "The agent is not connected."
+      "unavailable": "The agent is not connected.",
+      "unsupported": "The agent does not support this. Update the agent."
     },
     "assignment": {
       "already_assigned": "Already assigned in this zone.",
@@ -1703,6 +1704,8 @@
     },
     "server": {
       "action": "The action must be start, stop or restart.",
+      "action_refused": "The agent or Docker refused the action.",
+      "action_timeout": "The action did not finish in time.",
       "agent": "The agent is unknown or not active.",
       "agent_and_container": "Agent and container must be set together.",
       "certificate_untrusted": "Test the connection and trust the certificate of the server first.",
@@ -1712,6 +1715,7 @@
       "game_port": "A game port needs a port from 1 to 65535, TCP or UDP and a name.",
       "host": "The host must be an IP address or a host name.",
       "host_length": "The host has 1 to {{max}} characters.",
+      "log_lines": "The number of lines must be {{min}} to {{max}}.",
       "name_control": "A name must not contain control characters.",
       "name_length": "A name has 1 to {{max}} characters.",
       "name_taken": "A server with this name exists.",
@@ -1732,6 +1736,14 @@
     "session": {
       "password_change_required": "Change your password first.",
       "totp_setup_required": "Set up two-factor sign-in first."
+    },
+    "setting": {
+      "duration": "{{setting}}: enter a duration from {{min}} to {{max}}.",
+      "duration_form": "{{setting}}: enter a duration such as 24h.",
+      "number": "{{setting}}: enter a whole number from {{min}} to {{max}}.",
+      "switch": "{{setting}} must be on or off.",
+      "unknown": "Unknown setting {{setting}}.",
+      "value": "The value of {{setting}} is not valid."
     },
     "smtp": {
       "ca_fetch": "The URL could not be read.",
