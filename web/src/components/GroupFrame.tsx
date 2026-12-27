@@ -8,13 +8,11 @@ import type { ReactNode } from 'react';
 // groups, so hosts, server groups or zones can use it alike.
 export function GroupFrame({
   name,
-  title,
   summary,
   children,
 }: {
-  // name labels the region; title replaces it in the head when given.
+  // name labels the region and stands in its head.
   name: string;
-  title?: ReactNode;
   summary?: ReactNode;
   children: ReactNode;
 }) {
@@ -30,7 +28,7 @@ export function GroupFrame({
       />
       <div className="mb-stack flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 className="font-mono text-body font-semibold text-frame uppercase">
-          {title ?? <bdi>{name}</bdi>}
+          <bdi>{name}</bdi>
         </h2>
         {summary !== undefined && <span className="text-body text-muted">{summary}</span>}
       </div>
