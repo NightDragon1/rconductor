@@ -1,6 +1,8 @@
 {
   "app": {
     "name": "RCONductor",
+    "nameStart": "RCON",
+    "nameEnd": "ductor",
     "loading": "Loading…",
     "moreActions": "More actions",
     "error": "Something went wrong. Please try again.",
