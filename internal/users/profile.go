@@ -107,6 +107,8 @@ type ProfileUpdate struct {
 	// ApproveSupporterInvites is the R2 switch; it acts only for a server
 	// admin, under the rights model 1.4.
 	ApproveSupporterInvites *bool
+	// Language is one of Languages (NFR-007).
+	Language *string
 	// Email checks a change of the own address with password and code and
 	// returns what writes it (D-219); nil leaves the address. It runs after
 	// the other checks, and the write joins the one transaction.
@@ -246,6 +248,11 @@ func (p *Profiles) Update(ctx context.Context, req Request, up ProfileUpdate) (U
 			}
 		}
 	}
+	if up.Language != nil {
+		if err := validLanguage(*up.Language); err != nil {
+			return User{}, err
+		}
+	}
 	b, err := json.Marshal(contacts)
 	if err != nil {
 		return User{}, err
@@ -289,10 +296,17 @@ func (p *Profiles) Update(ctx context.Context, req Request, up ProfileUpdate) (U
 			return User{}, err
 		}
 	}
+	if up.Language != nil {
+		if err := sqlitedb.New(tx).SetUserLanguage(ctx, sqlitedb.SetUserLanguageParams{
+			Language: nullable(*up.Language), UpdatedAt: store.Now(), ID: me.ID,
+		}); err != nil {
+			return User{}, err
+		}
+	}
 	// The audit names the changed fields, not their content.
 	fields := []string{}
 	for name, changed := range map[string]bool{"pseudonym": up.Pseudonym != nil, "first_name": up.FirstName != nil, "last_name": up.LastName != nil,
-		"contacts":                  up.Contacts != nil,
+		"contacts": up.Contacts != nil, "language": up.Language != nil,
 		"approve_supporter_invites": up.ApproveSupporterInvites != nil} {
 		if changed {
 			fields = append(fields, name)

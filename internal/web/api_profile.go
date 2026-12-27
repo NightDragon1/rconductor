@@ -30,7 +30,8 @@ func (s *apiServer) GetMe(ctx context.Context, _ api.GetMeRequestObject) (api.Ge
 }
 
 // meView adds what only the user himself reads: his address, the one
-// waiting for its link (D-221), and the block of his username (D-214).
+// waiting for its link (D-221), his language (NFR-007) and the block of
+// his username (D-214).
 func (s *apiServer) meView(ctx context.Context, u users.User) (api.User, error) {
 	out := toAPIUser(u)
 	p, _ := principal(ctx)
@@ -50,6 +51,11 @@ func (s *apiServer) meView(ctx context.Context, u users.User) (api.User, error) 
 			out.PendingEmail, out.PendingExpiresAt = &pending, &expires
 		}
 	}
+	language, err := s.users.Language(ctx, u.ID)
+	if err != nil {
+		return out, err
+	}
+	out.Language = strPtr(language)
 	changed, after, err := s.profiles.PseudonymChange(ctx, u.ID)
 	out.PseudonymChangedAt, out.PseudonymChangeAfter = changed, after
 	secs := int(s.profiles.UsernameInterval(ctx) / time.Second)
@@ -64,7 +70,7 @@ func (s *apiServer) UpdateMe(ctx context.Context, req api.UpdateMeRequestObject)
 	b := req.Body
 	up := users.ProfileUpdate{
 		Pseudonym: b.Pseudonym, FirstName: b.FirstName, LastName: b.LastName, Contacts: b.Contacts,
-		ApproveSupporterInvites: b.ApproveSupporterInvites,
+		ApproveSupporterInvites: b.ApproveSupporterInvites, Language: b.Language,
 	}
 	// A new address is saved with the rest or not at all (D-219); its link
 	// goes out after the commit.
