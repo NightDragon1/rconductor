@@ -52,7 +52,7 @@ func (s *apiServer) UpdateLogMasking(ctx context.Context, req api.UpdateLogMaski
 // maskingError maps the answers of the settings; invalid input is 400.
 func maskingError(err error) error {
 	if inv := (*users.InvalidError)(nil); errors.As(err, &inv) {
-		return &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: inv.Detail}
+		return &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, code: inv.Code, detail: inv.Detail, params: inv.Params}
 	}
 	return adminError(err)
 }

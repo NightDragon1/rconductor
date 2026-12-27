@@ -91,7 +91,7 @@ var (
 // Mailer sends the recovery mail; it returns the category of a failure or
 // "" (NFR-017). The link carries the token in its fragment.
 type Mailer interface {
-	SendRecovery(ctx context.Context, to, link string) string
+	SendRecovery(ctx context.Context, userID, to, link string) string
 }
 
 // SecondFactor holds what the second factor needs besides the service.
@@ -930,7 +930,7 @@ func (s *Service) sendRecovery(ctx context.Context, pseudonym, requestID string)
 		return
 	}
 	link := strings.TrimRight(s.sf.cfg.LinkBase, "/") + "/recover#" + token
-	if category := s.sf.cfg.Mail.SendRecovery(ctx, u.Email, link); category != "" {
+	if category := s.sf.cfg.Mail.SendRecovery(ctx, u.ID, u.Email, link); category != "" {
 		s.log.Warn("recovery mail not sent", slog.String(logging.KeyRequestID, requestID), slog.String(logging.KeyReason, category))
 	}
 }
@@ -980,9 +980,9 @@ func (s *Service) RedeemRecovery(ctx context.Context, token, pw string, c Client
 // (AUTH-012, D-134); without an SMTP setup the address changes at once as
 // before. The token is stored only as its hash and never logged.
 type EmailConfirm struct {
-	// Send mails subject and plain text body; it returns the category of
-	// a failure, or "".
-	Send func(ctx context.Context, to, subject, body string) string
+	// Send mails the link for an account of the user, valid until a time
+	// in the zone; it returns the category of a failure, or "".
+	Send func(ctx context.Context, userID, to, account, link string, until time.Time) string
 	// Configured reports whether an SMTP server is set up.
 	Configured func(ctx context.Context) bool
 	// Lifetime is the validity of a link (email.confirm_lifetime).
@@ -995,3 +995,11 @@ type EmailConfirm struct {
 
 // ErrMailFailed means the confirmation mail did not go out.
 var ErrMailFailed = errors.New("the confirmation mail could not be sent")
+
+// MailFailedError is ErrMailFailed with the category of the failure
+// (NFR-017).
+type MailFailedError struct{ Category string }
+
+func (e *MailFailedError) Error() string { return ErrMailFailed.Error() + ": " + e.Category }
+
+func (e *MailFailedError) Unwrap() error { return ErrMailFailed }

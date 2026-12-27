@@ -31,6 +31,8 @@ type ContainerView struct {
 	agentproto.Container
 	UpdatedAt   time.Time
 	RestartLoop bool
+	// StateSince is when the panel saw the container change to its state.
+	StateSince time.Time
 }
 
 // MetricView is the last sample of a container; Stale is set after 30 s,
@@ -39,13 +41,20 @@ type MetricView struct {
 	agentproto.Metric
 	At    time.Time
 	Stale bool
+	// CPULoad is the CPU in percent of what the container may use, nil
+	// from an agent before 1.5; the others tell a lasting load over the
+	// limit (UI-030).
+	CPULoad                      *float64
+	CPUOverloaded, MemOverloaded bool
 }
 
 type containerEntry struct {
 	c        agentproto.Container
 	updated  time.Time
+	since    time.Time // when the panel saw c.State begin
 	metric   *agentproto.Metric
 	metricAt time.Time
+	high     high
 	logs     []string
 	logSeq   uint64      // deliveries of log lines so far, for Design 2.3
 	logTotal uint64      // log lines so far: the number of the newest one
@@ -61,6 +70,18 @@ func (e *containerEntry) started(t time.Time) {
 	if len(e.starts) > 16 {
 		e.starts = slices.Clone(e.starts[len(e.starts)-16:])
 	}
+}
+
+// take replaces the container. The load begins anew with a container that
+// stopped, started again or was replaced (UI-030).
+func (e *containerEntry) take(c agentproto.Container, now time.Time) {
+	if c.State != "running" || c.ID != e.c.ID || !c.StartedAt.Equal(e.c.StartedAt) {
+		e.high = high{}
+	}
+	if c.State != e.c.State || c.ID != e.c.ID {
+		e.since = now
+	}
+	e.c, e.updated = c, now
 }
 
 func (e *containerEntry) inLoop(now time.Time) bool {
@@ -80,6 +101,10 @@ type agentEntry struct {
 	// under its name goes on counting, or clients take its lines for known
 	// ones (C5).
 	counts map[string]logCount
+	// host is the last load of the host, nil without one.
+	host     *agentproto.HostMetric
+	hostAt   time.Time
+	hostHigh high
 }
 
 type logCount struct{ seq, total uint64 }
@@ -113,6 +138,8 @@ func (a *agentEntry) fresh(name string) *containerEntry {
 type AgentData struct {
 	log *slog.Logger
 	now func() time.Time
+	// limits of the load warning.
+	limits func() LoadLimits
 
 	mu     sync.Mutex
 	agents map[string]*agentEntry
@@ -121,6 +148,7 @@ type AgentData struct {
 	onMetrics func(agentID string, containers []string)
 	onLines   func(agentID string, ll agentproto.LogLines, seq, first uint64)
 	onConnect func(agentID string)
+	onHost    func(agentID string, sampled []string)
 }
 
 // OnMetrics sets the receiver of new samples.
@@ -138,7 +166,8 @@ func (d *AgentData) OnConnect(f func(agentID string)) { d.onConnect = f }
 
 // NewAgentData returns an empty store.
 func NewAgentData(log *slog.Logger) *AgentData {
-	return &AgentData{log: log, now: func() time.Time { return time.Now().UTC() }, agents: map[string]*agentEntry{}}
+	return &AgentData{log: log, now: func() time.Time { return time.Now().UTC() }, agents: map[string]*agentEntry{},
+		limits: func() LoadLimits { return LoadLimits{Percent: DefaultLoadPercent, For: DefaultLoadFor} }}
 }
 
 // OnChange sets the receiver of container changes.
@@ -169,6 +198,9 @@ func (d *AgentData) Snapshot(agentID string, s agentproto.Snapshot) {
 	a := d.agent(agentID)
 	fresh := !a.connected
 	a.connected = true
+	if fresh {
+		a.host = nil // the agent may be another version now
+	}
 	now := d.now()
 	seen := map[string]bool{}
 	var names []string
@@ -188,7 +220,7 @@ func (d *AgentData) Snapshot(agentID string, s agentproto.Snapshot) {
 		if e.c.ID != "" && e.c.ID != c.ID {
 			e.logs, e.metric = nil, nil // another container under this name
 		}
-		e.c, e.updated = c, now
+		e.take(c, now)
 		e.started(c.StartedAt)
 		names = append(names, c.Name)
 	}
@@ -226,15 +258,17 @@ func (d *AgentData) Event(agentID string, ev agentproto.ContainerEvent) {
 		if (e.c.ID != "" && e.c.ID != c.ID) || (e.c.State != "running" && c.State == "running") {
 			e.logs = nil
 		}
-		e.c, e.updated = c, d.now()
+		e.take(c, d.now())
 		e.started(c.StartedAt)
 	}
 	d.mu.Unlock()
 	d.changed(agentID, c.Name)
 }
 
-// Metrics stores a sample for every container in it.
+// Metrics stores a sample for every container in it and of the host; host
+// values that cannot be are dropped (AGT-004).
 func (d *AgentData) Metrics(agentID string, m agentproto.Metrics) {
+	limits := d.limits()
 	d.mu.Lock()
 	a := d.agent(agentID)
 	now := d.now()
@@ -248,12 +282,30 @@ func (d *AgentData) Metrics(agentID string, m agentproto.Metrics) {
 			continue // not in the snapshot: nothing to show it under
 		}
 		s := s
+		if a.connected && e.c.State == "running" {
+			mem := -1.0
+			// An agent before 1.5 names no cores and sends the memory of
+			// the host as limit of a container without one.
+			if e.c.CPUCores > 0 {
+				mem = percentOf(float64(s.MemBytes), float64(s.MemLimit))
+			}
+			e.high.sample(now, e.metricAt, cpuLoad(s, e.c), mem, limits)
+		}
 		e.metric, e.metricAt = &s, now
 		names = append(names, s.Name)
+	}
+	host := a.connected && m.Host != nil && m.Host.Plausible()
+	if host {
+		h := *m.Host
+		a.hostHigh.sample(now, a.hostAt, h.CPUPercent, percentOf(float64(h.MemBytes), float64(h.MemTotal)), limits)
+		a.host, a.hostAt = &h, now
 	}
 	d.mu.Unlock()
 	if d.onMetrics != nil && len(names) > 0 {
 		d.onMetrics(agentID, names)
+	}
+	if d.onHost != nil && host {
+		d.onHost(agentID, names)
 	}
 }
 
@@ -290,14 +342,20 @@ func (d *AgentData) Disconnected(agentID string) {
 		return
 	}
 	a.connected = false
+	a.hostHigh = high{}
+	host := a.host != nil
 	names := make([]string, 0, len(a.containers))
-	for n := range a.containers {
+	for n, e := range a.containers {
+		e.high = high{}
 		names = append(names, n)
 	}
 	d.mu.Unlock()
 	d.log.Info("agent data is stale", logging.Event(logging.CacheStale), slog.String("agent_id", agentID),
 		slog.String("data", "containers"), slog.String(logging.KeyReason, "agent_disconnected"))
 	d.changed(agentID, names...)
+	if d.onHost != nil && host {
+		d.onHost(agentID, names)
+	}
 }
 
 // Receive takes a message of an agent from the hub; payloads that do not
@@ -336,7 +394,7 @@ func (d *AgentData) Container(agentID, name string) (ContainerView, bool) {
 	if e == nil {
 		return ContainerView{}, false
 	}
-	v := ContainerView{Container: e.c, UpdatedAt: e.updated, RestartLoop: e.inLoop(d.now())}
+	v := ContainerView{Container: e.c, UpdatedAt: e.updated, RestartLoop: e.inLoop(d.now()), StateSince: e.since}
 	v.Ports, v.Volumes = slices.Clone(e.c.Ports), slices.Clone(e.c.Volumes)
 	if !a.connected {
 		v.State = StateUnknown
@@ -379,7 +437,14 @@ func (d *AgentData) Metric(agentID, name string) (MetricView, bool) {
 		return MetricView{}, false
 	}
 	stale := !a.connected || e.c.State != "running" || d.now().Sub(e.metricAt) > MetricsStale
-	return MetricView{Metric: *e.metric, At: e.metricAt, Stale: stale}, true
+	v := MetricView{Metric: *e.metric, At: e.metricAt, Stale: stale}
+	if l := cpuLoad(v.Metric, e.c); l >= 0 {
+		v.CPULoad = &l
+	}
+	if !stale {
+		v.CPUOverloaded, v.MemOverloaded = e.high.cpuOver, e.high.memOver
+	}
+	return v, true
 }
 
 // Logs returns the last log lines of a container, oldest first, the number

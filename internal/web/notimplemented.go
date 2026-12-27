@@ -14,5 +14,5 @@ import (
 // the usual session and rights checks, but not done yet. The gate review
 // needs none left (make stubs, TestNotImplementedHandlers).
 func notImplemented(operationID string) error {
-	return &problem{status: http.StatusNotImplemented, reason: api.ReasonCodeInvalid, detail: operationID + " is not implemented yet"}
+	return &problem{status: http.StatusNotImplemented, reason: api.ReasonCodeInvalid, code: "request.not_implemented", detail: operationID + " is not implemented yet", params: map[string]any{"operation": operationID}}
 }

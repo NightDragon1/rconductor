@@ -268,16 +268,17 @@ func (s *Settings) apply(cur State, in SettingsInput) (State, bool, error) {
 		v, dst *int
 		lo, hi int
 		name   string
+		code   string
 	}{
-		{in.MaxTexts, &next.MaxTexts, 1, MaxTexts, "max_texts"},
-		{in.TextRunes, &next.TextRunes, MinTextRunes, MaxTextRunes, "max_text_chars"},
-		{in.BudgetMS, &next.BudgetMS, MinBudgetMS, MaxBudgetMS, "budget_ms"},
+		{v: in.MaxTexts, dst: &next.MaxTexts, lo: 1, hi: MaxTexts, name: "max_texts", code: "log_mask.max_texts"},
+		{v: in.TextRunes, dst: &next.TextRunes, lo: MinTextRunes, hi: MaxTextRunes, name: "max_text_chars", code: "log_mask.max_text_chars"},
+		{v: in.BudgetMS, dst: &next.BudgetMS, lo: MinBudgetMS, hi: MaxBudgetMS, name: "budget_ms", code: "log_mask.budget_ms"},
 	} {
 		if b.v == nil {
 			continue
 		}
 		if *b.v < b.lo || *b.v > b.hi {
-			return State{}, false, &users.InvalidError{Detail: fmt.Sprintf("%s must be %d to %d", b.name, b.lo, b.hi)}
+			return State{}, false, &users.InvalidError{Code: b.code, Detail: fmt.Sprintf("%s must be %d to %d", b.name, b.lo, b.hi), Params: map[string]any{"min": b.lo, "max": b.hi}}
 		}
 		*b.dst = *b.v
 	}
@@ -290,7 +291,7 @@ func (s *Settings) apply(cur State, in SettingsInput) (State, bool, error) {
 		texts = stored
 	}
 	if _, err := New(texts, Limits{Texts: next.MaxTexts, TextRunes: next.TextRunes}); err != nil {
-		return State{}, false, &users.InvalidError{Detail: err.Error()}
+		return State{}, false, err
 	}
 	if !in.SetTexts {
 		return next, false, nil

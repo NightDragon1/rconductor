@@ -114,7 +114,7 @@ func NewHandler(opts Options) http.Handler {
 		BaseRouter:  mux,
 		Middlewares: []api.MiddlewareFunc{strictBodies, srv.limitBodies, srv.requireSession, srv.checkOrigin, requireRequestHeader},
 		ErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
-			WriteProblem(w, http.StatusBadRequest, api.ReasonCodeInvalid, err.Error())
+			WriteProblemCode(w, http.StatusBadRequest, api.ReasonCodeInvalid, codeRequestInvalid, err.Error(), nil)
 		},
 	})
 

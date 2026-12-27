@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/NightDragon1/rconductor/internal/agents"
+	"github.com/NightDragon1/rconductor/internal/agentview"
 	"github.com/NightDragon1/rconductor/internal/api"
 	"github.com/NightDragon1/rconductor/internal/users"
 )
@@ -40,6 +41,24 @@ func toAPIAgent(a agents.Agent) api.Agent {
 	return out
 }
 
+// agentOut is an agent with the load of its host; every caller is the RCON
+// admin (AGT-018).
+func (s *apiServer) agentOut(a agents.Agent) api.Agent {
+	out := toAPIAgent(a)
+	if s.runtime != nil {
+		out.Host = hostLoad(s.runtime.Host(a.ID))
+	}
+	return out
+}
+
+func hostLoad(h *agentview.HostLoad) *api.HostLoad {
+	if h == nil {
+		return nil
+	}
+	return &api.HostLoad{CpuLoad: h.CPULoad, MemBytes: h.MemBytes, MemTotal: h.MemTotal,
+		CpuOverloaded: h.CPUOverloaded, MemOverloaded: h.MemOverloaded, Stale: h.Stale}
+}
+
 func (s *apiServer) ListAgents(ctx context.Context, _ api.ListAgentsRequestObject) (api.ListAgentsResponseObject, error) {
 	list, err := s.agents.List(ctx, adminRequest(ctx))
 	if err != nil {
@@ -47,7 +66,7 @@ func (s *apiServer) ListAgents(ctx context.Context, _ api.ListAgentsRequestObjec
 	}
 	out := api.AgentList{Items: make([]api.Agent, 0, len(list))}
 	for _, a := range list {
-		out.Items = append(out.Items, toAPIAgent(a))
+		out.Items = append(out.Items, s.agentOut(a))
 	}
 	return api.ListAgents200JSONResponse(out), nil
 }
@@ -57,7 +76,7 @@ func (s *apiServer) GetAgent(ctx context.Context, req api.GetAgentRequestObject)
 	if err != nil {
 		return nil, adminError(err)
 	}
-	return api.GetAgent200JSONResponse(toAPIAgent(a)), nil
+	return api.GetAgent200JSONResponse(s.agentOut(a)), nil
 }
 
 func (s *apiServer) ListAgentContainers(ctx context.Context, req api.ListAgentContainersRequestObject) (api.ListAgentContainersResponseObject, error) {
@@ -103,7 +122,7 @@ func (s *apiServer) ApproveAgent(ctx context.Context, req api.ApproveAgentReques
 	if err != nil {
 		return nil, adminError(err)
 	}
-	return api.ApproveAgent200JSONResponse(toAPIAgent(a)), nil
+	return api.ApproveAgent200JSONResponse(s.agentOut(a)), nil
 }
 
 func (s *apiServer) CreateAgentToken(ctx context.Context, _ api.CreateAgentTokenRequestObject) (api.CreateAgentTokenResponseObject, error) {
@@ -125,10 +144,10 @@ func (s *apiServer) UpdateAgent(ctx context.Context, req api.UpdateAgentRequestO
 	a, err := s.agents.SetDisplayName(ctx, adminRequest(ctx), req.Id.String(), req.Body.DisplayName, !req.Body.DisplayNameMissing())
 	// The contract answers an invalid display name with 400 (D-089).
 	if inv := (*users.InvalidError)(nil); errors.As(err, &inv) {
-		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: inv.Detail}
+		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, code: inv.Code, detail: inv.Detail, params: inv.Params}
 	}
 	if err != nil {
 		return nil, adminError(err)
 	}
-	return api.UpdateAgent200JSONResponse(toAPIAgent(a)), nil
+	return api.UpdateAgent200JSONResponse(s.agentOut(a)), nil
 }

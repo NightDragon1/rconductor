@@ -13,6 +13,7 @@ import (
 
 	"github.com/NightDragon1/rconductor/internal/agentproto"
 	"github.com/NightDragon1/rconductor/internal/logging"
+	"github.com/NightDragon1/rconductor/internal/users"
 )
 
 // Bounds of the fixed texts of the RCON admin (D-088): a text has at least
@@ -134,14 +135,15 @@ func New(texts []Text, lim Limits) (*Masker, error) {
 	lim.Texts = min(max(lim.Texts, 1), MaxTexts)
 	lim.TextRunes = min(max(lim.TextRunes, MinTextRunes), MaxTextRunes)
 	if len(texts) > lim.Texts {
-		return nil, fmt.Errorf("at most %d texts", lim.Texts)
+		return nil, &users.InvalidError{Code: "log_mask.text_count", Detail: fmt.Sprintf("at most %d texts", lim.Texts), Params: map[string]any{"max": lim.Texts}}
 	}
 	m := &Masker{}
 	for i, t := range texts {
 		v := t.Value()
 		n := utf8.RuneCountInString(v)
 		if !utf8.ValidString(v) || n < MinTextRunes || n > lim.TextRunes || strings.ContainsAny(v, "\r\n") {
-			return nil, fmt.Errorf("text %d: %d to %d characters on one line", i+1, MinTextRunes, lim.TextRunes)
+			return nil, &users.InvalidError{Code: "log_mask.text", Detail: fmt.Sprintf("text %d: %d to %d characters on one line", i+1, MinTextRunes, lim.TextRunes),
+				Params: map[string]any{"position": i + 1, "min": MinTextRunes, "max": lim.TextRunes}}
 		}
 		if t.Fold {
 			m.fold = append(m.fold, newNeedle(lowerASCII(v)))

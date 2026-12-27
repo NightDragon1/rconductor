@@ -32,6 +32,7 @@ import { MultiCommand } from './MultiCommand';
 import { TemplatesPanel } from './TemplatesPanel';
 import { useConsoleFeed } from './useConsoleFeed';
 import { formatClock } from '@/lib/datetime';
+import { detailText } from '@/lib/problem';
 
 // tone colors a block and its marker on the timeline (CMD-013): own
 // commands, those of others, logs; errors red.
@@ -73,7 +74,7 @@ function CommandView({
   // Answers are foreign data: text only, color codes dropped (SEC-006),
   // or shown as styles of the fixed list with formatting (CMD-017). The
   // detail of a refusal comes from the panel, not the game server.
-  const answer = b.response ? stripCodes(b.response) : (b.detail ?? '');
+  const answer = b.response ? stripCodes(b.response) : detailText(t, b);
   const styled = !!b.response && !!formatting;
   const copy = answer ? `${b.command}\n${answer}` : b.command;
   return (

@@ -5,7 +5,6 @@ package web
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -18,7 +17,7 @@ import (
 // profile turns into its text (setup wrong or try again later).
 func TestFB16MailFailureNamesCategory(t *testing.T) {
 	for _, category := range []string{"pin_mismatch", "untrusted", "timeout"} {
-		err := emailError(fmt.Errorf("%w: %s", auth.ErrMailFailed, category))
+		err := emailError(&auth.MailFailedError{Category: category})
 		var p *problem
 		if !errors.As(err, &p) || p.status != http.StatusServiceUnavailable || !strings.HasSuffix(p.detail, ": "+category) {
 			t.Errorf("%s: %#v", category, err)

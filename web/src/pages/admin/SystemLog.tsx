@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/PageHeader';
 import { formatIso } from '@/lib/datetime';
+import { detailText } from '@/lib/problem';
 
 type Level = components['schemas']['SystemLogLevel'];
 type LogPage = components['schemas']['SystemLogPage'];
@@ -44,7 +45,7 @@ function failText(t: TFunction, e: unknown, agent = false): string {
   const own = agent && e instanceof ApiError ? agentText[e.status] : undefined;
   if (own) return t(own);
   const p = e instanceof ApiError ? e.problem : undefined;
-  const why = p?.detail?.trim() || p?.title?.trim();
+  const why = detailText(t, p) || p?.title?.trim();
   return why ? t('systemLog.failedWith', { reason: why }) : t('systemLog.failed');
 }
 

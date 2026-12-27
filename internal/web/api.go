@@ -8,7 +8,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"strconv"
 
 	"golang.org/x/sync/semaphore"
 
@@ -74,45 +73,10 @@ var _ api.StrictServerInterface = (*apiServer)(nil)
 func (s *apiServer) handler() api.ServerInterface {
 	return api.NewStrictHandlerWithOptions(s, []api.StrictMiddlewareFunc{s.featureGate, s.authenticate}, api.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
-			WriteProblem(w, http.StatusBadRequest, api.ReasonCodeInvalid, err.Error())
+			WriteProblemCode(w, http.StatusBadRequest, api.ReasonCodeInvalid, codeRequestInvalid, err.Error(), nil)
 		},
 		ResponseErrorHandlerFunc: s.writeError,
 	})
-}
-
-// problem is an error that maps to Problem Details.
-type problem struct {
-	status     int
-	reason     api.ReasonCode
-	detail     string
-	retryAfter int // seconds; 0 means no Retry-After header
-}
-
-func (p *problem) Error() string { return p.detail }
-
-// errBusy answers when the panel is out of capacity, for example all
-// password hashing slots are in use (Design 3.5).
-func errBusy() error {
-	return &problem{status: http.StatusServiceUnavailable, reason: api.ReasonCodeBusy, detail: "busy, try again", retryAfter: 1}
-}
-
-func errUnauthenticated() error {
-	return &problem{status: http.StatusUnauthorized, reason: api.ReasonCodeUnauthenticated}
-}
-
-func (s *apiServer) writeError(w http.ResponseWriter, r *http.Request, err error) {
-	var p *problem
-	if errors.As(err, &p) {
-		if p.retryAfter > 0 {
-			w.Header().Set("Retry-After", strconv.Itoa(p.retryAfter))
-		}
-		WriteProblem(w, p.status, p.reason, p.detail)
-		return
-	}
-	if s.log != nil {
-		s.log.Error("request failed", slog.String(logging.KeyRequestID, RequestID(r.Context())), slog.Any("err", err))
-	}
-	WriteProblem(w, http.StatusInternalServerError, "", "")
 }
 
 type httpKey struct{}
@@ -207,7 +171,7 @@ func (s *apiServer) authenticate(next api.StrictHandlerFunc, operationID string)
 				Reason: string(api.ReasonCodePasswordChangeRequired), Action: operationID,
 			})
 			return nil, &problem{status: http.StatusForbidden, reason: api.ReasonCodePasswordChangeRequired,
-				detail: "change your password first"}
+				code: "session.password_change_required", detail: "change your password first"}
 		}
 		// A forced password change comes first; the setup of the second
 		// factor follows with the new password (AUTH-010, AUTH-008).
@@ -217,7 +181,7 @@ func (s *apiServer) authenticate(next api.StrictHandlerFunc, operationID string)
 				Reason: string(api.ReasonCodeTotpSetupRequired), Action: operationID,
 			})
 			return nil, &problem{status: http.StatusForbidden, reason: api.ReasonCodeTotpSetupRequired,
-				detail: "set up two-factor sign-in first"}
+				code: "session.totp_setup_required", detail: "set up two-factor sign-in first"}
 		}
 		return next(ctx, w, r, request)
 	}
@@ -239,14 +203,14 @@ func (s *apiServer) checkOrigin(next http.Handler) http.Handler {
 		switch r.Method {
 		case http.MethodGet, http.MethodHead, http.MethodOptions:
 			if site := r.Header.Get("Sec-Fetch-Site"); site == "cross-site" || site == "same-site" {
-				WriteProblem(w, http.StatusForbidden, api.ReasonCodeForbidden, "origin not allowed")
+				WriteProblemCode(w, http.StatusForbidden, api.ReasonCodeForbidden, "request.origin", "origin not allowed", nil)
 				return
 			}
 			next.ServeHTTP(w, r)
 			return
 		}
 		if origin := r.Header.Get("Origin"); origin == "" || origin != s.expectedOrigin(r) {
-			WriteProblem(w, http.StatusForbidden, api.ReasonCodeForbidden, "origin not allowed")
+			WriteProblemCode(w, http.StatusForbidden, api.ReasonCodeForbidden, "request.origin", "origin not allowed", nil)
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -265,7 +229,7 @@ const RequestHeader = "X-RCD-Request"
 func requireRequestHeader(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get(RequestHeader) != "1" && r.URL.Path != APIBase+"/ws" {
-			WriteProblem(w, http.StatusForbidden, api.ReasonCodeForbidden, "request header missing")
+			WriteProblemCode(w, http.StatusForbidden, api.ReasonCodeForbidden, "request.header_missing", "request header missing", nil)
 			return
 		}
 		next.ServeHTTP(w, r)

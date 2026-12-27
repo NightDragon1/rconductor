@@ -128,6 +128,11 @@ are written like `24h`, `15m`, `30s`.
 | `agent.version_window` (new in 1.1) | duration | 10m | 1m to 24h | how long the panel looks for the game version after it first sees a container run |
 | `agent.volume_interval` (new in 1.1) | duration | 2h | 10m to 7 days | how often each agent measures the used size of its volumes, in one call for all containers |
 | `agent.volume_stale` (new in 1.1) | duration | 6h | 30m to 30 days | after this a measured volume size counts as old |
+| `load.warn_percent` (new in 1.5) | number | 90 | 50 to 100 | CPU or RAM from which the load of a server or host counts as high, in percent |
+| `load.warn_duration` (new in 1.5) | duration | 10m | 1m to 60m | how long the load must stay high before it is shown as a warning; more than 30 s without a value begin anew |
+| `display.cpu` (new in 1.5) | boolean | on | on, off | server admins see the CPU of their servers and hosts; the RCON admin always does |
+| `display.mem` (new in 1.5) | boolean | on | on, off | the same for memory |
+| `display.ports` (new in 1.5) | boolean | on | on, off | the same for the ports of the servers |
 | `auth.totp_required` (new in 1.1) | boolean | off | on, off | two-factor sign-in for everyone; who has none yet must set it up before anything else; switching it on needs one of your own (1.3) |
 | `auth.second_factor_window` (new in 1.1) | duration | 5m | 1m to 1h | time for the code after the right password; 5 wrong codes end it too |
 | `auth.recovery_lifetime` (new in 1.1) | duration | 30m | 5m to 24h | validity of a recovery link for the second factor; only the last one requested holds |

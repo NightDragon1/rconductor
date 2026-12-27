@@ -37,6 +37,7 @@ import { CommandInput } from './CommandInput';
 import { useConsoleFeed } from './useConsoleFeed';
 import { plainText } from '@/lib/foreign';
 import { formatClock } from '@/lib/datetime';
+import { detailText } from '@/lib/problem';
 
 // Reason codes with their own text (Design 3.5).
 const reasons = [
@@ -336,6 +337,7 @@ export function HistoryItem({ b }: { b: CmdBlock }) {
   const { t } = useTranslation();
   // Answers are foreign data: text only, color codes dropped (SEC-006).
   const answer = b.response ? stripCodes(b.response) : '';
+  const detail = detailText(t, b);
   const why =
     b.result === 'ok'
       ? ''
@@ -367,7 +369,7 @@ export function HistoryItem({ b }: { b: CmdBlock }) {
       {why && (
         <p className="text-hint text-danger">
           {why}
-          {b.detail && <span className="ml-1 font-mono">({b.detail})</span>}
+          {detail && <span className="ml-1 font-mono">({detail})</span>}
         </p>
       )}
     </li>

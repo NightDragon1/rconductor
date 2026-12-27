@@ -26,6 +26,7 @@ import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/PageHeader';
 import { roleOf } from '@/nav';
 import { formatDateTime } from '@/lib/datetime';
+import { detailText, noticeText } from '@/lib/problem';
 
 const pageSize = 50;
 
@@ -41,7 +42,7 @@ const audiences: Record<string, MessageAudience[]> = {
 // 501), so the reason shows instead of a success.
 function failText(t: TFunction, e: unknown): string {
   const p = e instanceof ApiError ? e.problem : undefined;
-  const why = p?.detail?.trim() || p?.title?.trim();
+  const why = detailText(t, p) || p?.title?.trim();
   return why ? t('messages.failedWith', { reason: why }) : t('messages.failed');
 }
 
@@ -328,7 +329,7 @@ function MessageItem({
         )}
       >
         <span className="truncate">
-          <ForeignText text={messageTitle(m.text)} />
+          <ForeignText text={messageTitle(noticeText(t, m))} />
         </span>
         <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-hint">
           {!m.read && (
@@ -409,7 +410,7 @@ function MessageView({ message: m, onBack }: { message: Message; onBack: () => v
         )}
       </header>
       <p className="whitespace-pre-wrap wrap-anywhere">
-        <ForeignText text={m.text} />
+        <ForeignText text={noticeText(t, m)} />
       </p>
       {note && (
         <p role="alert" className="text-danger wrap-anywhere">

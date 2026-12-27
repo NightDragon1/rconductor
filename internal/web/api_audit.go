@@ -69,13 +69,13 @@ func (s *apiServer) GetSettings(ctx context.Context, _ api.GetSettingsRequestObj
 
 func (s *apiServer) UpdateSettings(ctx context.Context, req api.UpdateSettingsRequestObject) (api.UpdateSettingsResponseObject, error) {
 	if req.Body == nil {
-		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "body required"}
+		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, code: "request.body_required", detail: "body required"}
 	}
 	in := map[string]json.RawMessage{}
 	for k, v := range *req.Body {
 		b, err := json.Marshal(v)
 		if err != nil {
-			return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "invalid value"}
+			return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, code: "request.value", detail: "invalid value"}
 		}
 		in[k] = b
 	}

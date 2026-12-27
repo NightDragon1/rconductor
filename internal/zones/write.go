@@ -30,7 +30,13 @@ var (
 )
 
 // InvalidError is input that cannot be stored (422).
-type InvalidError struct{ Detail string }
+type InvalidError struct {
+	// Code names the reason as area.reason, Params the values in the text
+	// (NFR-007); Detail is the English text.
+	Code   string
+	Detail string
+	Params map[string]any
+}
 
 func (e *InvalidError) Error() string { return e.Detail }
 
@@ -44,9 +50,13 @@ const (
 
 // Effect is one consequence of a change, for the preview (M-4, M-5).
 type Effect struct {
-	ZoneID    string
-	Kind      string
-	Text      string
+	ZoneID string
+	Kind   string
+	Text   string
+	// Code is set where Kind alone does not name the text, Params holds
+	// the values of the text, for its translation (D-339).
+	Code      string
+	Params    map[string]any
 	UserIDs   []string
 	ServerIDs []string
 }
@@ -143,7 +153,12 @@ func (s *Service) Areas(ctx context.Context, a Actor) ([]Area, error) {
 	out := []Area{}
 	for _, k := range slices.Compact(areas) {
 		ar := Area{Key: k, Admins: []UserRef{}, ServerIDs: []string{}}
-		for _, id := range AdminsOf(k) {
+		admins := AdminsOf(k)
+		if !a.RCONAdmin && !slices.Contains(admins, a.UserID) {
+			// Moderators and supporters get no names (UI-021).
+			admins = nil
+		}
+		for _, id := range admins {
 			p, err := s.st.Queries.GetUserPseudonym(ctx, id)
 			if err != nil && !errors.Is(err, sql.ErrNoRows) {
 				return nil, fmt.Errorf("load admin: %w", err)
@@ -165,7 +180,7 @@ func (s *Service) Areas(ctx context.Context, a Actor) ([]Area, error) {
 func CheckName(n string) (string, error) {
 	n = strings.TrimSpace(n)
 	if n == "" || utf8.RuneCountInString(n) > MaxName || strings.ContainsFunc(n, func(r rune) bool { return !unicode.IsPrint(r) }) {
-		return "", &InvalidError{Detail: "name: 1 to 64 printable characters"}
+		return "", &InvalidError{Code: "zone.name", Detail: "name: 1 to 64 printable characters", Params: map[string]any{"max": MaxName}}
 	}
 	return n, nil
 }
@@ -177,7 +192,7 @@ func CheckSayPrefix(p string) (string, error) {
 	bad := !utf8.ValidString(p) || utf8.RuneCountInString(p) > MaxSayPrefix || strings.ContainsRune(p, '§') ||
 		strings.ContainsFunc(p, func(r rune) bool { return !unicode.IsPrint(r) && r != ' ' })
 	if bad {
-		return "", &InvalidError{Detail: "say_prefix: at most 16 printable characters without §"}
+		return "", &InvalidError{Code: "zone.say_prefix", Detail: "say_prefix: at most 16 printable characters without §", Params: map[string]any{"max": MaxSayPrefix}}
 	}
 	return p, nil
 }
@@ -339,7 +354,7 @@ func (s *Service) Update(ctx context.Context, a Actor, id string, name, prefix *
 	newName, newPrefix := z.Name, z.SayPrefix
 	if name != nil {
 		if z.IsUnassigned {
-			return Zone{}, &InvalidError{Detail: "name: the Unassigned zone cannot be renamed"}
+			return Zone{}, &InvalidError{Code: "zone.unassigned_rename", Detail: "name: the Unassigned zone cannot be renamed"}
 		}
 		if newName, err = CheckName(*name); err != nil {
 			return Zone{}, err
@@ -435,7 +450,7 @@ func (s *Service) Move(ctx context.Context, a Actor, zoneID string, serverIDs []
 			return nil, ErrNotFound
 		}
 		if area != z.AreaKey {
-			return nil, &InvalidError{Detail: "server_ids: server " + id + " belongs to another area"}
+			return nil, &InvalidError{Code: "zone.server_other_area", Detail: "server_ids: server " + id + " belongs to another area", Params: map[string]any{"id": id}}
 		}
 	}
 	effects, err := s.moveEffects(ctx, z, ids)
@@ -499,6 +514,7 @@ func (s *Service) moveEffects(ctx context.Context, z Zone, ids []string) ([]Effe
 		}
 		if len(users) > 0 {
 			out = append(out, Effect{ZoneID: zone, Kind: "access_lost", UserIDs: users, ServerIDs: srv,
+				Code: "effect.people_lose", Params: map[string]any{"count": len(users), "servers": len(srv)},
 				Text: strconv.Itoa(len(users)) + " people of the old zone lose " + strconv.Itoa(len(srv)) + " servers"})
 		}
 	}
@@ -509,6 +525,7 @@ func (s *Service) moveEffects(ctx context.Context, z Zone, ids []string) ([]Effe
 	}
 	if len(users) > 0 && len(moved) > 0 {
 		out = append(out, Effect{ZoneID: z.ID, Kind: "access_gained", UserIDs: users, ServerIDs: moved,
+			Code: "effect.people_gain", Params: map[string]any{"count": len(users), "zone": z.Name, "servers": len(moved)},
 			Text: strconv.Itoa(len(users)) + " people of " + z.Name + " gain " + strconv.Itoa(len(moved)) + " servers"})
 	}
 	slices.SortFunc(out, func(x, y Effect) int { return strings.Compare(x.ZoneID+x.Kind, y.ZoneID+y.Kind) })

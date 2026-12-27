@@ -25,6 +25,7 @@ func (s *apiServer) zoneMovedNotice(ctx context.Context, tx *sql.Tx, ev zones.Zo
 	if err != nil {
 		return err
 	}
-	_, err = s.messages.SystemTx(ctx, tx, to, fmt.Sprintf("The zone %s now belongs to other server admins.", z.Name))
+	_, err = s.messages.SystemTx(ctx, tx, to, "notice.zone_moved",
+		fmt.Sprintf("The zone %s now belongs to other server admins.", z.Name), map[string]any{"zone": z.Name})
 	return err
 }

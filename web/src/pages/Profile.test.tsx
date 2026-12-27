@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api/client';
 import { meKey } from '@/api/me';
 import { formatDateTime } from '@/lib/datetime';
+import i18n, { languages } from '@/i18n';
 import { renderPage, setLanguage } from '@/test/render';
 import { ProfilePage } from './Profile';
 
@@ -54,7 +55,7 @@ describe('account details card (FB-12, FB-14; D-212, D-213)', () => {
     ).toBeTruthy();
     expect(within(c).getByRole('button', { name: 'Change picture' })).toBeTruthy();
     const labels = [...c.querySelectorAll('label')].map((l) => l.textContent);
-    expect(labels).toEqual(['Username*', 'First name', 'Last name', 'Email address*']);
+    expect(labels).toEqual(['Username*', 'First name', 'Last name', 'Email address*', 'Language']);
     for (const name of ['Username', 'Email address'])
       expect(field(name).getAttribute('aria-required')).toBe('true');
     for (const name of ['First name', 'Last name'])
@@ -72,6 +73,24 @@ describe('account details card (FB-12, FB-14; D-212, D-213)', () => {
     expect(
       (within(c).getByRole('button', { name: 'Save changes' }) as HTMLButtonElement).disabled,
     ).toBe(true);
+  });
+
+  it('offers the languages under their own name and saves the choice (NFR-007)', async () => {
+    setLanguage('en');
+    i18n.addResourceBundle('de', 'translation', {});
+    languages.push({ code: 'de', name: 'Deutsch' });
+    const patch = vi.spyOn(api, 'PATCH').mockResolvedValue(reply(200));
+    await renderPage(ProfilePage, data({ language: 'en' }));
+    const select = within(card()).getByRole('combobox', { name: 'Language' });
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['English', 'Deutsch']);
+    fireEvent.change(select, { target: { value: 'de' } });
+    fireEvent.click(within(card()).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(patch).toHaveBeenCalledWith('/me', { body: { language: 'de' } }));
+    languages.pop();
   });
 
   it('saves first and last name apart, without a password when the address stays', async () => {
@@ -228,8 +247,12 @@ describe('account details card (FB-12, FB-14; D-212, D-213)', () => {
   // FB-16, D-260: a mail setup that cannot work is told as such; only a
   // time-out or a refusal of the server is worth another try. The
   // category itself is never shown.
-  const failed = (category: string) =>
-    reply(503, { reason: 'busy', detail: `the confirmation mail could not be sent: ${category}` });
+  const failed = (code: string) =>
+    reply(503, {
+      reason: 'busy',
+      code,
+      detail: 'the confirmation mail could not be sent: secret_category',
+    });
   const setup =
     'Email delivery is not set up correctly. An administrator has to check the mail settings.';
   const changeEmail = async () => {
@@ -240,33 +263,28 @@ describe('account details card (FB-12, FB-14; D-212, D-213)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Apply changes' }));
     return (await screen.findByRole('alert')).textContent;
   };
-  it.each(['auth', 'tls', 'untrusted', 'pin_missing', 'pin_mismatch', 'no_starttls', 'connect'])(
-    'tells a mail setup that is not right, not to try again (%s)',
-    async (category) => {
-      setLanguage('en');
-      vi.spyOn(api, 'PATCH').mockResolvedValue(failed(category));
-      await renderPage(ProfilePage, data({}));
-      const text = await changeEmail();
-      expect(text).toBe(
-        `Your other changes are saved. The mail to new@example.org could not be sent, so the address did not change. ${setup}`,
-      );
-      expect(text).not.toContain(category);
-    },
-  );
-  it.each(['timeout', 'rejected'])('asks to try again later (%s)', async (category) => {
+  it('tells a mail setup that is not right, not to try again', async () => {
     setLanguage('en');
-    vi.spyOn(api, 'PATCH').mockResolvedValue(failed(category));
+    vi.spyOn(api, 'PATCH').mockResolvedValue(failed('email.mail_setup'));
+    await renderPage(ProfilePage, data({}));
+    const text = await changeEmail();
+    expect(text).toBe(
+      `Your other changes are saved. The mail to new@example.org could not be sent, so the address did not change. ${setup}`,
+    );
+    expect(text).not.toContain('secret_category');
+  });
+  it('asks to try again later', async () => {
+    setLanguage('en');
+    vi.spyOn(api, 'PATCH').mockResolvedValue(failed('email.mail_failed'));
     await renderPage(ProfilePage, data({}));
     expect(await changeEmail()).toContain('Try again later.');
   });
   it.each([
-    ['pin_mismatch', setup],
-    ['untrusted', setup],
-    ['timeout', 'The mail could not be sent. Try again later.'],
-    ['rejected', 'The mail could not be sent. Try again later.'],
-  ])('tells why a resent link failed (%s)', async (category, text) => {
+    ['email.mail_setup', setup],
+    ['email.mail_failed', 'The mail could not be sent. Try again later.'],
+  ])('tells why a resent link failed (%s)', async (code, text) => {
     setLanguage('en');
-    vi.spyOn(api, 'POST').mockResolvedValue(failed(category));
+    vi.spyOn(api, 'POST').mockResolvedValue(failed(code));
     await renderPage(
       ProfilePage,
       data({ pending_email: 'new@example.org', pending_expires_at: '2027-01-05T10:00:00Z' }),

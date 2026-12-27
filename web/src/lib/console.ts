@@ -17,7 +17,11 @@ export interface CmdBlock {
   truncated?: boolean;
   result: Result;
   reason?: string;
-  detail?: string; // what was wrong, e.g. the parameter (422)
+  // What was wrong, e.g. the parameter (422): detail in English, code and
+  // params for the text in the chosen language (NFR-007).
+  code?: string;
+  params?: Record<string, unknown>;
+  detail?: string;
   retryAfter?: number; // seconds, for rate_limited
   local?: boolean; // known only to this tab: the panel refused it before the history
 }

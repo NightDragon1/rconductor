@@ -85,17 +85,17 @@ func TemplateVisible(template string, list []string, syn Syntax) bool {
 func checkTemplate(name, text string, syn Syntax) (string, string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || utf8.RuneCountInString(name) > MaxTemplateName || strings.ContainsFunc(name, isControl) {
-		return "", "", &users.InvalidError{Detail: fmt.Sprintf("a name has 1 to %d characters", MaxTemplateName)}
+		return "", "", &users.InvalidError{Code: "template.name_length", Detail: fmt.Sprintf("a name has 1 to %d characters", MaxTemplateName), Params: map[string]any{"max": MaxTemplateName}}
 	}
 	cmd, err := Clean(text, syn)
 	if err != nil {
-		return "", "", &users.InvalidError{Detail: fmt.Sprintf("a template is a command of 1 to %d characters", syn.MaxLength)}
+		return "", "", &users.InvalidError{Code: "template.length", Detail: fmt.Sprintf("a template is a command of 1 to %d characters", syn.MaxLength), Params: map[string]any{"max": syn.MaxLength}}
 	}
 	if t := Tokens(cmd); len(t) == 0 || placeholder.MatchString(t[0]) {
-		return "", "", &users.InvalidError{Detail: "the first word of a template is fixed text"}
+		return "", "", &users.InvalidError{Code: "template.first_word", Detail: "the first word of a template is fixed text"}
 	}
 	if len(placeholder.FindAllString(cmd, -1)) > MaxTemplatePlaceholders {
-		return "", "", &users.InvalidError{Detail: fmt.Sprintf("a template has at most %d placeholders", MaxTemplatePlaceholders)}
+		return "", "", &users.InvalidError{Code: "template.placeholder_count", Detail: fmt.Sprintf("a template has at most %d placeholders", MaxTemplatePlaceholders), Params: map[string]any{"max": MaxTemplatePlaceholders}}
 	}
 	return name, cmd, nil
 }
@@ -218,7 +218,7 @@ func (s *Service) templatesPerServer(ctx context.Context) int64 {
 
 func nameTaken(err error) error {
 	if err != nil && strings.Contains(err.Error(), "UNIQUE") {
-		return &users.InvalidError{Detail: "this server has a template with this name already"}
+		return &users.InvalidError{Code: "template.name_taken", Detail: "this server has a template with this name already"}
 	}
 	return err
 }
@@ -255,7 +255,7 @@ func (s *Service) CreateTemplate(ctx context.Context, req users.Request, serverI
 		return Template{}, nameTaken(err)
 	}
 	if n == 0 {
-		return Template{}, &users.InvalidError{Detail: fmt.Sprintf("a server has at most %d templates", limit)}
+		return Template{}, &users.InvalidError{Code: "template.count", Detail: fmt.Sprintf("a server has at most %d templates", limit), Params: map[string]any{"max": limit}}
 	}
 	if err := s.templateAudit(ctx, tx, req, serverID, id, "template.create", map[string]string{"name": name, "template": text}); err != nil {
 		return Template{}, err

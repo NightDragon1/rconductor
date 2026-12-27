@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import { reasonText } from './admin';
 
-const t = (k: string) => `text:${k}`;
+const t = ((k: string) => `text:${k}`) as unknown as TFunction;
 
 describe('refusal texts (UI-016)', () => {
   it('names a container bound to another server (D-105)', () => {

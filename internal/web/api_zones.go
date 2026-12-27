@@ -41,11 +41,11 @@ func zonesError(err error) error {
 	case errors.Is(err, zones.ErrForbidden):
 		return &problem{status: http.StatusForbidden, reason: api.ReasonCodeForbidden}
 	case errors.Is(err, zones.ErrConflict):
-		return &problem{status: http.StatusConflict, reason: api.ReasonCodeConflict, detail: "changed by someone else, name taken or in use"}
+		return &problem{status: http.StatusConflict, reason: api.ReasonCodeConflict, code: "zone.conflict", detail: "changed by someone else, name taken or in use"}
 	case errors.Is(err, zones.ErrPrecondition):
-		return &problem{status: http.StatusPreconditionRequired, reason: api.ReasonCodePreconditionRequired, detail: "If-Match with the version read before is required"}
+		return &problem{status: http.StatusPreconditionRequired, reason: api.ReasonCodePreconditionRequired, code: "request.precondition", detail: "If-Match with the version read before is required"}
 	case errors.As(err, &inv):
-		return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodeInvalid, detail: inv.Detail}
+		return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodeInvalid, code: inv.Code, detail: inv.Detail, params: inv.Params}
 	}
 	return err
 }
@@ -59,7 +59,7 @@ func toAPIZone(z zones.Zone) api.Zone {
 func toAPIEffects(effects []zones.Effect) []api.PreviewEffect {
 	out := make([]api.PreviewEffect, 0, len(effects))
 	for _, e := range effects {
-		pe := api.PreviewEffect{Kind: e.Kind, Text: e.Text}
+		pe := api.PreviewEffect{Kind: e.Kind, Text: e.Text, Code: strPtr(e.Code), Params: paramsPtr(e.Params)}
 		if id, err := uuid.Parse(e.ZoneID); err == nil {
 			pe.ZoneId = &id
 		}

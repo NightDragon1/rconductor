@@ -318,7 +318,7 @@ test('a navigation during a save that fails asks with the reason (UI-008)', asyn
   release();
   expect((await answered).ok()).toBe(false);
   await expect(question).toBeVisible();
-  await expect(question.getByRole('alert')).toHaveText('a server with this name exists');
+  await expect(question.getByRole('alert')).toHaveText('A server with this name exists.');
   await question.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByRole('heading', { name: 'Manage servers', level: 1 })).toBeVisible();
   await panel.getByRole('button', { name: 'Close the details' }).click();

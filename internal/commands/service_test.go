@@ -606,6 +606,9 @@ func TestCatalogParamsInPipeline(t *testing.T) {
 		if !errors.As(err, &d) || d.Reason != ReasonInvalid || !strings.HasPrefix(d.Detail, "parameter time: not one of day, noon, night, midnight") {
 			t.Errorf("%s time set dusk: %v %+v", who, err, d)
 		}
+		if d != nil && (d.Code != "command.param_choice" || d.Params["name"] != "time" || d.Params["values"] != "day, noon, night, midnight") {
+			t.Errorf("%s time set dusk: code %q, params %v", who, d.Code, d.Params)
+		}
 	}
 	if _, err := w.send("m", "kick"); reason(err) != ReasonInvalid {
 		t.Errorf("kick without player: %v", err)

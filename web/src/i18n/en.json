@@ -1074,6 +1074,10 @@
         "label": "Pairing by fingerprint",
         "help": "Waiting agents can be approved; switches itself off after 30 minutes."
       },
+      "ui_shortcuts_enabled": {
+        "label": "Keyboard shortcuts",
+        "help": "Single keys for frequent actions, for everyone."
+      },
       "load_warn_percent": {
         "label": "Load warning from (%)",
         "help": "CPU and RAM of servers and hosts turn to the warning color from this share, 50 to 100 %. A server's RAM counts only against its limit."
@@ -1093,10 +1097,6 @@
       "display_ports": {
         "label": "Show ports",
         "help": "Game ports of the servers."
-      },
-      "ui_shortcuts_enabled": {
-        "label": "Keyboard shortcuts",
-        "help": "Single keys for frequent actions, for everyone."
       },
       "ratelimit_per_minute": {
         "label": "Commands per minute: {{role}}",
@@ -1192,6 +1192,7 @@
     "firstName": "First name",
     "lastName": "Last name",
     "email": "Email address",
+    "language": "Language",
     "emailHint": "For notifications and to recover your account.",
     "pending": "Pending confirmation",
     "pendingText": "We sent a link to {{email}}. Until you confirm it, {{old}} stays in use. The link is valid until {{until}}.",
@@ -1491,7 +1492,8 @@
     "sent": "Invitation sent to {{name}}",
     "duplicate": "The user already has an assignment in one of these zones.",
     "alreadyAssigned": "already assigned",
-    "serverAdminOfArea": "The user is server admin of this area and cannot be moderator or supporter here."
+    "serverAdminOfArea": "The user is server admin of this area and cannot be moderator or supporter here.",
+    "zones": "Zones"
   },
   "userCombobox": {
     "placeholder": "Type at least 2 characters of the username",
@@ -1566,5 +1568,273 @@
     "unsaved_other": "{{count}} unsaved changes",
     "discard": "Discard",
     "save": "Save changes"
+  },
+  "error": {
+    "agent": {
+      "busy": "The agent takes no more orders for now.",
+      "log_failed": "The agent could not read its log.",
+      "name_control": "A display name must not contain control characters.",
+      "name_length": "A display name has at most {{max}} characters.",
+      "name_required": "Enter a display name.",
+      "no_own_log": "The agent does not send its own log.",
+      "unavailable": "The agent is not connected."
+    },
+    "assignment": {
+      "already_assigned": "Already assigned in this zone.",
+      "manage_supporters": "Only a moderator may manage supporters.",
+      "rcon_admin": "The RCON admin needs no assignment.",
+      "role": "The role must be moderator or supporter.",
+      "server_admin_of_area": "Is server admin of this area.",
+      "unassigned": "There is no assignment to the zone Unassigned."
+    },
+    "auth": {
+      "code_used": "This code was used already. Wait for the next one.",
+      "code_wrong": "The code is wrong.",
+      "credentials": "Username or password is wrong.",
+      "fields_required": "Enter username and password.",
+      "locked": "Too many attempts. Please wait and try again.",
+      "no_pending": "The sign-in timed out. Please sign in again.",
+      "password_wrong": "The password is wrong.",
+      "recovery_invalid": "The link or the password is not valid."
+    },
+    "avatar": {
+      "colors": "A profile picture must be in RGB or grayscale.",
+      "format": "A profile picture must be a PNG or JPEG image.",
+      "pixels": "A profile picture has at most {{max}} × {{max}} pixels.",
+      "too_large": "The profile picture is too large; at most {{max}} MiB.",
+      "unreadable": "The image cannot be read."
+    },
+    "candidate": {
+      "query_length": "Enter {{min}} to {{max}} characters.",
+      "rate_limited": "Too many searches, try again later.",
+      "zone_count": "Choose at most {{max}} zones."
+    },
+    "command": {
+      "extra_argument": "The command has an unexpected argument.",
+      "length": "The command is empty or too long.",
+      "message_form": "The game profile has no known message form.",
+      "param_choice": "{{name}}: not one of {{values}}.",
+      "param_missing": "{{name}}: missing.",
+      "param_number": "{{name}}: not a whole number.",
+      "param_player": "{{name}}: not a player name.",
+      "param_range": "{{name}}: out of range.",
+      "required": "Enter a command.",
+      "server_count": "At most {{max}} servers at once.",
+      "server_required": "Choose at least one server.",
+      "timeout": "The game server did not answer in time.",
+      "too_long": "The message is too long for the server."
+    },
+    "diagnostics": {
+      "after": "The position in the log must be at least 1.",
+      "busy": "Too many diagnostic packages at the same time.",
+      "level": "The level must be info, warn or error.",
+      "period": "The period must end after it starts and has at most {{days}} days.",
+      "source": "The source must be the panel or an agent."
+    },
+    "email": {
+      "mail_failed": "The confirmation mail could not be sent. Try again later.",
+      "mail_setup": "The confirmation mail could not be sent. The mail setup of the panel needs a check.",
+      "no_pending": "No address waits for its link."
+    },
+    "favorite": {
+      "count": "At most {{max}} favorites.",
+      "unknown_server": "Unknown server {{id}}."
+    },
+    "invite": {
+      "invalid": "The invitation is invalid or has expired.",
+      "one_area": "The zones of an invitation must be of one area.",
+      "role": "The role must be member, moderator or supporter.",
+      "target_gone": "A zone or the list of the invitation no longer exists.",
+      "unassigned": "There is no invitation into the zone Unassigned.",
+      "used": "The invitation has been used.",
+      "zone_count": "An invitation names 1 to {{max}} zones."
+    },
+    "list": {
+      "area_required": "Choose an area.",
+      "command_twice": "The command “{{command}}” is listed twice.",
+      "in_use": "Assignments or invitations use the list.",
+      "name_length": "A name has 1 to {{max}} characters.",
+      "name_taken": "You already have a list with this name.",
+      "name_taken_owner": "The owner already has a list with this name.",
+      "not_passable": "A supporter list holds only passable commands.",
+      "other_area": "The list must be one of the area of the zone.",
+      "path_control": "A command path must not contain control characters.",
+      "path_length": "A command path has 1 to {{max}} characters.",
+      "supporter_uses": "A supporter uses the list, so all its commands stay passable."
+    },
+    "log_mask": {
+      "budget_ms": "The time per line must be {{min}} to {{max}} ms.",
+      "max_text_chars": "The length of a text must be {{min}} to {{max}} characters.",
+      "max_texts": "The number of texts must be {{min}} to {{max}}.",
+      "text": "Text {{position}} must have {{min}} to {{max}} characters on one line.",
+      "text_count": "At most {{max}} texts."
+    },
+    "message": {
+      "no_recipient": "No user receives this message.",
+      "rate_limited": "Too many messages in the last hour.",
+      "text_length": "The text is too long.",
+      "text_required": "Enter a text.",
+      "too_many_recipients": "Too many users would receive this message.",
+      "user_count": "Too many users are chosen.",
+      "user_twice": "A user is chosen twice.",
+      "user_unknown": "A chosen user does not exist.",
+      "users_not_allowed": "Single users can be chosen only for a message to chosen users.",
+      "users_required": "Choose at least one user."
+    },
+    "panel": {
+      "busy": "The panel is busy, try again.",
+      "no_ui": "The web interface is not built."
+    },
+    "password": {
+      "current_wrong": "The current password is wrong.",
+      "length": "The password must have {{min}} to {{max}} characters.",
+      "same": "The new password must differ from the current one."
+    },
+    "request": {
+      "body_required": "The request has no content.",
+      "changed": "Changed by someone else – reload.",
+      "cursor": "The list has changed – reload.",
+      "forbidden": "Not allowed for this user.",
+      "header_missing": "The browser did not send a required header.",
+      "invalid": "The request is not valid.",
+      "limit": "The number of entries must be {{min}} to {{max}}.",
+      "not_implemented": "{{operation}} is not implemented yet.",
+      "origin": "The address of the page is not allowed.",
+      "precondition": "The version read before is missing – reload.",
+      "too_large": "The request is too large.",
+      "unreadable": "The request could not be read.",
+      "value": "The value is not valid."
+    },
+    "server": {
+      "action": "The action must be start, stop or restart.",
+      "agent": "The agent is unknown or not active.",
+      "agent_and_container": "Agent and container must be set together.",
+      "certificate_untrusted": "Test the connection and trust the certificate of the server first.",
+      "container_bound": "This container already belongs to another server.",
+      "container_name": "A container name has letters, digits, _ . - (at most 255).",
+      "fingerprint": "The fingerprint must be the SHA-256 of the certificate in hex digits.",
+      "game_port": "A game port needs a port from 1 to 65535, TCP or UDP and a name.",
+      "host": "The host must be an IP address or a host name.",
+      "host_length": "The host has 1 to {{max}} characters.",
+      "name_control": "A name must not contain control characters.",
+      "name_length": "A name has 1 to {{max}} characters.",
+      "name_taken": "A server with this name exists.",
+      "other_protocol": "The profiles need the protocol of the server ({{protocol}}); change the protocol together with new credentials.",
+      "password_length": "The password has 1 to {{max}} characters.",
+      "port": "The port must be {{min}} to {{max}}.",
+      "profile_count": "Choose at most {{max}} profiles.",
+      "profile_dialects": "All profiles of a server need the same HTTP API dialect.",
+      "profile_protocols": "All profiles of a server need the same protocol.",
+      "profile_required": "Choose at least one profile.",
+      "profile_twice": "A profile is chosen twice.",
+      "profile_unknown": "Unknown profile.",
+      "protocol": "The protocol of the profile is not supported.",
+      "required": "Name, profile, host and password are required.",
+      "test_password": "Enter the RCON password.",
+      "test_required": "Profile and host are required."
+    },
+    "session": {
+      "password_change_required": "Change your password first.",
+      "totp_setup_required": "Set up two-factor sign-in first."
+    },
+    "smtp": {
+      "ca_fetch": "The URL could not be read.",
+      "ca_http_status": "The URL answered with HTTP {{status}}.",
+      "ca_in_use": "The CA is in use; choose another trust first.",
+      "ca_missing": "Upload a root CA first.",
+      "ca_not_ca": "The certificate is not a CA certificate.",
+      "ca_not_confirmed": "The certificate is not the one confirmed.",
+      "ca_not_pem": "This is not a PEM certificate.",
+      "ca_one": "Give exactly one certificate.",
+      "ca_redirect": "The URL redirects to another host.",
+      "ca_timeout": "The URL did not answer in time.",
+      "ca_too_large": "The certificate is larger than {{max}} KiB.",
+      "ca_unreadable": "The certificate cannot be read.",
+      "ca_untrusted": "The certificate of the URL's site is not trusted.",
+      "ca_url": "Give an https URL without user or password.",
+      "ca_url_https": "Give an https URL.",
+      "encryption": "The encryption must be none, STARTTLS or SSL.",
+      "fingerprint_digits": "A SHA-256 fingerprint has only hex digits.",
+      "fingerprint_length": "A SHA-256 fingerprint has {{digits}} hex digits.",
+      "host": "The host must be a host name or an IP address.",
+      "not_set_up": "Set host and sender first.",
+      "password_length": "The password has at most {{max}} characters.",
+      "port": "The port must be {{min}} to {{max}}.",
+      "recipient": "The recipient must be a plain mail address.",
+      "sender": "The sender must be a plain mail address.",
+      "trust": "The trust must be public, CA or fingerprint.",
+      "user": "The user is too long or has control characters.",
+      "user_needs_tls": "User and password need STARTTLS or SSL."
+    },
+    "template": {
+      "count": "A server has at most {{max}} templates.",
+      "first_word": "The first word of a template is fixed text.",
+      "length": "A template is a command of 1 to {{max}} characters.",
+      "name_length": "A name has 1 to {{max}} characters.",
+      "name_taken": "This server has a template with this name already.",
+      "placeholder_count": "A template has at most {{max}} placeholders."
+    },
+    "totp": {
+      "active": "Two-factor sign-in is on already.",
+      "own_required": "Set up two-factor sign-in for yourself first, under Your profile, then require it for everyone.",
+      "required": "Two-factor sign-in is required for everyone."
+    },
+    "user": {
+      "contact_control": "A contact must not contain control characters.",
+      "contact_count": "At most {{max}} contacts.",
+      "contact_length": "A contact has at most {{max}} characters.",
+      "contact_name": "A contact name has 1 to 32 characters a-z, 0-9 and _.",
+      "email": "The email must be one plain address.",
+      "emergency_pseudonym": "The emergency admin keeps the username.",
+      "first_name_control": "The first name must not contain control characters.",
+      "first_name_length": "The first name has at most {{max}} characters.",
+      "language": "Unknown language.",
+      "last_name_control": "The last name must not contain control characters.",
+      "last_name_length": "The last name has at most {{max}} characters.",
+      "pseudonym_characters": "A username has only letters, digits, space and . _ -",
+      "pseudonym_length": "A username has {{min}} to {{max}} characters.",
+      "pseudonym_locked": "The username was changed lately; it can change again later.",
+      "pseudonym_reserved": "This username is reserved.",
+      "pseudonym_taken": "This username is taken.",
+      "role": "The role must be member.",
+      "supporter_release": "The supporter release is set at the assignment."
+    },
+    "zone": {
+      "admin_not_possible": "This user cannot be a server admin: {{id}}",
+      "conflict": "Changed by someone else, name taken or in use.",
+      "decision_required": "A zone still needs a decision.",
+      "name": "The name must have 1 to {{max}} printable characters.",
+      "say_prefix": "The prefix has at most {{max}} printable characters without §.",
+      "server_other_area": "This server belongs to another area: {{id}}",
+      "server_twice": "This server is listed twice: {{id}}",
+      "unassigned_rename": "The Unassigned zone cannot be renamed."
+    }
+  },
+  "notice": {
+    "zone_moved": "The zone {{zone}} now belongs to other server admins.",
+    "moderator_left": "{{name}} left the zone {{zone}} as moderator.",
+    "supporter_left": "{{name}} left the zone {{zone}} as supporter.",
+    "admin_left_one": "{{name}} is no longer server admin of {{count}} server.",
+    "admin_left_other": "{{name}} is no longer server admin of {{count}} servers.",
+    "last_admin_left_one": "{{name}} left as the last server admin of {{count}} server; it has no server admin now.",
+    "last_admin_left_other": "{{name}} left as the last server admin of {{count}} servers; they have no server admin now."
+  },
+  "effect": {
+    "zone_moves": "The zone {{zone}} moves to its new admins as a whole.",
+    "new_unassigned_one": "{{count}} server goes to the Unassigned zone of its new admins.",
+    "new_unassigned_other": "{{count}} servers go to the Unassigned zone of their new admins.",
+    "zone_split_one": "The zone {{zone}} is split between {{count}} admin set.",
+    "zone_split_other": "The zone {{zone}} is split between {{count}} admin sets.",
+    "last_admin": "The zone {{zone}} loses its last admin.",
+    "promotion_one": "{{count}} person of the zone {{zone}} becomes its admin; the assignment ends.",
+    "promotion_other": "{{count}} people of the zone {{zone}} become its admins; their assignments end.",
+    "admin_gains_one": "An admin gains {{count}} server.",
+    "admin_gains_other": "An admin gains {{count}} servers.",
+    "admin_loses_one": "An admin loses {{count}} server.",
+    "admin_loses_other": "An admin loses {{count}} servers.",
+    "people_lose_one": "{{count}} person of the old zone loses access, servers: {{servers}}.",
+    "people_lose_other": "{{count}} people of the old zone lose access, servers: {{servers}}.",
+    "people_gain_one": "{{count}} person of the zone {{zone}} gains access, servers: {{servers}}.",
+    "people_gain_other": "{{count}} people of the zone {{zone}} gain access, servers: {{servers}}."
   }
 }

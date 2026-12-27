@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/NightDragon1/rconductor/internal/agentproto"
+	"github.com/NightDragon1/rconductor/internal/cache"
 	"github.com/NightDragon1/rconductor/internal/profiles"
 	"github.com/NightDragon1/rconductor/internal/store"
 )
@@ -40,12 +41,19 @@ func EnsureDefaults(ctx context.Context, st *store.Store) error {
 	for key, d := range map[string]time.Duration{
 		SettingVersionRetry: DefaultVersionRetry, SettingVersionWindow: DefaultVersionWindow,
 		SettingVolumeInterval: DefaultVolumeInterval, SettingVolumeStale: DefaultVolumeStale,
+		SettingLoadDuration: cache.DefaultLoadFor,
 	} {
 		if _, err := st.EnsureDefault(ctx, key, d.String()); err != nil {
 			return err
 		}
 	}
-	return nil
+	for _, key := range []string{SettingDisplayCPU, SettingDisplayMem, SettingDisplayPorts} {
+		if _, err := st.EnsureDefault(ctx, key, true); err != nil {
+			return err
+		}
+	}
+	_, err := st.EnsureDefault(ctx, SettingLoadPercent, cache.DefaultLoadPercent)
+	return err
 }
 
 // versionState is the search of one server's game version during one run

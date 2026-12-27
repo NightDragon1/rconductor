@@ -52,6 +52,7 @@ func (b *logBus) PublishAgentData(_, kind string, data any) {
 	}
 }
 func (*logBus) PublishRuntime(string, any, any, any) {}
+func (*logBus) PublishMetrics(string, any, any)      {}
 
 // TestLogFloodDoesNotHoldAnswers covers UI-022: masking runs apart from
 // the read loop of the agent, so a flood of lines that the masking cannot
