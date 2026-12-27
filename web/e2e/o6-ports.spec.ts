@@ -28,6 +28,13 @@ function record(page: Page): string[] {
   return seen;
 }
 
+// The load of the agent's host, which a server admin gets (AGT-018), is an
+// object of these numbers and flags only. withoutLoad takes out just that:
+// an address or any other field under "host" stays and fails the check.
+const hostLoad =
+  /"host":\{(?:"(?:cpu_load|mem_bytes|mem_total|cpu_overloaded|mem_overloaded|stale)":(?:true|false|[\d.]+),?)+\}/g;
+const withoutLoad = (body: string) => body.replace(hostLoad, '');
+
 async function signIn(page: Page, state: StackState, user: string) {
   await page.context().clearCookies();
   await login(page, user, secret(state, user));
@@ -86,7 +93,7 @@ test('O6 host and ports per role on the server pages (UI-005, UI-006)', async ({
     for (const body of seen) {
       expect(body, 'server admin').not.toMatch(/"kind":"(rcon|other)"/);
       // Game ports carry a port too; the RCON port must not appear.
-      expect(body, 'server admin').not.toMatch(/"host":/);
+      expect(withoutLoad(body), 'server admin').not.toMatch(/"host":/);
       expect(body, 'server admin').not.toMatch(
         new RegExp(`"(port|private|public)":${conn.port}\\b`),
       );
