@@ -99,15 +99,15 @@ func ValidPseudonym(p string) (string, error) {
 	p = strings.TrimSpace(p)
 	n := utf8.RuneCountInString(p)
 	if n < minPseudonym || n > maxPseudonym {
-		return "", &InvalidError{Detail: fmt.Sprintf("a pseudonym has %d to %d characters", minPseudonym, maxPseudonym)}
+		return "", &InvalidError{Code: "user.pseudonym_length", Detail: fmt.Sprintf("a pseudonym has %d to %d characters", minPseudonym, maxPseudonym), Params: map[string]any{"min": minPseudonym, "max": maxPseudonym}}
 	}
 	for _, r := range p {
 		if !unicode.IsLetter(r) && !unicode.IsDigit(r) && !strings.ContainsRune(" ._-", r) {
-			return "", &InvalidError{Detail: "a pseudonym has only letters, digits, space and . _ -"}
+			return "", &InvalidError{Code: "user.pseudonym_characters", Detail: "a pseudonym has only letters, digits, space and . _ -"}
 		}
 	}
 	if strings.EqualFold(p, auth.EmergencyPseudonym) {
-		return "", &InvalidError{Detail: "this pseudonym is reserved"}
+		return "", &InvalidError{Code: "user.pseudonym_reserved", Detail: "this pseudonym is reserved"}
 	}
 	return p, nil
 }
@@ -196,7 +196,7 @@ func (iv *Invites) Delete(ctx context.Context, req Request, id string) error {
 		return err
 	}
 	if r.UsedAt.Valid {
-		return &InvalidError{Detail: "the invitation has been used"}
+		return &InvalidError{Code: "invite.used", Detail: "the invitation has been used"}
 	}
 	tx, err := s.st.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -259,7 +259,7 @@ func (iv *Invites) Redeem(ctx context.Context, token, pseudonym, pw, requestID s
 		return User{}, err
 	}
 	if err := password.Validate(pw); err != nil {
-		return User{}, &InvalidError{Detail: err.Error()}
+		return User{}, passwordLength(err)
 	}
 	hash, err := iv.hasher.Hash(ctx, pw)
 	if err != nil {
@@ -285,7 +285,7 @@ func (iv *Invites) Redeem(ctx context.Context, token, pseudonym, pw, requestID s
 		CreatedBy: sql.NullString{String: inv.CreatedBy, Valid: true}, CreatedAt: now, UpdatedAt: now,
 	}); err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
-			return User{}, &InvalidError{Detail: "this pseudonym is taken"}
+			return User{}, &InvalidError{Code: "user.pseudonym_taken", Detail: "this pseudonym is taken"}
 		}
 		return User{}, err
 	}
