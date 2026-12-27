@@ -250,3 +250,46 @@ test('every invite entry opens the same dialog; old group routes are gone (UI-02
     await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
   }
 });
+
+test('cards stand by zone: same names apart, no empty Unassigned (UI-021)', async ({
+  page,
+  browser,
+  state,
+}) => {
+  await login(page, 'admin', secret(state, 'admin'));
+  await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+  const a = await member(page, 'anna');
+  const b = await member(page, 'ben');
+  const ids = await servers(page, 2);
+  // Two areas: Anna alone, and Anna with Ben. Both have a zone of one name.
+  await setAdmins(page, [ids[0]], [a.id]);
+  await setAdmins(page, [ids[1]], [a.id, b.id]);
+  const zoneName = uniq('PvP');
+  await zoneWith(page, zoneName, [ids[0]]);
+  await zoneWith(page, zoneName, [ids[1]]);
+
+  const ctx = await browser.newContext({ baseURL: state.base_url });
+  const ap = await ctx.newPage();
+  await login(ap, a.name, password);
+  await expect(ap.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+
+  for (const p of [page, ap]) {
+    await p.goto('consoles');
+    const zones = p.getByRole('region', { name: zoneName, exact: true });
+    await expect(zones).toHaveCount(2);
+    // The names of the server admins tell the two apart.
+    await expect(zones.filter({ hasText: a.name })).toHaveCount(2);
+    await expect(zones.filter({ hasText: b.name })).toHaveCount(1);
+    for (const zone of await zones.all()) {
+      await expect(zone.getByRole('article')).toHaveCount(1);
+      await expect(zone).toContainText('1 server ·');
+    }
+  }
+  // The RCON admin has servers without a zone, they stand as Unassigned; Anna
+  // has none without a zone, so she has no such frame.
+  const unassigned = { name: 'Unassigned', exact: true };
+  await expect(page.getByRole('region', unassigned)).toHaveCount(1);
+  await expect(ap.getByRole('article')).toHaveCount(2);
+  await expect(ap.getByRole('region', unassigned)).toHaveCount(0);
+  await ctx.close();
+});
