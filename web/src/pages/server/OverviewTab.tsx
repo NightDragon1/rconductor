@@ -10,6 +10,7 @@ import { useTopic } from '@/lib/live-context';
 import { isAdmin, stripCodes } from '@/lib/serverpage';
 import { serverFacts } from '@/lib/status';
 import { useMemoryText, useStatusText } from '@/lib/facttext';
+import { useHidden } from '@/api/session';
 import { useServer } from '@/api/live-servers';
 import { PortChips } from '@/components/PortChips';
 import { portsOf } from '@/lib/ports';
@@ -17,11 +18,13 @@ import { ForeignText } from '@/components/ForeignText';
 import { formatDateTime } from '@/lib/datetime';
 
 interface Metrics {
-  cpu_percent: number;
+  // CPU and RAM are missing for a server admin while the panel hides them
+  // (UI-032).
+  cpu_percent?: number;
   // CPU of what the container may use (D-354); an agent before 1.5 has none.
   cpu_load?: number;
-  mem_bytes: number;
-  mem_limit: number;
+  mem_bytes?: number;
+  mem_limit?: number;
   net_rx: number;
   net_tx: number;
   blk_read: number;
@@ -60,8 +63,10 @@ export function OverviewTab() {
   useTopic(withLoad && server ? `server.${server.id}.metrics` : undefined, (m) => {
     if (m.type === 'event' && m.data && typeof m.data === 'object') setMetrics(m.data as Metrics);
   });
+  const hidden = useHidden();
   if (!server) return null;
 
+  const cpu = metrics?.cpu_load ?? metrics?.cpu_percent;
   const mb = (bytes: number) =>
     bytes >= 2 ** 30
       ? t('overview.bytes', { value: decimal(lng, gib(bytes)), unit: 'GB' })
@@ -144,12 +149,16 @@ export function OverviewTab() {
           {metrics ? (
             <>
               <dl>
-                <Row label={t('overview.cpu')}>
-                  {t('card.percent', {
-                    value: Math.round(metrics.cpu_load ?? metrics.cpu_percent),
-                  })}
-                </Row>
-                <Row label={t('overview.ram')}>{memory(metrics.mem_bytes, metrics.mem_limit)}</Row>
+                {!hidden.cpu && cpu !== undefined && (
+                  <Row label={t('overview.cpu')}>
+                    {t('card.percent', { value: Math.round(cpu) })}
+                  </Row>
+                )}
+                {!hidden.mem && metrics.mem_bytes !== undefined && (
+                  <Row label={t('overview.ram')}>
+                    {memory(metrics.mem_bytes, metrics.mem_limit)}
+                  </Row>
+                )}
                 <Row label={t('overview.net')}>
                   {t('overview.netValue', { rx: mb(metrics.net_rx), tx: mb(metrics.net_tx) })}
                 </Row>

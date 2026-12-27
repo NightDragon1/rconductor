@@ -876,6 +876,7 @@
   },
   "settings": {
     "showHelp": "Show explanations",
+    "displayNote": "These switches are only for server admins. The RCON admin always sees every value, moderators and supporters never do.",
     "explain": "Global settings of the panel in groups, rarely needed values under Advanced; changes wait a few seconds for Undo.",
     "undo_one": "{{count}} setting changed",
     "undo_other": "{{count}} settings changed",
@@ -888,6 +889,8 @@
       "invitations": "Invitations",
       "supporters": "Supporters",
       "ratelimits": "Rate limits",
+      "load": "Load warning",
+      "display": "Values for server admins",
       "commands": "Commands",
       "audit": "Audit",
       "websocket": "Live connections",
@@ -1174,7 +1177,7 @@
     "none": "No entries."
   },
   "profile": {
-    "explain": "Your details, picture, password and second factor; others see you by your username and picture, your name and contacts only those who manage you.",
+    "explain": "Your details and sign-in; only those who manage you see your name and contacts.",
     "contacts": "Contacts",
     "contactKind": "Kind of contact",
     "contactValue": "Contact",

@@ -1,8 +1,10 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
+import { useEffect, useRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import type { Server } from '@/api/servers';
+import type { LiveMessage } from '@/lib/live';
+import { allowedCommandsQuery, type Server } from '@/api/servers';
 import { sessionKey } from '@/api/session';
 import { formatDateTime } from '@/lib/datetime';
 import { renderPage, setLanguage } from '@/test/render';
@@ -17,6 +19,16 @@ let shown: Server;
 
 // The route has no server in its path here, so the page gets it directly.
 vi.mock('@/api/live-servers', () => ({ useServer: () => shown }));
+// The live metrics of the overview, as the panel sends them.
+let metrics: object | undefined;
+vi.mock('@/lib/live-context', () => ({
+  useTopic: (topic: string | undefined, listener: (m: LiveMessage) => void) => {
+    const ref = useRef(listener);
+    useEffect(() => {
+      if (topic?.endsWith('.metrics') && metrics) ref.current({ type: 'event', data: metrics });
+    }, [topic]);
+  },
+}));
 
 function server(rt: Partial<Runtime>): Server {
   return {
@@ -42,14 +54,20 @@ const container = (c: Partial<NonNullable<Runtime['container']>>) => ({
   ...c,
 });
 
-async function page(Page: () => React.JSX.Element | null, role: string, s: Server) {
+async function page(
+  Page: () => React.JSX.Element | null,
+  role: string,
+  s: Server,
+  ui: object = {},
+) {
   shown = s;
   await setLanguage('en');
   await renderPage(Page, [
     [
       sessionKey,
-      { user: { id: 'u', pseudonym: 'me', role }, ui: {}, expires_at: since, panel_version: '1.5' },
+      { user: { id: 'u', pseudonym: 'me', role }, ui, expires_at: since, panel_version: '1.5' },
     ],
+    [allowedCommandsQuery('s1').queryKey, { commands: [], free_input: true }],
   ]);
 }
 
@@ -79,5 +97,47 @@ describe('load in the head of the server page', () => {
     await page(ServerLayout, 'rcon_admin', server({ state: 'running', container: c }));
     expect(head().textContent).toContain('CPU 38 %');
     expect(head().textContent).toContain('RAM 5.0 GB');
+  });
+});
+
+// UI-032: the overview leaves out what the panel hides from server admins;
+// the panel sends neither the value nor the ports then.
+describe('hidden values on the overview', () => {
+  const at = new Date().toISOString();
+  const net = { net_rx: 1, net_tx: 1, blk_read: 1, blk_write: 1, at, stale: false };
+  const cpu = { cpu_percent: 456, cpu_load: 38 };
+  const mem = { mem_bytes: 5 * gb, mem_limit: 8 * gb };
+  const load = async (values: object, ui: object) => {
+    metrics = { ...net, ...values };
+    await page(
+      OverviewTab,
+      'server_admin',
+      server({ state: 'running', container: container({}) }),
+      ui,
+    );
+    await screen.findByText('Network');
+    return screen.getByRole('region', { name: 'Load' }).textContent;
+  };
+
+  it('shows both while nothing is hidden', async () => {
+    const text = await load({ ...cpu, ...mem }, { display_cpu: true, display_mem: true });
+    expect(text).toContain('CPU38 %');
+    expect(text).toContain('RAM5.0 / 8.0 GB');
+  });
+
+  it('leaves out CPU, or RAM, and keeps the rest', async () => {
+    const noCPU = await load(mem, { display_cpu: false, display_mem: true });
+    expect(noCPU).not.toContain('CPU');
+    expect(noCPU).toContain('RAM5.0 / 8.0 GB');
+    expect(noCPU).toContain('Network');
+    cleanup();
+    const noRAM = await load(cpu, { display_cpu: true, display_mem: false });
+    expect(noRAM).toContain('CPU38 %');
+    expect(noRAM).not.toContain('RAM');
+  });
+
+  it('takes the values away at once, before the next measurement', async () => {
+    const text = await load({ ...cpu, ...mem }, { display_cpu: false, display_mem: false });
+    expect(text).not.toMatch(/CPU|RAM|NaN/);
   });
 });

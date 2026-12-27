@@ -126,6 +126,8 @@ const sections: [string, Group, RegExp][] = [
   ['messages', 'messages', /^messages\./],
   ['commands', 'servers', /^(commands\.|servers\.http_parallel$)/],
   ['ratelimits', 'servers', /^(ratelimit\.|servers\.)/],
+  ['load', 'servers', /^load\./],
+  ['display', 'servers', /^display\./],
   ['profiles', 'servers', /^profiles\./],
   ['websocket', 'servers', /^ws\./],
   ['agents', 'agents', /^agents?\./],
@@ -433,7 +435,12 @@ function SettingsForm({ group, showHelp }: { group: Group | null; showHelp: bool
     const plain = own.filter((k) => !advancedKeys.has(k));
     const tuning = own.filter((k) => advancedKeys.has(k));
     return (
-      <Section key={sec} level={3} title={t(`settings.section.${sec}`)}>
+      <Section
+        key={sec}
+        level={3}
+        title={t(`settings.section.${sec}`)}
+        description={sec === 'display' ? t('settings.displayNote') : undefined}
+      >
         {plain.length > 0 && (
           <div className="grid gap-stack sm:grid-cols-2">{plain.map(field)}</div>
         )}

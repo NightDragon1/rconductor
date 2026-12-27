@@ -19,17 +19,21 @@ describe('PageHeader', () => {
     expect(screen.getByRole('button', { name: 'Pair' })).toBeTruthy();
   });
 
-  // On a phone it wraps instead (FB-26), only from md on is it one line.
-  it('keeps the description to one line of fixed height with its full text in the title', () => {
+  // D-329: the texts of the interface are never cut; they are short enough
+  // for one line on a desktop and wrap where they are not.
+  it('never cuts a description or title of the interface', () => {
     const long = 'A description far longer than any phone is wide. '.repeat(5);
     render(<PageHeader title="Servers" description={long} />);
     const line = screen.getByText(long.trim());
-    expect(line.className).toContain('md:h-head-line');
-    expect(line.className).toContain('md:truncate');
-    expect(line.getAttribute('title')).toBe(long);
+    for (const el of [line, screen.getByRole('heading', { level: 1 })]) {
+      expect(el.className).not.toMatch(/truncate|ellipsis/);
+      expect(el.getAttribute('title')).toBeNull();
+    }
+    expect(line.className).toContain('min-h-head-line');
   });
 
-  it('takes the full text of a description or title that is not a string', () => {
+  // Names people gave may be long: they are cut, with the full text at hand.
+  it('cuts a description or title with names and keeps the full text', () => {
     render(
       <PageHeader
         title={<b>survival</b>}
@@ -39,6 +43,7 @@ describe('PageHeader', () => {
       />,
     );
     expect(screen.getByRole('heading', { level: 1 }).getAttribute('title')).toBe('#1 survival');
+    expect(screen.getByRole('heading', { level: 1 }).className).toContain('truncate');
     expect(screen.getByRole('link').parentElement?.getAttribute('title')).toBe(
       'Servers / survival',
     );

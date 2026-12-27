@@ -6,7 +6,7 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next';
 import { useLiveServers } from '@/api/live-servers';
 import { useAgents, type Agent, type Server } from '@/api/servers';
-import { useSession } from '@/api/session';
+import { useHidden, useSession } from '@/api/session';
 import { plainText } from '@/lib/foreign';
 import { ForeignText } from '@/components/ForeignText';
 import { byAgent } from '@/lib/hostgroups';
@@ -44,10 +44,6 @@ const box =
 
 // place puts a node where the layout function says (FB-15).
 const place = (b: Box) => ({ left: b.x, top: b.y, width: b.width, height: b.height });
-
-// The text lines of a server node: name, status, since when, load. All have
-// the same height, a line without a value stays empty (D-355).
-const serverLines = 4;
 
 // The hosts without a server come from the agents alone, which no live
 // topic brings: the page asks for them as often as an agent measures.
@@ -232,6 +228,12 @@ export function TopologyPage({ tabs }: { tabs?: ReactNode } = {}) {
     ),
     i18n.language,
   );
+  // Server nodes have the lines name, status, since when and load, all the
+  // same height: a line without a value stays empty (D-355). The line of the
+  // load is gone from every node while both values are hidden (UI-032).
+  const hidden = useHidden();
+  const loadLines = hidden.cpu && hidden.mem ? 0 : 1;
+  const serverHeight = nodeHeight(3 + loadLines);
   const empty = hosts.length === 0 && rest.length === 0;
   // The heights of the nodes follow their lines (FB-22): a host has name,
   // agent with state and count, and load, the warning line only for an
@@ -241,11 +243,10 @@ export function TopologyPage({ tabs }: { tabs?: ReactNode } = {}) {
     return a ? agentOlder(a.version, panelVersion) : false;
   };
   const columns = hosts.map((h) => ({
-    host: nodeHeight(older(h.agentId) ? 4 : 3),
-    servers: h.servers.map(() => nodeHeight(serverLines)),
+    host: nodeHeight(2 + loadLines + (older(h.agentId) ? 1 : 0)),
+    servers: h.servers.map(() => serverHeight),
   }));
-  if (rest.length > 0)
-    columns.push({ host: nodeHeight(2), servers: rest.map(() => nodeHeight(serverLines)) });
+  if (rest.length > 0) columns.push({ host: nodeHeight(2), servers: rest.map(() => serverHeight) });
   const layout = layoutTopology(columns, width);
   let unnamed = 0;
   return (
