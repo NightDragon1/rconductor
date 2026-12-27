@@ -81,7 +81,7 @@ func (b *hostBackend) Run(ctx context.Context, out agent.Sender) error {
 	snap := agentproto.Snapshot{Containers: []agentproto.Container{{ID: "c1", Name: "mc", State: state, Image: "mc",
 		StartedAt: time.Now().UTC().Add(-time.Minute), Volumes: []string{"mc-data"}, Ports: b.ports, CPUCores: b.cores}}}
 	if b.second {
-		snap.Containers = append(snap.Containers, agentproto.Container{ID: "c2", Name: "mc2", State: state, Image: "mc",
+		snap.Containers = append(snap.Containers, agentproto.Container{ID: "c2", Name: "mc2", State: state, Image: "mc", CPUCores: b.cores,
 			StartedAt: time.Now().UTC().Add(-time.Minute)})
 	}
 	if err := out.Send(ctx, agentproto.TypeSnapshot, "", snap); err != nil {
