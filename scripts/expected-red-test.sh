@@ -99,5 +99,36 @@ git -C "$repo" commit -q --no-verify -m "fix(a): y (FB-21)"
 expect "range: red commit with code" 1 "$(range "$base")"
 expect "range: without red commits" 0 "$(range HEAD~1)"
 
+# The proof that a red commit had a red run: curl is a stand-in that answers
+# with the file of the asked commit.
+mkdir -p "$tmp/bin" "$tmp/runs"
+cat >"$tmp/bin/curl" <<'SH'
+#!/bin/sh
+for a in "$@"; do case $a in */check-runs*) sha=${a%/check-runs*}; exec cat "$RUNS/${sha##*/}" ;; esac; done
+exit 1
+SH
+chmod +x "$tmp/bin/curl"
+proof() { (cd "$repo" && PATH="$tmp/bin:$PATH" RUNS="$tmp/runs" REPO=o/r scripts/expected-red.sh proof "$1" HEAD >"$tmp/out" 2>&1) && echo 0 || echo $?; }
+git -C "$repo" checkout -q -b proof main
+base=$(git -C "$repo" rev-parse HEAD)
+echo "// p" >> "$repo/internal/a/a_test.go"; git -C "$repo" add internal/a/a_test.go
+git -C "$repo" commit -q --no-verify -m "$red"
+sha=$(git -C "$repo" rev-parse HEAD)
+echo "// p" >> "$repo/internal/a/a.go"; git -C "$repo" add -A
+git -C "$repo" commit -q --no-verify -m "fix(a): z (FB-21)"
+expect "proof: runs unknown" 2 "$(proof "$base")"
+run() { printf '{"check_runs":[{"name":"%s","conclusion":%s}]}' "$1" "$2" >"$tmp/runs/$sha"; }
+run "Go test shard 2" '"failure"'
+expect "proof: a test job failed" 0 "$(proof "$base")"
+run "Fitness functions" '"failure"'
+expect "proof: only the fitness job failed" 1 "$(proof "$base")"
+run "Go test shard 2" '"success"'
+expect "proof: the tests were green" 1 "$(proof "$base")"
+run "Go test shard 2" '"cancelled"'
+expect "proof: the run was cancelled" 1 "$(proof "$base")"
+run "Go test shard 2" null
+expect "proof: the run has not ended" 1 "$(proof "$base")"
+expect "proof: without red commits" 0 "$(proof HEAD~1)"
+
 [ "$fails" -eq 0 ] || exit 1
 echo "expected red ok"

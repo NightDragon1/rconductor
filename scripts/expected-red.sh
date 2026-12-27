@@ -15,6 +15,11 @@
 #   expected-red.sh range <base> <head>
 #       CI: every commit in base..head with the trailer changes test files
 #       only, and a later commit (the fix) follows it.
+#   expected-red.sh proof <base> <head>
+#       CI: every commit in base..head with the trailer has a run of its own
+#       in which a test job failed. Push the red commit alone and wait for
+#       its run; later merge main into the branch, a rebase would give the
+#       commit a new hash without a run. Needs REPO, API and TOKEN.
 set -euo pipefail
 
 is_test() {
@@ -23,6 +28,10 @@ is_test() {
   esac
   return 1
 }
+
+# The jobs of ci.yml that run tests; Fitness functions is red on every
+# expected red commit, as the fix is still missing.
+test_jobs='^(Go test shard|Web lint, test and build|E2E shard|Acceptance tests)'
 
 valid='^(FB-[0-9]+|[A-Z]+-[0-9]+)$'
 
@@ -70,8 +79,28 @@ case "${1:-}" in
     done
     exit "$fails"
     ;;
+  proof)
+    fails=0
+    for c in $(git rev-list --reverse "$2..$3"); do
+      vals=$(git log -1 --format=%B "$c" | values)
+      [[ -n "$vals" ]] || continue
+      what=$(git log -1 --format='%h %s' "$c")
+      runs=$(curl -fsS --max-time 20 --retry 3 ${TOKEN:+-H "Authorization: Bearer $TOKEN"} \
+        "${API:-https://api.github.com}/repos/${REPO:?}/commits/$c/check-runs?per_page=100&filter=all") ||
+        { echo "$what: its check runs could not be read" >&2; exit 2; }
+      red=$(jq -r --arg jobs "$test_jobs" \
+        '[.check_runs[] | select(.conclusion == "failure" and (.name | test($jobs))) | .name] | unique | join(", ")' <<<"$runs")
+      if [[ -n "$red" ]]; then
+        echo "$what: red in $red"
+      else
+        echo "$what: Expected-Red, but no test job of its own run failed; push the red commit alone and let its run end" >&2
+        fails=1
+      fi
+    done
+    exit "$fails"
+    ;;
   *)
-    echo "usage: expected-red.sh staged <message file> | range <base> <head>" >&2
+    echo "usage: expected-red.sh staged <message file> | range <base> <head> | proof <base> <head>" >&2
     exit 2
     ;;
 esac
