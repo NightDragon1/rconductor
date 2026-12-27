@@ -36,6 +36,7 @@ import { Input } from '@/components/ui/input';
 import { reasonText } from '@/lib/admin';
 import { usePhone } from '@/lib/phone';
 import { effectText } from '@/lib/problem';
+import { useText } from '@/lib/message';
 
 type Move = { zone: Zone; servers: string[]; effects: PreviewEffect[] };
 
@@ -59,17 +60,21 @@ export function AreaZones({
   users: User[];
   onInvite: (zoneID?: string) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const phone = usePhone();
   const [move, setMove] = useState<Move | null>(null);
   const [edit, setEdit] = useState<Zone | 'new' | null>(null);
   const [remove, setRemove] = useState<Zone | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useText();
   const own = zones
     .filter((z) => z.area_key === area.key)
     .sort((a, b) =>
-      a.is_unassigned === b.is_unassigned ? a.name.localeCompare(b.name) : a.is_unassigned ? -1 : 1,
+      a.is_unassigned === b.is_unassigned
+        ? a.name.localeCompare(b.name, i18n.language)
+        : a.is_unassigned
+          ? -1
+          : 1,
     );
   const serverName = (id: string) => servers.find((s) => s.id === id)?.name ?? id;
   const userName = (id: string) => users.find((u) => u.id === id)?.pseudonym ?? id;
@@ -80,10 +85,10 @@ export function AreaZones({
     }
   };
   const fail = (e: unknown) =>
-    setError(reasonText(t, e instanceof ApiError ? e.problem : undefined));
+    setError((t) => reasonText(t, e instanceof ApiError ? e.problem : undefined));
 
   const askMove = async (zone: Zone, serverIDs: string[]) => {
-    setError('');
+    setError();
     try {
       const r = must(
         await api.POST('/zones/{id}/servers', {
@@ -298,9 +303,9 @@ function ZoneDialog({
   const { t } = useTranslation();
   const [name, setName] = useState(zone?.name ?? '');
   const [prefix, setPrefix] = useState(zone?.say_prefix ?? '');
-  const [error, setError] = useState('');
+  const [error, setError] = useText();
   const save = async () => {
-    setError('');
+    setError();
     try {
       if (zone) {
         must(
@@ -315,7 +320,7 @@ function ZoneDialog({
       onDone();
     } catch (e) {
       const conflict = e instanceof ApiError && e.status === 409;
-      setError(
+      setError((t) =>
         conflict
           ? t('zones.conflict')
           : reasonText(t, e instanceof ApiError ? e.problem : undefined),

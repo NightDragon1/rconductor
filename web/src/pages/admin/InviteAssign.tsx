@@ -22,6 +22,7 @@ import {
 import { reasonText } from '@/lib/admin';
 import { areaLabel } from '@/lib/zones';
 import { adminsHidden } from '@/lib/area';
+import { useText } from '@/lib/message';
 
 type Role = 'member' | 'moderator' | 'supporter';
 
@@ -70,7 +71,7 @@ export function InviteAssignDialog({
   const [done, setDone] = useState(false);
   // The username an invitation was bound to (F-RC4-1).
   const [sent, setSent] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useText();
   const link = useRef<HTMLParagraphElement>(null);
 
   const roles: Role[] = rconAdmin
@@ -117,7 +118,7 @@ export function InviteAssignDialog({
     (zoneless ? mode === 'link' : zonesFor.length > 0 && list !== '') && (mode === 'link' || user);
 
   const submit = async () => {
-    setError('');
+    setError();
     try {
       if (mode === 'link') {
         const r = must(
@@ -173,7 +174,9 @@ export function InviteAssignDialog({
       setDone(true);
     } catch (e) {
       const p = e instanceof ApiError ? e.problem : undefined;
-      setError(e instanceof ApiError && e.status === 409 ? conflictText(t, p) : reasonText(t, p));
+      setError((t) =>
+        e instanceof ApiError && e.status === 409 ? conflictText(t, p) : reasonText(t, p),
+      );
     }
   };
 

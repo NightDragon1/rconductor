@@ -27,10 +27,9 @@ import { PageHeader } from '@/components/PageHeader';
 import { roleOf } from '@/nav';
 import { formatDateTime } from '@/lib/datetime';
 import { detailText, noticeText } from '@/lib/problem';
+import { useNote } from '@/lib/message';
 
 const pageSize = 50;
-
-type Note = { ok: boolean; text: string } | null;
 
 // Audiences each role may choose (D-085); the backend decides again.
 const audiences: Record<string, MessageAudience[]> = {
@@ -175,7 +174,7 @@ function SendForm({ choices, actions }: { choices: MessageAudience[]; actions?: 
   const [audience, setAudience] = useState<MessageAudience>(choices[0] ?? 'all');
   const [text, setText] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
-  const [note, setNote] = useState<Note>(null);
+  const [note, setNote] = useNote();
   const [busy, setBusy] = useState(false);
   const ids = { users: useId() };
 
@@ -193,14 +192,14 @@ function SendForm({ choices, actions }: { choices: MessageAudience[]; actions?: 
       setPicked([]);
       setNote({
         ok: true,
-        text:
+        text: (t) =>
           m.recipient_count === undefined
             ? t('messages.sent')
             : t('messages.sentTo', { count: m.recipient_count }),
       });
       await qc.invalidateQueries({ queryKey: messagesKey });
     } catch (err) {
-      setNote({ ok: false, text: failText(t, err) });
+      setNote({ ok: false, text: (t) => failText(t, err) });
     } finally {
       setBusy(false);
     }
@@ -361,7 +360,7 @@ function MessageView({ message: m, onBack }: { message: Message; onBack: () => v
   const qc = useQueryClient();
   const { data: session } = useSession();
   const [confirm, setConfirm] = useState(false);
-  const [note, setNote] = useState<Note>(null);
+  const [note, setNote] = useNote();
   const admin = session?.user.role === 'rcon_admin';
   const mine = !!m.sender.id && m.sender.id === session?.user.id;
 
@@ -381,7 +380,7 @@ function MessageView({ message: m, onBack }: { message: Message; onBack: () => v
       onBack();
       await qc.invalidateQueries({ queryKey: messagesKey });
     } catch (err) {
-      setNote({ ok: false, text: failText(t, err) });
+      setNote({ ok: false, text: (t) => failText(t, err) });
     }
   };
 
@@ -457,7 +456,7 @@ function Comments({ message: m, mine }: { message: Message; mine: boolean }) {
     getNextPageParam: (last) => last.next_cursor,
   });
   const [text, setText] = useState('');
-  const [note, setNote] = useState<Note>(null);
+  const [note, setNote] = useNote();
   const [busy, setBusy] = useState(false);
   const me = session?.user.id;
   const admin = session?.user.role === 'rcon_admin';
@@ -483,7 +482,7 @@ function Comments({ message: m, mine }: { message: Message; mine: boolean }) {
       setText('');
       await changed();
     } catch (err) {
-      setNote({ ok: false, text: failText(t, err) });
+      setNote({ ok: false, text: (t) => failText(t, err) });
     } finally {
       setBusy(false);
     }
@@ -499,7 +498,7 @@ function Comments({ message: m, mine }: { message: Message; mine: boolean }) {
       );
       await changed();
     } catch (err) {
-      setNote({ ok: false, text: failText(t, err) });
+      setNote({ ok: false, text: (t) => failText(t, err) });
     }
   };
 

@@ -23,6 +23,7 @@ import { ProfileSecondFactor } from './ProfileSecondFactor';
 import { PageHeader } from '@/components/PageHeader';
 import { ProfileTabs } from './ProfileAssignments';
 import { formatDateTime } from '@/lib/datetime';
+import { useNote, type Say } from '@/lib/message';
 
 type Message = { ok: boolean; text: string } | null;
 
@@ -67,9 +68,9 @@ export function ProfilePage() {
   const [asking, setAsking] = useState(false);
   // missing names the required fields left empty at the last save.
   const [missing, setMissing] = useState({ username: false, email: false });
-  const [info, setInfo] = useState<Message>(null);
-  const [pending, setPending] = useState<Message>(null);
-  const [pw, setPw] = useState<Message>(null);
+  const [info, setInfo] = useNote();
+  const [pending, setPending] = useNote();
+  const [pw, setPw] = useNote();
   const [avatarAt, setAvatarAt] = useState(() => Date.now());
   const file = useRef<HTMLInputElement>(null);
   const avatarURL = useApiImage(
@@ -127,7 +128,7 @@ export function ProfilePage() {
   // save writes the fields in one PATCH, with the password if the address
   // changes (D-213), and the picture only after it (D-219). It returns
   // the cause of a refusal for the dialog.
-  const save = async (password?: string, code?: string): Promise<string | null> => {
+  const save = async (password?: string, code?: string): Promise<Say | null> => {
     const body: Record<string, unknown> = {};
     if (changed.username) body.pseudonym = (username ?? '').trim();
     if (changed.firstName) body.first_name = (firstName ?? '').trim();
@@ -144,17 +145,18 @@ export function ProfilePage() {
       try {
         must(await api.PATCH('/me', { body }));
       } catch (e) {
-        const cause = confirmProblem(t, e);
+        const cause = confirmProblem(e);
         if (cause && changed.email) return cause;
         setAsking(false);
         const p = problemOf(e);
         if (e instanceof ApiError && e.status === 503 && changed.email) {
           // The rest is saved; the mail did not go out (FB-8).
+          const to = (email ?? '').trim();
           const key = mailSetupWrong(p) ? 'profile.mailSetup' : 'profile.mailFailed';
-          setInfo({ ok: false, text: t(key, { email: (email ?? '').trim() }) });
+          setInfo({ ok: false, text: (t) => t(key, { email: to }) });
           discard();
         } else {
-          setInfo({ ok: false, text: cause ?? reasonText(t, p) });
+          setInfo({ ok: false, text: cause ?? ((t) => reasonText(t, p)) });
         }
         await qc.invalidateQueries({ queryKey: meKey });
         return null;
@@ -178,8 +180,8 @@ export function ProfilePage() {
     }
     setInfo(
       picked
-        ? { ok: true, text: t('profile.saved') }
-        : { ok: false, text: t('profile.pictureRefused') },
+        ? { ok: true, text: (t) => t('profile.saved') }
+        : { ok: false, text: (t) => t('profile.pictureRefused') },
     );
     discard();
     setAvatarAt(Date.now());
@@ -207,10 +209,10 @@ export function ProfilePage() {
     const status = r.response.status;
     setPending(
       r.response.ok
-        ? { ok: true, text: t('profile.resent', { email: m?.pending_email }) }
+        ? { ok: true, text: (t) => t('profile.resent', { email: m?.pending_email }) }
         : {
             ok: false,
-            text:
+            text: (t) =>
               status === 429
                 ? t('passwordConfirm.tooMany', {
                     count: Math.max(
@@ -241,15 +243,16 @@ export function ProfilePage() {
     const f = new FormData(form);
     const next = String(f.get('next'));
     if (next.length < 12 || next.length > 128)
-      return setPw({ ok: false, text: t('password.length') });
-    if (next !== String(f.get('again'))) return setPw({ ok: false, text: t('password.mismatch') });
+      return setPw({ ok: false, text: (t) => t('password.length') });
+    if (next !== String(f.get('again')))
+      return setPw({ ok: false, text: (t) => t('password.mismatch') });
     const r = await api.POST('/me/password', {
       body: { current_password: String(f.get('current')), new_password: next },
     });
     setPw(
       r.response.ok
-        ? { ok: true, text: t('profile.passwordChanged') }
-        : { ok: false, text: t('password.failed') },
+        ? { ok: true, text: (t) => t('profile.passwordChanged') }
+        : { ok: false, text: (t) => t('password.failed') },
     );
     if (r.response.ok) form.reset();
   };

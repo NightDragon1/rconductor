@@ -15,6 +15,7 @@ import { stripCodes } from '@/lib/serverpage';
 import { cn } from '@/lib/utils';
 import { GapMark } from './ConsoleTab';
 import { useLogsFeed } from './useConsoleFeed';
+import { useText } from '@/lib/message';
 
 // The next request for earlier lines asks this many more (W8 A).
 const STEP = 200;
@@ -41,7 +42,7 @@ export function LogsView({ server }: { server: Server }) {
   const [follow, setFollow] = useState(true);
   const [wrap, setWrap] = useState(true);
   const [earlier, setEarlier] = useState<'idle' | 'busy' | 'done'>('idle');
-  const [problem, setProblem] = useState('');
+  const [problem, setProblem] = useText();
   const box = useRef<HTMLDivElement>(null);
   const pre = useRef<HTMLPreElement>(null);
 
@@ -67,7 +68,7 @@ export function LogsView({ server }: { server: Server }) {
 
   const loadEarlier = async () => {
     setEarlier('busy');
-    setProblem('');
+    setProblem();
     const want = Math.min(MAX_LOG_LINES, all.length + STEP);
     const write = bufferWriter();
     try {
@@ -80,7 +81,7 @@ export function LogsView({ server }: { server: Server }) {
     } catch (e) {
       const err = e instanceof ApiError ? e : undefined;
       const reason = err?.problem?.reason ?? '';
-      setProblem(
+      setProblem((t) =>
         reason === 'rate_limited'
           ? t('logs.rateLimited', { s: err?.retryAfter ?? 6 })
           : reason === 'agent_unavailable'

@@ -31,6 +31,7 @@ import { PhoneNote } from './PhoneNote';
 import { ForeignText } from '@/components/ForeignText';
 import { DockerHost, dockerHostParts } from '@/components/DockerHost';
 import { PageHeader } from '@/components/PageHeader';
+import { useNote, useText, type Say } from '@/lib/message';
 
 type Token = components['schemas']['AgentToken'];
 const settingsKey = ['settings'] as const;
@@ -41,13 +42,13 @@ function PairDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [token, setToken] = useState<Token | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useText();
   const compose = useRef<HTMLPreElement>(null);
   const create = async () => {
     const r = await outcome('token', async () => {
       setToken(must(await api.POST('/agents/tokens')));
     });
-    if (!r.ok) setError(reasonText(t, r));
+    if (!r.ok) setError((t) => reasonText(t, r));
     void qc.invalidateQueries({ queryKey: agentsKey });
   };
   return (
@@ -96,7 +97,7 @@ function NameDialog({ agent, onClose }: { agent: Agent; onClose: () => void }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [value, setValue] = useState(agent.display_name ?? '');
-  const [error, setError] = useState('');
+  const [error, setError] = useText();
   const save = async () => {
     const r = await outcome('display-name', async () => {
       must(
@@ -107,7 +108,7 @@ function NameDialog({ agent, onClose }: { agent: Agent; onClose: () => void }) {
       );
     });
     if (!r.ok) {
-      setError(reasonText(t, r));
+      setError((t) => reasonText(t, r));
       return;
     }
     void qc.invalidateQueries({ queryKey: agentsKey });
@@ -162,7 +163,7 @@ export function AgentsPage() {
   const [q, setQ] = useState('');
   const [pairing, setPairing] = useState(false);
   const [revoke, setRevoke] = useState<Agent | null>(null);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [message, setMessage] = useNote();
   // Pairing by fingerprint is a setting (agents.fingerprint_pairing); it
   // switches itself off after 30 minutes (Design 1.2).
   const settings = useQuery({
@@ -174,9 +175,9 @@ export function AgentsPage() {
   });
   const fingerprintOn = settings.data?.values['agents.fingerprint_pairing'] === true;
 
-  const act = async (id: string, run: () => Promise<unknown>, done: string) => {
+  const act = async (id: string, run: () => Promise<unknown>, done: Say) => {
     const r = await outcome(id, run);
-    setMessage(r.ok ? { ok: true, text: done } : { ok: false, text: reasonText(t, r) });
+    setMessage(r.ok ? { ok: true, text: done } : { ok: false, text: (t) => reasonText(t, r) });
     void qc.invalidateQueries({ queryKey: agentsKey });
   };
   // copyFingerprint copies the full value; without a secure context it
@@ -186,7 +187,8 @@ export function AgentsPage() {
     const r = await copyText(a.fingerprint, el ?? null);
     setMessage({
       ok: true,
-      text: r === 'copied' ? t('agents.fingerprintCopied', { name: a.name }) : t('copy.pressCtrlC'),
+      text: (t) =>
+        r === 'copied' ? t('agents.fingerprintCopied', { name: a.name }) : t('copy.pressCtrlC'),
     });
   };
   const menu = (a: Agent): RowMenuItem[] => [
@@ -215,7 +217,7 @@ export function AgentsPage() {
         );
         await qc.invalidateQueries({ queryKey: settingsKey });
       },
-      t('admin.saved'),
+      (t) => t('admin.saved'),
     );
 
   const all = agents.data ?? [];
@@ -290,7 +292,7 @@ export function AgentsPage() {
                 a.id,
                 async () =>
                   must(await api.POST('/agents/{id}/approve', { params: { path: { id: a.id } } })),
-                t('agents.approved', { name: a.name }),
+                (t) => t('agents.approved', { name: a.name }),
               )
             }
           >
@@ -412,7 +414,7 @@ export function AgentsPage() {
               a.id,
               async () =>
                 must(await api.DELETE('/agents/{id}', { params: { path: { id: a.id } } })),
-              t('agents.revoked', { name: a.name }),
+              (t) => t('agents.revoked', { name: a.name }),
             );
         }}
       />

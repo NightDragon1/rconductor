@@ -23,6 +23,7 @@ import {
 import { usePhone } from '@/lib/phone';
 import { actionMode, actionState, isAdmin } from '@/lib/serverpage';
 import { cn } from '@/lib/utils';
+import { useNote } from '@/lib/message';
 
 type Action = 'start' | 'stop' | 'restart';
 const known = [
@@ -47,7 +48,7 @@ export function ServerActions({ server, role }: { server: Server; role?: string 
   const mode = actionMode(server, role);
   const state = actionState(server, mode);
   const [confirm, setConfirm] = useState<Action | null>(null);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [message, setMessage] = useNote();
   const act = useMutation({
     mutationFn: async (action: Action) =>
       must(
@@ -59,13 +60,13 @@ export function ServerActions({ server, role }: { server: Server; role?: string 
     onSuccess: (r) =>
       setMessage({
         ok: true,
-        text: t(r.via === 'rcon' ? 'actions.done.rcon' : `actions.done.${r.action}`),
+        text: (t) => t(r.via === 'rcon' ? 'actions.done.rcon' : `actions.done.${r.action}`),
       }),
     onError: (e) => {
       const reason = e instanceof ApiError ? (e.problem?.reason ?? '') : '';
       setMessage({
         ok: false,
-        text: t(known.includes(reason) ? `actions.error.${reason}` : 'actions.error.other'),
+        text: (t) => t(known.includes(reason) ? `actions.error.${reason}` : 'actions.error.other'),
       });
     },
   });

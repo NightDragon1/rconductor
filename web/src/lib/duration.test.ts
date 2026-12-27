@@ -1,9 +1,12 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { initI18n } from '@/i18n';
 import { formatDuration, isGoDuration, parseDuration } from './duration';
 
 describe('durations of the settings', () => {
+  beforeAll(() => void initI18n('en'));
+
   it('shows Go durations in the largest exact unit', () => {
     expect(formatDuration('72h0m0s')).toBe('72 h');
     expect(formatDuration('15m0s')).toBe('15 min');
