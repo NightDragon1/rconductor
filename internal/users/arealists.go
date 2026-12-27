@@ -101,7 +101,7 @@ func normalizeEntries(in []Entry) ([]Entry, error) {
 			return nil, err
 		}
 		if seen[p] {
-			return nil, &InvalidError{Detail: fmt.Sprintf("the command %q is listed twice", p)}
+			return nil, &InvalidError{Code: "list.command_twice", Detail: fmt.Sprintf("the command %q is listed twice", p), Params: map[string]any{"command": p}}
 		}
 		seen[p] = true
 		out = append(out, Entry{Path: p, Passable: e.Passable})
@@ -117,7 +117,7 @@ func (s *Service) createAreaList(ctx context.Context, req Request, name, area st
 		return CommandList{}, err
 	}
 	if area == "" {
-		return CommandList{}, &InvalidError{Detail: "area_key is required"}
+		return CommandList{}, &InvalidError{Code: "list.area_required", Detail: "area_key is required"}
 	}
 	ok, err := s.listAccess(ctx, s.st.Queries, req, area, true)
 	if err != nil {
@@ -154,7 +154,7 @@ func (s *Service) createAreaList(ctx context.Context, req Request, name, area st
 		ID: id, Name: name, OwnerID: req.Actor.ID, AreaKey: sql.NullString{String: area, Valid: true}, CreatedAt: now, UpdatedAt: now,
 	}); err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
-			return CommandList{}, &InvalidError{Detail: "you already have a list with this name"}
+			return CommandList{}, &InvalidError{Code: "list.name_taken", Detail: "you already have a list with this name"}
 		}
 		return CommandList{}, err
 	}
@@ -255,7 +255,7 @@ func checkAreaListEntries(ctx context.Context, q *sqlitedb.Queries, id string, e
 		return err
 	}
 	if n > 0 {
-		return &InvalidError{Detail: "a supporter uses the list, so all its commands stay passable"}
+		return &InvalidError{Code: "list.supporter_uses", Detail: "a supporter uses the list, so all its commands stay passable"}
 	}
 	return nil
 }

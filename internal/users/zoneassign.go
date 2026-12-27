@@ -89,22 +89,28 @@ type AssignmentChange struct {
 
 // ConflictError is a double assignment with its reason (ROLE-014 Rev 3);
 // it counts as ErrConflict.
-type ConflictError struct{ Code, Detail string }
+type ConflictError struct {
+	reason string
+	// Code names the reason as area.reason (NFR-007); Detail is the
+	// English text.
+	Code   string
+	Detail string
+}
 
 func (e *ConflictError) Error() string { return e.Detail }
 
 // Reason is the reason code of the answer.
-func (e *ConflictError) Reason() string { return e.Code }
+func (e *ConflictError) Reason() string { return e.reason }
 
 // Is makes a ConflictError an ErrConflict.
 func (e *ConflictError) Is(target error) bool { return target == ErrConflict }
 
 var (
 	// ErrAlreadyAssigned is a second assignment of a user in a zone.
-	ErrAlreadyAssigned = &ConflictError{Code: "already_assigned", Detail: "already assigned in this zone"}
+	ErrAlreadyAssigned = &ConflictError{reason: "already_assigned", Code: "assignment.already_assigned", Detail: "already assigned in this zone"}
 	// ErrServerAdminOfArea is a server admin of the zone's area as
 	// moderator or supporter there.
-	ErrServerAdminOfArea = &ConflictError{Code: "server_admin_of_area", Detail: "is server admin of this area"}
+	ErrServerAdminOfArea = &ConflictError{reason: "server_admin_of_area", Code: "assignment.server_admin_of_area", Detail: "is server admin of this area"}
 )
 
 // assignError is the error of an insert or update of an assignment: the
@@ -262,13 +268,13 @@ func (s *Service) targetZone(ctx context.Context, req Request, zoneID, action st
 func (s *Service) checkAreaList(ctx context.Context, q *sqlitedb.Queries, listID, area string, role perm.Role) error {
 	l, err := q.GetAreaList(ctx, listID)
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && (!l.AreaKey.Valid || l.AreaKey.String != area)) {
-		return &InvalidError{Detail: "the list must be one of the area of the zone"}
+		return &InvalidError{Code: "list.other_area", Detail: "the list must be one of the area of the zone"}
 	}
 	if err != nil {
 		return err
 	}
 	if role == perm.Supporter && l.Locked > 0 {
-		return &InvalidError{Detail: "a supporter list holds only passable commands"}
+		return &InvalidError{Code: "list.not_passable", Detail: "a supporter list holds only passable commands"}
 	}
 	return nil
 }
@@ -432,13 +438,13 @@ func (s *Service) CreateAssignment(ctx context.Context, req Request, in Assignme
 		return ZoneAssignment{}, ErrForbidden
 	}
 	if !validRole(in.Role) {
-		return ZoneAssignment{}, &InvalidError{Detail: "role must be moderator or supporter"}
+		return ZoneAssignment{}, &InvalidError{Code: "assignment.role", Detail: "role must be moderator or supporter"}
 	}
 	if in.Role == perm.Supporter && in.MayManageSupporters {
-		return ZoneAssignment{}, &InvalidError{Detail: "only a moderator may manage supporters"}
+		return ZoneAssignment{}, &InvalidError{Code: "assignment.manage_supporters", Detail: "only a moderator may manage supporters"}
 	}
 	if z.IsUnassigned {
-		return ZoneAssignment{}, &InvalidError{Detail: "no assignment to the zone Unassigned"}
+		return ZoneAssignment{}, &InvalidError{Code: "assignment.unassigned", Detail: "no assignment to the zone Unassigned"}
 	}
 	target, ok, direct, err := s.assignable(ctx, s.st.Queries, req, in.UserID, r.manage)
 	if err != nil {
@@ -449,7 +455,7 @@ func (s *Service) CreateAssignment(ctx context.Context, req Request, in Assignme
 		return ZoneAssignment{}, ErrNotFound
 	}
 	if perm.Role(target.Role) == perm.RCONAdmin || target.IsEmergency == 1 {
-		return ZoneAssignment{}, &InvalidError{Detail: "the RCON admin needs no assignment"}
+		return ZoneAssignment{}, &InvalidError{Code: "assignment.rcon_admin", Detail: "the RCON admin needs no assignment"}
 	}
 	if !direct {
 		return ZoneAssignment{}, errInviteInstead
@@ -585,7 +591,7 @@ func (s *Service) UpdateAssignment(ctx context.Context, req Request, id string, 
 			return ZoneAssignment{}, ErrForbidden
 		}
 		if z.IsUnassigned {
-			return ZoneAssignment{}, &InvalidError{Detail: "no assignment to the zone Unassigned"}
+			return ZoneAssignment{}, &InvalidError{Code: "assignment.unassigned", Detail: "no assignment to the zone Unassigned"}
 		}
 		next.ZoneID, next.AreaKey, tr = z.ID, z.AreaKey, zr
 	}
@@ -593,10 +599,10 @@ func (s *Service) UpdateAssignment(ctx context.Context, req Request, id string, 
 		return ZoneAssignment{}, ErrPreconditionRequired
 	}
 	if !validRole(next.Role) {
-		return ZoneAssignment{}, &InvalidError{Detail: "role must be moderator or supporter"}
+		return ZoneAssignment{}, &InvalidError{Code: "assignment.role", Detail: "role must be moderator or supporter"}
 	}
 	if next.Role == perm.Supporter && next.MayManageSupporters {
-		return ZoneAssignment{}, &InvalidError{Detail: "only a moderator may manage supporters"}
+		return ZoneAssignment{}, &InvalidError{Code: "assignment.manage_supporters", Detail: "only a moderator may manage supporters"}
 	}
 	tx, err := s.st.DB.BeginTx(ctx, nil)
 	if err != nil {
