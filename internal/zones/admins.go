@@ -326,7 +326,8 @@ func (p *plan) zone(ctx context.Context, q *sqlitedb.Queries, z sqlitedb.Zone, s
 				p.serverTo[id] = target{area: k}
 			}
 			p.effects = append(p.effects, Effect{ZoneID: z.ID, Kind: "new_unassigned", ServerIDs: ids,
-				Text: strconv.Itoa(len(ids)) + " servers go to the Unassigned zone of their new admins"})
+				Params: map[string]any{"count": len(ids)},
+				Text:   strconv.Itoa(len(ids)) + " servers go to the Unassigned zone of their new admins"})
 		}
 		return nil
 	}
@@ -365,7 +366,8 @@ func (p *plan) zone(ctx context.Context, q *sqlitedb.Queries, z sqlitedb.Zone, s
 			return p.wholeZone(ctx, q, z, k, nil, false)
 		}
 		p.effects = append(p.effects, Effect{ZoneID: z.ID, Kind: "zone_split", ServerIDs: servers,
-			Text: "zone " + z.Name + " is split between " + strconv.Itoa(len(groups)) + " admin sets"})
+			Params: map[string]any{"zone": z.Name, "count": len(groups)},
+			Text:   "zone " + z.Name + " is split between " + strconv.Itoa(len(groups)) + " admin sets"})
 		for k, ids := range groups {
 			if k == keep {
 				continue
@@ -411,7 +413,7 @@ func (p *plan) wholeZone(ctx context.Context, q *sqlitedb.Queries, z sqlitedb.Zo
 		if err != nil {
 			return err
 		}
-		p.effects = append(p.effects, Effect{ZoneID: z.ID, Kind: "last_admin", Text: "zone " + z.Name + " loses its last admin"})
+		p.effects = append(p.effects, Effect{ZoneID: z.ID, Kind: "last_admin", Params: map[string]any{"zone": z.Name}, Text: "zone " + z.Name + " loses its last admin"})
 		if c == ChoiceDissolve {
 			p.dissolve = append(p.dissolve, z.ID)
 			servers, err := q.ListZoneServers(ctx, z.ID)
@@ -433,7 +435,7 @@ func (p *plan) wholeZone(ctx context.Context, q *sqlitedb.Queries, z sqlitedb.Zo
 	}
 	p.zoneArea[z.ID] = k
 	p.moved = append(p.moved, ZoneMoved{ZoneID: z.ID, FromArea: z.AreaKey, ToArea: k})
-	p.effects = append(p.effects, Effect{ZoneID: z.ID, Kind: "zone_moves", Text: "zone " + z.Name + " moves to its new admins as a whole"})
+	p.effects = append(p.effects, Effect{ZoneID: z.ID, Kind: "zone_moves", Params: map[string]any{"zone": z.Name}, Text: "zone " + z.Name + " moves to its new admins as a whole"})
 	as, err := q.ListZoneAssignmentRows(ctx, z.ID)
 	if err != nil {
 		return err
@@ -447,7 +449,8 @@ func (p *plan) wholeZone(ctx context.Context, q *sqlitedb.Queries, z sqlitedb.Zo
 	}
 	if len(promoted) > 0 {
 		p.effects = append(p.effects, Effect{ZoneID: z.ID, Kind: "promotion", UserIDs: promoted,
-			Text: strconv.Itoa(len(promoted)) + " people of zone " + z.Name + " become its admins; their assignment ends"})
+			Params: map[string]any{"count": len(promoted), "zone": z.Name},
+			Text:   strconv.Itoa(len(promoted)) + " people of zone " + z.Name + " become its admins; their assignment ends"})
 	}
 	return nil
 }
@@ -477,12 +480,13 @@ func (p *plan) accessEffects() {
 		}
 	}
 	for _, e := range []struct {
-		kind, verb string
-		m          map[string][]string
-	}{{"access_gained", "gains", gained}, {"access_lost", "loses", lost}} {
+		kind, verb, code string
+		m                map[string][]string
+	}{{"access_gained", "gains", "effect.admin_gains", gained}, {"access_lost", "loses", "effect.admin_loses", lost}} {
 		for _, u := range slices.Sorted(maps.Keys(e.m)) {
 			ids := slices.Sorted(slices.Values(e.m[u]))
 			p.effects = append(p.effects, Effect{Kind: e.kind, UserIDs: []string{u}, ServerIDs: ids,
+				Code: e.code, Params: map[string]any{"count": len(ids)},
 				Text: "an admin " + e.verb + " " + strconv.Itoa(len(ids)) + " servers"})
 		}
 	}

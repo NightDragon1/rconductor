@@ -14,6 +14,7 @@ import { Field } from '@/components/layout/Field';
 import { RequiredLegend } from '@/components/layout/RequiredLegend';
 import { reasonText } from '@/lib/admin';
 import { stripCodes } from '@/lib/serverpage';
+import { detailText } from '@/lib/problem';
 
 const tone: Record<MultiResult['items'][number]['result'], string> = {
   ok: 'text-ok',
@@ -35,19 +36,19 @@ export function MultiCommand({
   open: boolean;
   onClose: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const servers = useServers();
   const zones = useZones(open);
   const send = useMultiCommand();
   const [picked, setPicked] = useState<Set<string>>(() => new Set([current]));
   const [command, setCommand] = useState('');
-  const all = [...(servers.data ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+  const all = [...(servers.data ?? [])].sort((a, b) => a.name.localeCompare(b.name, i18n.language));
   const name = (id: string) => all.find((s) => s.id === id)?.name ?? id;
   // A zone adds its servers of the caller's scope at once (Design 9.6).
   const groups = (zones.data ?? [])
     .map((z) => ({ ...z, server_ids: z.server_ids.filter((id) => all.some((s) => s.id === id)) }))
     .filter((z) => z.server_ids.length > 0)
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => a.name.localeCompare(b.name, i18n.language));
   const toggle = (id: string) =>
     setPicked((p) => {
       const n = new Set(p);
@@ -149,7 +150,9 @@ export function MultiCommand({
                     <span className={tone[it.result]}>
                       {t(`multi.result.${it.result}`)}
                       {it.reason && it.result !== 'not_found' && (
-                        <span className="ml-1 font-mono text-hint">({it.reason})</span>
+                        <span className="ml-1 font-mono text-hint">
+                          ({detailText(t, it) || it.reason})
+                        </span>
                       )}
                     </span>
                   </div>

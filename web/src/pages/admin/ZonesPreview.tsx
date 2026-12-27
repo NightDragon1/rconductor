@@ -7,6 +7,7 @@ import { ActionBar } from '@/components/layout/ActionBar';
 import { Section } from '@/components/layout/Section';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { effectText } from '@/lib/problem';
 
 type Choice = ZoneDecision['choice'];
 
@@ -93,6 +94,7 @@ export function PreviewDialog({
 }
 
 function Effects({ effects }: { effects: PreviewEffect[] }) {
+  const { t } = useTranslation();
   if (effects.length === 0) return null;
   return (
     <ul className="list-disc pl-5 text-body">
@@ -103,7 +105,7 @@ function Effects({ effects }: { effects: PreviewEffect[] }) {
             e.kind === 'access_lost' ? 'text-danger' : e.kind === 'access_gained' ? 'text-ok' : ''
           }
         >
-          {e.text}
+          {effectText(t, e)}
         </li>
       ))}
     </ul>

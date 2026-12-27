@@ -21,6 +21,8 @@ import {
 } from '@/components/ui/dialog';
 import { reasonText } from '@/lib/admin';
 import { areaLabel } from '@/lib/zones';
+import { adminsHidden } from '@/lib/area';
+import { useText } from '@/lib/message';
 
 type Role = 'member' | 'moderator' | 'supporter';
 
@@ -69,7 +71,7 @@ export function InviteAssignDialog({
   const [done, setDone] = useState(false);
   // The username an invitation was bound to (F-RC4-1).
   const [sent, setSent] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useText();
   const link = useRef<HTMLParagraphElement>(null);
 
   const roles: Role[] = rconAdmin
@@ -116,7 +118,7 @@ export function InviteAssignDialog({
     (zoneless ? mode === 'link' : zonesFor.length > 0 && list !== '') && (mode === 'link' || user);
 
   const submit = async () => {
-    setError('');
+    setError();
     try {
       if (mode === 'link') {
         const r = must(
@@ -172,7 +174,9 @@ export function InviteAssignDialog({
       setDone(true);
     } catch (e) {
       const p = e instanceof ApiError ? e.problem : undefined;
-      setError(e instanceof ApiError && e.status === 409 ? conflictText(t, p) : reasonText(t, p));
+      setError((t) =>
+        e instanceof ApiError && e.status === 409 ? conflictText(t, p) : reasonText(t, p),
+      );
     }
   };
 
@@ -257,40 +261,40 @@ export function InviteAssignDialog({
               <p className="text-body text-muted">{t('invite14.memberHint')}</p>
             ) : (
               <>
-                {byArea.map((key) => (
-                  <fieldset key={key} className="flex flex-col gap-1">
-                    <legend className="mb-1 text-body font-medium">
-                      {t('invite14.zonesOf', {
-                        area: areaLabel(
-                          t,
-                          (areas.data ?? []).find((a) => a.key === key),
-                        ),
-                      })}
-                      <span aria-hidden className="ml-0.5 text-danger">
-                        *
-                      </span>
-                    </legend>
-                    {all
-                      .filter((z) => z.area_key === key)
-                      .map((z) => (
-                        <label
-                          key={z.id}
-                          className={`flex min-h-11 items-center gap-2 text-body ${taken.has(z.id) ? 'text-muted' : ''}`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={chosen.includes(z.id) && !taken.has(z.id)}
-                            disabled={taken.has(z.id) || (area !== undefined && area !== key)}
-                            onChange={() => toggle(z.id)}
-                          />
-                          {z.name}
-                          {taken.has(z.id) && (
-                            <span className="text-hint">{t('invite14.alreadyAssigned')}</span>
-                          )}
-                        </label>
-                      ))}
-                  </fieldset>
-                ))}
+                {byArea.map((key) => {
+                  const known = (areas.data ?? []).find((a) => a.key === key);
+                  return (
+                    <fieldset key={key} className="flex flex-col gap-1">
+                      <legend className="mb-1 text-body font-medium">
+                        {adminsHidden(known)
+                          ? t('invite14.zones')
+                          : t('invite14.zonesOf', { area: areaLabel(t, known) })}
+                        <span aria-hidden className="ml-0.5 text-danger">
+                          *
+                        </span>
+                      </legend>
+                      {all
+                        .filter((z) => z.area_key === key)
+                        .map((z) => (
+                          <label
+                            key={z.id}
+                            className={`flex min-h-11 items-center gap-2 text-body ${taken.has(z.id) ? 'text-muted' : ''}`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={chosen.includes(z.id) && !taken.has(z.id)}
+                              disabled={taken.has(z.id) || (area !== undefined && area !== key)}
+                              onChange={() => toggle(z.id)}
+                            />
+                            {z.name}
+                            {taken.has(z.id) && (
+                              <span className="text-hint">{t('invite14.alreadyAssigned')}</span>
+                            )}
+                          </label>
+                        ))}
+                    </fieldset>
+                  );
+                })}
                 {all.length === 0 && (
                   <p className="text-body text-muted">{t('invite14.noZones')}</p>
                 )}

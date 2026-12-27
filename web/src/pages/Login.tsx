@@ -14,12 +14,13 @@ import { RequiredLegend } from '@/components/layout/RequiredLegend';
 import { Logo } from '@/components/Logo';
 import { PasswordInput } from '@/components/PasswordInput';
 import { Input } from '@/components/ui/input';
+import { useText } from '@/lib/message';
 
 export function LoginPage() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const [error, setError] = useState('');
+  const [error, setError] = useText();
   const [busy, setBusy] = useState(false);
   // code is set once the password was right and the second factor follows
   // (AUTH-008).
@@ -44,19 +45,19 @@ export function LoginPage() {
   async function submitCode(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
-    setError('');
+    setError();
     const r = await api.POST('/auth/login/totp', {
       body: { code: String(new FormData(e.currentTarget).get('code')) },
     });
     setBusy(false);
     if (!r.response.ok) {
       const s = r.response.status;
-      if (s === 429 || (s === 401 && r.error?.detail !== 'code wrong')) setCode(false);
-      setError(
+      if (s === 429 || (s === 401 && r.error?.code !== 'auth.code_wrong')) setCode(false);
+      setError((t) =>
         t(
           s === 429
             ? 'login.locked'
-            : s === 401 && r.error?.detail !== 'code wrong'
+            : s === 401 && r.error?.code !== 'auth.code_wrong'
               ? 'login.again'
               : 'login.codeFailed',
         ),
@@ -70,14 +71,14 @@ export function LoginPage() {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     setBusy(true);
-    setError('');
+    setError();
     const r = await api.POST('/auth/login', {
       body: { pseudonym: String(f.get('pseudonym')), password: String(f.get('password')) },
     });
     setBusy(false);
     if (!r.response.ok) {
       const s = r.response.status;
-      setError(t(s === 429 ? 'login.locked' : s === 503 ? 'login.busy' : 'login.failed'));
+      setError((t) => t(s === 429 ? 'login.locked' : s === 503 ? 'login.busy' : 'login.failed'));
       return;
     }
     if (r.response.status === 202) {

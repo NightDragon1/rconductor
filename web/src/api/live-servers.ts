@@ -5,6 +5,7 @@ import { useParams } from '@tanstack/react-router';
 import { useTopic } from '@/lib/live-context';
 import { applyOverview, serversKey, useServers, type Server } from './servers';
 import { sessionKey, useSession } from './session';
+import { areasKey, zonesKey } from './zones';
 
 // useLiveServers returns the servers in scope and keeps them live over
 // servers.overview (Design 2.3).
@@ -14,11 +15,12 @@ export function useLiveServers() {
   useTopic(session ? 'servers.overview' : undefined, (m) => {
     if (m.type === 'event') applyOverview(qc, m.data);
   });
-  // The servers of the user changed while the session stays (D-044).
+  // The servers of the user changed while the session stays (D-044), and
+  // with them the zones that frame the cards (UI-021).
   useTopic(session ? 'user.rights' : undefined, (m) => {
     if (m.type !== 'event') return;
-    void qc.invalidateQueries({ queryKey: serversKey });
-    void qc.invalidateQueries({ queryKey: sessionKey });
+    for (const queryKey of [serversKey, sessionKey, zonesKey, areasKey])
+      void qc.invalidateQueries({ queryKey });
   });
   return useServers();
 }

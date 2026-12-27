@@ -158,6 +158,7 @@ func newAPIFixtureOn(t *testing.T, st *store.Store, proxies Proxies, flags *feat
 		Log: log, Features: flags, Store: st, Auth: svc, Perm: checker, Users: us, Proxies: proxies, Hub: hub, Agents: agentSvc,
 		Servers:  servers.NewService(st, checker, box, log),
 		Masking:  logmask.NewSettings(st, box, log),
+		Invites:  users.NewInvites(us, hasher),
 		Profiles: users.NewProfiles(us, hasher, svc.RevokeOtherSessions),
 		Diag:     diagOf(st, diagFor),
 		Zones:    zoneSvc,

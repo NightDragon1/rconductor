@@ -40,7 +40,7 @@ func TestFB17ConfirmFailuresPerClientBehindAProxy(t *testing.T) {
 	log := logging.New(&lockedBuffer{}, "panel", config.Log{Level: slog.LevelDebug, Format: "json"}).Module("web")
 	svc := auth.NewService(st, hasher, log, true)
 	svc.SetSecondFactor(auth.SecondFactor{EmailConfirm: &auth.EmailConfirm{
-		Send:       func(context.Context, string, string, string) string { return "" },
+		Send:       func(context.Context, string, string, string, string, time.Time) string { return "" },
 		Configured: func(context.Context) bool { return true },
 		Lifetime:   func(context.Context) time.Duration { return time.Hour },
 		Now:        time.Now,

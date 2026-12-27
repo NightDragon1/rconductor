@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { reasonText } from '@/lib/admin';
 import { failText, type Cert, type Choice, type SMTP, type TestResult } from './SmtpPanelTrustLib';
 import { formatDateTime } from '@/lib/datetime';
+import { useNote } from '@/lib/message';
 
 function problemText(t: TFunction, err: unknown) {
   const problem = err instanceof ApiError ? err.problem : undefined;
@@ -48,7 +49,7 @@ export function TrustSection({ smtp, choice, onChoice, readOnly, seen, onSeen, o
   const [url, setUrl] = useState('');
   const [fetched, setFetched] = useState<{ pem: string; cert: Cert } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [message, setMessage] = useNote();
 
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -56,7 +57,7 @@ export function TrustSection({ smtp, choice, onChoice, readOnly, seen, onSeen, o
     try {
       await work();
     } catch (err) {
-      setMessage({ ok: false, text: problemText(t, err) });
+      setMessage({ ok: false, text: (t) => problemText(t, err) });
     } finally {
       setBusy(false);
     }
@@ -71,7 +72,7 @@ export function TrustSection({ smtp, choice, onChoice, readOnly, seen, onSeen, o
         s = must(await putVersioned('/settings/smtp', s.version, { trust: 'ca' }));
       onSaved(s);
       setFetched(null);
-      setMessage({ ok: true, text: t('smtp.trust.caStored') });
+      setMessage({ ok: true, text: (t) => t('smtp.trust.caStored') });
     });
   const upload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -86,7 +87,7 @@ export function TrustSection({ smtp, choice, onChoice, readOnly, seen, onSeen, o
     run(async () => {
       const r = must(await api.POST('/settings/smtp/probe', {}));
       onSeen(r);
-      if (r.ok) setMessage({ ok: true, text: t('smtp.trust.probeOk') });
+      if (r.ok) setMessage({ ok: true, text: (t) => t('smtp.trust.probeOk') });
     });
   const pin = (sha256: string) =>
     run(async () => {
@@ -96,7 +97,7 @@ export function TrustSection({ smtp, choice, onChoice, readOnly, seen, onSeen, o
       });
       onSaved(must(r));
       onSeen(null);
-      setMessage({ ok: true, text: t('smtp.trust.pinned') });
+      setMessage({ ok: true, text: (t) => t('smtp.trust.pinned') });
     });
 
   const off = (c: Choice) => readOnly || busy || choice !== c;

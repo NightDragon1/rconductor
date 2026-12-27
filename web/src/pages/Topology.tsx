@@ -17,17 +17,10 @@ import {
   type Box,
   type TopologyLayout,
 } from '@/lib/topology';
-import { LoadLine, StatusLine } from '@/components/ServerFacts';
+import { LoadLine, StatusEdge, StatusLine } from '@/components/ServerFacts';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/PageHeader';
 
-// The status colours of the server cards on the overview (UI-004).
-const edge: Record<Tone, string> = {
-  ok: 'border-l-ok',
-  warn: 'border-l-warn',
-  danger: 'border-l-danger',
-  muted: 'border-l-border',
-};
 const text: Record<Tone, string> = {
   ok: 'text-ok',
   warn: 'text-warn',
@@ -45,7 +38,7 @@ const panelPorts = { web: ':8080', agents: ':8443' };
 type Placed = TopologyLayout['hosts'][number];
 
 const box =
-  'absolute flex flex-col gap-0.5 overflow-hidden rounded-md border bg-surface px-3 py-2 text-body';
+  'absolute flex flex-col gap-0.5 rounded-md border border-border bg-surface py-2 pr-3 pl-4 text-body';
 
 // place puts a node where the layout function says (FB-15).
 const place = (b: Box) => ({ left: b.x, top: b.y, width: b.width, height: b.height });
@@ -55,7 +48,7 @@ const place = (b: Box) => ({ left: b.x, top: b.y, width: b.width, height: b.heig
 const serverLines = (s: Server) => (serverFacts(s).load ? 3 : 2);
 
 // ServerNodes are the servers of a host as small cards like on the
-// overview: the status colour on the left edge, the status with since when
+// overview: the status line on the left, the status with since when
 // and the load as on the card (FB-22); their places are relative to the
 // host column.
 function ServerNodes({ servers, column }: { servers: Server[]; column: Placed }) {
@@ -89,22 +82,22 @@ function ServerNode({ server: s, box: b }: { server: Server; box: Box }) {
       style={place(b)}
       className={cn(
         box,
-        'group border-l-4 border-border p-0 hover:bg-surface-raised has-[a:focus-visible]:bg-surface-raised',
-        edge[facts.tone],
+        'group p-0 hover:bg-surface-raised has-[a:focus-visible]:bg-surface-raised',
       )}
     >
+      <StatusEdge tone={facts.tone} node />
       <Link
         to="/consoles/$serverId"
         params={{ serverId: s.id }}
         aria-labelledby={`${id}-name`}
         aria-describedby={`${id}-status`}
-        className="flex h-full min-w-0 flex-col gap-0.5 px-3 py-2"
+        className="flex h-full min-w-0 flex-col gap-0.5 py-2 pr-3 pl-4"
       >
         <bdi id={`${id}-name`} className="truncate font-mono group-hover:underline">
           {s.name}
         </bdi>
         <StatusLine id={`${id}-status`} facts={facts} className="truncate" title />
-        <LoadLine facts={facts} className="flex-nowrap gap-x-3" />
+        <LoadLine load={facts.load} node />
       </Link>
     </li>
   );
@@ -114,7 +107,7 @@ function ServerNode({ server: s, box: b }: { server: Server; box: Box }) {
 // every role (D-089), below it the agent with its connection state and the
 // number of its servers; the version, the warning of an agent older than
 // the panel and the link to the agent only for the RCON admin, who may read
-// the agents (F10, UI-005). The left edge shows the warning, else the
+// the agents (F10, UI-005). The status line shows the warning, else the
 // connection state. No load values of the host (FB-15).
 function HostNode({
   name,
@@ -135,10 +128,10 @@ function HostNode({
   const state = connected === undefined ? 'unknown' : connected ? 'connected' : 'disconnected';
   const tone: Tone = connected === undefined ? 'muted' : connected ? 'ok' : 'danger';
   const older = agent ? agentOlder(agent.version, panelVersion) : false;
-  const cls = cn(box, 'border-l-4 border-border', edge[older ? 'warn' : tone]);
   const style = place({ ...b, x: 0, y: 0 });
   const body = (
     <>
+      <StatusEdge tone={older ? 'warn' : tone} node />
       <span className="truncate font-semibold">{name}</span>
       <span
         className="truncate text-muted"
@@ -174,7 +167,7 @@ function HostNode({
   );
   if (!agent)
     return (
-      <div className={cls} style={style}>
+      <div className={box} style={style}>
         {body}
       </div>
     );
@@ -182,7 +175,7 @@ function HostNode({
     <Link
       to={agentsPage}
       hash={agent.id}
-      className={cn(cls, 'hover:bg-surface-raised')}
+      className={cn(box, 'hover:bg-surface-raised')}
       style={style}
     >
       {body}
@@ -278,10 +271,7 @@ export function TopologyPage({ tabs }: { tabs?: ReactNode } = {}) {
                 if (!h)
                   return (
                     <li key="rest" className="absolute" style={place(column.box)}>
-                      <div
-                        className={cn(box, 'border-l-4 border-border')}
-                        style={place({ ...column.box, x: 0, y: 0 })}
-                      >
+                      <div className={box} style={place({ ...column.box, x: 0, y: 0 })}>
                         <span className="font-semibold">{t('topology.noAgent')}</span>
                         <span className="text-muted">
                           {t('topology.servers', { count: rest.length })}

@@ -2,10 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { byHost, hostCounts } from '@/lib/hostgroups';
-import { ForeignText } from '@/components/ForeignText';
+import { byZone } from '@/lib/zones';
+import { isAdmin } from '@/lib/serverpage';
+import { roleOf } from '@/nav';
 import { useProfiles, type Server } from '@/api/servers';
 import { useLiveServers } from '@/api/live-servers';
+import { useSession } from '@/api/session';
+import { useAreas, useZones } from '@/api/zones';
 import { GroupFrame } from '@/components/GroupFrame';
 import { PageHeader } from '@/components/PageHeader';
 import { ServerCard } from '@/components/ServerCard';
@@ -37,26 +40,25 @@ function Cards({
   );
 }
 
-// ServerBoard is a page of server cards with a search: the overview and
-// the server list (F13). Admins see the cards by server group (Gesamtkonzept
-// 5); with hosts, every role sees them by host instead (UI-021). Summary,
-// head and the tab bar below the title come from the page (D-216).
+// ServerBoard is a page of server cards with a search (F13), framed by zone
+// for every role (UI-021). The tab bar below the title comes from the page
+// (D-216).
 export function ServerBoard({
   title,
   description,
-  summary = [],
-  head,
-  hosts = false,
   tabs,
 }: {
   title: string;
   description: string;
-  summary?: (string | undefined)[];
-  head?: ReactNode;
-  hosts?: boolean;
   tabs?: ReactNode;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { data: session } = useSession();
+  // The names of the server admins only for admins (D-338); the backend
+  // leaves them out for the other roles.
+  const admin = !!session && isAdmin(roleOf(session));
+  const zones = useZones();
+  const areas = useAreas(admin);
   const servers = useLiveServers();
   const profiles = useProfiles();
   const now = useNow();
@@ -66,10 +68,9 @@ export function ServerBoard({
   const q = query.trim().toLowerCase();
   const shown = q ? all.filter((s) => s.name.toLowerCase().includes(q)) : all;
   const profileNames = profiles.data ?? [];
-  const line = [t('home.summaryServers', { count: all.length }), ...summary].filter(Boolean);
 
   let cards: ReactNode;
-  if (servers.isPending) {
+  if (servers.isPending || zones.isPending) {
     cards = <p className="text-body text-muted">{t('app.loading')}</p>;
   } else if (servers.isError) {
     cards = <p className="text-body text-danger">{t('app.error')}</p>;
@@ -77,44 +78,36 @@ export function ServerBoard({
     cards = <p className="text-body text-muted">{t('home.empty')}</p>;
   } else if (shown.length === 0) {
     cards = <p className="text-body text-muted">{t('home.noMatch')}</p>;
-  } else if (hosts) {
-    // Each host in a frame with its display name or a neutral placeholder,
-    // never the host name (D-089); not collapsible, nothing remembered.
-    const { hosts: list, rest } = byHost(shown);
-    let unnamed = 0;
-    cards = (
-      <>
-        {list.map((g) => {
-          const name = g.displayName ?? t('home.hostUnnamed', { n: ++unnamed });
-          return (
-            <GroupFrame
-              key={g.key}
-              name={name}
-              title={g.displayName ? <ForeignText text={g.displayName} /> : name}
-              summary={t('home.hostSummary', { count: g.servers.length, ...g.counts })}
-            >
-              <Cards servers={g.servers} profiles={profileNames} now={now} />
-            </GroupFrame>
-          );
-        })}
-        {rest.length > 0 && (
-          <GroupFrame
-            name={t('home.withoutAgent')}
-            summary={t('home.hostSummary', { count: rest.length, ...hostCounts(rest) })}
-          >
-            <Cards servers={rest} profiles={profileNames} now={now} />
-          </GroupFrame>
-        )}
-      </>
-    );
-  } else {
+  } else if (!zones.data) {
+    // Without the zones the cards still show, only without frames.
     cards = <Cards servers={shown} profiles={profileNames} now={now} />;
+  } else {
+    // Not collapsible, nothing remembered.
+    cards = byZone(shown, zones.data, admin ? (areas.data ?? []) : [], i18n.language).map((g) => (
+      <GroupFrame
+        key={g.id}
+        name={g.name ?? t('zones.unassigned')}
+        summary={
+          <>
+            {t('home.hostSummary', { count: g.servers.length, ...g.counts })}
+            {g.admins.length > 0 && (
+              <>
+                {' · '}
+                <bdi>{g.admins.join(', ')}</bdi>
+              </>
+            )}
+          </>
+        }
+      >
+        <Cards servers={g.servers} profiles={profileNames} now={now} />
+      </GroupFrame>
+    ));
   }
 
   return (
     <div className="flex flex-col gap-section">
       <PageHeader title={title} description={description} tabs={tabs}>
-        <p className="text-body text-muted">{line.join(' · ')}</p>
+        <p className="text-body text-muted">{t('home.summaryServers', { count: all.length })}</p>
       </PageHeader>
       <Input
         type="search"
@@ -124,7 +117,6 @@ export function ServerBoard({
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
-      {head}
       {cards}
     </div>
   );

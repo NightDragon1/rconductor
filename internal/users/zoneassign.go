@@ -770,7 +770,7 @@ func (s *Service) ApproveAssignment(ctx context.Context, req Request, id string)
 // Notices writes the system messages of the model 1.4 (D-140): in the
 // transaction of the change, announced after its commit.
 type Notices interface {
-	SystemTx(ctx context.Context, tx *sql.Tx, to []string, text string) (string, error)
+	SystemTx(ctx context.Context, tx *sql.Tx, to []string, code, text string, params map[string]any) (string, error)
 	Announce(to []string, id string)
 }
 
@@ -822,7 +822,12 @@ func (s *Service) LeaveAssignment(ctx context.Context, req Request, id string, n
 	if err != nil {
 		return err
 	}
-	msg, err := notices.SystemTx(ctx, tx, to, fmt.Sprintf("%s left the zone %s as %s.", req.Pseudonym, a.ZoneName, a.Role))
+	code := "notice.moderator_left"
+	if a.Role == perm.Supporter {
+		code = "notice.supporter_left"
+	}
+	msg, err := notices.SystemTx(ctx, tx, to, code, fmt.Sprintf("%s left the zone %s as %s.", req.Pseudonym, a.ZoneName, a.Role),
+		map[string]any{"name": req.Pseudonym, "zone": a.ZoneName})
 	if err != nil {
 		return err
 	}
@@ -877,14 +882,14 @@ func (s *Service) leaveArea(ctx context.Context, req Request, area string, notic
 		return err
 	}
 	to := slices.DeleteFunc(zones.AdminsOf(area), func(id string) bool { return id == req.Actor.ID })
-	text := fmt.Sprintf("%s is no longer server admin of %d servers.", req.Pseudonym, len(servers))
+	code, text := "notice.admin_left", fmt.Sprintf("%s is no longer server admin of %d servers.", req.Pseudonym, len(servers))
 	if len(to) == 0 {
 		if to, err = q.ListRCONAdmins(ctx); err != nil {
 			return err
 		}
-		text = fmt.Sprintf("%s left as the last server admin of %d servers; they have no server admin now.", req.Pseudonym, len(servers))
+		code, text = "notice.last_admin_left", fmt.Sprintf("%s left as the last server admin of %d servers; they have no server admin now.", req.Pseudonym, len(servers))
 	}
-	msg, err := notices.SystemTx(ctx, tx, to, text)
+	msg, err := notices.SystemTx(ctx, tx, to, code, text, map[string]any{"name": req.Pseudonym, "count": len(servers)})
 	if err != nil {
 		return err
 	}

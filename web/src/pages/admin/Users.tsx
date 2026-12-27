@@ -40,6 +40,7 @@ import { UnassignedUsers } from './UnassignedUsers';
 import { PhoneNote } from './PhoneNote';
 import { UserPanel } from './UserPanel';
 import { PageHeader } from '@/components/PageHeader';
+import type { Say } from '@/lib/message';
 
 type Status = 'all' | 'active' | 'locked' | 'invited';
 
@@ -78,7 +79,7 @@ export function UsersPage() {
   const [open, setOpen] = useState<string | null>(null);
   const [locking, setLocking] = useState(false);
   const [invite, setInvite] = useState<{ key: number } | null>(null);
-  const [results, setResults] = useState<{ title: string; items: Outcome[] } | null>(null);
+  const [results, setResults] = useState<{ title: Say; items: Outcome[] } | null>(null);
   const [removing, setRemoving] = useState(false);
   const [withdrawing, setWithdrawing] = useState<Invite | null>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -174,7 +175,7 @@ export function UsersPage() {
   // overall success when some fail.
   // run gives back how to restore the user, for Undo (D-048).
   type Restore = () => Promise<Outcome>;
-  const bulk = async (title: string, run: (u: User) => Promise<Restore | undefined>) => {
+  const bulk = async (title: Say, run: (u: User) => Promise<Restore | undefined>) => {
     const targets = chosen;
     const restores: Restore[] = [];
     const refresh = () => void qc.invalidateQueries({ queryKey: managedUsersKey });
@@ -189,27 +190,36 @@ export function UsersPage() {
     setResults({ title, items });
     refresh();
     if (restores.length === 0) return;
-    saved(t('admin.undo.bulk', { action: title, count: restores.length }), () => {
-      void (async () => {
-        // Each user reports on his own, as with the action itself.
-        const undone = await Promise.all(restores.map((r) => r()));
-        setResults({ title: t('undo.undo'), items: undone });
-        refresh();
-      })();
-    });
+    saved(
+      (t) => t('admin.undo.bulk', { action: title(t), count: restores.length }),
+      () => {
+        void (async () => {
+          // Each user reports on his own, as with the action itself.
+          const undone = await Promise.all(restores.map((r) => r()));
+          setResults({ title: (t) => t('undo.undo'), items: undone });
+          refresh();
+        })();
+      },
+    );
   };
   const setDisabled = (u: User, disabled: boolean) => patchUser(u.id, u.version, { disabled });
   const lock = () =>
-    bulk(t('admin.lock'), async (u) => {
-      await setDisabled(u, true);
-      return undefined;
-    });
+    bulk(
+      (t) => t('admin.lock'),
+      async (u) => {
+        await setDisabled(u, true);
+        return undefined;
+      },
+    );
   // An unlock has no Undo: that would lock without the question.
   const unlock = () =>
-    bulk(t('admin.unlock'), async (u) => {
-      await setDisabled(u, false);
-      return undefined;
-    });
+    bulk(
+      (t) => t('admin.unlock'),
+      async (u) => {
+        await setDisabled(u, false);
+        return undefined;
+      },
+    );
 
   const toggle = (id: string) =>
     setSelected((s) => {
@@ -585,7 +595,7 @@ export function UsersPage() {
         />
       )}
       <BulkResults
-        title={results?.title ?? ''}
+        title={results?.title(t) ?? ''}
         results={results?.items ?? null}
         users={list}
         onClose={() => {
@@ -601,10 +611,13 @@ export function UsersPage() {
         onClose={() => setRemoving(false)}
         onConfirm={() => {
           setRemoving(false);
-          void bulk(t('admin.remove'), async (u) => {
-            must(await api.DELETE('/users/{id}', { params: { path: { id: u.id } } }));
-            return undefined;
-          });
+          void bulk(
+            (t) => t('admin.remove'),
+            async (u) => {
+              must(await api.DELETE('/users/{id}', { params: { path: { id: u.id } } }));
+              return undefined;
+            },
+          );
         }}
       >
         <OwnedObjects ids={chosen.map((u) => u.id)} />

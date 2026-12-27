@@ -33,6 +33,9 @@ type Agents interface {
 // Bus publishes to the WebSocket topics.
 type Bus interface {
 	PublishAgentData(serverID, kind string, data any)
+	// PublishMetrics sends server.<id>.metrics in the view of the RCON
+	// admin and of the server admin in scope.
+	PublishMetrics(serverID string, rcon, admin any)
 	// PublishRuntime sends the runtime data of a server in the view of
 	// the RCON admin, of the server admin in scope and of the other roles.
 	PublishRuntime(serverID string, rcon, admin, reduced any)
@@ -41,16 +44,24 @@ type Bus interface {
 // ContainerRuntime is the agent part of a server's runtime data; only
 // RCON admin and server admin see it (UI-006).
 type ContainerRuntime struct {
-	Name           string     `json:"name"`
-	Image          string     `json:"image,omitempty"`
-	State          string     `json:"state"`
-	Health         string     `json:"health,omitempty"` // healthcheck result, empty without one
-	StartedAt      *time.Time `json:"started_at,omitempty"`
-	RestartCount   int        `json:"restart_count"`
-	RestartLoop    bool       `json:"restart_loop"`
-	CPUPercent     *float64   `json:"cpu_percent,omitempty"`
-	MemBytes       *uint64    `json:"mem_bytes,omitempty"`
-	MemLimit       *uint64    `json:"mem_limit,omitempty"`
+	Name         string     `json:"name"`
+	Image        string     `json:"image,omitempty"`
+	State        string     `json:"state"`
+	Health       string     `json:"health,omitempty"` // healthcheck result, empty without one
+	StartedAt    *time.Time `json:"started_at,omitempty"`
+	RestartCount int        `json:"restart_count"`
+	RestartLoop  bool       `json:"restart_loop"`
+	CPUPercent   *float64   `json:"cpu_percent,omitempty"`
+	MemBytes     *uint64    `json:"mem_bytes,omitempty"`
+	MemLimit     *uint64    `json:"mem_limit,omitempty"`
+	// CPULoad is the CPU in percent of what the container may use (D-354),
+	// missing from an agent before 1.5; the two others tell a lasting load
+	// over the limit (UI-030).
+	CPULoad       *float64  `json:"cpu_load,omitempty"`
+	CPUOverloaded *bool     `json:"cpu_overloaded,omitempty"`
+	MemOverloaded *bool     `json:"mem_overloaded,omitempty"`
+	Host          *HostLoad `json:"host,omitempty"`
+
 	MetricsAt      *time.Time `json:"metrics_at,omitempty"`
 	Stale          bool       `json:"stale"`
 	AgentConnected bool       `json:"agent_connected"`
@@ -66,8 +77,11 @@ type ContainerRuntime struct {
 // Runtime is what cards and the server head show (revision 2.4 candidates
 // 3 and 4); kind is runtime in servers.overview.
 type Runtime struct {
-	Kind         string     `json:"kind"`
-	ServerID     string     `json:"server_id"`
+	Kind     string `json:"kind"`
+	ServerID string `json:"server_id"`
+	// State and StateSince are for every role in scope (SRV-009, UI-006).
+	State        string     `json:"state,omitempty"`
+	StateSince   *time.Time `json:"state_since,omitempty"`
 	Players      *int       `json:"players,omitempty"`
 	PlayersAt    *time.Time `json:"players_at,omitempty"`
 	PlayersStale bool       `json:"players_stale,omitempty"`
@@ -79,12 +93,13 @@ type Runtime struct {
 
 // Metrics is the data of server.<id>.metrics.
 type Metrics struct {
-	ServerID   string    `json:"server_id"`
-	Container  string    `json:"container"`
-	State      string    `json:"state"`
-	CPUPercent float64   `json:"cpu_percent"`
-	MemBytes   uint64    `json:"mem_bytes"`
-	MemLimit   uint64    `json:"mem_limit"`
+	ServerID  string `json:"server_id"`
+	Container string `json:"container"`
+	State     string `json:"state"`
+	// Missing for a server admin when display.cpu or display.mem is off.
+	CPUPercent *float64  `json:"cpu_percent,omitempty"`
+	MemBytes   *uint64   `json:"mem_bytes,omitempty"`
+	MemLimit   *uint64   `json:"mem_limit,omitempty"`
 	NetRx      uint64    `json:"net_rx"`
 	NetTx      uint64    `json:"net_tx"`
 	BlkRead    uint64    `json:"blk_read"`
@@ -107,7 +122,14 @@ type View struct {
 	log    *slog.Logger
 
 	players *cache.Cache
-	in      *insight
+	reach   Reachability
+	// pub orders the runtime events: the last one sent is the newest.
+	pub sync.Mutex
+	// shown are the switches open pages know (UI-032).
+	showMu sync.Mutex
+	shown  Display
+	rights RightsBus
+	in     *insight
 
 	mu      sync.Mutex
 	follows map[string]*follow // by server ID
@@ -150,21 +172,31 @@ func (v *View) RuntimeFor(ctx context.Context, serverID string, level Level) Run
 		}
 	}
 	rt.GameVersion = v.gameVersion(serverID)
-	if level < LevelServerAdmin {
-		return rt
-	}
 	srv, err := v.st.Queries.GetServer(ctx, serverID)
-	if err != nil || !srv.AgentID.Valid || !srv.ContainerName.Valid {
+	bound := err == nil && srv.AgentID.Valid && srv.ContainerName.Valid
+	agentID, name := srv.AgentID.String, srv.ContainerName.String
+	var c *cache.ContainerView
+	if bound {
+		if cv, ok := v.data.Container(agentID, name); ok {
+			c = &cv
+		}
+	}
+	state, since := v.stateOf(serverID, c)
+	rt.State = state
+	if !since.IsZero() {
+		since = since.UTC()
+		rt.StateSince = &since
+	}
+	if level < LevelServerAdmin || !bound {
 		return rt
 	}
-	agentID, name := srv.AgentID.String, srv.ContainerName.String
 	var snapshot []agentproto.Port
 	cr := &ContainerRuntime{Name: name, State: cache.StateUnknown, AgentConnected: v.data.Connected(agentID), Stale: true}
 	if caps, ok := v.agents.Capabilities(agentID); ok {
 		c := append([]string{}, caps...)
 		cr.Capabilities = &c
 	}
-	if c, ok := v.data.Container(agentID, name); ok {
+	if c != nil {
 		cr.State, cr.Image, cr.RestartCount, cr.RestartLoop = c.State, c.Image, c.RestartCount, c.RestartLoop
 		if c.State == "running" {
 			cr.Health = c.Health
@@ -181,9 +213,17 @@ func (v *View) RuntimeFor(ctx context.Context, serverID string, level Level) Run
 	if m, ok := v.data.Metric(agentID, name); ok {
 		cpu, mem, limit, at := m.CPUPercent, m.MemBytes, m.MemLimit, m.At
 		cr.CPUPercent, cr.MemBytes, cr.MemLimit, cr.MetricsAt, cr.Stale = &cpu, &mem, &limit, &at, m.Stale
+		cr.MemOverloaded = &m.MemOverloaded
+		if m.CPULoad != nil {
+			cr.CPULoad, cr.CPUOverloaded = m.CPULoad, &m.CPUOverloaded
+		}
 	}
+	cr.Host = v.Host(agentID)
 	if ports := v.portsOf(ctx, srv, snapshot, level); len(ports) > 0 {
 		cr.Ports = ports
+	}
+	if level < LevelRCONAdmin {
+		v.Display(ctx).hide(cr)
 	}
 	rt.Container = cr
 	return rt
@@ -207,6 +247,8 @@ func (v *View) Containers(agentID string) ([]Container, bool) {
 }
 
 func (v *View) publishRuntime(ctx context.Context, serverID string) {
+	v.pub.Lock()
+	defer v.pub.Unlock()
 	v.bus.PublishRuntime(serverID, v.RuntimeFor(ctx, serverID, LevelRCONAdmin),
 		v.RuntimeFor(ctx, serverID, LevelServerAdmin), v.RuntimeFor(ctx, serverID, LevelPlayers))
 }
@@ -215,7 +257,9 @@ func (v *View) publishRuntime(ctx context.Context, serverID string) {
 func New(st *store.Store, data *cache.AgentData, agents Agents, bus Bus, log *slog.Logger) *View {
 	v := &View{st: st, data: data, agents: agents, bus: bus, log: log, follows: map[string]*follow{},
 		orders: map[string]*logOrders{}, run: strconv.FormatInt(time.Now().UnixNano(), 36), in: newInsight()}
+	data.UseLoadLimits(v.loadLimits)
 	data.OnMetrics(v.metrics)
+	data.OnHost(v.host)
 	data.OnChange(func(agentID, container string) {
 		v.metrics(agentID, []string{container})
 		v.in.wake()
@@ -254,7 +298,7 @@ func (v *View) metricsOf(serverID, agentID, container string) (Metrics, bool) {
 		return Metrics{}, false
 	}
 	out := Metrics{
-		ServerID: serverID, Container: container, CPUPercent: m.CPUPercent, MemBytes: m.MemBytes, MemLimit: m.MemLimit,
+		ServerID: serverID, Container: container, CPUPercent: &m.CPUPercent, MemBytes: &m.MemBytes, MemLimit: &m.MemLimit,
 		NetRx: m.NetRx, NetTx: m.NetTx, BlkRead: m.BlkRead, BlkWrite: m.BlkWrite, At: m.At, Stale: m.Stale,
 	}
 	if c, ok := v.data.Container(agentID, container); ok {
@@ -264,14 +308,18 @@ func (v *View) metricsOf(serverID, agentID, container string) (Metrics, bool) {
 }
 
 // Current implements events.AgentViews.
-func (v *View) Current(ctx context.Context, serverID, kind string) (any, bool) {
+func (v *View) Current(ctx context.Context, serverID, kind string, rconAdmin bool) (any, bool) {
 	agentID, container, ok := v.container(ctx, serverID)
 	if !ok {
 		return nil, false
 	}
 	switch kind {
 	case "metrics":
-		return v.metricsOf(serverID, agentID, container)
+		m, ok := v.metricsOf(serverID, agentID, container)
+		if !rconAdmin {
+			v.Display(ctx).hideMetrics(&m)
+		}
+		return m, ok
 	case "logs":
 		return v.currentLogs(ctx, serverID, agentID, container), true
 	}
@@ -284,12 +332,22 @@ func (v *View) Current(ctx context.Context, serverID, kind string) (any, bool) {
 func (v *View) metrics(agentID string, containers []string) {
 	for _, c := range containers {
 		for _, id := range v.servers(agentID, c) {
-			if m, ok := v.metricsOf(id, agentID, c); ok {
-				v.bus.PublishAgentData(id, "metrics", m)
-			}
+			v.publishMetrics(context.Background(), id, agentID, c)
 			v.publishRuntime(context.Background(), id)
 		}
 	}
+}
+
+func (v *View) publishMetrics(ctx context.Context, serverID, agentID, container string) {
+	v.pub.Lock()
+	defer v.pub.Unlock()
+	m, ok := v.metricsOf(serverID, agentID, container)
+	if !ok {
+		return
+	}
+	admin := m
+	v.Display(ctx).hideMetrics(&admin)
+	v.bus.PublishMetrics(serverID, m, admin)
 }
 
 // FollowLogs implements events.AgentViews: the first viewer of a server

@@ -51,6 +51,14 @@ UPDATE users SET disabled_at = ?, updated_at = ? WHERE id = ?;
 -- name: UpdateProfile :exec
 UPDATE users SET pseudonym = ?, first_name = ?, last_name = ?, contacts = ?, updated_at = ? WHERE id = ?;
 
+-- The language of the interface and of mails; NULL until the user has one
+-- (NFR-007).
+-- name: GetUserLanguage :one
+SELECT language FROM users WHERE id = ? AND deleted_at IS NULL;
+
+-- name: SetUserLanguage :exec
+UPDATE users SET language = ?, updated_at = ? WHERE id = ?;
+
 -- name: GetPasswordHash :one
 SELECT password_hash FROM users WHERE id = ? AND deleted_at IS NULL;
 

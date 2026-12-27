@@ -233,6 +233,13 @@ var settingRules = map[string]rule{
 	agentview.SettingVersionWindow:  durationRule(agentview.MinVersionWindow, 24*time.Hour),
 	agentview.SettingVolumeInterval: durationRule(agentview.MinVolumeInterval, 7*24*time.Hour),
 	agentview.SettingVolumeStale:    durationRule(agentview.MinVolumeStale, 30*24*time.Hour),
+	// Warning of a lasting load (UI-030).
+	agentview.SettingLoadPercent:  intRule(agentview.MinLoadPercent, agentview.MaxLoadPercent),
+	agentview.SettingLoadDuration: durationRule(agentview.MinLoadDuration, agentview.MaxLoadDuration),
+	// What server admins see (UI-032).
+	agentview.SettingDisplayCPU:   boolRule,
+	agentview.SettingDisplayMem:   boolRule,
+	agentview.SettingDisplayPorts: boolRule,
 	// Second factor (AUTH-008).
 	auth.SettingTOTPRequired:                boolRule,
 	auth.SettingSecondFactorWindow:          durationRule(auth.MinSecondFactorWindow, time.Hour),

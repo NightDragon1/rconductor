@@ -20,7 +20,7 @@ import { api } from '@/api/client';
 import { useUnreadMessages } from '@/api/messages';
 import { useSession } from '@/api/session';
 import { AboutButton } from '@/components/AboutDialog';
-import { Logo } from '@/components/Logo';
+import { Logo, WordMark } from '@/components/Logo';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { bufferOwner } from '@/lib/console';
@@ -123,7 +123,7 @@ export function Shell() {
 function Brand({ collapsed }: { collapsed: boolean }) {
   return (
     <div className="flex items-center px-4 py-5">
-      {collapsed ? <Logo markOnly className="shrink-0" /> : <Logo />}
+      {collapsed ? <Logo markOnly className="shrink-0" /> : <WordMark />}
     </div>
   );
 }

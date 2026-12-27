@@ -152,11 +152,16 @@ test('cards show only fields with a source (UI-004)', async ({ page, state }) =>
   await expect(survival).toContainText('Version 26.3');
   await expect(card(page, 'creative')).not.toContainText('Version');
   await expect(card(page, 'outpost')).not.toContainText('Version');
-  // The hosts frame the cards, on by default since 1.2 (UI-021); a server
-  // without agent stands in its own group.
+  // The zones frame the cards (UI-021); a server without a zone stands
+  // under Unassigned, with or without an agent.
   await expect(page.getByRole('region').filter({ has: survival })).toHaveCount(1);
   await expect(
-    page.getByRole('region', { name: 'Servers without agent' }).getByRole('article', {
+    page.getByRole('region', { name: 'core', exact: true }).getByRole('article', {
+      name: 'survival',
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'Unassigned', exact: true }).getByRole('article', {
       name: 'outpost',
     }),
   ).toBeVisible();
@@ -169,12 +174,12 @@ test('moderator cards have no agent data (UI-006)', async ({ page, state }) => {
     await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
     await page.goto('consoles');
     const survival = card(page, 'survival');
-    await expect(survival).toHaveAttribute('data-status', 'online');
-    await expect(survival).toContainText('online');
+    await expect(survival).toHaveAttribute('data-status', 'running');
+    await expect(survival).toContainText('running');
     await expect(survival).toContainText('Profile: Minecraft (Java Edition)');
     await expect(survival).toContainText('Players 2');
     await expect(survival.getByText('CPU', { exact: true })).toHaveCount(0);
-    await expect(survival).not.toContainText('since');
+    await expect(survival).toContainText('since');
     await expect(survival).not.toContainText('GB');
     // The game version is a server datum (UI-006, AGT-006).
     await expect(survival).toContainText('Version 26.3');

@@ -65,11 +65,17 @@ describe('project logo (UI-023)', () => {
     expect(rule).toMatch(/\.logo-light/);
   });
 
-  it('shows the word mark in the sidebar, the variant of each design', async () => {
+  // UI-029: the sidebar carries the full word mark, the mark beside it in the
+  // variant of the design; only "RCON" has the gradient.
+  it('shows the full word mark in the sidebar', async () => {
     await renderPage(() => <Shell />);
-    const [light, dark] = wordMarks() as [HTMLImageElement, HTMLImageElement];
-    expect(light.getAttribute('src')).toMatch(/logo\.svg$/);
-    expect(dark.getAttribute('src')).toMatch(/logo-dark\.svg$/);
+    const mark = screen.getByRole('img', { name: 'ShadowGhost.NET RCONductor' });
+    expect(mark.textContent).toBe('ShadowGhost.NETRCONductor');
+    expect(mark.querySelector('.logo-gradient')?.textContent).toBe('RCON');
+    expect(mark.querySelectorAll('.logo-gradient')).toHaveLength(1);
+    const [light, dark] = [...mark.querySelectorAll('img')] as [HTMLImageElement, HTMLImageElement];
+    expect(light.getAttribute('src')).toMatch(/mark-light\.svg$/);
+    expect(dark.getAttribute('src')).toMatch(/mark\.svg$/);
     for (const [theme, shown, hidden] of [
       ['light', light, dark],
       ['dark', dark, light],

@@ -93,6 +93,14 @@
   display: none;
 }
 
+/* The gradient of the logo on "RCON" in the sidebar (UI-029), the only
+   colour outside the tokens. */
+.logo-gradient {
+  background-image: linear-gradient(90deg, #8b5cf6, #22d3ee);
+  background-clip: text;
+  color: transparent;
+}
+
 /* A tap target of 44 px on a phone (UI-012): links and small buttons in
    running text grow around their text. */
 @utility tap {

@@ -32,10 +32,10 @@ func (s *apiServer) GetDiagnostics(ctx context.Context, req api.GetDiagnosticsRe
 		return api.GetDiagnostics200ApplicationzipResponse{Body: bytes.NewReader(zipped), ContentLength: int64(len(zipped))}, nil
 	}
 	if inv := (*users.InvalidError)(nil); errors.As(err, &inv) {
-		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: inv.Detail}
+		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, code: inv.Code, detail: inv.Detail, params: inv.Params}
 	}
 	if errors.Is(err, diag.ErrBusy) {
-		return nil, &problem{status: http.StatusServiceUnavailable, reason: api.ReasonCodeBusy, detail: err.Error(), retryAfter: 5}
+		return nil, &problem{status: http.StatusServiceUnavailable, reason: api.ReasonCodeBusy, code: "diagnostics.busy", detail: err.Error(), retryAfter: 5}
 	}
 	return nil, adminError(err)
 }
@@ -75,15 +75,15 @@ func (s *apiServer) ListSystemLog(ctx context.Context, req api.ListSystemLogRequ
 	switch {
 	case err == nil:
 	case errors.Is(err, diag.ErrAgentUnavailable):
-		return nil, &problem{status: http.StatusServiceUnavailable, reason: api.ReasonCodeAgentUnavailable, detail: err.Error()}
+		return nil, &problem{status: http.StatusServiceUnavailable, reason: api.ReasonCodeAgentUnavailable, code: "agent.unavailable", detail: err.Error()}
 	case errors.Is(err, diag.ErrAgentBusy):
-		return nil, &problem{status: http.StatusServiceUnavailable, reason: api.ReasonCodeBusy, detail: err.Error(), retryAfter: 10}
+		return nil, &problem{status: http.StatusServiceUnavailable, reason: api.ReasonCodeBusy, code: "agent.busy", detail: err.Error(), retryAfter: 10}
 	case errors.Is(err, diag.ErrAgentUnsupported):
-		return nil, &problem{status: http.StatusConflict, reason: api.ReasonCodeAgentUnsupported, detail: err.Error()}
+		return nil, &problem{status: http.StatusConflict, reason: api.ReasonCodeAgentUnsupported, code: "agent.no_own_log", detail: err.Error()}
 	case errors.Is(err, diag.ErrAgentFailed):
-		return nil, &problem{status: http.StatusBadGateway, reason: api.ReasonCodeActionFailed, detail: err.Error()}
+		return nil, &problem{status: http.StatusBadGateway, reason: api.ReasonCodeActionFailed, code: "agent.log_failed", detail: err.Error()}
 	case errors.As(err, &inv):
-		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: inv.Detail}
+		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, code: inv.Code, detail: inv.Detail, params: inv.Params}
 	default:
 		return nil, adminError(err)
 	}

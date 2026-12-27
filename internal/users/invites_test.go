@@ -50,7 +50,7 @@ func TestInviteAndRedeem(t *testing.T) {
 		t.Error("token stored in plain")
 	}
 
-	u, err := iv.Redeem(ctx, token, " Nova ", goodPassword, "req-r")
+	u, err := iv.Redeem(ctx, token, " Nova ", goodPassword, "req-r", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestInviteAndRedeem(t *testing.T) {
 	}
 
 	// Single use.
-	if _, err := iv.Redeem(ctx, token, "Other", goodPassword, "req"); !errors.Is(err, ErrInviteInvalid) {
+	if _, err := iv.Redeem(ctx, token, "Other", goodPassword, "req", nil); !errors.Is(err, ErrInviteInvalid) {
 		t.Errorf("second use: %v", err)
 	}
 }
@@ -88,15 +88,15 @@ func TestRedeemRules(t *testing.T) {
 		"taken":              {"m", goodPassword},
 		"short password":     {"Fresh", "short"},
 	} {
-		if _, err := iv.Redeem(ctx, token, tc[0], tc[1], "req"); !errors.As(err, &inv) {
+		if _, err := iv.Redeem(ctx, token, tc[0], tc[1], "req", nil); !errors.As(err, &inv) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if _, err := iv.Redeem(ctx, "made-up", "Fresh", goodPassword, "req"); !errors.Is(err, ErrInviteInvalid) {
+	if _, err := iv.Redeem(ctx, "made-up", "Fresh", goodPassword, "req", nil); !errors.Is(err, ErrInviteInvalid) {
 		t.Errorf("unknown token: %v", err)
 	}
 	iv.now = func() time.Time { return time.Now().Add(DefaultInviteLifetime + time.Minute) }
-	if _, err := iv.Redeem(ctx, token, "Fresh", goodPassword, "req"); !errors.Is(err, ErrInviteInvalid) {
+	if _, err := iv.Redeem(ctx, token, "Fresh", goodPassword, "req", nil); !errors.Is(err, ErrInviteInvalid) {
 		t.Errorf("expired token: %v", err)
 	}
 }
@@ -186,7 +186,7 @@ func TestInviterSeesInviteeAfterRedeem(t *testing.T) {
 			if !open() {
 				t.Fatal("the new invitation is not open for its inviter")
 			}
-			u, err := iv.Redeem(ctx, token, tc.pseudonym, goodPassword, "req-"+tc.pseudonym)
+			u, err := iv.Redeem(ctx, token, tc.pseudonym, goodPassword, "req-"+tc.pseudonym, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

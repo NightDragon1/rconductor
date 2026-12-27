@@ -32,6 +32,7 @@ import {
 import { reasonText } from '@/lib/admin';
 import { usePhone } from '@/lib/phone';
 import { PreviewDialog } from './ZonesPreview';
+import { useText } from '@/lib/message';
 
 // AdminColumns is the RCON admin's view of the server admins (UI-026,
 // D-132): one column per server admin plus "No admin", a server card in
@@ -50,13 +51,13 @@ export function AdminColumns({
   users: User[];
   zoneName: (id: string) => string;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const phone = usePhone();
   const [pending, setPending] = useState<Map<string, string[]>>(new Map());
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useText();
 
   const stored = new Map(admins.servers.map((s) => [s.server_id, s.admin_ids]));
   const adminsOf = (id: string) => pending.get(id) ?? stored.get(id) ?? [];
@@ -64,9 +65,9 @@ export function AdminColumns({
   // Everyone but the RCON admins can become a server admin (ROLE-011).
   const candidates = users
     .filter((u) => u.role !== 'rcon_admin' && !u.disabled)
-    .sort((a, b) => a.pseudonym.localeCompare(b.pseudonym));
+    .sort((a, b) => a.pseudonym.localeCompare(b.pseudonym, i18n.language));
   const columns = [...new Set(servers.flatMap((s) => adminsOf(s.id)))].sort((a, b) =>
-    name(a).localeCompare(name(b)),
+    name(a).localeCompare(name(b), i18n.language),
   );
   const changes = changedSets(admins.servers, pending);
 
@@ -83,13 +84,15 @@ export function AdminColumns({
 
   const fail = (e: unknown) => {
     const p = e instanceof ApiError ? e.problem : undefined;
-    setError(e instanceof ApiError && e.status === 409 ? t('zones.conflict') : reasonText(t, p));
+    setError((t) =>
+      e instanceof ApiError && e.status === 409 ? t('zones.conflict') : reasonText(t, p),
+    );
     if (e instanceof ApiError && e.status === 409) {
       void qc.invalidateQueries({ queryKey: serverAdminsKey });
     }
   };
   const ask = async () => {
-    setError('');
+    setError();
     setBusy(true);
     try {
       setPreview(await previewAdmins(changes));
@@ -102,7 +105,7 @@ export function AdminColumns({
   const save = async (decisions: ZoneDecision[]) => {
     if (!preview) return;
     setBusy(true);
-    setError('');
+    setError();
     try {
       await applyAdmins(preview.base_version, changes, decisions);
       setPreview(null);
@@ -254,7 +257,7 @@ export function AdminColumns({
           error={error}
           onBack={() => {
             setPreview(null);
-            setError('');
+            setError();
           }}
           onSave={(d) => void save(d)}
         />

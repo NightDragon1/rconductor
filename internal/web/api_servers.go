@@ -30,7 +30,8 @@ func uuids(ids []string) []uuid.UUID {
 	return out
 }
 
-func toAPIServer(s servers.Server) api.Server {
+// toAPIServer leaves out the game ports unless ports is set (UI-032).
+func toAPIServer(s servers.Server, ports bool) api.Server {
 	id, _ := uuid.Parse(s.ID)
 	out := api.Server{
 		Id: id, Number: s.Number, Name: s.Name, ProfileIds: profileIDs(s.ProfileIDs), Groups: uuids(s.GroupIDs),
@@ -41,13 +42,15 @@ func toAPIServer(s servers.Server) api.Server {
 		return out
 	}
 	cred := api.ServerCredentials(s.Credentials)
-	ports := make([]api.GamePort, 0, len(s.GamePorts))
+	game := make([]api.GamePort, 0, len(s.GamePorts))
 	for _, p := range s.GamePorts {
-		ports = append(ports, api.GamePort{Port: p.Port, Proto: api.GamePortProto(p.Proto), Name: p.Name})
+		game = append(game, api.GamePort{Port: p.Port, Proto: api.GamePortProto(p.Proto), Name: p.Name})
 	}
 	out.Protocol, out.Credentials = &s.Protocol, &cred
 	out.AgentId, out.ContainerName = strPtr(s.AgentID), strPtr(s.ContainerName)
-	out.GamePorts, out.GamePortsOverride = &ports, &s.GamePortsOverride
+	if ports {
+		out.GamePorts, out.GamePortsOverride = &game, &s.GamePortsOverride
+	}
 	out.TlsFingerprint = strPtr(s.TLSFingerprint)
 	out.TlsNotAfter = s.TLSNotAfter
 	if s.Connection {
@@ -252,12 +255,17 @@ func actionError(err error) error {
 type RuntimeSource interface {
 	RuntimeFor(ctx context.Context, serverID string, level agentview.Level) agentview.Runtime
 	Containers(agentID string) ([]agentview.Container, bool)
+	Host(agentID string) *agentview.HostLoad
+	// Display is what server admins see (UI-032).
+	Display(ctx context.Context) agentview.Display
 }
 
 // withRuntime adds the runtime data; the container part only for those
 // who see the server's details, the admins in scope (UI-006).
 func (s *apiServer) withRuntime(ctx context.Context, sv servers.Server) api.Server {
-	out := toAPIServer(sv)
+	p, _ := principal(ctx)
+	rconAdmin := perm.Role(p.Role) == perm.RCONAdmin
+	out := toAPIServer(sv, rconAdmin || s.runtime == nil || s.runtime.Display(ctx).Ports)
 	out.Version = s.serverVersions(ctx)[sv.ID]
 	if s.runtime == nil {
 		return out
@@ -267,13 +275,17 @@ func (s *apiServer) withRuntime(ctx context.Context, sv servers.Server) api.Serv
 	level := agentview.LevelPlayers
 	if sv.Detailed {
 		level = agentview.LevelServerAdmin
-		if p, _ := principal(ctx); perm.Role(p.Role) == perm.RCONAdmin {
+		if rconAdmin {
 			level = agentview.LevelRCONAdmin
 		}
 	}
 	rt := s.runtime.RuntimeFor(ctx, sv.ID, level)
 	id, _ := uuid.Parse(rt.ServerID)
 	ar := &api.ServerRuntime{Kind: api.Runtime, ServerId: id, Players: rt.Players, PlayersAt: rt.PlayersAt}
+	if rt.State != "" {
+		state := api.ServerRuntimeState(rt.State)
+		ar.State, ar.StateSince = &state, rt.StateSince
+	}
 	if rt.PlayersStale {
 		ar.PlayersStale = &rt.PlayersStale
 	}
@@ -284,7 +296,8 @@ func (s *apiServer) withRuntime(ctx context.Context, sv servers.Server) api.Serv
 		ac := &api.ContainerRuntime{
 			Name: c.Name, State: c.State, StartedAt: c.StartedAt, RestartCount: c.RestartCount, RestartLoop: c.RestartLoop,
 			CpuPercent: c.CPUPercent, MetricsAt: c.MetricsAt, Stale: c.Stale, AgentConnected: c.AgentConnected,
-			Capabilities: c.Capabilities,
+			Capabilities: c.Capabilities, CpuLoad: c.CPULoad, CpuOverloaded: c.CPUOverloaded, MemOverloaded: c.MemOverloaded,
+			Host: hostLoad(c.Host),
 		}
 		if c.Image != "" {
 			ac.Image = &c.Image

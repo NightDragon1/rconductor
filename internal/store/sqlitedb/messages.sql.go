@@ -184,7 +184,7 @@ func (q *Queries) InsertCommentSend(ctx context.Context, arg InsertCommentSendPa
 }
 
 const insertMessage = `-- name: InsertMessage :exec
-INSERT INTO messages (id, sender_id, sender_pseudonym, audience, text, created_at) VALUES (?, ?, ?, ?, ?, ?)
+INSERT INTO messages (id, sender_id, sender_pseudonym, audience, text, created_at, code, params) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertMessageParams struct {
@@ -194,6 +194,8 @@ type InsertMessageParams struct {
 	Audience        string
 	Text            string
 	CreatedAt       string
+	Code            sql.NullString
+	Params          sql.NullString
 }
 
 func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) error {
@@ -204,6 +206,8 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) er
 		arg.Audience,
 		arg.Text,
 		arg.CreatedAt,
+		arg.Code,
+		arg.Params,
 	)
 	return err
 }
@@ -396,7 +400,7 @@ func (q *Queries) ListMessageParticipants(ctx context.Context, messageID string)
 }
 
 const listMessagesView = `-- name: ListMessagesView :many
-SELECT m.id, m.sender_id, m.sender_pseudonym, m.audience, m.text, m.created_at,
+SELECT m.id, m.sender_id, m.sender_pseudonym, m.audience, m.text, m.created_at, m.code, m.params,
   (SELECT count(*) FROM message_recipients r WHERE r.message_id = m.id) AS recipients,
   (SELECT count(*) FROM message_recipients r WHERE r.message_id = m.id AND r.user_id = ?1) AS mine,
   (SELECT count(*) FROM message_recipients r WHERE r.message_id = m.id AND r.user_id = ?1 AND r.read_at IS NULL) AS unread,
@@ -425,6 +429,8 @@ type ListMessagesViewRow struct {
 	Audience        string
 	Text            string
 	CreatedAt       string
+	Code            sql.NullString
+	Params          sql.NullString
 	Recipients      int64
 	Mine            int64
 	Unread          int64
@@ -454,6 +460,8 @@ func (q *Queries) ListMessagesView(ctx context.Context, arg ListMessagesViewPara
 			&i.Audience,
 			&i.Text,
 			&i.CreatedAt,
+			&i.Code,
+			&i.Params,
 			&i.Recipients,
 			&i.Mine,
 			&i.Unread,

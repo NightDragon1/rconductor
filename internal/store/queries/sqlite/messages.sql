@@ -1,5 +1,5 @@
 -- name: InsertMessage :exec
-INSERT INTO messages (id, sender_id, sender_pseudonym, audience, text, created_at) VALUES (?, ?, ?, ?, ?, ?);
+INSERT INTO messages (id, sender_id, sender_pseudonym, audience, text, created_at, code, params) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: InsertMessageRecipient :exec
 INSERT INTO message_recipients (message_id, user_id) VALUES (?, ?);
@@ -20,7 +20,7 @@ SELECT id, role FROM users WHERE deleted_at IS NULL AND disabled_at IS NULL ORDE
 SELECT role FROM users WHERE id = ? AND deleted_at IS NULL AND disabled_at IS NULL;
 
 -- name: ListMessagesView :many
-SELECT m.id, m.sender_id, m.sender_pseudonym, m.audience, m.text, m.created_at,
+SELECT m.id, m.sender_id, m.sender_pseudonym, m.audience, m.text, m.created_at, m.code, m.params,
   (SELECT count(*) FROM message_recipients r WHERE r.message_id = m.id) AS recipients,
   (SELECT count(*) FROM message_recipients r WHERE r.message_id = m.id AND r.user_id = ?1) AS mine,
   (SELECT count(*) FROM message_recipients r WHERE r.message_id = m.id AND r.user_id = ?1 AND r.read_at IS NULL) AS unread,

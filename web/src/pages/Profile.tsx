@@ -17,11 +17,13 @@ import { ActionBar } from '@/components/layout/ActionBar';
 import { Field } from '@/components/layout/Field';
 import { RequiredLegend } from '@/components/layout/RequiredLegend';
 import { Section } from '@/components/layout/Section';
+import { languages } from '@/i18n';
 import { reasonText } from '@/lib/admin';
 import { ProfileSecondFactor } from './ProfileSecondFactor';
 import { PageHeader } from '@/components/PageHeader';
 import { ProfileTabs } from './ProfileAssignments';
 import { formatDateTime } from '@/lib/datetime';
+import { useNote, type Say } from '@/lib/message';
 
 type Message = { ok: boolean; text: string } | null;
 
@@ -41,18 +43,12 @@ function Note({ m }: { m: Message }) {
 type Picture = { file: File; url: string } | 'remove' | null;
 
 function problemOf(e: unknown) {
-  return e instanceof ApiError ? { reason: e.problem?.reason, detail: e.problem?.detail } : {};
+  return e instanceof ApiError ? (e.problem ?? {}) : {};
 }
 
-// A failed mail is 503 with its category at the end of the detail
-// (D-231). Only time-out and refusal are worth another try; any other
-// category means the mail setup is wrong (FB-16, D-260). The category
-// itself is never shown.
-const retryable = ['timeout', 'rejected'];
-const mailSetupWrong = (detail?: string) => {
-  const category = /: ([a-z_]+)$/m.exec(detail ?? '')?.[1];
-  return category !== undefined && !retryable.includes(category);
-};
+// A failed mail is 503 (D-231); its code tells a wrong mail setup from a
+// failure worth another try (FB-16, D-260).
+const mailSetupWrong = (p?: { code?: string }) => p?.code === 'email.mail_setup';
 
 // ProfilePage is the own profile (AUTH-009, D-212): one block of account
 // details saved together, the password, the second factor. Who sees what
@@ -67,13 +63,14 @@ export function ProfilePage() {
   const [lastName, setLastName] = useState<string | null>(null);
   const [email, setEmail] = useState<string | null>(null);
   const [contacts, setContacts] = useState<[string, string][] | null>(null);
+  const [language, setLanguage] = useState<string | null>(null);
   const [picture, setPicture] = useState<Picture>(null);
   const [asking, setAsking] = useState(false);
   // missing names the required fields left empty at the last save.
   const [missing, setMissing] = useState({ username: false, email: false });
-  const [info, setInfo] = useState<Message>(null);
-  const [pending, setPending] = useState<Message>(null);
-  const [pw, setPw] = useState<Message>(null);
+  const [info, setInfo] = useNote();
+  const [pending, setPending] = useNote();
+  const [pw, setPw] = useNote();
   const [avatarAt, setAvatarAt] = useState(() => Date.now());
   const file = useRef<HTMLInputElement>(null);
   const avatarURL = useApiImage(
@@ -98,6 +95,7 @@ export function ProfilePage() {
     lastName: lastName !== null && lastName.trim() !== (m?.last_name ?? ''),
     email: email !== null && email.trim() !== (m?.email ?? ''),
     contacts: contacts !== null && cleanRows(contacts) !== cleanRows(savedRows),
+    language: language !== null && language !== (m?.language ?? i18n.language),
     picture: picture !== null,
   };
   const count = Object.values(changed).filter(Boolean).length;
@@ -109,6 +107,7 @@ export function ProfilePage() {
     setMissing({ username: false, email: false });
     setEmail(null);
     setContacts(null);
+    setLanguage(null);
     setPicture(null);
     if (file.current) file.current.value = '';
   };
@@ -129,11 +128,12 @@ export function ProfilePage() {
   // save writes the fields in one PATCH, with the password if the address
   // changes (D-213), and the picture only after it (D-219). It returns
   // the cause of a refusal for the dialog.
-  const save = async (password?: string, code?: string): Promise<string | null> => {
+  const save = async (password?: string, code?: string): Promise<Say | null> => {
     const body: Record<string, unknown> = {};
     if (changed.username) body.pseudonym = (username ?? '').trim();
     if (changed.firstName) body.first_name = (firstName ?? '').trim();
     if (changed.lastName) body.last_name = (lastName ?? '').trim();
+    if (changed.language) body.language = language;
     if (changed.contacts)
       body.contacts = Object.fromEntries(JSON.parse(cleanRows(rows)) as [string, string][]);
     if (changed.email) {
@@ -145,17 +145,18 @@ export function ProfilePage() {
       try {
         must(await api.PATCH('/me', { body }));
       } catch (e) {
-        const cause = confirmProblem(t, e);
+        const cause = confirmProblem(e);
         if (cause && changed.email) return cause;
         setAsking(false);
         const p = problemOf(e);
         if (e instanceof ApiError && e.status === 503 && changed.email) {
           // The rest is saved; the mail did not go out (FB-8).
-          const key = mailSetupWrong(p.detail) ? 'profile.mailSetup' : 'profile.mailFailed';
-          setInfo({ ok: false, text: t(key, { email: (email ?? '').trim() }) });
+          const to = (email ?? '').trim();
+          const key = mailSetupWrong(p) ? 'profile.mailSetup' : 'profile.mailFailed';
+          setInfo({ ok: false, text: (t) => t(key, { email: to }) });
           discard();
         } else {
-          setInfo({ ok: false, text: cause ?? reasonText(t, p) });
+          setInfo({ ok: false, text: cause ?? ((t) => reasonText(t, p)) });
         }
         await qc.invalidateQueries({ queryKey: meKey });
         return null;
@@ -179,13 +180,13 @@ export function ProfilePage() {
     }
     setInfo(
       picked
-        ? { ok: true, text: t('profile.saved') }
-        : { ok: false, text: t('profile.pictureRefused') },
+        ? { ok: true, text: (t) => t('profile.saved') }
+        : { ok: false, text: (t) => t('profile.pictureRefused') },
     );
     discard();
     setAvatarAt(Date.now());
     await qc.invalidateQueries({ queryKey: meKey });
-    if (changed.username) await qc.invalidateQueries({ queryKey: sessionKey });
+    if (changed.username || changed.language) await qc.invalidateQueries({ queryKey: sessionKey });
     return null;
   };
 
@@ -208,10 +209,10 @@ export function ProfilePage() {
     const status = r.response.status;
     setPending(
       r.response.ok
-        ? { ok: true, text: t('profile.resent', { email: m?.pending_email }) }
+        ? { ok: true, text: (t) => t('profile.resent', { email: m?.pending_email }) }
         : {
             ok: false,
-            text:
+            text: (t) =>
               status === 429
                 ? t('passwordConfirm.tooMany', {
                     count: Math.max(
@@ -222,7 +223,7 @@ export function ProfilePage() {
                 : t(
                     status !== 503
                       ? 'admin.reason.other'
-                      : mailSetupWrong((r.error as { detail?: string } | undefined)?.detail)
+                      : mailSetupWrong(r.error as { code?: string } | undefined)
                         ? 'profile.resendSetup'
                         : 'profile.resendFailed',
                   ),
@@ -242,15 +243,16 @@ export function ProfilePage() {
     const f = new FormData(form);
     const next = String(f.get('next'));
     if (next.length < 12 || next.length > 128)
-      return setPw({ ok: false, text: t('password.length') });
-    if (next !== String(f.get('again'))) return setPw({ ok: false, text: t('password.mismatch') });
+      return setPw({ ok: false, text: (t) => t('password.length') });
+    if (next !== String(f.get('again')))
+      return setPw({ ok: false, text: (t) => t('password.mismatch') });
     const r = await api.POST('/me/password', {
       body: { current_password: String(f.get('current')), new_password: next },
     });
     setPw(
       r.response.ok
-        ? { ok: true, text: t('profile.passwordChanged') }
-        : { ok: false, text: t('password.failed') },
+        ? { ok: true, text: (t) => t('profile.passwordChanged') }
+        : { ok: false, text: (t) => t('password.failed') },
     );
     if (r.response.ok) form.reset();
   };
@@ -358,6 +360,22 @@ export function ProfilePage() {
               value={email ?? m?.email ?? ''}
               onChange={(e) => setEmail(e.target.value)}
             />
+          )}
+        </Field>
+        <Field label={t('profile.language')} width="short">
+          {(c) => (
+            <select
+              {...c}
+              className="h-11 rounded-md border border-control bg-surface px-2 text-base"
+              value={language ?? m?.language ?? i18n.language}
+              onChange={(e) => setLanguage(e.target.value)}
+            >
+              {languages.map((l) => (
+                <option key={l.code} value={l.code} lang={l.code}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
           )}
         </Field>
         {m?.pending_email && (

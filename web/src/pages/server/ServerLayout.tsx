@@ -15,6 +15,7 @@ import {
 import { DockerHost, dockerHostParts } from '@/components/DockerHost';
 import { PageHeader } from '@/components/PageHeader';
 import { useMemoryText, useStatusText } from '@/lib/facttext';
+import { StatusEdge } from '@/components/ServerFacts';
 import { ServerNumber } from '@/components/ServerNumber';
 import { TabBar } from '@/components/TabBar';
 import { useServer } from '@/api/live-servers';
@@ -27,12 +28,6 @@ import { cn } from '@/lib/utils';
 import { ServerActions } from './ServerActions';
 import { ForeignText } from '@/components/ForeignText';
 
-const edge: Record<Tone, string> = {
-  ok: 'border-l-ok',
-  warn: 'border-l-warn',
-  danger: 'border-l-danger',
-  muted: 'border-l-border',
-};
 const text: Record<Tone, string> = {
   ok: 'text-ok',
   warn: 'text-warn',
@@ -99,11 +94,9 @@ function Head({ server, role }: { server: Server; role?: string }) {
   return (
     <section
       aria-label={server.name}
-      className={cn(
-        'flex flex-wrap items-start justify-between gap-4 rounded-lg border border-l-4 border-border bg-surface p-card max-md:gap-2 max-md:p-3',
-        edge[tone],
-      )}
+      className="relative flex flex-wrap items-start justify-between gap-4 rounded-lg border border-border bg-surface p-card pl-5 max-md:gap-2 max-md:p-3 max-md:pl-4"
     >
+      <StatusEdge tone={tone} />
       <div className="flex min-w-0 flex-col gap-2 max-md:flex-1">
         <div className="flex flex-wrap items-center gap-3 max-md:gap-x-2 max-md:gap-y-0">
           {admin && <FavoriteStar id={server.id} />}

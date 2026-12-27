@@ -11,18 +11,16 @@ import { RequiredLegend } from '@/components/layout/RequiredLegend';
 import { PasswordInput } from '@/components/PasswordInput';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useText, type Say } from '@/lib/message';
 
 export type Setup = { secret: string; uri: string };
 
-// problemText names a failed step without telling more than the backend.
-function useProblemText() {
-  const { t } = useTranslation();
-  return (e: unknown) => {
-    const reason = e instanceof ApiError ? e.problem?.reason : undefined;
-    if (reason === 'rate_limited') return t('twofactor.locked');
-    if (reason === 'conflict') return t('twofactor.alreadyOn');
-    return t('twofactor.wrong');
-  };
+// problem names a failed step without telling more than the backend.
+function problem(e: unknown): Say {
+  const reason = e instanceof ApiError ? e.problem?.reason : undefined;
+  if (reason === 'rate_limited') return (t) => t('twofactor.locked');
+  if (reason === 'conflict') return (t) => t('twofactor.alreadyOn');
+  return (t) => t('twofactor.wrong');
 }
 
 // TwoFactorSetup sets up the second factor (AUTH-008): the password first,
@@ -32,12 +30,11 @@ function useProblemText() {
 // starts at the QR code.
 export function TwoFactorSetup({ onDone, initial }: { onDone: () => void; initial?: Setup }) {
   const { t } = useTranslation();
-  const problem = useProblemText();
   const [setup, setSetup] = useState<Setup | null>(initial ?? null);
   const secretRef = useRef<HTMLElement>(null);
   const uriRef = useRef<HTMLElement>(null);
   const [qr, setQr] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useText();
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -55,7 +52,7 @@ export function TwoFactorSetup({ onDone, initial }: { onDone: () => void; initia
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     setBusy(true);
-    setError('');
+    setError();
     try {
       setSetup(
         must(
@@ -75,7 +72,7 @@ export function TwoFactorSetup({ onDone, initial }: { onDone: () => void; initia
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     setBusy(true);
-    setError('');
+    setError();
     try {
       must(await api.POST('/me/second-factor/confirm', { body: { code: String(f.get('code')) } }));
       onDone();
