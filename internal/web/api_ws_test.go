@@ -535,7 +535,7 @@ type racingViews struct {
 	server string
 }
 
-func (r racingViews) Current(_ context.Context, serverID, kind string) (any, bool) {
+func (r racingViews) Current(_ context.Context, serverID, kind string, _ bool) (any, bool) {
 	if kind != "logs" {
 		return nil, false
 	}
@@ -616,7 +616,7 @@ func TestEndUserSessions(t *testing.T) {
 // withdrawingViews takes the access away in the moment of the subscription.
 type withdrawingViews struct{ withdraw func() }
 
-func (withdrawingViews) Current(context.Context, string, string) (any, bool) { return nil, false }
+func (withdrawingViews) Current(context.Context, string, string, bool) (any, bool) { return nil, false }
 func (v withdrawingViews) FollowLogs(context.Context, string) func() {
 	v.withdraw()
 	return func() {}

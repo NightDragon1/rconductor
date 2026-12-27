@@ -94,6 +94,10 @@ func (s *apiServer) modelUI(ctx context.Context, p auth.Principal, out *api.Sess
 	if top, err := s.perm.TopRole(ctx, a); err == nil {
 		admin := top == perm.ServerAdmin
 		out.Ui.ServerAdmin = &admin
+		if admin && s.runtime != nil {
+			d := s.runtime.Display(ctx)
+			out.Ui.DisplayCpu, out.Ui.DisplayMem, out.Ui.DisplayPorts = &d.CPU, &d.Mem, &d.Ports
+		}
 		if !admin {
 			ok, err := s.perm.MayManageUsers(ctx, a)
 			out.Ui.SupportersAllowed = err == nil && ok
