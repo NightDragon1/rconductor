@@ -176,6 +176,8 @@ type Message struct {
 	Audience        string
 	Text            string
 	CreatedAt       string
+	Code            sql.NullString
+	Params          sql.NullString
 }
 
 type MessageComment struct {
@@ -321,6 +323,7 @@ type User struct {
 	ApproveSupporterInvites int64
 	Version                 int64
 	LastName                sql.NullString
+	Language                sql.NullString
 }
 
 type UserFavorite struct {

@@ -1746,6 +1746,7 @@ export interface components {
             /** @description Source address of the agent's last connection to the agent port. It is set only when it lies outside the panel's own networks and is shown as "Connected from" (D-084); it is never part of docker_host. */
             remote?: string;
             docker_host?: components["schemas"]["DockerHost"];
+            host?: components["schemas"]["HostLoad"];
             /** Format: uuid */
             paired_by?: string;
             connected: boolean;
@@ -1800,6 +1801,7 @@ export interface components {
             first_name?: string;
             /** @description Shown to the user and to the roles that manage the user (AUTH-009, FB-12). */
             last_name?: string;
+            language?: components["schemas"]["Language"];
             /** @description Contact details such as telegram or whatsapp (AUTH-009). */
             contacts: {
                 [key: string]: string;
@@ -1902,6 +1904,12 @@ export interface components {
             result: "ok" | "denied" | "error" | "timeout" | "not_found" | "skipped";
             reason?: components["schemas"]["ReasonCode"];
             detail?: string;
+            /** @description Reason of its own for the text of detail (NFR-007), see Problem. */
+            code?: string;
+            /** @description Values for the text of code, strings and numbers by name; user and foreign data in them is shown as text only (SEC-006). */
+            params?: {
+                [key: string]: unknown;
+            };
             /** @description The command as sent, after cleaning. */
             command?: string;
             /** @description Foreign data from the game server (SEC-006). */
@@ -2036,6 +2044,16 @@ export interface components {
             kind: "runtime";
             /** Format: uuid */
             server_id: string;
+            /**
+             * @description State of the server for every role in scope (SRV-009, UI-006). With a connected agent the state of the container, rcon_error while it runs and RCON does not answer; without one the reachability over RCON: online, offline, auth_failed or cert_mismatch.
+             * @enum {string}
+             */
+            state?: "running" | "stopped" | "paused" | "restarting" | "dead" | "rcon_error" | "online" | "offline" | "auth_failed" | "cert_mismatch";
+            /**
+             * Format: date-time
+             * @description Since when state holds: start or stop of the container, else the change as the panel saw it; missing while unknown, such as for a container that never ran or an agent before 1.5 (SRV-009).
+             */
+            state_since?: string;
             players?: number;
             /** Format: date-time */
             players_at?: string;
@@ -2043,6 +2061,25 @@ export interface components {
             /** @description Game version the agent found in the container's logs with the profile's version pattern (AGT-006); a server datum for every role that sees the server (UI-006). Missing without a match, without a pattern or with an agent that does not report version.detect (AGT-013). Valid until the container starts again or its image changes. Foreign data (SEC-006). */
             game_version?: string;
             container?: components["schemas"]["ContainerRuntime"];
+        };
+        /** @description CPU and memory of an agent's host (AGT-018), for the RCON admin and for a server admin on the servers of his; missing from an agent before 1.5 or with a Docker daemon on another machine. The switches display.cpu and display.mem leave the values out for a server admin (UI-032). */
+        HostLoad: {
+            /**
+             * Format: double
+             * @description CPU in percent over all cores (D-341).
+             */
+            cpu_load?: number;
+            /**
+             * Format: int64
+             * @description Memory in use.
+             */
+            mem_bytes?: number;
+            /** Format: int64 */
+            mem_total?: number;
+            cpu_overloaded?: boolean;
+            mem_overloaded?: boolean;
+            /** @description No sample for more than 30 s. */
+            stale: boolean;
         };
         ContainerRuntime: {
             name: string;
@@ -2062,10 +2099,20 @@ export interface components {
             restart_loop: boolean;
             /** Format: double */
             cpu_percent?: number;
+            /**
+             * Format: double
+             * @description CPU in percent of what the container may use: its CPU limit, without one all cores of the host (D-354). Missing from an agent before 1.5.
+             */
+            cpu_load?: number;
+            /** @description cpu_load holds load.warn_percent for load.warn_duration (UI-030). */
+            cpu_overloaded?: boolean;
             /** Format: int64 */
             mem_bytes?: number;
             /** Format: int64 */
             mem_limit?: number;
+            /** @description mem_bytes holds load.warn_percent of mem_limit for load.warn_duration (UI-030); never without a limit. */
+            mem_overloaded?: boolean;
+            host?: components["schemas"]["HostLoad"];
             /** Format: date-time */
             metrics_at?: string;
             stale: boolean;
@@ -2157,6 +2204,12 @@ export interface components {
             sender: components["schemas"]["MessageAuthor"];
             /** @description Shown as text, never as markup (SEC-006). */
             text: string;
+            /** @description Set for a system message (D-339): the interface shows its text for this code; text holds the English one. Missing for older messages. */
+            code?: string;
+            /** @description Values for the text of code, strings and numbers by name; user and foreign data in them is shown as text only (SEC-006). */
+            params?: {
+                [key: string]: unknown;
+            };
             audience: components["schemas"]["MessageAudience"];
             /** @description For the sender and the RCON admin only. */
             recipient_count?: number;
@@ -2569,6 +2622,7 @@ export interface components {
             first_name?: string;
             /** @description An empty string removes the last name (FB-12). */
             last_name?: string;
+            language?: components["schemas"]["Language"];
             contacts?: {
                 [key: string]: string;
             };
@@ -2647,6 +2701,7 @@ export interface components {
             token: string;
             pseudonym: string;
             password: string;
+            language?: components["schemas"]["Language"];
         };
         CommandListEntry: {
             /** @description Token path such as "whitelist add" (CMD-004). */
@@ -2792,11 +2847,14 @@ export interface components {
             pseudonym: string;
             password: string;
         };
+        /** @description Language of the interface and of mails to the user (NFR-007), one of en, de, pl, cs, sk, hu, fr, it, es; missing until the account has one. Another value is refused with 422. */
+        Language: string;
         SessionUser: {
             /** Format: uuid */
             id: string;
             pseudonym: string;
             role: components["schemas"]["Role"];
+            language?: components["schemas"]["Language"];
         };
         Session: {
             /** @description The RCON admin requires the second factor and the user has none: only setting it up, logging out and reading the session work, and no WebSocket subscription (AUTH-008). */
@@ -2811,6 +2869,10 @@ export interface components {
                 supporters_enabled: boolean;
                 /** @description The user's own supporter release (moderators); with supporters_enabled it shows whether he manages supporters. The interface needs nothing else to hide entries. */
                 supporters_allowed: boolean;
+                /** @description display.cpu, for a server admin (UI-032): with false the API gives him no CPU values. The same for display_mem and display_ports; missing for other roles. */
+                display_cpu?: boolean;
+                display_mem?: boolean;
+                display_ports?: boolean;
                 /** @description Model 1.4: the user is server admin of at least one server, so the interface shows zones, users and command lists (UI-026). Only hides entries; the backend decides. */
                 server_admin?: boolean;
             };
@@ -2855,6 +2917,12 @@ export interface components {
             /** @description URI reference of this occurrence. */
             instance?: string;
             reason?: components["schemas"]["ReasonCode"];
+            /** @description Reason of its own for the text of detail, as area.reason such as server.name_taken (NFR-007, D-325); the interface translates it and shows detail for a code it does not know. */
+            code?: string;
+            /** @description Values for the text of code, strings and numbers by name; user and foreign data in them is shown as text only (SEC-006). */
+            params?: {
+                [key: string]: unknown;
+            };
             /** @description Request ID of the call, also found in the logs. */
             request_id?: string;
         };
@@ -2903,6 +2971,12 @@ export interface components {
             kind: string;
             /** @description The effect in words, for the dialog (D-133). */
             text: string;
+            /** @description Set where kind alone does not name the text (D-339); text holds the English one. */
+            code?: string;
+            /** @description Values for the text of code, strings and numbers by name; user and foreign data in them is shown as text only (SEC-006). */
+            params?: {
+                [key: string]: unknown;
+            };
             user_ids?: string[];
             server_ids?: string[];
         };

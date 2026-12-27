@@ -6,3 +6,5 @@
 -- read this file.
 ALTER TABLE users RENAME COLUMN real_name TO first_name;
 ALTER TABLE users ADD COLUMN last_name TEXT;
+-- The language of 00032 (NFR-007).
+ALTER TABLE users ADD COLUMN language TEXT;

@@ -3327,6 +3327,8 @@ components:
             from" (D-084); it is never part of docker_host.
         docker_host:
           $ref: "#/components/schemas/DockerHost"
+        host:
+          $ref: "#/components/schemas/HostLoad"
         paired_by:
           type: string
           format: uuid
@@ -3440,6 +3442,8 @@ components:
         last_name:
           type: string
           description: Shown to the user and to the roles that manage the user (AUTH-009, FB-12).
+        language:
+          $ref: "#/components/schemas/Language"
         contacts:
           type: object
           additionalProperties:
@@ -3621,6 +3625,14 @@ components:
           $ref: "#/components/schemas/ReasonCode"
         detail:
           type: string
+        code:
+          type: string
+          description: >-
+            Reason of its own for the text of detail (NFR-007), see Problem.
+        params:
+          type: object
+          additionalProperties: true
+          description: Values for the text of code, strings and numbers by name; user and foreign data in them is shown as text only (SEC-006).
         command:
           type: string
           description: The command as sent, after cleaning.
@@ -3902,6 +3914,22 @@ components:
         server_id:
           type: string
           format: uuid
+        state:
+          type: string
+          enum: [running, stopped, paused, restarting, dead, rcon_error, online, offline, auth_failed, cert_mismatch]
+          description: >-
+            State of the server for every role in scope (SRV-009, UI-006).
+            With a connected agent the state of the container, rcon_error
+            while it runs and RCON does not answer; without one the
+            reachability over RCON: online, offline, auth_failed or
+            cert_mismatch.
+        state_since:
+          type: string
+          format: date-time
+          description: >-
+            Since when state holds: start or stop of the container, else the
+            change as the panel saw it; missing while unknown, such as for a
+            container that never ran or an agent before 1.5 (SRV-009).
         players:
           type: integer
         players_at:
@@ -3922,6 +3950,37 @@ components:
             again or its image changes. Foreign data (SEC-006).
         container:
           $ref: "#/components/schemas/ContainerRuntime"
+
+    HostLoad:
+      type: object
+      description: >-
+        CPU and memory of an agent's host (AGT-018), for the RCON admin and
+        for a server admin on the servers of his; missing from an agent
+        before 1.5 or with a Docker daemon on another machine. The switches
+        display.cpu and display.mem leave the values out for a server admin
+        (UI-032).
+      required: [stale]
+      properties:
+        cpu_load:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+          description: CPU in percent over all cores (D-341).
+        mem_bytes:
+          type: integer
+          format: int64
+          description: Memory in use.
+        mem_total:
+          type: integer
+          format: int64
+        cpu_overloaded:
+          type: boolean
+        mem_overloaded:
+          type: boolean
+        stale:
+          type: boolean
+          description: No sample for more than 30 s.
 
     ContainerRuntime:
       type: object
@@ -3954,12 +4013,31 @@ components:
         cpu_percent:
           type: number
           format: double
+        cpu_load:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+          description: >-
+            CPU in percent of what the container may use: its CPU limit,
+            without one all cores of the host (D-354). Missing from an agent
+            before 1.5.
+        cpu_overloaded:
+          type: boolean
+          description: cpu_load holds load.warn_percent for load.warn_duration (UI-030).
         mem_bytes:
           type: integer
           format: int64
         mem_limit:
           type: integer
           format: int64
+        mem_overloaded:
+          type: boolean
+          description: >-
+            mem_bytes holds load.warn_percent of mem_limit for
+            load.warn_duration (UI-030); never without a limit.
+        host:
+          $ref: "#/components/schemas/HostLoad"
         metrics_at:
           type: string
           format: date-time
@@ -4149,6 +4227,14 @@ components:
           type: string
           x-foreign: true
           description: Shown as text, never as markup (SEC-006).
+        code:
+          type: string
+          description: >-
+            Set for a system message (D-339): the interface shows its text for this code; text holds the English one. Missing for older messages.
+        params:
+          type: object
+          additionalProperties: true
+          description: Values for the text of code, strings and numbers by name; user and foreign data in them is shown as text only (SEC-006).
         audience:
           $ref: "#/components/schemas/MessageAudience"
         recipient_count:
@@ -4995,6 +5081,8 @@ components:
           type: string
           maxLength: 64
           description: An empty string removes the last name (FB-12).
+        language:
+          $ref: "#/components/schemas/Language"
         contacts:
           type: object
           maxProperties: 8
@@ -5158,6 +5246,8 @@ components:
           minLength: 12
           maxLength: 1024
 
+        language:
+          $ref: "#/components/schemas/Language"
     CommandListEntry:
       type: object
       required: [path, passable]
@@ -5508,6 +5598,14 @@ components:
           minLength: 1
           maxLength: 1024
 
+    Language:
+      type: string
+      description: >-
+        Language of the interface and of mails to the user (NFR-007), one of
+        en, de, pl, cs, sk, hu, fr, it, es; missing until the account has
+        one. Another value is refused with 422.
+      maxLength: 8
+
     SessionUser:
       type: object
       required: [id, pseudonym, role]
@@ -5520,6 +5618,8 @@ components:
         role:
           $ref: "#/components/schemas/Role"
 
+        language:
+          $ref: "#/components/schemas/Language"
     Session:
       type: object
       required: [user, expires_at, must_change_password, totp_setup_required, ui, panel_version]
@@ -5557,6 +5657,16 @@ components:
                 The user's own supporter release (moderators); with
                 supporters_enabled it shows whether he manages supporters.
                 The interface needs nothing else to hide entries.
+            display_cpu:
+              type: boolean
+              description: >-
+                display.cpu, for a server admin (UI-032): with false the API
+                gives him no CPU values. The same for display_mem and
+                display_ports; missing for other roles.
+            display_mem:
+              type: boolean
+            display_ports:
+              type: boolean
             server_admin:
               type: boolean
               description: >-
@@ -5663,6 +5773,14 @@ components:
           description: URI reference of this occurrence.
         reason:
           $ref: "#/components/schemas/ReasonCode"
+        code:
+          type: string
+          description: >-
+            Reason of its own for the text of detail, as area.reason such as server.name_taken (NFR-007, D-325); the interface translates it and shows detail for a code it does not know.
+        params:
+          type: object
+          additionalProperties: true
+          description: Values for the text of code, strings and numbers by name; user and foreign data in them is shown as text only (SEC-006).
         request_id:
           type: string
           description: Request ID of the call, also found in the logs.
@@ -5778,6 +5896,14 @@ components:
         text:
           type: string
           description: The effect in words, for the dialog (D-133).
+        code:
+          type: string
+          description: >-
+            Set where kind alone does not name the text (D-339); text holds the English one.
+        params:
+          type: object
+          additionalProperties: true
+          description: Values for the text of code, strings and numbers by name; user and foreign data in them is shown as text only (SEC-006).
         user_ids:
           type: array
           items:
