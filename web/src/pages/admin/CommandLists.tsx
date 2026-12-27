@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils';
 import { lockedOk, reasonText } from '@/lib/admin';
 import { plainText } from '@/lib/foreign';
 import { areaTitle } from '@/lib/zones';
+import type { Refusal } from '@/lib/problem';
 import { Card, Cards } from './Cards';
 import { PhoneNote } from './PhoneNote';
 import { PageHeader } from '@/components/PageHeader';
@@ -312,7 +313,7 @@ export function CommandListsPage() {
       await qc.invalidateQueries({ queryKey: commandListsKey });
       setOpen(l.id);
     } catch (err) {
-      setError(reasonText(t, (err as { problem?: { reason?: string; detail?: string } }).problem));
+      setError(reasonText(t, (err as { problem?: Refusal }).problem));
     }
   };
 

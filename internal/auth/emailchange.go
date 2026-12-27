@@ -9,7 +9,6 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"errors"
-	"fmt"
 	"net/mail"
 	"strings"
 	"time"
@@ -177,7 +176,7 @@ func (s *Service) sendLink(ctx context.Context, userID, email, account, token st
 	} else {
 		_, err = q.DropEmailChangeToken(ctx, sqlitedb.DropEmailChangeTokenParams{UserID: userID, TokenHash: HashToken(token)})
 	}
-	return errors.Join(fmt.Errorf("%w: %s", ErrMailFailed, category), err)
+	return errors.Join(&MailFailedError{Category: category}, err)
 }
 
 // RequestEmail changes the own address alone (PUT /me/email): with SMTP

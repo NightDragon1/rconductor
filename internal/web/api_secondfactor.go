@@ -69,7 +69,7 @@ func (s *apiServer) authClient(ctx context.Context) auth.Client {
 }
 
 func lockedProblem(locked *auth.LockedError) error {
-	return &problem{status: http.StatusTooManyRequests, reason: api.ReasonCodeRateLimited, detail: locked.Error(),
+	return &problem{status: http.StatusTooManyRequests, reason: api.ReasonCodeRateLimited, code: "auth.locked", detail: locked.Error(),
 		retryAfter: int(math.Ceil(locked.RetryAfter.Seconds()))}
 }
 
@@ -81,15 +81,19 @@ func secondFactorError(err error) error {
 	case errors.As(err, &locked):
 		return lockedProblem(locked)
 	case errors.Is(err, auth.ErrCodeUsed):
-		return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodeCodeUsed, detail: "code used already, wait for the next one"}
+		return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodeCodeUsed, code: "auth.code_used", detail: "code used already, wait for the next one"}
 	case errors.Is(err, auth.ErrCodeWrong):
-		return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodeCodeWrong, detail: "code wrong"}
+		return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodeCodeWrong, code: "auth.code_wrong", detail: "code wrong"}
 	case errors.Is(err, auth.ErrInvalidCredentials):
-		return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodePasswordWrong, detail: "password wrong"}
+		return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodePasswordWrong, code: "auth.password_wrong", detail: "password wrong"}
 	case errors.Is(err, auth.ErrInvalidEmail):
-		return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodeInvalid, detail: err.Error()}
-	case errors.Is(err, auth.ErrTOTPActive), errors.Is(err, auth.ErrTOTPRequired), errors.Is(err, auth.ErrNoPending):
-		return &problem{status: http.StatusConflict, reason: api.ReasonCodeConflict, detail: err.Error()}
+		return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodeInvalid, code: "user.email", detail: err.Error()}
+	case errors.Is(err, auth.ErrTOTPActive):
+		return &problem{status: http.StatusConflict, reason: api.ReasonCodeConflict, code: "totp.active", detail: err.Error()}
+	case errors.Is(err, auth.ErrTOTPRequired):
+		return &problem{status: http.StatusConflict, reason: api.ReasonCodeConflict, code: "totp.required", detail: err.Error()}
+	case errors.Is(err, auth.ErrNoPending):
+		return &problem{status: http.StatusConflict, reason: api.ReasonCodeConflict, code: "auth.no_pending", detail: err.Error()}
 	case errors.Is(err, password.ErrBusy):
 		return errBusy()
 	}
@@ -110,9 +114,9 @@ func (s *apiServer) LoginCode(ctx context.Context, req api.LoginCodeRequestObjec
 		return nil, lockedProblem(locked)
 	case errors.Is(err, auth.ErrNoPending):
 		clearPendingCookie(h.w, h.r)
-		return nil, &problem{status: http.StatusUnauthorized, reason: api.ReasonCodeUnauthenticated, detail: err.Error()}
+		return nil, &problem{status: http.StatusUnauthorized, reason: api.ReasonCodeUnauthenticated, code: "auth.no_pending", detail: err.Error()}
 	case errors.Is(err, auth.ErrInvalidCredentials):
-		return nil, &problem{status: http.StatusUnauthorized, reason: api.ReasonCodeUnauthenticated, detail: "code wrong"}
+		return nil, &problem{status: http.StatusUnauthorized, reason: api.ReasonCodeUnauthenticated, code: "auth.code_wrong", detail: "code wrong"}
 	case errors.Is(err, password.ErrBusy):
 		return nil, errBusy()
 	case err != nil:
@@ -191,7 +195,7 @@ func (s *apiServer) RedeemRecovery(ctx context.Context, req api.RedeemRecoveryRe
 	case errors.As(err, &locked):
 		return nil, lockedProblem(locked)
 	case errors.Is(err, auth.ErrRecoveryInvalid), errors.Is(err, auth.ErrInvalidCredentials):
-		return nil, &problem{status: http.StatusUnauthorized, reason: api.ReasonCodeUnauthenticated, detail: "link or password not valid"}
+		return nil, &problem{status: http.StatusUnauthorized, reason: api.ReasonCodeUnauthenticated, code: "auth.recovery_invalid", detail: "link or password not valid"}
 	case errors.Is(err, password.ErrBusy):
 		return nil, errBusy()
 	case err != nil:

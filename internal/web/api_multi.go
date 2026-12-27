@@ -31,18 +31,18 @@ func strictBodies(next http.Handler) http.Handler {
 		body, err := io.ReadAll(r.Body)
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
-			WriteProblem(w, http.StatusRequestEntityTooLarge, api.ReasonCodeInvalid, "the request is too large")
+			WriteProblemCode(w, http.StatusRequestEntityTooLarge, api.ReasonCodeInvalid, "request.too_large", "the request is too large", nil)
 			return
 		}
 		if err != nil {
-			WriteProblem(w, http.StatusBadRequest, api.ReasonCodeInvalid, "the request could not be read")
+			WriteProblemCode(w, http.StatusBadRequest, api.ReasonCodeInvalid, "request.unreadable", "the request could not be read", nil)
 			return
 		}
 		dec := json.NewDecoder(bytes.NewReader(body))
 		dec.DisallowUnknownFields()
 		var in api.MultiCommandInput
 		if err := dec.Decode(&in); err != nil {
-			WriteProblem(w, http.StatusBadRequest, api.ReasonCodeInvalid, err.Error())
+			WriteProblemCode(w, http.StatusBadRequest, api.ReasonCodeInvalid, codeRequestInvalid, err.Error(), nil)
 			return
 		}
 		r.Body = io.NopCloser(bytes.NewReader(body))
@@ -67,10 +67,13 @@ func (s *apiServer) SendMultiCommand(ctx context.Context, req api.SendMultiComma
 	for _, it := range items {
 		sid, _ := uuid.Parse(it.ServerID)
 		item := api.MultiCommandItem{ServerId: sid, Result: api.MultiCommandItemResult(it.Result), RequestId: uuidPtr(it.RequestID),
-			Detail: strPtr(it.Detail), Command: strPtr(it.Command), Response: strPtr(it.Response)}
+			Detail: strPtr(it.Detail), Code: strPtr(it.Code), Command: strPtr(it.Command), Response: strPtr(it.Response)}
 		if it.Reason != "" {
 			r := api.ReasonCode(it.Reason)
 			item.Reason = &r
+		}
+		if len(it.Params) > 0 {
+			item.Params = &it.Params
 		}
 		if it.Truncated {
 			item.Truncated = &it.Truncated

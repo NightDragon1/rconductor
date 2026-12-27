@@ -28,7 +28,7 @@ func (s *apiServer) ListMessages(ctx context.Context, req api.ListMessagesReques
 		before = req.Params.Before.String()
 	}
 	if limit < 1 || limit > 100 {
-		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "limit is 1 to 100"}
+		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, code: "request.limit", detail: "limit is 1 to 100", params: map[string]any{"min": 1, "max": 100}}
 	}
 	cursor := ""
 	if req.Params.Cursor != nil {
@@ -112,7 +112,7 @@ func (s *apiServer) ListMessageComments(ctx context.Context, req api.ListMessage
 		after = req.Params.After.String()
 	}
 	if limit < 1 || limit > 100 {
-		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "limit is 1 to 100"}
+		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, code: "request.limit", detail: "limit is 1 to 100", params: map[string]any{"min": 1, "max": 100}}
 	}
 	cursor := ""
 	if req.Params.Cursor != nil {
@@ -163,13 +163,13 @@ func apiComment(c messages.Comment) api.MessageComment {
 // messageError maps the answers of the service; invalid input is 400.
 func messageError(err error) error {
 	if errors.Is(err, messages.ErrTooManyRecipients) {
-		return &problem{status: http.StatusBadRequest, reason: api.ReasonCodeTooManyRecipients, detail: err.Error()}
+		return &problem{status: http.StatusBadRequest, reason: api.ReasonCodeTooManyRecipients, code: "message.too_many_recipients", detail: err.Error()}
 	}
 	if errors.Is(err, messages.ErrRateLimited) {
-		return &problem{status: http.StatusTooManyRequests, reason: api.ReasonCodeRateLimited, detail: err.Error(), retryAfter: 60}
+		return &problem{status: http.StatusTooManyRequests, reason: api.ReasonCodeRateLimited, code: "message.rate_limited", detail: err.Error(), retryAfter: 60}
 	}
 	if inv := (*users.InvalidError)(nil); errors.As(err, &inv) {
-		return &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: inv.Detail}
+		return &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, code: inv.Code, detail: inv.Detail, params: inv.Params}
 	}
 	return adminError(err)
 }

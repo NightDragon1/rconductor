@@ -115,7 +115,7 @@ func (s *apiServer) Login(ctx context.Context, req api.LoginRequestObject) (api.
 		return nil, errUnauthenticated()
 	}
 	if req.Body == nil || req.Body.Pseudonym == "" || req.Body.Password == "" {
-		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "pseudonym and password are required"}
+		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, code: "auth.fields_required", detail: "pseudonym and password are required"}
 	}
 	h := httpOf(ctx)
 	client := ClientOf(ctx)
@@ -132,11 +132,11 @@ func (s *apiServer) Login(ctx context.Context, req api.LoginRequestObject) (api.
 		return api.Login202JSONResponse(api.SecondFactorRequired{SecondFactor: api.Totp, ExpiresAt: step.ExpiresAt}), nil
 	case errors.As(err, &locked):
 		return nil, &problem{
-			status: http.StatusTooManyRequests, reason: api.ReasonCodeRateLimited, detail: locked.Error(),
+			status: http.StatusTooManyRequests, reason: api.ReasonCodeRateLimited, code: "auth.locked", detail: locked.Error(),
 			retryAfter: int(math.Ceil(locked.RetryAfter.Seconds())),
 		}
 	case errors.Is(err, auth.ErrInvalidCredentials):
-		return nil, &problem{status: http.StatusUnauthorized, reason: api.ReasonCodeUnauthenticated, detail: auth.ErrInvalidCredentials.Error()}
+		return nil, &problem{status: http.StatusUnauthorized, reason: api.ReasonCodeUnauthenticated, code: "auth.credentials", detail: auth.ErrInvalidCredentials.Error()}
 	case errors.Is(err, password.ErrBusy):
 		return nil, errBusy()
 	case err != nil:

@@ -995,3 +995,11 @@ type EmailConfirm struct {
 
 // ErrMailFailed means the confirmation mail did not go out.
 var ErrMailFailed = errors.New("the confirmation mail could not be sent")
+
+// MailFailedError is ErrMailFailed with the category of the failure
+// (NFR-017).
+type MailFailedError struct{ Category string }
+
+func (e *MailFailedError) Error() string { return ErrMailFailed.Error() + ": " + e.Category }
+
+func (e *MailFailedError) Unwrap() error { return ErrMailFailed }
