@@ -34,7 +34,7 @@ export function UserPanel({
   readOnly?: boolean;
   onClose: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const { saved } = useUndo();
   const [confirm, setConfirm] = useState<
@@ -93,9 +93,9 @@ export function UserPanel({
             <bdi>{user.pseudonym}</bdi>
           </h2>
           <p className="text-hint text-muted">
-            {t('admin.created', { time: formatDateTime(user.created_at) })}
+            {t('admin.created', { time: formatDateTime(user.created_at, i18n.language) })}
             {user.last_login_at &&
-              ` · ${t('admin.lastLogin', { time: formatDateTime(user.last_login_at) })}`}
+              ` · ${t('admin.lastLogin', { time: formatDateTime(user.last_login_at, i18n.language) })}`}
           </p>
         </div>
         <Button variant="quiet" size="sm" aria-label={t('admin.closePanel')} onClick={onClose}>

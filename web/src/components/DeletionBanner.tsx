@@ -8,11 +8,11 @@ import { formatDateTime } from '@/lib/datetime';
 // DeletionBanner warns an account without an active assignment that it
 // will be deleted (ROLE-017, D-124); the panel sends the date in /me.
 export function DeletionBanner() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const me = useMe();
   const at = me.data?.deletion_at;
   if (!at) return null;
-  const date = formatDateTime(at);
+  const date = formatDateTime(at, i18n.language);
   return (
     <div
       role="alert"

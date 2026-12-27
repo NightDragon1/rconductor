@@ -69,7 +69,7 @@ export function OverviewTab() {
         <dl>
           <Row label={t('overview.status')}>{t(`status.${cardStatus(server)}`)}</Row>
           <Row label={t('overview.rcon')}>
-            {t('overview.since', { time: formatDateTime(server.status_since) })}
+            {t('overview.since', { time: formatDateTime(server.status_since, i18n.language) })}
           </Row>
         </dl>
       </Section>

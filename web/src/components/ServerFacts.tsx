@@ -28,10 +28,10 @@ export function StatusLine({
   id?: string;
   title?: boolean;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const status = t(`status.${facts.status}`);
   const line = facts.since
-    ? t('card.statusSince', { status, date: formatDateTime(facts.since) })
+    ? t('card.statusSince', { status, date: formatDateTime(facts.since, i18n.language) })
     : status;
   return (
     <p

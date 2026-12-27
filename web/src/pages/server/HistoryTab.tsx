@@ -19,7 +19,7 @@ const resultTone: Record<HistoryEntry['result'], string> = {
 };
 
 function Entry({ e }: { e: HistoryEntry }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const pre = useRef<HTMLPreElement>(null);
   // Answers are foreign data: text only, color codes dropped (SEC-006).
   const answer = e.response ? stripCodes(e.response) : '';
@@ -27,7 +27,7 @@ function Entry({ e }: { e: HistoryEntry }) {
     <li className="flex flex-col gap-1.5 border-t border-border px-4 py-3 first:border-t-0">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-body">
         <time dateTime={e.ts} className="font-mono text-muted">
-          {formatDateTime(e.ts)}
+          {formatDateTime(e.ts, i18n.language)}
         </time>
         {e.pseudonym && <bdi className="font-semibold">{e.pseudonym}</bdi>}
         {e.role && <span className="text-muted">{t(`role.${e.role}`)}</span>}

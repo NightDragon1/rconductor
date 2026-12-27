@@ -6,7 +6,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { setNonce } from 'get-nonce';
 import { isUnauthenticated } from '@/api/session';
-import { initI18n } from '@/i18n';
+import { browserLanguage, initI18n, switchLanguage } from '@/i18n';
 import { bufferOwner } from '@/lib/console';
 import { startTheme } from '@/lib/theme';
 import { makeRouter } from '@/router';
@@ -40,6 +40,9 @@ const router = makeRouter(queryClient);
 
 const root = document.getElementById('root');
 if (root) {
+  // The first page is in the language of the browser (D-317, D-340);
+  // without its file it stays English.
+  await switchLanguage(browserLanguage());
   createRoot(root).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>

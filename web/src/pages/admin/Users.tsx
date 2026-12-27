@@ -56,7 +56,7 @@ const initials = (p: string) =>
 // locking, unlocking and ending sessions stay in the panel (UI-012, revision 2.4
 // candidate 26).
 export function UsersPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const phone = usePhone();
   const qc = useQueryClient();
   const now = useNow(30_000);
@@ -265,7 +265,7 @@ export function UsersPage() {
     );
   const expiry = (i: Invite) =>
     bound(i)
-      ? t('admin.expiresOn', { date: formatDateTime(i.expires_at) })
+      ? t('admin.expiresOn', { date: formatDateTime(i.expires_at, i18n.language) })
       : t('admin.expiresIn', { span: span(t, Date.parse(i.expires_at) - now) });
   const columns: Column<Row>[] = [
     {

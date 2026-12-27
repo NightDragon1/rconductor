@@ -32,7 +32,7 @@ function tokenOf(): string {
 // without a session (D-211): opening shows what the link confirms, only
 // the button confirms; the token goes to the panel only by POST.
 export function ConfirmEmailPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [token] = useState(tokenOf);
   const [after, setAfter] = useState<State | null>(null);
 
@@ -101,7 +101,7 @@ export function ConfirmEmailPage() {
           <p className="text-body">
             {t('confirmEmail.forAccount', {
               username: state.c.pseudonym,
-              until: formatDateTime(state.c.expires_at),
+              until: formatDateTime(state.c.expires_at, i18n.language),
             })}
           </p>
           <Button className="self-start" onClick={() => void confirm()}>
@@ -122,7 +122,7 @@ export function ConfirmEmailPage() {
         <>
           <p className="text-body">
             {state.expiredAt
-              ? t('confirmEmail.goneAt', { at: formatDateTime(state.expiredAt) })
+              ? t('confirmEmail.goneAt', { at: formatDateTime(state.expiredAt, i18n.language) })
               : t('confirmEmail.gone')}
           </p>
           <p className="text-body text-muted">{t('confirmEmail.newLink')}</p>

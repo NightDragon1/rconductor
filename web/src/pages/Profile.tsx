@@ -58,7 +58,7 @@ const mailSetupWrong = (detail?: string) => {
 // details saved together, the password, the second factor. Who sees what
 // is decided by the backend.
 export function ProfilePage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const { data: session } = useSession();
   const me = useQuery({ queryKey: meKey, queryFn: async () => must(await api.GET('/me')) });
@@ -122,7 +122,7 @@ export function ProfilePage() {
     after && interval > 0
       ? `${t('profile.usernameEvery', { count: Math.round(interval / 86_400_000) })} ${t(
           'profile.usernameNext',
-          { next: formatDateTime(after) },
+          { next: formatDateTime(after, i18n.language) },
         )}`
       : undefined;
 
@@ -370,7 +370,9 @@ export function ProfilePage() {
               {t(m.email ? 'profile.pendingText' : 'profile.pendingTextNone', {
                 email: m.pending_email,
                 old: m.email,
-                until: m.pending_expires_at ? formatDateTime(m.pending_expires_at) : '',
+                until: m.pending_expires_at
+                  ? formatDateTime(m.pending_expires_at, i18n.language)
+                  : '',
               })}
             </p>
             <div className="flex gap-2">

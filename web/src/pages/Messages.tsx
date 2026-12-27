@@ -314,7 +314,7 @@ function MessageItem({
   active: boolean;
   onOpen: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   return (
     <li className="border-t border-border first:border-t-0" data-testid="message">
       <button
@@ -338,7 +338,7 @@ function MessageItem({
           )}
           <bdi className="wrap-anywhere">{m.sender.pseudonym}</bdi>
           <time dateTime={m.created_at} className="font-mono text-muted">
-            {formatDateTime(m.created_at)}
+            {formatDateTime(m.created_at, i18n.language)}
           </time>
           {m.comment_count > 0 && (
             <span className="text-muted">{t('messages.comments', { count: m.comment_count })}</span>
@@ -356,7 +356,7 @@ const notToAdmin: string[] = ['server_admins', 'moderators', 'scope', 'scope_mod
 // thread, marks it read for a recipient and offers deleting to the sender
 // and the RCON admin (D-085). Below 768 px it leads back to the list.
 function MessageView({ message: m, onBack }: { message: Message; onBack: () => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const { data: session } = useSession();
   const [confirm, setConfirm] = useState(false);
@@ -397,7 +397,7 @@ function MessageView({ message: m, onBack }: { message: Message; onBack: () => v
         <bdi className="font-semibold wrap-anywhere">{m.sender.pseudonym}</bdi>
         {mine && <span className="text-hint text-muted">{t('messages.mine')}</span>}
         <time dateTime={m.created_at} className="font-mono text-muted">
-          {formatDateTime(m.created_at)}
+          {formatDateTime(m.created_at, i18n.language)}
         </time>
         <span className="rounded border border-border px-1.5 text-hint">
           {t(`messages.audience.${m.audience}`)}
@@ -438,7 +438,7 @@ function MessageView({ message: m, onBack }: { message: Message; onBack: () => v
 // bottom: a reply is a comment. Recipients and the sender comment; the
 // author, the sender and the RCON admin delete a comment.
 function Comments({ message: m, mine }: { message: Message; mine: boolean }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const { data: session } = useSession();
   const key = [...messagesKey, m.id, 'comments'];
@@ -524,7 +524,7 @@ function Comments({ message: m, mine }: { message: Message; mine: boolean }) {
               <span className="flex flex-wrap items-baseline gap-x-3">
                 <bdi className="font-semibold wrap-anywhere">{c.author.pseudonym}</bdi>
                 <time dateTime={c.created_at} className="font-mono text-muted">
-                  {formatDateTime(c.created_at)}
+                  {formatDateTime(c.created_at, i18n.language)}
                 </time>
                 {mayDelete(c) && (
                   <Button

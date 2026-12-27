@@ -789,7 +789,7 @@ function CertificateBlock({
   canTrust: boolean;
   onTrust: (fp: string) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const notice = certNotice(notAfter, new Date());
   return (
     <div className="flex flex-col gap-1.5 rounded-md border border-border p-3 text-body">
@@ -807,7 +807,7 @@ function CertificateBlock({
       {trusted && trusted === stored && (
         <p className="text-hint text-muted">
           {notAfter
-            ? t('servers.validUntil', { date: formatDateTime(notAfter) })
+            ? t('servers.validUntil', { date: formatDateTime(notAfter, i18n.language) })
             : t('servers.validUnknown')}
         </p>
       )}
@@ -817,7 +817,7 @@ function CertificateBlock({
           className={notice === 'expired' ? 'text-hint text-danger' : 'text-hint text-warn'}
         >
           {t(notice === 'expired' ? 'servers.certExpired' : 'servers.certSoon', {
-            date: formatDateTime(notAfter),
+            date: formatDateTime(notAfter, i18n.language),
           })}
         </p>
       )}
@@ -829,7 +829,7 @@ function CertificateBlock({
           </code>
           {seen.notAfter && (
             <p className="text-hint text-muted">
-              {t('servers.validUntil', { date: formatDateTime(seen.notAfter) })}
+              {t('servers.validUntil', { date: formatDateTime(seen.notAfter, i18n.language) })}
             </p>
           )}
           {canTrust && (

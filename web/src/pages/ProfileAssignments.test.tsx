@@ -143,7 +143,7 @@ describe('countdown banner (ROLE-017, D-124)', () => {
     setLanguage('en');
     const at = '2027-03-05T10:00:00Z';
     await renderPage(DeletionBanner, [[meKey, { deletion_at: at }]]);
-    expect(screen.getByRole('alert').textContent).toContain(formatDateTime(at));
+    expect(screen.getByRole('alert').textContent).toContain(formatDateTime(at, 'en'));
   });
 
   it('is absent without a date', async () => {

@@ -16,8 +16,8 @@ function problemText(t: TFunction, err: unknown) {
 }
 
 function CertLines({ cert }: { cert: Cert }) {
-  const { t } = useTranslation();
-  const until = formatDateTime(cert.not_after);
+  const { t, i18n } = useTranslation();
+  const until = formatDateTime(cert.not_after, i18n.language);
   return (
     <ul className="break-all text-hint text-muted">
       <li>{t('smtp.trust.subject', { value: cert.subject })}</li>

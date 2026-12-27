@@ -91,7 +91,7 @@ function reason(t: (k: string) => string, s: Server, st: CardStatus): string {
 // the API today: agents for the RCON admin (UI-003), approvals for who may
 // give them (R2). It only hides; the backend decides on every request.
 export function HomePage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const now = useNow();
   const { data: session } = useSession();
   const rconAdmin = session?.user.role === 'rcon_admin';
@@ -134,7 +134,7 @@ export function HomePage() {
       tone: toneOf[st] === 'warn' ? ('warn' as const) : ('danger' as const),
       name: <bdi>{s.name}</bdi>,
       text: reason(t, s, st),
-      time: t('health.since', { time: formatDateTime(s.status_since) }),
+      time: t('health.since', { time: formatDateTime(s.status_since, i18n.language) }),
       to: '/consoles/$serverId' as const,
       params: { serverId: s.id },
     })),
@@ -144,7 +144,7 @@ export function HomePage() {
       name: <ForeignText text={a.name} />,
       text: t('health.agentGone'),
       time: a.last_seen_at
-        ? t('health.since', { time: formatDateTime(a.last_seen_at) })
+        ? t('health.since', { time: formatDateTime(a.last_seen_at, i18n.language) })
         : undefined,
       to: agentsPage,
       hash: a.id,

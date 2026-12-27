@@ -15,7 +15,7 @@ import { stripCodes } from '@/lib/serverpage';
 import { cn } from '@/lib/utils';
 import { useWide } from '@/lib/wide';
 import { PageHeader } from '@/components/PageHeader';
-import { formatDateTime } from '@/lib/datetime';
+import { formatIso } from '@/lib/datetime';
 
 type Kind = 'command' | 'agent' | 'admin' | 'auth';
 
@@ -137,7 +137,7 @@ export function AuditPage() {
               key: 'time',
               header: t('audit.time'),
               className: 'font-mono whitespace-nowrap text-muted',
-              cell: (e) => <time dateTime={e.ts}>{formatDateTime(e.ts)}</time>,
+              cell: (e) => <time dateTime={e.ts}>{formatIso(e.ts)}</time>,
             },
             {
               key: 'kind',
@@ -208,7 +208,7 @@ export function AuditPage() {
             >
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <time dateTime={e.ts} className="font-mono text-muted">
-                  {formatDateTime(e.ts)}
+                  {formatIso(e.ts)}
                 </time>
                 <span className="rounded border border-border px-1.5 text-hint">
                   {t(`audit.kinds.${e.kind}`)}

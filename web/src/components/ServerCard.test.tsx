@@ -65,9 +65,13 @@ describe('server card head (FB-15, UI-004)', () => {
   });
 
   it.each([
-    ['running', server({}), `running · since ${formatDateTime(started)}`],
-    ['starting', server({ health: 'starting' }), `starting · since ${formatDateTime(started)}`],
-    ['a fault', server({}, 'offline'), `RCON error · since ${formatDateTime(changed)}`],
+    ['running', server({}), `running · since ${formatDateTime(started, 'en')}`],
+    [
+      'starting',
+      server({ health: 'starting' }),
+      `starting · since ${formatDateTime(started, 'en')}`,
+    ],
+    ['a fault', server({}, 'offline'), `RCON error · since ${formatDateTime(changed, 'en')}`],
   ])('says since when for %s', async (_, s, want) => {
     const el = await card(s);
     expect(within(el).getByText(want)).toBeTruthy();
