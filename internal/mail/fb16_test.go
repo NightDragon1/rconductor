@@ -104,7 +104,7 @@ func TestFB16FullChain(t *testing.T) {
 			if res, err := f.svc.Test(ctx, f.admin, "someone@example.com"); err != nil || !res.OK {
 				t.Fatalf("test mail with trust ca = %+v %v", res, err)
 			}
-			if c := f.svc.SendEmailConfirm(ctx, "someone@example.com", "subject", "body\r\n"); c != "" {
+			if c := f.svc.SendEmailConfirm(ctx, f.admin.Actor.ID, "someone@example.com", "boss", "https://panel/confirm-email#t", time.Now()); c != "" {
 				t.Fatalf("confirmation mail with trust ca = %s", c)
 			}
 			if res, err := f.svc.Probe(ctx, f.admin); err != nil || !res.OK || res.Cert == nil || res.Cert.SHA256 != leaf {
@@ -116,7 +116,7 @@ func TestFB16FullChain(t *testing.T) {
 
 			// The pin is the server's certificate: the next mail goes out.
 			f.setTrust(t, TrustPin, &res.Cert.SHA256)
-			if c := f.svc.SendEmailConfirm(ctx, "someone@example.com", "subject", "body\r\n"); c != "" {
+			if c := f.svc.SendEmailConfirm(ctx, f.admin.Actor.ID, "someone@example.com", "boss", "https://panel/confirm-email#t", time.Now()); c != "" {
 				t.Errorf("confirmation mail with the pin from untrusted = %s", c)
 			}
 		})

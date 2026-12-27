@@ -157,7 +157,7 @@ func (s *Service) TestConnection(ctx context.Context, req users.Request, in Conn
 		return ConnectionResult{}, err
 	}
 	if f.host == "" || f.port == 0 {
-		return ConnectionResult{}, &users.InvalidError{Detail: "profile and host are required"}
+		return ConnectionResult{}, &users.InvalidError{Code: "server.test_required", Detail: "profile and host are required"}
 	}
 	sameAddr := in.ServerID != "" && f.host == base.host && f.port == base.port
 	var stored logging.Secret
@@ -183,7 +183,7 @@ func (s *Service) TestConnection(ctx context.Context, req users.Request, in Conn
 		res = s.tryPinned(ctx, req, in.ServerID, f, pin, password)
 	} else {
 		if password == "" {
-			return ConnectionResult{}, &users.InvalidError{Detail: "enter the RCON password"}
+			return ConnectionResult{}, &users.InvalidError{Code: "server.test_password", Detail: "enter the RCON password"}
 		}
 		if sameAddr && f.protocol == base.protocol && samePassword(password, stored) {
 			res.Result = s.runningResult(in.ServerID)

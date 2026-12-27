@@ -51,12 +51,12 @@ export function LoginPage() {
     setBusy(false);
     if (!r.response.ok) {
       const s = r.response.status;
-      if (s === 429 || (s === 401 && r.error?.detail !== 'code wrong')) setCode(false);
+      if (s === 429 || (s === 401 && r.error?.code !== 'auth.code_wrong')) setCode(false);
       setError(
         t(
           s === 429
             ? 'login.locked'
-            : s === 401 && r.error?.detail !== 'code wrong'
+            : s === 401 && r.error?.code !== 'auth.code_wrong'
               ? 'login.again'
               : 'login.codeFailed',
         ),

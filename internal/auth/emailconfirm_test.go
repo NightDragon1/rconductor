@@ -18,7 +18,10 @@ import (
 
 const linkBase = "https://panel.example.org/"
 
-type confirmMail struct{ subject, body string }
+type confirmMail struct {
+	userID, account, link string
+	until                 time.Time
+}
 
 type confirmFixture struct {
 	*sfFixture
@@ -34,13 +37,13 @@ func newConfirmFixture(t *testing.T) *confirmFixture {
 	f := &confirmFixture{sfFixture: newSFFixture(t), now: time.Date(2027, 1, 4, 10, 0, 0, 0, time.UTC), smtp: true, mails: map[string][]confirmMail{}}
 	cfg := f.svc.sf.cfg
 	cfg.EmailConfirm = &EmailConfirm{
-		Send: func(_ context.Context, to, subject, body string) string {
+		Send: func(_ context.Context, userID, to, account, link string, until time.Time) string {
 			f.mu.Lock()
 			defer f.mu.Unlock()
 			if f.failed {
 				return "tls"
 			}
-			f.mails[to] = append(f.mails[to], confirmMail{subject, body})
+			f.mails[to] = append(f.mails[to], confirmMail{userID, account, link, until})
 			return ""
 		},
 		Configured: func(context.Context) bool { return f.smtp },
@@ -71,11 +74,10 @@ func (f *confirmFixture) token(t *testing.T, to string) string {
 	if len(m) == 0 {
 		t.Fatalf("no mail to %s", to)
 	}
-	_, after, ok := strings.Cut(m[len(m)-1].body, linkBase+"confirm-email#")
+	tok, ok := strings.CutPrefix(m[len(m)-1].link, linkBase+"confirm-email#")
 	if !ok {
-		t.Fatalf("no link in %q", m[len(m)-1].body)
+		t.Fatalf("no link in %q", m[len(m)-1].link)
 	}
-	tok, _, _ := strings.Cut(after, "\r\n")
 	return tok
 }
 
@@ -97,7 +99,8 @@ func gone(err error) (*ConfirmGoneError, bool) {
 // without a session; the lookup changes nothing; once, until it expires;
 // a newer request replaces it (FB-8); unusable is gone, with the date only
 // for a known expired token; the token is stored only as its hash and
-// never logged; the mail has the fixed text (D-215).
+// never logged; the mail gets the account, the link and its end in the
+// time zone of the panel (D-215).
 func TestEmailConfirmation(t *testing.T) {
 	f := newConfirmFixture(t)
 	f.set(t, SettingRecoveryPerHour, "100")
@@ -114,12 +117,8 @@ func TestEmailConfirmation(t *testing.T) {
 		t.Fatalf("request = %v, %v", pending, err)
 	}
 	m := f.mails["new@example.org"][0]
-	want := "Someone asked to use this address for the RCONductor account kiwi.\r\n\r\n" +
-		"To confirm it, open this link:\r\n\r\n" + linkBase + "confirm-email#" + f.token(t, "new@example.org") + "\r\n\r\n" +
-		"The link is valid until 4 January 2027, 12:00 (CET) and works once. A newer request replaces it.\r\n\r\n" +
-		"If you did not ask for this, ignore this mail. Nothing changes without your confirmation.\r\n"
-	if m.subject != "Confirm your email address for RCONductor" || m.body != want {
-		t.Fatalf("mail = %q\n%q", m.subject, m.body)
+	if m.userID != id || m.account != "kiwi" || m.until.Format("2 Jan 2006, 15:04 MST") != "4 Jan 2027, 12:00 CET" {
+		t.Fatalf("mail = %+v", m)
 	}
 	tok := f.token(t, "new@example.org")
 	c, err := f.svc.LookupEmail(ctx, client, tok)

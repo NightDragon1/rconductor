@@ -122,7 +122,7 @@ func withBase(fsys fs.FS, basePath string) ([]byte, bool) {
 
 func serveIndex(w http.ResponseWriter, r *http.Request, index []byte, ok bool) {
 	if !ok {
-		web.WriteProblem(w, http.StatusServiceUnavailable, "", "web UI is not built")
+		web.WriteProblemCode(w, http.StatusServiceUnavailable, "", "panel.no_ui", "web UI is not built", nil)
 		return
 	}
 	// A fresh nonce for every page (SEC-009).

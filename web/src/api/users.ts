@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useQuery } from '@tanstack/react-query';
 import { api, ApiError, must } from './client';
+import type { Refusal } from '@/lib/problem';
 import type { components } from './schema';
 
 export type User = components['schemas']['User'];
@@ -27,12 +28,11 @@ export function useInvites(enabled = true) {
 }
 
 // Outcome is the result of one change for one user: ok, or the reason
-// code of the refusal (Design 3.5) with the backend's detail (UI-016).
-export interface Outcome {
+// code of the refusal (Design 3.5) with the code, the values and the detail
+// of the backend's text (UI-016, NFR-007).
+export interface Outcome extends Refusal {
   id: string;
   ok: boolean;
-  reason?: string;
-  detail?: string;
 }
 
 export async function outcome(id: string, run: () => Promise<unknown>): Promise<Outcome> {
@@ -40,12 +40,9 @@ export async function outcome(id: string, run: () => Promise<unknown>): Promise<
     await run();
     return { id, ok: true };
   } catch (e) {
-    return {
-      id,
-      ok: false,
-      reason: e instanceof ApiError ? (e.problem?.reason ?? String(e.status)) : 'error',
-      detail: e instanceof ApiError ? e.problem?.detail : undefined,
-    };
+    if (!(e instanceof ApiError)) return { id, ok: false, reason: 'error' };
+    const { reason = String(e.status), code, params, detail } = e.problem ?? {};
+    return { id, ok: false, reason, code, params, detail };
   }
 }
 

@@ -130,7 +130,7 @@ func (s *Service) message(ctx context.Context, req users.Request, serverID, cmd 
 		err := s.deny(ctx, req, serverID, cmd, ReasonInvalid, 0)
 		var d *DeniedError
 		if errors.As(err, &d) {
-			d.Detail = "the game profile has no known message form"
+			d.Code, d.Detail = "command.message_form", "the game profile has no known message form"
 		}
 		return "", err
 	}

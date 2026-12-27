@@ -221,8 +221,9 @@ func (iv *Invites) Delete(ctx context.Context, req Request, id string) error {
 // Redeem creates the invited user with his own pseudonym and password. The
 // token is checked before any password work, so invalid tokens cost
 // nothing. The user takes the template's assignments as far as the
-// inviter controls them.
-func (iv *Invites) Redeem(ctx context.Context, token, pseudonym, pw, requestID string) (User, error) {
+// inviter controls them. language is that of the account (NFR-007), nil
+// for none.
+func (iv *Invites) Redeem(ctx context.Context, token, pseudonym, pw, requestID string, language *string) (User, error) {
 	s := iv.users
 	inv, err := s.st.Queries.GetInviteByToken(ctx, auth.HashToken(token))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -261,6 +262,11 @@ func (iv *Invites) Redeem(ctx context.Context, token, pseudonym, pw, requestID s
 	if err := password.Validate(pw); err != nil {
 		return User{}, passwordLength(err)
 	}
+	if language != nil {
+		if err := validLanguage(*language); err != nil {
+			return User{}, err
+		}
+	}
 	hash, err := iv.hasher.Hash(ctx, pw)
 	if err != nil {
 		return User{}, err
@@ -288,6 +294,11 @@ func (iv *Invites) Redeem(ctx context.Context, token, pseudonym, pw, requestID s
 			return User{}, &InvalidError{Code: "user.pseudonym_taken", Detail: "this pseudonym is taken"}
 		}
 		return User{}, err
+	}
+	if language != nil {
+		if err := q.SetUserLanguage(ctx, sqlitedb.SetUserLanguageParams{Language: nullable(*language), UpdatedAt: now, ID: id}); err != nil {
+			return User{}, err
+		}
 	}
 	var n int64
 	if zoneInv != nil {

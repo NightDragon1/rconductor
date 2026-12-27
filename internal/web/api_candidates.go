@@ -31,7 +31,7 @@ func (s *apiServer) ListAssignmentCandidates(ctx context.Context, req api.ListAs
 	list, err := s.users.AssignmentCandidates(ctx, adminRequest(ctx), req.Params.Q, zoneIDs)
 	var limited *users.RateLimitedError
 	if errors.As(err, &limited) {
-		return nil, &problem{status: http.StatusTooManyRequests, reason: api.ReasonCodeRateLimited, detail: limited.Error(),
+		return nil, &problem{status: http.StatusTooManyRequests, reason: api.ReasonCodeRateLimited, code: "candidate.rate_limited", detail: limited.Error(),
 			retryAfter: max(1, int(math.Ceil(limited.RetryAfter.Seconds())))}
 	}
 	if err != nil {

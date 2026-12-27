@@ -209,6 +209,8 @@ export function useConsoleFeed(id: string, logs: boolean, ownOnly = false) {
             result,
             local: true,
             reason: err?.problem?.reason ?? undefined,
+            code: err?.problem?.code,
+            params: err?.problem?.params,
             detail: err?.problem?.detail ?? undefined,
             retryAfter: err?.retryAfter,
           },

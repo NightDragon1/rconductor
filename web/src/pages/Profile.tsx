@@ -17,6 +17,7 @@ import { ActionBar } from '@/components/layout/ActionBar';
 import { Field } from '@/components/layout/Field';
 import { RequiredLegend } from '@/components/layout/RequiredLegend';
 import { Section } from '@/components/layout/Section';
+import { languages } from '@/i18n';
 import { reasonText } from '@/lib/admin';
 import { ProfileSecondFactor } from './ProfileSecondFactor';
 import { PageHeader } from '@/components/PageHeader';
@@ -41,18 +42,12 @@ function Note({ m }: { m: Message }) {
 type Picture = { file: File; url: string } | 'remove' | null;
 
 function problemOf(e: unknown) {
-  return e instanceof ApiError ? { reason: e.problem?.reason, detail: e.problem?.detail } : {};
+  return e instanceof ApiError ? (e.problem ?? {}) : {};
 }
 
-// A failed mail is 503 with its category at the end of the detail
-// (D-231). Only time-out and refusal are worth another try; any other
-// category means the mail setup is wrong (FB-16, D-260). The category
-// itself is never shown.
-const retryable = ['timeout', 'rejected'];
-const mailSetupWrong = (detail?: string) => {
-  const category = /: ([a-z_]+)$/m.exec(detail ?? '')?.[1];
-  return category !== undefined && !retryable.includes(category);
-};
+// A failed mail is 503 (D-231); its code tells a wrong mail setup from a
+// failure worth another try (FB-16, D-260).
+const mailSetupWrong = (p?: { code?: string }) => p?.code === 'email.mail_setup';
 
 // ProfilePage is the own profile (AUTH-009, D-212): one block of account
 // details saved together, the password, the second factor. Who sees what
@@ -67,6 +62,7 @@ export function ProfilePage() {
   const [lastName, setLastName] = useState<string | null>(null);
   const [email, setEmail] = useState<string | null>(null);
   const [contacts, setContacts] = useState<[string, string][] | null>(null);
+  const [language, setLanguage] = useState<string | null>(null);
   const [picture, setPicture] = useState<Picture>(null);
   const [asking, setAsking] = useState(false);
   // missing names the required fields left empty at the last save.
@@ -98,6 +94,7 @@ export function ProfilePage() {
     lastName: lastName !== null && lastName.trim() !== (m?.last_name ?? ''),
     email: email !== null && email.trim() !== (m?.email ?? ''),
     contacts: contacts !== null && cleanRows(contacts) !== cleanRows(savedRows),
+    language: language !== null && language !== (m?.language ?? i18n.language),
     picture: picture !== null,
   };
   const count = Object.values(changed).filter(Boolean).length;
@@ -109,6 +106,7 @@ export function ProfilePage() {
     setMissing({ username: false, email: false });
     setEmail(null);
     setContacts(null);
+    setLanguage(null);
     setPicture(null);
     if (file.current) file.current.value = '';
   };
@@ -134,6 +132,7 @@ export function ProfilePage() {
     if (changed.username) body.pseudonym = (username ?? '').trim();
     if (changed.firstName) body.first_name = (firstName ?? '').trim();
     if (changed.lastName) body.last_name = (lastName ?? '').trim();
+    if (changed.language) body.language = language;
     if (changed.contacts)
       body.contacts = Object.fromEntries(JSON.parse(cleanRows(rows)) as [string, string][]);
     if (changed.email) {
@@ -151,7 +150,7 @@ export function ProfilePage() {
         const p = problemOf(e);
         if (e instanceof ApiError && e.status === 503 && changed.email) {
           // The rest is saved; the mail did not go out (FB-8).
-          const key = mailSetupWrong(p.detail) ? 'profile.mailSetup' : 'profile.mailFailed';
+          const key = mailSetupWrong(p) ? 'profile.mailSetup' : 'profile.mailFailed';
           setInfo({ ok: false, text: t(key, { email: (email ?? '').trim() }) });
           discard();
         } else {
@@ -185,7 +184,7 @@ export function ProfilePage() {
     discard();
     setAvatarAt(Date.now());
     await qc.invalidateQueries({ queryKey: meKey });
-    if (changed.username) await qc.invalidateQueries({ queryKey: sessionKey });
+    if (changed.username || changed.language) await qc.invalidateQueries({ queryKey: sessionKey });
     return null;
   };
 
@@ -222,7 +221,7 @@ export function ProfilePage() {
                 : t(
                     status !== 503
                       ? 'admin.reason.other'
-                      : mailSetupWrong((r.error as { detail?: string } | undefined)?.detail)
+                      : mailSetupWrong(r.error as { code?: string } | undefined)
                         ? 'profile.resendSetup'
                         : 'profile.resendFailed',
                   ),
@@ -358,6 +357,22 @@ export function ProfilePage() {
               value={email ?? m?.email ?? ''}
               onChange={(e) => setEmail(e.target.value)}
             />
+          )}
+        </Field>
+        <Field label={t('profile.language')} width="short">
+          {(c) => (
+            <select
+              {...c}
+              className="h-11 rounded-md border border-control bg-surface px-2 text-base"
+              value={language ?? m?.language ?? i18n.language}
+              onChange={(e) => setLanguage(e.target.value)}
+            >
+              {languages.map((l) => (
+                <option key={l.code} value={l.code} lang={l.code}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
           )}
         </Field>
         {m?.pending_email && (
