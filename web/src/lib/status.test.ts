@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import type { Server } from '@/api/servers';
-import { cardStatus, loadOf, rconFailing, shownImage, sinceOf } from './status';
+import { cardStatus, loadOf, rconFailing, shownImage, sinceOf, summaryOf } from './status';
 
 const base: Server = {
   number: 1,
@@ -143,41 +143,100 @@ describe('sinceOf', () => {
   });
 });
 
-// FB-15, D-238: CPU in percent and RAM in GB; from 90 % (RAM against its
-// limit) in the warning colour. Stopped and stale show no value; without a
-// container part there is no load at all (UI-006).
+// CPU and RAM of a card: CPU in percent of what the container may use, the
+// warning colour only as the panel reports a lasting overload (UI-030).
+// Stopped and stale show no value; without a container part there is no
+// load at all (UI-006).
 describe('loadOf', () => {
   const gb = 2 ** 30;
-  it('gives the values and warns from 90 %', () => {
-    expect(
-      loadOf(withContainer('running', { cpu_percent: 89.9, mem_bytes: 7 * gb, mem_limit: 8 * gb })),
-    ).toEqual({
-      cpu: { value: 89.9, warn: false },
-      ram: { value: 7 * gb, limit: 8 * gb, warn: false },
+  it('takes the CPU load and warns only as the panel says (UI-030)', () => {
+    const c = { cpu_percent: 1140, cpu_load: 95, mem_bytes: 7.9 * gb, mem_limit: 8 * gb };
+    expect(loadOf(withContainer('running', c))).toMatchObject({
+      cpu: { value: 95, warn: false },
+      ram: { value: 7.9 * gb, limit: 8 * gb, warn: false },
     });
-    expect(
-      loadOf(withContainer('running', { cpu_percent: 90, mem_bytes: 7.2 * gb, mem_limit: 8 * gb })),
-    ).toEqual({
-      cpu: { value: 90, warn: true },
-      ram: { value: 7.2 * gb, limit: 8 * gb, warn: true },
+    const over = { ...c, cpu_overloaded: true, mem_overloaded: true };
+    expect(loadOf(withContainer('running', over))).toMatchObject({
+      cpu: { value: 95, warn: true },
+      ram: { value: 7.9 * gb, limit: 8 * gb, warn: true },
     });
   });
-  it('warns for RAM only against a limit', () => {
-    expect(loadOf(withContainer('running', { cpu_percent: 5, mem_bytes: 64 * gb }))?.ram).toEqual({
-      value: 64 * gb,
+  it('keeps the plain CPU value of an agent before 1.5 without a warning', () => {
+    expect(loadOf(withContainer('running', { cpu_percent: 240 }))?.cpu).toMatchObject({
+      value: 240,
       warn: false,
     });
   });
+  it('has no limit for RAM where the container has none (D-360)', () => {
+    const ram = loadOf(withContainer('running', { mem_bytes: 64 * gb, mem_limit: 0 }))?.ram;
+    expect(ram).toMatchObject({ value: 64 * gb, warn: false });
+    expect(ram?.limit).toBeUndefined();
+  });
   it('shows no value for a stopped server or stale values', () => {
     const none = { cpu: { warn: false }, ram: { warn: false } };
-    expect(loadOf(withContainer('exited', { cpu_percent: 95, mem_bytes: gb }))).toEqual(none);
-    expect(loadOf(withContainer('running', { stale: true, cpu_percent: 95 }))).toEqual(none);
-    expect(loadOf(withContainer('running'))).toEqual({
-      cpu: { warn: false },
-      ram: { warn: false },
-    });
+    const c = { cpu_load: 95, cpu_overloaded: true, mem_bytes: gb };
+    expect(loadOf(withContainer('exited', c))).toEqual(none);
+    expect(loadOf(withContainer('running', { ...c, stale: true }))).toEqual(none);
+    expect(loadOf(withContainer('running'))).toEqual(none);
   });
   it('has no load without a container part', () => {
     expect(loadOf(base)).toBeUndefined();
+  });
+});
+
+// SRV-009, UI-006, D-366: the panel gives every role the state of a server
+// and since when it holds; admins see healthcheck and restart loop on top.
+describe('state of the panel', () => {
+  const since = '2026-12-14T07:00:00Z';
+  type State = NonNullable<NonNullable<Server['runtime']>['state']>;
+  const withState = (state: State, s: Server = base, state_since?: string): Server => ({
+    ...s,
+    runtime: { kind: 'runtime', server_id: 's1', ...s.runtime, state, state_since },
+  });
+
+  it.each([
+    ['running', 'running', 'running'],
+    ['stopped', 'stopped', 'stopped'],
+    ['paused', 'paused', 'stopped'],
+    ['restarting', 'restarting', 'stopped'],
+    ['dead', 'dead', 'error'],
+    ['rcon_error', 'rconError', 'error'],
+    ['online', 'online', 'running'],
+    ['offline', 'offline', 'error'],
+    ['auth_failed', 'authFailed', 'error'],
+    ['cert_mismatch', 'certMismatch', 'error'],
+  ] as const)('%s shows as %s to a role without container data', (state, status, part) => {
+    // RCON is down for a stopped server; the state decides, not RCON.
+    const s = withState(state, { ...base, status: 'offline' }, since);
+    expect(cardStatus(s)).toBe(status);
+    expect(summaryOf(cardStatus(s))).toBe(part);
+    expect(sinceOf(s)).toBe(since);
+  });
+
+  it('keeps healthcheck and restart loop for admins', () => {
+    const c = (extra: object) => withContainer('running', extra);
+    expect(cardStatus(withState('running', c({ health: 'starting' })))).toBe('starting');
+    expect(cardStatus(withState('running', c({ health: 'unhealthy' })))).toBe('unhealthy');
+    expect(cardStatus(withState('running', c({ restart_loop: true })))).toBe('restartLoop');
+    expect(cardStatus(withState('rcon_error', c({ restart_loop: true })))).toBe('restartLoop');
+    expect(cardStatus(withState('rcon_error', c({ health: 'healthy' })))).toBe('rconError');
+  });
+
+  it('shows the reachability while the agent is away, not an unknown state', () => {
+    const c = withContainer('unknown', { stale: true, agent_connected: false, health: 'healthy' });
+    expect(cardStatus(withState('online', c))).toBe('online');
+    expect(cardStatus(withState('offline', c))).toBe('offline');
+  });
+
+  it('has no since where the panel gives none', () => {
+    const c = withContainer('exited', { started_at: since });
+    expect(sinceOf(withState('stopped', c))).toBeUndefined();
+  });
+
+  it('does not count a stopped server as an RCON failure for any role', () => {
+    const down = { ...base, status: 'offline' as const };
+    expect(rconFailing(withState('stopped', down))).toBe(false);
+    expect(rconFailing(withState('rcon_error', down))).toBe(true);
+    expect(rconFailing(withState('offline', down))).toBe(true);
   });
 });
