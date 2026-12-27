@@ -42,7 +42,7 @@ func NewService(st *store.Store, log *slog.Logger) *Service {
 
 func period(from, to time.Time) error {
 	if !to.After(from) || to.Sub(from) > MaxPeriod {
-		return &users.InvalidError{Detail: "the period ends after it starts and is at most 7 days"}
+		return &users.InvalidError{Code: "diagnostics.period", Detail: "the period ends after it starts and is at most 7 days", Params: map[string]any{"days": int(MaxPeriod.Hours() / 24)}}
 	}
 	return nil
 }

@@ -277,13 +277,13 @@ func (s *Service) Update(ctx context.Context, req users.Request, in Input, versi
 	next := cur
 	if in.Host != nil {
 		if !validHost(*in.Host) {
-			return View{}, &users.InvalidError{Detail: "host must be a host name or an IP address"}
+			return View{}, &users.InvalidError{Code: "smtp.host", Detail: "host must be a host name or an IP address"}
 		}
 		next.Host = *in.Host
 	}
 	if in.Port != nil {
 		if *in.Port < 1 || *in.Port > 65535 {
-			return View{}, &users.InvalidError{Detail: "port must be from 1 to 65535"}
+			return View{}, &users.InvalidError{Code: "smtp.port", Detail: "port must be from 1 to 65535", Params: map[string]any{"min": 1, "max": 65535}}
 		}
 		next.Port = int64(*in.Port)
 	}
@@ -292,12 +292,12 @@ func (s *Service) Update(ctx context.Context, req users.Request, in Input, versi
 		case EncryptionNone, EncryptionSTARTTLS, EncryptionSSL:
 			next.Encryption = *in.Encryption
 		default:
-			return View{}, &users.InvalidError{Detail: "encryption must be none, starttls or ssl"}
+			return View{}, &users.InvalidError{Code: "smtp.encryption", Detail: "encryption must be none, starttls or ssl"}
 		}
 	}
 	if in.Username != nil {
 		if len(*in.Username) > maxUser || hasControl(*in.Username) {
-			return View{}, &users.InvalidError{Detail: "user too long or with control characters"}
+			return View{}, &users.InvalidError{Code: "smtp.user", Detail: "user too long or with control characters"}
 		}
 		next.Username = *in.Username
 	}
@@ -307,7 +307,7 @@ func (s *Service) Update(ctx context.Context, req users.Request, in Input, versi
 		case *in.Password == "":
 			next.Password = nil
 		case len(*in.Password) > maxPassword:
-			return View{}, &users.InvalidError{Detail: "password too long"}
+			return View{}, &users.InvalidError{Code: "smtp.password_length", Detail: "password too long", Params: map[string]any{"max": maxPassword}}
 		default:
 			sealed, err := s.box.Seal(*in.Password, secretContext())
 			if err != nil {
@@ -321,22 +321,22 @@ func (s *Service) Update(ctx context.Context, req users.Request, in Input, versi
 		if *in.From != "" {
 			a, err := address(*in.From)
 			if err != nil {
-				return View{}, &users.InvalidError{Detail: "sender must be a plain mail address"}
+				return View{}, &users.InvalidError{Code: "smtp.sender", Detail: "sender must be a plain mail address"}
 			}
 			*in.From = a
 		}
 		next.Sender = *in.From
 	}
 	if next.Encryption == EncryptionNone && (next.Username != "" || len(next.Password) > 0) {
-		return View{}, &users.InvalidError{Detail: "user and password need starttls or ssl"}
+		return View{}, &users.InvalidError{Code: "smtp.user_needs_tls", Detail: "user and password need starttls or ssl"}
 	}
 	if in.Trust != nil && *in.Trust != TrustPublic && *in.Trust != TrustCA && *in.Trust != TrustPin {
-		return View{}, &users.InvalidError{Detail: "trust must be public, ca or pin"}
+		return View{}, &users.InvalidError{Code: "smtp.trust", Detail: "trust must be public, ca or pin"}
 	}
 	if in.Pin != nil && *in.Pin != "" {
 		p, err := normalFingerprint(*in.Pin)
 		if err != nil {
-			return View{}, &users.InvalidError{Detail: err.Error()}
+			return View{}, err
 		}
 		*in.Pin = p
 	}
@@ -351,7 +351,7 @@ func (s *Service) Update(ctx context.Context, req users.Request, in Input, versi
 		return View{}, err
 	}
 	if in.Trust != nil && *in.Trust == TrustCA && trust.caCert() == nil {
-		return View{}, &users.InvalidError{Detail: "upload a root CA first"}
+		return View{}, &users.InvalidError{Code: "smtp.ca_missing", Detail: "upload a root CA first"}
 	}
 	n, err := q.UpdateSMTPSettings(ctx, sqlitedb.UpdateSMTPSettingsParams{
 		Host: next.Host, Port: next.Port, Encryption: next.Encryption, Username: next.Username,
@@ -470,7 +470,7 @@ func (s *Service) Test(ctx context.Context, req users.Request, to string) (Resul
 	}
 	rcpt, err := address(to)
 	if err != nil {
-		return Result{}, &users.InvalidError{Detail: "recipient must be a plain mail address"}
+		return Result{}, &users.InvalidError{Code: "smtp.recipient", Detail: "recipient must be a plain mail address"}
 	}
 	if !s.take(ctx, req.Actor.ID) {
 		return Result{}, ErrRateLimited
@@ -480,7 +480,7 @@ func (s *Service) Test(ctx context.Context, req users.Request, to string) (Resul
 		return Result{}, err
 	}
 	if r.Host == "" || r.Sender == "" {
-		return Result{}, &users.InvalidError{Detail: "set host and sender first"}
+		return Result{}, &users.InvalidError{Code: "smtp.not_set_up", Detail: "set host and sender first"}
 	}
 	res := Result{OK: true}
 	if f := s.send(ctx, r, rcpt, testSubject, testBody); f != nil {
