@@ -55,13 +55,25 @@ async function card(s: Server) {
   return screen.getByRole('article', { name: s.name });
 }
 
-const load = (el: HTMLElement, name: 'CPU' | 'RAM') => within(el).getByText(name).parentElement;
+// load is one load fact of a card: its icon, its bar and its value.
+const load = (el: HTMLElement, name: 'CPU' | 'RAM') => {
+  const fact = within(el).getByText(name).parentElement;
+  return {
+    text: fact?.textContent,
+    icon: fact?.querySelector('svg'),
+    bar: fact?.querySelector<HTMLElement>('[data-bar]') ?? null,
+    fill: fact?.querySelector<HTMLElement>('[data-bar] > *') ?? null,
+    value: fact?.querySelector('[data-value]'),
+  };
+};
 
 describe('server card head (FB-15, UI-004)', () => {
   it('shows the name in monospace and the status without a dot', async () => {
     const el = await card(server({}));
     expect(within(el).getByRole('heading').className).toContain('font-mono');
-    expect(el.className).toContain('border-l-ok');
+    // A line of its own on the left, the frame is the same all round (UI-029).
+    expect(el.querySelector('[data-edge]')?.className).toContain('bg-ok');
+    expect(el.className).not.toMatch(/border-l-/);
     expect(el.querySelector('.rounded-full')).toBeNull();
   });
 
@@ -109,35 +121,57 @@ describe('server card state for every role', () => {
 });
 
 describe('server card load (FB-15, UI-030, UI-006)', () => {
-  it('shows CPU in percent and RAM in GB with an icon', async () => {
+  it('shows CPU and RAM with an icon, a bar and the value (UI-029)', async () => {
     const el = await card(server({}));
-    const cpu = load(el, 'CPU');
-    const ram = load(el, 'RAM');
-    expect(cpu?.textContent).toBe('CPU38 %');
-    expect(ram?.textContent).toBe('RAM5.0 / 8.0 GB');
-    expect(cpu?.querySelector('svg')).not.toBeNull();
-    expect(ram?.querySelector('svg')).not.toBeNull();
-    expect(cpu?.className).not.toContain('text-warn');
-    expect(ram?.className).not.toContain('text-warn');
+    const [cpu, ram] = [load(el, 'CPU'), load(el, 'RAM')];
+    expect(cpu.text).toBe('CPU38 %');
+    expect(ram.text).toBe('RAM5.0 / 8.0 GB');
+    // 5 of 8 GB are 62.5 %.
+    expect(cpu.fill?.style.width).toBe('38%');
+    expect(ram.fill?.style.width).toBe('62.5%');
+    for (const f of [cpu, ram]) {
+      expect(f.icon?.getAttribute('class')).toContain('text-muted');
+      expect(f.fill?.className).toContain('bg-accent');
+      expect(f.value?.className).not.toContain('text-warn');
+    }
   });
 
-  it('turns to the warning colour only for a lasting overload (UI-030)', async () => {
+  it('shows RAM without a limit as the plain value, without a bar', async () => {
+    const ram = load(await card(server({ mem_limit: 0 })), 'RAM');
+    expect(ram.text).toBe('RAM5.0 GB');
+    expect(ram.bar).toBeNull();
+  });
+
+  it('shows the CPU of an agent before 1.5 as the plain value, without a bar', async () => {
+    const cpu = load(await card(server({ cpu_load: undefined })), 'CPU');
+    expect(cpu.text).toBe('CPU456 %');
+    expect(cpu.bar).toBeNull();
+    expect(cpu.value?.className).not.toContain('text-warn');
+  });
+
+  it('turns bar and value to the warning colour only for a lasting overload (UI-030)', async () => {
     const high = { cpu_load: 99, mem_bytes: 7.9 * gb };
     const calm = await card(server(high));
-    expect(load(calm, 'CPU')?.className).not.toContain('text-warn');
-    expect(load(calm, 'RAM')?.className).not.toContain('text-warn');
+    for (const name of ['CPU', 'RAM'] as const) {
+      expect(load(calm, name).value?.className).not.toContain('text-warn');
+      expect(load(calm, name).fill?.className).toContain('bg-accent');
+    }
     cleanup();
     const el = await card(server({ ...high, cpu_overloaded: true, mem_overloaded: true }));
-    expect(load(el, 'CPU')?.className).toContain('text-warn');
-    expect(load(el, 'RAM')?.className).toContain('text-warn');
+    for (const name of ['CPU', 'RAM'] as const) {
+      expect(load(el, name).value?.className).toContain('text-warn');
+      expect(load(el, name).fill?.className).toContain('bg-warn');
+      expect(load(el, name).icon?.getAttribute('class')).toContain('text-muted');
+    }
   });
 
   it('shows a dash for a stopped server and for stale values', async () => {
     for (const s of [server({ state: 'exited' }), server({ stale: true, metrics_at: started })]) {
       const el = await card(s);
-      expect(load(el, 'CPU')?.textContent).toBe('CPU–');
-      expect(load(el, 'RAM')?.textContent).toBe('RAM–');
-      expect(load(el, 'CPU')?.querySelector('svg')).not.toBeNull();
+      expect(load(el, 'CPU').text).toBe('CPU–');
+      expect(load(el, 'RAM').text).toBe('RAM–');
+      expect(load(el, 'CPU').icon).toBeTruthy();
+      expect(load(el, 'CPU').bar).toBeNull();
       cleanup();
     }
   });
