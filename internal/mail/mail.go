@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"mime"
 	"net"
 	"net/mail"
 	"strconv"
@@ -68,13 +69,6 @@ const (
 	maxPassword = 512
 	maxAddress  = 254
 	maxTesters  = 1000
-)
-
-// The test mail is fixed: no input of a user goes into it but the
-// recipient (NFR-017).
-const (
-	testSubject = "RCONductor test mail"
-	testBody    = "This is a test mail from RCONductor. The panel can send mail over the configured SMTP server.\r\n"
 )
 
 // ErrRateLimited means the caller sent too many test mails this minute.
@@ -461,7 +455,8 @@ func domainOf(addr string) string {
 	return ""
 }
 
-// Test sends the fixed test mail to the recipient; RCON admin only, at
+// Test sends the fixed test mail, in the language of the sender, to the
+// recipient; RCON admin only, at
 // most smtp.test_per_minute per user and minute. The answer and the log
 // name only the category of a failure (NFR-017).
 func (s *Service) Test(ctx context.Context, req users.Request, to string) (Result, error) {
@@ -483,7 +478,8 @@ func (s *Service) Test(ctx context.Context, req users.Request, to string) (Resul
 		return Result{}, &users.InvalidError{Code: "smtp.not_set_up", Detail: "set host and sender first"}
 	}
 	res := Result{OK: true}
-	if f := s.send(ctx, r, rcpt, testSubject, testBody); f != nil {
+	subject, body := render(s.languageOf(ctx, req.Actor.ID), mailTest)
+	if f := s.send(ctx, r, rcpt, subject, body); f != nil {
 		res = f.result()
 	}
 	category := res.Category
@@ -556,27 +552,18 @@ func message(from, to, subject, body string, now time.Time) []byte {
 	var b strings.Builder
 	fmt.Fprintf(&b, "From: %s\r\n", (&mail.Address{Address: from}).String())
 	fmt.Fprintf(&b, "To: %s\r\n", (&mail.Address{Address: to}).String())
-	fmt.Fprintf(&b, "Subject: %s\r\n", subject)
+	fmt.Fprintf(&b, "Subject: %s\r\n", mime.QEncoding.Encode("utf-8", subject))
 	fmt.Fprintf(&b, "Date: %s\r\n", now.UTC().Format(time.RFC1123Z))
 	b.WriteString("MIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n")
 	b.WriteString(body)
 	return []byte(b.String())
 }
 
-// The recovery mail of the second factor is fixed but for the link
-// (AUTH-008); the link carries its token in the fragment and is never
-// logged.
-const (
-	recoverySubject = "RCONductor: reset your two-factor sign-in"
-	recoveryBody    = "Someone asked to reset the two-factor sign-in of your RCONductor account.\r\n\r\n" +
-		"If it was you, open this link within the time it is valid and enter your password:\r\n\r\n%s\r\n\r\n" +
-		"The link works once. If it was not you, ignore this mail; nothing changes.\r\n"
-)
-
-// SendRecovery sends the recovery mail of the second factor and returns
-// the category of a failure, or "" (NFR-017, AUTH-008).
-func (s *Service) SendRecovery(ctx context.Context, to, link string) string {
-	return s.sendFixed(ctx, "recovery", to, recoverySubject, fmt.Sprintf(recoveryBody, link))
+// SendRecovery sends the recovery mail of the second factor to the user
+// and returns the category of a failure, or "" (NFR-017, AUTH-008); the
+// token is in the fragment of the link and never logged.
+func (s *Service) SendRecovery(ctx context.Context, userID, to, link string) string {
+	return s.sendFixed(ctx, s.languageOf(ctx, userID), mailRecovery, to, "link", link)
 }
 
 // UseSink makes the service hand its mails to sink instead of the SMTP
@@ -587,27 +574,21 @@ func (s *Service) UseSink(sink func(to, subject, body string)) { s.sink = sink }
 // UseClock sets the clock of the service.
 func (s *Service) UseClock(now func() time.Time) { s.now = now }
 
-// The notice before the deletion of an account without assignment
-// (ROLE-017) is fixed but for the date.
-const (
-	deletionSubject = "RCONductor: your account will be deleted"
-	deletionBody    = "Your RCONductor account has no assignment to any server.\r\n\r\n" +
-		"It will be deleted on %s unless an administrator assigns you again before then.\r\n" +
-		"Nothing is needed from you if you no longer use it.\r\n"
-)
-
 // SendDeletionNotice tells an account without assignment when it will be
 // deleted (ROLE-017) and returns the category of a failure, or "".
-func (s *Service) SendDeletionNotice(ctx context.Context, to string, at time.Time) string {
-	return s.sendFixed(ctx, "deletion", to, deletionSubject, fmt.Sprintf(deletionBody, at.UTC().Format("2 January 2006, 15:04 UTC")))
+func (s *Service) SendDeletionNotice(ctx context.Context, userID, to string, at time.Time) string {
+	l := s.languageOf(ctx, userID)
+	return s.sendFixed(ctx, l, mailDeletion, to, "date", dateTime(at.UTC(), l)+" UTC")
 }
 
-// SendEmailConfirm sends the link that confirms a new address (AUTH-012)
-// and returns the category of a failure, or "". The text comes from
-// internal/auth (D-215); the token is in the fragment of the link and
-// never logged.
-func (s *Service) SendEmailConfirm(ctx context.Context, to, subject, body string) string {
-	return s.sendFixed(ctx, "email_confirm", to, subject, body)
+// SendEmailConfirm sends the link that confirms a new address of the user
+// (AUTH-012, D-215), valid until a time in its time zone, and returns the
+// category of a failure, or "". The token is in the fragment of the link
+// and never logged.
+func (s *Service) SendEmailConfirm(ctx context.Context, userID, to, account, link string, until time.Time) string {
+	l := s.languageOf(ctx, userID)
+	return s.sendFixed(ctx, l, mailEmailConfirm, to,
+		"account", account, "link", link, "until", dateTime(until, l)+" ("+until.Format("MST")+")")
 }
 
 // Configured reports whether an SMTP server is set up.
@@ -616,10 +597,12 @@ func (s *Service) Configured(ctx context.Context) bool {
 	return err == nil && r.Host != "" && r.Sender != ""
 }
 
-// sendFixed sends one of the fixed mails; the log names only the domain of
-// the recipient, the purpose and the reason of a failure (NFR-017).
-func (s *Service) sendFixed(ctx context.Context, purpose, to, subject, body string) string {
-	attrs := []any{slog.String("domain", domainOf(to)), slog.String("purpose", purpose)}
+// sendFixed sends one of the fixed mails in a language, with the values
+// of its placeholders; the log names only the domain of the recipient,
+// the purpose and the reason of a failure (NFR-017).
+func (s *Service) sendFixed(ctx context.Context, language, kind, to string, values ...string) string {
+	subject, body := render(language, kind, values...)
+	attrs := []any{slog.String("domain", domainOf(to)), slog.String("purpose", kind)}
 	r, err := s.st.Queries.GetSMTPSettings(ctx)
 	if err != nil || r.Host == "" || r.Sender == "" {
 		s.log.Warn("mail not sent", append(attrs, logging.Event(logging.MailFailed), slog.String(logging.KeyReason, CategoryConnect))...)
