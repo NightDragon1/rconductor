@@ -33,6 +33,9 @@ type Agents interface {
 // Bus publishes to the WebSocket topics.
 type Bus interface {
 	PublishAgentData(serverID, kind string, data any)
+	// PublishMetrics sends server.<id>.metrics in the view of the RCON
+	// admin and of the server admin in scope.
+	PublishMetrics(serverID string, rcon, admin any)
 	// PublishRuntime sends the runtime data of a server in the view of
 	// the RCON admin, of the server admin in scope and of the other roles.
 	PublishRuntime(serverID string, rcon, admin, reduced any)
@@ -90,12 +93,13 @@ type Runtime struct {
 
 // Metrics is the data of server.<id>.metrics.
 type Metrics struct {
-	ServerID   string    `json:"server_id"`
-	Container  string    `json:"container"`
-	State      string    `json:"state"`
-	CPUPercent float64   `json:"cpu_percent"`
-	MemBytes   uint64    `json:"mem_bytes"`
-	MemLimit   uint64    `json:"mem_limit"`
+	ServerID  string `json:"server_id"`
+	Container string `json:"container"`
+	State     string `json:"state"`
+	// Missing for a server admin when display.cpu or display.mem is off.
+	CPUPercent *float64  `json:"cpu_percent,omitempty"`
+	MemBytes   *uint64   `json:"mem_bytes,omitempty"`
+	MemLimit   *uint64   `json:"mem_limit,omitempty"`
 	NetRx      uint64    `json:"net_rx"`
 	NetTx      uint64    `json:"net_tx"`
 	BlkRead    uint64    `json:"blk_read"`
@@ -121,7 +125,11 @@ type View struct {
 	reach   Reachability
 	// pub orders the runtime events: the last one sent is the newest.
 	pub sync.Mutex
-	in  *insight
+	// shown are the switches open pages know (UI-032).
+	showMu sync.Mutex
+	shown  Display
+	rights RightsBus
+	in     *insight
 
 	mu      sync.Mutex
 	follows map[string]*follow // by server ID
@@ -214,6 +222,9 @@ func (v *View) RuntimeFor(ctx context.Context, serverID string, level Level) Run
 	if ports := v.portsOf(ctx, srv, snapshot, level); len(ports) > 0 {
 		cr.Ports = ports
 	}
+	if level < LevelRCONAdmin {
+		v.Display(ctx).hide(cr)
+	}
 	rt.Container = cr
 	return rt
 }
@@ -287,7 +298,7 @@ func (v *View) metricsOf(serverID, agentID, container string) (Metrics, bool) {
 		return Metrics{}, false
 	}
 	out := Metrics{
-		ServerID: serverID, Container: container, CPUPercent: m.CPUPercent, MemBytes: m.MemBytes, MemLimit: m.MemLimit,
+		ServerID: serverID, Container: container, CPUPercent: &m.CPUPercent, MemBytes: &m.MemBytes, MemLimit: &m.MemLimit,
 		NetRx: m.NetRx, NetTx: m.NetTx, BlkRead: m.BlkRead, BlkWrite: m.BlkWrite, At: m.At, Stale: m.Stale,
 	}
 	if c, ok := v.data.Container(agentID, container); ok {
@@ -297,14 +308,18 @@ func (v *View) metricsOf(serverID, agentID, container string) (Metrics, bool) {
 }
 
 // Current implements events.AgentViews.
-func (v *View) Current(ctx context.Context, serverID, kind string) (any, bool) {
+func (v *View) Current(ctx context.Context, serverID, kind string, rconAdmin bool) (any, bool) {
 	agentID, container, ok := v.container(ctx, serverID)
 	if !ok {
 		return nil, false
 	}
 	switch kind {
 	case "metrics":
-		return v.metricsOf(serverID, agentID, container)
+		m, ok := v.metricsOf(serverID, agentID, container)
+		if !rconAdmin {
+			v.Display(ctx).hideMetrics(&m)
+		}
+		return m, ok
 	case "logs":
 		return v.currentLogs(ctx, serverID, agentID, container), true
 	}
@@ -317,12 +332,22 @@ func (v *View) Current(ctx context.Context, serverID, kind string) (any, bool) {
 func (v *View) metrics(agentID string, containers []string) {
 	for _, c := range containers {
 		for _, id := range v.servers(agentID, c) {
-			if m, ok := v.metricsOf(id, agentID, c); ok {
-				v.bus.PublishAgentData(id, "metrics", m)
-			}
+			v.publishMetrics(context.Background(), id, agentID, c)
 			v.publishRuntime(context.Background(), id)
 		}
 	}
+}
+
+func (v *View) publishMetrics(ctx context.Context, serverID, agentID, container string) {
+	v.pub.Lock()
+	defer v.pub.Unlock()
+	m, ok := v.metricsOf(serverID, agentID, container)
+	if !ok {
+		return
+	}
+	admin := m
+	v.Display(ctx).hideMetrics(&admin)
+	v.bus.PublishMetrics(serverID, m, admin)
 }
 
 // FollowLogs implements events.AgentViews: the first viewer of a server

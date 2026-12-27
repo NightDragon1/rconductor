@@ -7,6 +7,7 @@ import { meKey } from '@/api/me';
 import { messagesKey } from '@/api/messages';
 import { agentsKey, profilesKey, serversKey, usersKey, type Server } from '@/api/servers';
 import { sessionKey } from '@/api/session';
+import { zonesKey } from '@/api/zones';
 import { invitesKey } from '@/api/users';
 import { zoneAssignmentsKey } from '@/api/zones';
 import { renderPage, setLanguage, unmarked } from '@/test/render';
@@ -160,6 +161,7 @@ function adminData(role = 'rcon_admin') {
   return [
     [sessionKey, session(role)],
     [serversKey, full],
+    [zonesKey, []],
     [profilesKey, profiles],
     [agentsKey, agents],
     [usersKey, users],
@@ -303,6 +305,7 @@ describe('overview', () => {
       await renderPage(HomePage, [
         [sessionKey, session(role)],
         [serversKey, reduced],
+        [zonesKey, []],
         [[...messagesKey, 'latest'], messages],
         [meKey, { id: 'u0', pseudonym: 'me' }],
       ]);
@@ -399,6 +402,7 @@ describe('overview', () => {
     await renderPage(ServersPage, [
       [sessionKey, session('moderator')],
       [serversKey, reduced],
+      [zonesKey, []],
       [profilesKey, profiles],
     ]);
     expect(screen.queryByText('CPU')).toBeNull();

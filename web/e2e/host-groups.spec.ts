@@ -3,11 +3,10 @@
 import type { Page } from '@playwright/test';
 import { expect, login, secret, test, type StackState, rcd } from './fixtures';
 
-// Overview by host (UI-021, D-089): the RCON
-// admin names the host of agent host-1 on the agents page; every role sees
-// the cards of its scope framed per host with that name as text, the
-// servers without agent (outpost) apart; host name and address only for
-// the RCON admin.
+// Display name of a host (D-089): the RCON admin names the host of agent
+// host-1 on the agents page, the topology shows that name as text, the
+// servers without agent (outpost) apart. The cards stand by zone (UI-021):
+// survival is in the zone core, and no card names the host.
 
 const display = 'Rack <b>1</b>';
 
@@ -25,8 +24,11 @@ async function hostOne(page: Page) {
   return items.find((a) => a.name === 'host-1')?.id ?? '';
 }
 
-test.describe('host groups on', () => {
-  test('the RCON admin names a host; the overview frames its cards', async ({ page, state }) => {
+test.describe('display name of a host', () => {
+  test('the RCON admin names a host; the topology shows it, the cards stand by zone', async ({
+    page,
+    state,
+  }) => {
     await as(page, state, 'admin');
     const id = await hostOne(page);
     try {
@@ -45,13 +47,19 @@ test.describe('host groups on', () => {
       await expect(row).toContainText(display);
       await expect(row.locator('b')).toHaveCount(0);
 
+      await page.goto('consoles/topology');
+      const branch = page
+        .getByRole('list', { name: 'Hosts' })
+        .locator(':scope > li')
+        .filter({ hasText: display });
+      await expect(branch.getByRole('link', { name: 'survival', exact: true })).toBeVisible();
+      await expect(branch.locator('b')).toHaveCount(0);
+
       await page.goto('consoles');
-      const host = page.getByRole('region', { name: display });
-      await expect(host.getByRole('article', { name: 'survival' })).toBeVisible();
-      await expect(host).toContainText(/\d+ servers? · running \d+ · stopped \d+ · error \d+/);
-      await expect(host.locator('b')).toHaveCount(0);
-      const none = page.getByRole('region', { name: 'Servers without agent' });
-      await expect(none.getByRole('article', { name: 'outpost' })).toBeVisible();
+      const core = page.getByRole('region', { name: 'core', exact: true });
+      await expect(core.getByRole('article', { name: 'survival' })).toBeVisible();
+      await expect(core).toContainText(/\d+ servers? · running \d+ · stopped \d+ · error \d+/);
+      await expect(page.getByRole('main')).not.toContainText(display);
 
       // Control characters are refused (SEC-006).
       const bad = await page.request.patch(`api/v1/agents/${id}`, {
@@ -67,7 +75,7 @@ test.describe('host groups on', () => {
     }
   });
 
-  test('a moderator sees the display name, never the host, and cannot set it', async ({
+  test('a moderator gets the display name, never the host, and cannot set it', async ({
     page,
     state,
   }) => {
@@ -83,8 +91,8 @@ test.describe('host groups on', () => {
       await page.context().clearCookies();
       await as(page, state, 'mod');
       await page.goto('consoles');
-      const host = page.getByRole('region', { name: display });
-      await expect(host.getByRole('article', { name: 'survival' })).toBeVisible();
+      const core = page.getByRole('region', { name: 'core', exact: true });
+      await expect(core.getByRole('article', { name: 'survival' })).toBeVisible();
       const body = await (await page.request.get('api/v1/servers', { headers: rcd })).text();
       expect(body).toContain('"host_group"');
       expect(body).not.toContain('host-1');

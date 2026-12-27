@@ -30,6 +30,16 @@ const container = (connected: boolean) => ({
   agent_connected: connected,
 });
 
+const gb = 2 ** 30;
+const hostLoad = {
+  cpu_load: 18,
+  mem_bytes: 16 * gb,
+  mem_total: 64 * gb,
+  cpu_overloaded: false,
+  mem_overloaded: false,
+  stale: false,
+};
+
 const servers: Server[] = [
   {
     number: 1,
@@ -41,7 +51,11 @@ const servers: Server[] = [
     version: 'v',
     agent_id: 'a1',
     host_group: { key: 'k1', display_name: 'Rack <i>A</i>' },
-    runtime: { kind: 'runtime', server_id: 's1', container: container(true) },
+    runtime: {
+      kind: 'runtime',
+      server_id: 's1',
+      container: { ...container(true), host: hostLoad },
+    },
   },
   {
     number: 2,
@@ -131,7 +145,9 @@ describe('topology (UI-010)', () => {
     await renderPage(TopologyPage, data('rcon_admin'));
     const one = agentLink('a1');
     // The display name as text (SEC-006, D-089), then agent version and state.
-    expect(one.textContent).toBe('Rack <i>A</i>Agent 1.2.3 · connected · 1 server');
+    expect(one.textContent).toBe(
+      'Rack <i>A</i>Agent 1.2.3 · connected · 1 serverCPU18 %RAM16.0 / 64.0 GB',
+    );
     expect(one.querySelector('i')).toBeNull();
     expect(within(one).getByText('connected').className).toContain('text-ok');
     const two = agentLink('a2');
@@ -190,16 +206,15 @@ describe('topology (UI-010)', () => {
       ['st', 'starting', 'warn'],
       ['r', 'restarting', 'warn'],
       ['x', 'stopped', 'muted'],
-    ]) {
+    ] as const) {
       const card = within(hosts()).getByRole('link', { name: id }).parentElement as HTMLElement;
-      // A fault says since when it holds (D-249), like on the card.
-      const line = within(card).getByText(new RegExp(`^${status}( · since .+)?$`));
+      const line = within(card).getByText(status);
       expect(line.className).toContain(`text-${tone}`);
       expect(edge(card)).toContain(tone === 'muted' ? 'bg-control' : `bg-${tone}`);
     }
   });
 
-  it('warns of an agent older than the panel with a status edge, no load of the host (FB-15)', async () => {
+  it('warns of an agent older than the panel with a status line', async () => {
     setLanguage('en');
     await renderPage(TopologyPage, data('rcon_admin'));
     const old = agentLink('a2');
@@ -208,10 +223,6 @@ describe('topology (UI-010)', () => {
     expect(agentLink('a1').textContent).not.toContain('older');
     expect(edge(agentLink('a1'))).toContain('bg-ok');
     expect(screen.getAllByText('Agent older than panel')).toHaveLength(1);
-    // Load values only at the servers; the host load comes later (FB-22).
-    for (const b of branches())
-      expect(b.firstElementChild?.textContent).not.toMatch(/CPU|RAM|Major version/);
-    expect(document.body.textContent).not.toMatch(/Major version/);
   });
 
   it('counts the servers of each host in its card (FB-15)', async () => {
@@ -227,29 +238,95 @@ describe('topology (UI-010)', () => {
     expect(branches()[2].textContent).toContain('Without agent1 server');
   });
 
-  it('keeps a host without warning at two lines, the count in the agent line (FB-22)', async () => {
+  it('gives a host three lines, the warning a fourth (D-356)', async () => {
     setLanguage('en');
     await renderPage(TopologyPage, data('rcon_admin'));
     const lines = (el: Element) =>
       [...el.children].filter((c) => !c.matches('[data-edge]')).map((c) => c.textContent);
-    // Host 1: name, then agent, state and count in one line.
-    expect(lines(agentLink('a1'))).toHaveLength(2);
+    // Host 1: name, then agent, state and count in one line, then the load.
+    expect(lines(agentLink('a1'))).toHaveLength(3);
     expect(lines(agentLink('a1'))[1]).toMatch(/^Agent .+ · .+ · 1 server$/);
-    // Host 2 has an older agent: its warning is the third line.
-    expect(lines(agentLink('a2'))).toHaveLength(3);
+    expect(lines(agentLink('a1'))[2]).toBe('CPU18 %RAM16.0 / 64.0 GB');
+    // Host 2 sends no host load and has an older agent: a dash each.
+    expect(lines(agentLink('a2'))).toHaveLength(4);
+    expect(lines(agentLink('a2')).slice(2)).toEqual(['CPU–RAM–', 'Agent older than panel']);
+  });
+
+  // AGT-018: bars, warning colour and stale values as at the servers.
+  it('shows the load of a host with the bars of the servers', async () => {
+    setLanguage('en');
+    const withHost = (host: object) => [
+      [sessionKey, session('server_admin')],
+      [
+        serversKey,
+        [
+          {
+            ...(servers[0] as Server),
+            runtime: { kind: 'runtime', server_id: 's1', container: { ...container(true), host } },
+          },
+        ],
+      ],
+    ];
+    const show = async (host: object) => {
+      const { unmount } = await renderPage(
+        TopologyPage,
+        withHost(host) as [readonly unknown[], unknown][],
+      );
+      const node = branches()[0].firstElementChild as HTMLElement;
+      const fact = (name: string) => within(node).getByText(name).parentElement as HTMLElement;
+      const out = ['CPU', 'RAM'].map((n) => ({
+        text: fact(n).textContent,
+        width: fact(n).querySelector<HTMLElement>('[data-bar] > *')?.style.width,
+        warn: fact(n).querySelector('[data-value]')?.className.includes('text-warn'),
+      }));
+      unmount();
+      return out;
+    };
+    // 60 of 64 GB are 93.75 %.
+    expect(
+      await show({ ...hostLoad, cpu_load: 93, mem_bytes: 60 * gb, mem_overloaded: true }),
+    ).toEqual([
+      { text: 'CPU93 %', width: '93%', warn: false },
+      { text: 'RAM60.0 / 64.0 GB', width: '93.75%', warn: true },
+    ]);
+    expect((await show({ ...hostLoad, stale: true })).map((f) => f.text)).toEqual(['CPU–', 'RAM–']);
+  });
+
+  it('shows the RCON admin a host without servers, from the agents (AGT-018)', async () => {
+    setLanguage('en');
+    const idle = { ...agents[0], id: 'a3', display_name: 'Attic', host: hostLoad };
+    const revoked = { ...idle, id: 'a4', display_name: 'Gone', status: 'revoked' };
+    const all = (role: string, list: Server[]) =>
+      [
+        [sessionKey, session(role)],
+        [serversKey, list],
+        [agentsKey, [...agents, idle, revoked]],
+      ] as [readonly unknown[], unknown][];
+    const first = await renderPage(TopologyPage, all('rcon_admin', servers));
+    expect(agentLink('a3').textContent).toBe(
+      'AtticAgent 1.2.3 · connected · 0 serversCPU18 %RAM16.0 / 64.0 GB',
+    );
+    expect(agentLink('a4')).toBeNull();
+    first.unmount();
+    // Also while there is no server at all.
+    const none = await renderPage(TopologyPage, all('rcon_admin', []));
+    expect(agentLink('a3')).toBeTruthy();
+    none.unmount();
+    await renderPage(TopologyPage, all('server_admin', servers));
+    expect(document.body.textContent).not.toContain('Attic');
   });
 
   it('places panel, hosts and servers by the layout function (FB-15)', async () => {
     setLanguage('en');
     await renderPage(TopologyPage, data('rcon_admin'));
     // jsdom has no width: the layout of the bare row, hosts in their order;
-    // the heights follow the lines of each node (FB-22): host 1 has no
-    // warning, host 2 one, the servers with container data carry a load line.
+    // host 1 has no warning, host 2 one; every server node has the height
+    // of four lines, whatever it knows (D-355).
     const l = layoutTopology(
       [
-        { host: nodeHeight(2), servers: [nodeHeight(3)] },
-        { host: nodeHeight(3), servers: [nodeHeight(3)] },
-        { host: nodeHeight(2), servers: [nodeHeight(2)] },
+        { host: nodeHeight(3), servers: [nodeHeight(4)] },
+        { host: nodeHeight(4), servers: [nodeHeight(4)] },
+        { host: nodeHeight(2), servers: [nodeHeight(4)] },
       ],
       0,
     );
@@ -312,7 +389,6 @@ describe('topology (UI-010)', () => {
     async (role) => {
       setLanguage('en');
       const started = '2026-12-01T08:00:00Z';
-      const gb = 2 ** 30;
       const one = (id: string, c: Record<string, unknown>): Server => ({
         ...(servers[0] as Server),
         id,
@@ -345,11 +421,16 @@ describe('topology (UI-010)', () => {
         within(node(id)).getByText(name).parentElement as HTMLElement;
       const value = (id: string, name: 'CPU' | 'RAM') =>
         fact(id, name).querySelector('[data-value]')?.className;
-      // Status · since when it runs, with its tone.
-      const calm = within(node('calm')).getByText(
-        `running · since ${formatDateTime(started, 'en')}`,
-      );
-      expect(calm.className).toContain('text-ok');
+      // Name, status in its tone, since when it runs on a line of its own
+      // (D-355), load.
+      const link = within(node('calm')).getByRole('link');
+      expect([...link.children].map((c) => c.textContent)).toEqual([
+        'calm',
+        'running',
+        `since ${formatDateTime(started, 'en')}`,
+        'CPU38 %RAM5.0 / 8.0 GB',
+      ]);
+      expect(within(node('calm')).getByText('running').className).toContain('text-ok');
       expect(fact('calm', 'CPU').textContent).toBe('CPU38 %');
       expect(fact('calm', 'RAM').textContent).toBe('RAM5.0 / 8.0 GB');
       expect(fact('calm', 'CPU').querySelector('svg')).not.toBeNull();
@@ -372,12 +453,14 @@ describe('topology (UI-010)', () => {
     await renderPage(TopologyPage, data('rcon_admin'));
     const gamma = within(hosts()).getByRole('link', { name: 'gamma' }).parentElement as HTMLElement;
     expect(gamma.textContent).toBe('gammaoffline');
+    // The empty lines keep their place.
+    expect(gamma.querySelector('a')?.children).toHaveLength(4);
   });
 
   it('has no text outside the language files (NFR-007)', async () => {
     setLanguage('xx');
     const { container: el } = await renderPage(TopologyPage, data('rcon_admin'));
-    const names = /^(Rack <i>A<\/i>|1\.2\.3|1\.1\.0|alpha|beta|gamma)$/;
+    const names = /^(title=)?(Rack <i>A<\/i>|1\.2\.3|1\.1\.0|alpha|beta|gamma)$/;
     expect(unmarked(el).filter((s) => !names.test(s.trim()))).toEqual([]);
   });
 });

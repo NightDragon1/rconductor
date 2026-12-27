@@ -53,6 +53,7 @@ describe('fitness function dates', () => {
         'export const all = [a, b, c, d, e, f, g, h];',
       ].join('\n'),
       'src/i18n/en.json': '{ "at": "Since {{time, datetime}}" }',
+      'src/i18n/de.json': '{ "at": "Seit {{time, relativetime}}" }',
       'src/lib/datetime.ts': 'export const ok = new Date().getHours();',
     });
     const r = run(root);
@@ -68,6 +69,7 @@ describe('fitness function dates', () => {
       'src/Bad.tsx:7 getUTCFullYear',
       'src/Bad.tsx:8 toDateString',
       'src/i18n/en.json',
+      'src/i18n/de.json',
     ])
       expect(r.out).toContain(want);
     expect(r.out).not.toContain('dates src/lib/datetime.ts');

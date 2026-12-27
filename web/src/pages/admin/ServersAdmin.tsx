@@ -33,13 +33,13 @@ import { PageHeader } from '@/components/PageHeader';
 import { roleOf } from '@/nav';
 import { useZones } from '@/api/zones';
 import { formatDateTime } from '@/lib/datetime';
+import { useNote, type Say } from '@/lib/message';
 
 type GamePort = components['schemas']['GamePort'];
-type Message = { ok: boolean; text: string } | null;
 
 const field = 'h-11 rounded-md border border-control bg-surface px-3 disabled:opacity-70';
 
-function Note({ message }: { message: Message }) {
+function Note({ message }: { message: ReturnType<typeof useNote>[0] }) {
   if (!message) return null;
   return (
     <p
@@ -118,7 +118,7 @@ function ServerPanel({
   const [made, setMade] = useState<Server>();
   const server = opened ?? made;
   const [d, setD] = useState<Draft>(() => draftOf(server));
-  const [message, setMessage] = useState<Message>(null);
+  const [message, setMessage] = useNote();
   const [conflict, setConflict] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -177,8 +177,8 @@ function ServerPanel({
       httpApi && (result === 'ok' || result === 'auth_failed') ? `${result}_token` : result;
     setMessage(
       r.ok
-        ? { ok: result === 'ok', text: t(`servers.testResult.${key}`) }
-        : { ok: false, text: reasonText(t, r) },
+        ? { ok: result === 'ok', text: (t) => t(`servers.testResult.${key}`) }
+        : { ok: false, text: (t) => reasonText(t, r) },
     );
   };
 
@@ -196,7 +196,7 @@ function ServerPanel({
   };
   // create sends the form as a new server and keeps the panel on it; the
   // password field starts empty again, it is never taken from the answer.
-  const create = async (done: (name: string) => string) => {
+  const create = async (done: (name: string) => Say) => {
     let created = null as Server | null;
     const r = await saving(
       outcome('new', async () => {
@@ -205,7 +205,7 @@ function ServerPanel({
     );
     void qc.invalidateQueries({ queryKey: serversKey });
     if (!r.ok || !created) {
-      setMessage({ ok: false, text: reasonText(t, r) });
+      setMessage({ ok: false, text: (t) => reasonText(t, r) });
       return;
     }
     const s: Server = created;
@@ -221,17 +221,17 @@ function ServerPanel({
     if (!d.password) {
       setMessage({
         ok: false,
-        text: t(httpApi ? 'servers.saveAsNewToken' : 'servers.saveAsNewPassword'),
+        text: (t) => t(httpApi ? 'servers.saveAsNewToken' : 'servers.saveAsNewPassword'),
       });
       return;
     }
-    void once(() => create((name) => t('servers.savedAsNew', { name })));
+    void once(() => create((name) => (t) => t('servers.savedAsNew', { name })));
   };
 
   const save = (e: FormEvent) => {
     e.preventDefault();
     void once(() =>
-      server ? change(server) : create((name) => t('servers.createdStay', { name })),
+      server ? change(server) : create((name) => (t) => t('servers.createdStay', { name })),
     );
   };
   // Save goes out at once; Undo sends the previous state, but never for a
@@ -251,10 +251,14 @@ function ServerPanel({
     );
     if (r.reason === 'conflict') {
       setConflict(true);
-      setMessage({ ok: false, text: t('admin.conflict') });
+      setMessage({ ok: false, text: (t) => t('admin.conflict') });
       return null;
     }
-    setMessage(r.ok ? { ok: true, text: t('admin.saved') } : { ok: false, text: reasonText(t, r) });
+    setMessage(
+      r.ok
+        ? { ok: true, text: (t) => t('admin.saved') }
+        : { ok: false, text: (t) => reasonText(t, r) },
+    );
     if (done) {
       setBase(done);
       setD(draftOf(done));
@@ -268,7 +272,7 @@ function ServerPanel({
     const credentials = !!d.password;
     const after = await write(s.id, before, d);
     if (!after) return;
-    const label = t('servers.undo.changed', { name: after.name });
+    const label: Say = (t) => t('servers.undo.changed', { name: after.name });
     if (credentials) saved(label);
     else saved(label, () => void write(s.id, after, old));
   };
@@ -590,7 +594,7 @@ function ServerPanel({
             );
             void qc.invalidateQueries({ queryKey: serversKey });
             if (r.ok) onClose();
-            else setMessage({ ok: false, text: reasonText(t, r) });
+            else setMessage({ ok: false, text: (t) => reasonText(t, r) });
           }}
         />
       )}

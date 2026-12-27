@@ -21,11 +21,12 @@ import { useUndo, useUnsaved } from '@/lib/undo';
 import { cn } from '@/lib/utils';
 import { lockedOk, reasonText } from '@/lib/admin';
 import { plainText } from '@/lib/foreign';
-import { areaTitle } from '@/lib/zones';
+import { ownAreaTitle } from '@/lib/area';
 import type { Refusal } from '@/lib/problem';
 import { Card, Cards } from './Cards';
 import { PhoneNote } from './PhoneNote';
 import { PageHeader } from '@/components/PageHeader';
+import { useNote, useText } from '@/lib/message';
 
 function ListPanel({
   list,
@@ -44,7 +45,7 @@ function ListPanel({
   const lists = useCommandLists(true);
   const [draft, setDraft] = useState<CommandList>(list);
   const [path, setPath] = useState('');
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [message, setMessage] = useNote();
   const [removing, setRemoving] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [base, setBase] = useState(list);
@@ -71,10 +72,14 @@ function ListPanel({
     );
     if (r.reason === 'conflict') {
       setConflict(true);
-      setMessage({ ok: false, text: t('admin.conflict') });
+      setMessage({ ok: false, text: (t) => t('admin.conflict') });
       return null;
     }
-    setMessage(r.ok ? { ok: true, text: t('admin.saved') } : { ok: false, text: reasonText(t, r) });
+    setMessage(
+      r.ok
+        ? { ok: true, text: (t) => t('admin.saved') }
+        : { ok: false, text: (t) => reasonText(t, r) },
+    );
     if (done) {
       setBase(done);
       setDraft(done);
@@ -86,12 +91,15 @@ function ListPanel({
     const before = base;
     const after = await write(before, draft);
     if (after)
-      saved(t('lists.undo.changed', { name: after.name }), () => void write(after, before));
+      saved(
+        (t) => t('lists.undo.changed', { name: after.name }),
+        () => void write(after, before),
+      );
   };
   const change = (next: CommandList) => {
     if (conflict) return;
     setDraft(next);
-    setMessage(lockedOk(next.entries) ? null : { ok: false, text: t('lists.oneLocked') });
+    setMessage(lockedOk(next.entries) ? null : { ok: false, text: (t) => t('lists.oneLocked') });
   };
   const add = (e: FormEvent) => {
     e.preventDefault();
@@ -254,7 +262,7 @@ function ListPanel({
           );
           void qc.invalidateQueries({ queryKey: commandListsKey });
           if (r.ok) onClose();
-          else setMessage({ ok: false, text: reasonText(t, r) });
+          else setMessage({ ok: false, text: (t) => reasonText(t, r) });
         }}
       />
     </aside>
@@ -275,7 +283,7 @@ export function CommandListsPage() {
   const [open, setOpen] = useState<string | null>(null);
   const { guard } = useUndo();
   const [name, setName] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useText();
   const areas = useAreas();
   const zones = useZones();
   const choices = (areas.data ?? []).filter((a) => a.key !== '');
@@ -283,7 +291,7 @@ export function CommandListsPage() {
   const areaKey = choices.length === 1 ? (choices[0]?.key ?? '') : picked;
   const areaOf = (key?: string) =>
     key
-      ? areaTitle(
+      ? ownAreaTitle(
           t,
           areas.data?.find((a) => a.key === key),
           zones.data ?? [],
@@ -302,7 +310,7 @@ export function CommandListsPage() {
 
   const create = async (e: FormEvent) => {
     e.preventDefault();
-    setError('');
+    setError();
     try {
       const l = must(
         await api.POST('/command-lists', {
@@ -313,7 +321,7 @@ export function CommandListsPage() {
       await qc.invalidateQueries({ queryKey: commandListsKey });
       setOpen(l.id);
     } catch (err) {
-      setError(reasonText(t, (err as { problem?: Refusal }).problem));
+      setError((t) => reasonText(t, (err as { problem?: Refusal }).problem));
     }
   };
 

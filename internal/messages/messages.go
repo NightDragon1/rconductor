@@ -10,7 +10,9 @@ import (
 	"context"
 	"database/sql"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -116,6 +118,10 @@ func NewService(st *store.Store, checker *perm.Checker, log *slog.Logger) *Servi
 type Message struct {
 	ID, SenderID, SenderPseudonym, Audience, Text string
 	CreatedAt                                     time.Time
+	// Code and Params name the text of a system message for its
+	// translation (D-339); empty for the others and for older ones.
+	Code   string
+	Params map[string]any
 	// RecipientCount is for the sender and the RCON admin only; -1 hides it.
 	RecipientCount int
 	CommentCount   int
@@ -226,7 +232,12 @@ func (s *Service) view(ctx context.Context, req users.Request, id, at, after str
 			return nil, err
 		}
 		m := Message{ID: r.ID, SenderID: r.SenderID.String, SenderPseudonym: r.SenderPseudonym, Audience: r.Audience,
-			Text: r.Text, CreatedAt: created, RecipientCount: -1, CommentCount: int(r.Comments), Read: r.Unread == 0}
+			Text: r.Text, CreatedAt: created, RecipientCount: -1, CommentCount: int(r.Comments), Read: r.Unread == 0, Code: r.Code.String}
+		if r.Params.Valid {
+			if err := json.Unmarshal([]byte(r.Params.String), &m.Params); err != nil {
+				return nil, fmt.Errorf("params of message %s: %w", r.ID, err)
+			}
+		}
 		if admin == 1 || r.SenderID.Valid && r.SenderID.String == req.Actor.ID {
 			m.RecipientCount = int(r.Recipients)
 		}

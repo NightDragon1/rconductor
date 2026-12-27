@@ -7,7 +7,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
@@ -163,15 +165,24 @@ const (
 // rule checks one setting value; it returns the value to store.
 type rule func(raw json.RawMessage) (any, error)
 
+// valueError says what a value must be, with the code of its text (NFR-007).
+type valueError struct {
+	code, must string
+	params     map[string]any
+}
+
+func (e *valueError) Error() string { return e.must }
+
 func durationRule(lo, hi time.Duration) rule {
 	return func(raw json.RawMessage) (any, error) {
 		var v string
 		if err := json.Unmarshal(raw, &v); err != nil {
-			return nil, fmt.Errorf("a duration such as \"24h\"")
+			return nil, &valueError{code: "setting.duration_form", must: "a duration such as \"24h\""}
 		}
 		d, err := time.ParseDuration(v)
 		if err != nil || d < lo || d > hi {
-			return nil, fmt.Errorf("a duration from %s to %s", lo, hi)
+			return nil, &valueError{code: "setting.duration", must: fmt.Sprintf("a duration from %s to %s", lo, hi),
+				params: map[string]any{"min": lo.String(), "max": hi.String()}}
 		}
 		return d.String(), nil
 	}
@@ -181,7 +192,8 @@ func intRule(lo, hi int) rule {
 	return func(raw json.RawMessage) (any, error) {
 		var n int
 		if err := json.Unmarshal(raw, &n); err != nil || n < lo || n > hi {
-			return nil, fmt.Errorf("a whole number from %d to %d", lo, hi)
+			return nil, &valueError{code: "setting.number", must: fmt.Sprintf("a whole number from %d to %d", lo, hi),
+				params: map[string]any{"min": lo, "max": hi}}
 		}
 		return n, nil
 	}
@@ -193,7 +205,7 @@ func boolRule(raw json.RawMessage) (any, error) {
 	if s := string(bytes.TrimSpace(raw)); s == "true" || s == "false" {
 		return s == "true", nil
 	}
-	return nil, fmt.Errorf("true or false")
+	return nil, &valueError{code: "setting.switch", must: "true or false"}
 }
 
 // flagRule takes exactly true or false for a feature flag (NFR-019).
@@ -201,7 +213,7 @@ func flagRule(raw json.RawMessage) (any, error) {
 	if s := string(raw); s == "true" || s == "false" {
 		return s == "true", nil
 	}
-	return nil, fmt.Errorf("true or false")
+	return nil, &valueError{code: "setting.switch", must: "true or false"}
 }
 
 // settingRules are the global settings the RCON admin may change (Design
@@ -236,6 +248,10 @@ var settingRules = map[string]rule{
 	// Warning of a lasting load (UI-030).
 	agentview.SettingLoadPercent:  intRule(agentview.MinLoadPercent, agentview.MaxLoadPercent),
 	agentview.SettingLoadDuration: durationRule(agentview.MinLoadDuration, agentview.MaxLoadDuration),
+	// What server admins see (UI-032).
+	agentview.SettingDisplayCPU:   boolRule,
+	agentview.SettingDisplayMem:   boolRule,
+	agentview.SettingDisplayPorts: boolRule,
 	// Second factor (AUTH-008).
 	auth.SettingTOTPRequired:                boolRule,
 	auth.SettingSecondFactorWindow:          durationRule(auth.MinSecondFactorWindow, time.Hour),
@@ -365,11 +381,16 @@ func (s *Service) UpdateSettings(ctx context.Context, req Request, in map[string
 			r, ok = flagRule, true
 		}
 		if !ok {
-			return nil, &InvalidError{Detail: fmt.Sprintf("unknown setting %q", k)}
+			return nil, &InvalidError{Code: "setting.unknown", Detail: fmt.Sprintf("unknown setting %q", k), Params: map[string]any{"setting": k}}
 		}
 		v, err := r(raw)
 		if err != nil {
-			return nil, &InvalidError{Detail: fmt.Sprintf("%s must be %s", k, err)}
+			refused := &InvalidError{Code: "setting.value", Detail: fmt.Sprintf("%s must be %s", k, err), Params: map[string]any{"setting": k}}
+			if bad := (*valueError)(nil); errors.As(err, &bad) {
+				refused.Code = bad.code
+				maps.Copy(refused.Params, bad.params)
+			}
+			return nil, refused
 		}
 		b, _ := json.Marshal(v)
 		values[k] = string(b)

@@ -19,3 +19,17 @@ export const codeText = (t: TFunction, p?: Refusal): string =>
 // detailText is the text of its code, else the English one of the backend.
 export const detailText = (t: TFunction, p?: Refusal): string =>
   codeText(t, p) || (p?.detail?.trim() ?? '');
+
+// noticeText is a system message in the chosen language; one without a
+// code or with an unknown one, and every message of a user, as it was
+// written (D-339).
+export const noticeText = (
+  t: TFunction,
+  m: { code?: string; params?: Record<string, unknown>; text: string },
+): string => (m.code && t(m.code, { ...m.params, defaultValue: '' })) || m.text;
+
+// effectText is an effect of a preview, by its code or else its kind.
+export const effectText = (
+  t: TFunction,
+  e: { kind: string; code?: string; params?: Record<string, unknown>; text: string },
+): string => noticeText(t, { ...e, code: e.code ?? (e.params && `effect.${e.kind}`) });

@@ -6,10 +6,10 @@
 // included, is read as syntax (comments and strings do not count) for
 // toLocale*String, toDateString and the like, Intl.DateTimeFormat or
 // Intl.RelativeTimeFormat and the Date getters a format is composed of;
-// the language file must not format a date through i18next. Wire formats
+// no language file may format a date through i18next. Wire formats
 // (toISOString, getTime) stay allowed. Optional argument: the directory of
 // a project to check.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import ts from 'typescript';
 
@@ -80,8 +80,9 @@ const files = ts.sys
 for (const f of files) check(f);
 
 // i18next formats dates in the text itself: {{at, datetime}}.
-const lang = join(src, 'i18n', 'en.json');
-if (existsSync(lang)) {
+const dir = join(src, 'i18n');
+for (const f of existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.json')) : []) {
+  const lang = join(dir, f);
   readFileSync(lang, 'utf8')
     .split('\n')
     .forEach((l, i) => {

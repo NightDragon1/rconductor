@@ -23,11 +23,12 @@ func TestSystemMessage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, err := s.SystemTx(ctx, tx, []string{a.Actor.ID, b.Actor.ID, a.Actor.ID}, "x left the zone Z as moderator.")
+	id, err := s.SystemTx(ctx, tx, []string{a.Actor.ID, b.Actor.ID, a.Actor.ID}, "notice.moderator_left", "x left the zone Z as moderator.",
+		map[string]any{"name": "x", "zone": "Z"})
 	if err != nil || id == "" {
 		t.Fatalf("system message = %q, %v", id, err)
 	}
-	if none, err := s.SystemTx(ctx, tx, nil, "nobody"); err != nil || none != "" {
+	if none, err := s.SystemTx(ctx, tx, nil, "notice.none", "nobody", nil); err != nil || none != "" {
 		t.Fatalf("without recipients = %q, %v", none, err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -40,6 +41,12 @@ func TestSystemMessage(t *testing.T) {
 		page, err := s.List(ctx, r.req, 10, "", "")
 		if err != nil || len(page.Items) != r.want {
 			t.Errorf("%s sees %+v, %v; want %d", r.req.Pseudonym, page, err, r.want)
+		}
+		// D-339: the text is English, code and values name it.
+		for _, m := range page.Items {
+			if m.Code != "notice.moderator_left" || m.Text != "x left the zone Z as moderator." || len(m.Params) != 2 || m.Params["name"] != "x" || m.Params["zone"] != "Z" {
+				t.Errorf("%s sees %+v", r.req.Pseudonym, m)
+			}
 		}
 	}
 	var n, sends int

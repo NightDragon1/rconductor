@@ -9,6 +9,7 @@ import type { components } from '@/api/schema';
 import { AuthFrame, FormError } from '@/components/AuthFrame';
 import { Button } from '@/components/ui/button';
 import { formatDateTime } from '@/lib/datetime';
+import type { Say } from '@/lib/message';
 
 type Confirmation = components['schemas']['EmailConfirmation'];
 
@@ -17,7 +18,7 @@ type State =
   | { kind: 'ask'; c: Confirmation }
   | { kind: 'done'; c: Confirmation }
   | { kind: 'gone'; expiredAt?: string }
-  | { kind: 'error'; text: string };
+  | { kind: 'error'; text: Say };
 
 // tokenOf takes the token from the fragment once and removes it from the
 // address bar, so that it stays in no history entry.
@@ -48,7 +49,7 @@ export function ConfirmEmailPage() {
     const retry = Number(r.response.headers.get('Retry-After'));
     return {
       kind: 'error',
-      text:
+      text: (t) =>
         r.response.status === 429
           ? t('confirmEmail.tooMany', { count: Math.max(1, Math.ceil((retry || 60) / 60)) })
           : t('confirmEmail.failed'),
@@ -71,7 +72,7 @@ export function ConfirmEmailPage() {
         toState(await api.POST('/email-confirmations/confirm', { body: { token } }), 'done'),
       );
     } catch {
-      setAfter({ kind: 'error', text: t('confirmEmail.failed') });
+      setAfter({ kind: 'error', text: (t) => t('confirmEmail.failed') });
     }
   };
 
@@ -81,7 +82,7 @@ export function ConfirmEmailPage() {
       ? { kind: 'gone' }
       : (lookup.data ??
         (lookup.isError
-          ? { kind: 'error', text: t('confirmEmail.failed') }
+          ? { kind: 'error', text: (t) => t('confirmEmail.failed') }
           : { kind: 'loading' })));
   const title = {
     loading: 'confirmEmail.title',
@@ -131,7 +132,7 @@ export function ConfirmEmailPage() {
           </Link>
         </>
       )}
-      {state.kind === 'error' && <FormError text={state.text} />}
+      {state.kind === 'error' && <FormError text={state.text(t)} />}
     </AuthFrame>
   );
 }

@@ -17,6 +17,7 @@ import { useUndo } from '@/lib/undo';
 import { reasonText } from '@/lib/admin';
 import { UserZones } from './UserZones';
 import { formatDateTime } from '@/lib/datetime';
+import { useNote, type Say } from '@/lib/message';
 
 // UserPanel shows a managed user beside the list (Design 6.1, 9.6): the
 // assignments per zone and the actions on the account. Only what the
@@ -41,7 +42,7 @@ export function UserPanel({
     'reset' | 'remove' | 'lock' | 'unlock' | 'sessions' | 'factor' | null
   >(null);
   const panel = useReveal<HTMLElement>();
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [message, setMessage] = useNote();
   const [temp, setTemp] = useState('');
   const tempRef = useRef<HTMLParagraphElement>(null);
 
@@ -49,9 +50,9 @@ export function UserPanel({
     void qc.invalidateQueries({ queryKey: managedUsersKey });
     void qc.invalidateQueries({ queryKey: zoneAssignmentsKey });
   };
-  const report = async (run: () => Promise<unknown>, done: string) => {
+  const report = async (run: () => Promise<unknown>, done: Say) => {
     const r = await outcome(user.id, run);
-    setMessage(r.ok ? { ok: true, text: done } : { ok: false, text: reasonText(t, r) });
+    setMessage(r.ok ? { ok: true, text: done } : { ok: false, text: (t) => reasonText(t, r) });
     refresh();
   };
   // The version of the last read or write goes along as If-Match
@@ -69,16 +70,24 @@ export function UserPanel({
   // Locking asks, also as the Undo of an unlock.
   const unlock = async () => {
     const r = await outcome(user.id, patch({ disabled: false }));
-    setMessage(r.ok ? { ok: true, text: t('admin.saved') } : { ok: false, text: reasonText(t, r) });
+    setMessage(
+      r.ok
+        ? { ok: true, text: (t) => t('admin.saved') }
+        : { ok: false, text: (t) => reasonText(t, r) },
+    );
     refresh();
-    if (r.ok) saved(t('admin.undo.unlocked', { name: user.pseudonym }), () => setConfirm('lock'));
+    if (r.ok)
+      saved(
+        (t) => t('admin.undo.unlocked', { name: user.pseudonym }),
+        () => setConfirm('lock'),
+      );
   };
 
   const endSessions = () =>
     report(
       async () =>
         must(await api.DELETE('/users/{id}/sessions', { params: { path: { id: user.id } } })),
-      t('admin.sessionsEnded'),
+      (t) => t('admin.sessionsEnded'),
     );
 
   return (
@@ -211,7 +220,7 @@ export function UserPanel({
         onClose={() => setConfirm(null)}
         onConfirm={() => {
           setConfirm(null);
-          void report(patch({ disabled: true }), t('admin.saved'));
+          void report(patch({ disabled: true }), (t) => t('admin.saved'));
         }}
       />
       <ConfirmDialog
@@ -223,7 +232,7 @@ export function UserPanel({
         onClose={() => setConfirm(null)}
         onConfirm={() => {
           setConfirm(null);
-          void report(patch({ disabled: false }), t('admin.saved'));
+          void report(patch({ disabled: false }), (t) => t('admin.saved'));
         }}
       />
       <ConfirmDialog
@@ -246,12 +255,15 @@ export function UserPanel({
         onClose={() => setConfirm(null)}
         onConfirm={() => {
           setConfirm(null);
-          void report(async () => {
-            const r = must(
-              await api.POST('/users/{id}/password-reset', { params: { path: { id: user.id } } }),
-            );
-            setTemp(r.password);
-          }, t('admin.resetDone'));
+          void report(
+            async () => {
+              const r = must(
+                await api.POST('/users/{id}/password-reset', { params: { path: { id: user.id } } }),
+              );
+              setTemp(r.password);
+            },
+            (t) => t('admin.resetDone'),
+          );
         }}
       />
       <ConfirmDialog
@@ -262,12 +274,15 @@ export function UserPanel({
         onClose={() => setConfirm(null)}
         onConfirm={() => {
           setConfirm(null);
-          void report(async () => {
-            const r = await api.DELETE('/users/{id}/second-factor', {
-              params: { path: { id: user.id } },
-            });
-            if (!r.response.ok) must(r);
-          }, t('admin.resetFactorDone'));
+          void report(
+            async () => {
+              const r = await api.DELETE('/users/{id}/second-factor', {
+                params: { path: { id: user.id } },
+              });
+              if (!r.response.ok) must(r);
+            },
+            (t) => t('admin.resetFactorDone'),
+          );
         }}
       />
       <ConfirmDialog
@@ -281,7 +296,7 @@ export function UserPanel({
           void report(
             async () =>
               must(await api.DELETE('/users/{id}', { params: { path: { id: user.id } } })),
-            t('admin.removed'),
+            (t) => t('admin.removed'),
           ).then(onClose);
         }}
       >

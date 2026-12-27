@@ -59,7 +59,7 @@ func toAPIZone(z zones.Zone) api.Zone {
 func toAPIEffects(effects []zones.Effect) []api.PreviewEffect {
 	out := make([]api.PreviewEffect, 0, len(effects))
 	for _, e := range effects {
-		pe := api.PreviewEffect{Kind: e.Kind, Text: e.Text}
+		pe := api.PreviewEffect{Kind: e.Kind, Text: e.Text, Code: strPtr(e.Code), Params: paramsPtr(e.Params)}
 		if id, err := uuid.Parse(e.ZoneID); err == nil {
 			pe.ZoneId = &id
 		}

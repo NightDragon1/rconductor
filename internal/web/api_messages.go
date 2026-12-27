@@ -69,7 +69,7 @@ func (s *apiServer) CreateMessage(ctx context.Context, req api.CreateMessageRequ
 // apiMessage is a message as the API shows it.
 func apiMessage(m messages.Message) api.Message {
 	out := api.Message{Audience: api.MessageAudience(m.Audience), CommentCount: m.CommentCount, CreatedAt: m.CreatedAt,
-		Read: m.Read, Text: m.Text, Sender: api.MessageAuthor{Pseudonym: m.SenderPseudonym}}
+		Read: m.Read, Text: m.Text, Code: strPtr(m.Code), Params: paramsPtr(m.Params), Sender: api.MessageAuthor{Pseudonym: m.SenderPseudonym}}
 	out.Id, _ = uuid.Parse(m.ID)
 	if id, err := uuid.Parse(m.SenderID); err == nil {
 		out.Sender.Id = &id

@@ -101,14 +101,11 @@
     "title": "Overview",
     "summaryServers_one": "{{count}} server",
     "summaryServers_other": "{{count}} servers",
-    "summaryAgents_one": "{{count}} agent",
-    "summaryAgents_other": "{{count}} agents",
     "search": "Search servers …",
     "searchLabel": "Search servers by name",
     "empty": "No servers yet.",
     "noMatch": "No server matches the search.",
     "hostUnnamed": "Host {{n}}",
-    "withoutAgent": "Servers without agent",
     "hostSummary_one": "{{count}} server · running {{running}} · stopped {{stopped}} · error {{error}}",
     "hostSummary_other": "{{count}} servers · running {{running}} · stopped {{stopped}} · error {{error}}"
   },
@@ -124,19 +121,8 @@
     "back": "Back to the overview"
   },
   "health": {
-    "label": "Health",
     "servers": "Servers",
-    "serversSub": "up",
-    "stopped": "{{count}} stopped",
-    "agents": "Agents",
     "agentsSub": "connected",
-    "rconErrors": "RCON errors",
-    "restartLoops": "Restart loops",
-    "users": "Users",
-    "usersSub": "active · {{count}} locked",
-    "none": "none",
-    "notices": "Notices",
-    "noNotices": "Everything is fine.",
     "restartLoop": "restarts again and again (3 or more starts in 10 minutes)",
     "rconOffline": "RCON not reachable",
     "rconAuth": "RCON password rejected",
@@ -498,7 +484,6 @@
     "players": "Players online",
     "pick": "Put the name into the player field",
     "pickHint": "Click a player field, then a name",
-    "myHistory": "My history",
     "showAll": "Show all",
     "reason": {
       "not_found": "This server is no longer yours to command",
@@ -579,7 +564,8 @@
     "phoneReadOnlyUsers": "Read-only on a phone, apart from locking, unlocking and ending sessions. Use a larger screen for other changes.",
     "locked": "Locked",
     "lockTitle": "Lock {{name}}?",
-    "lockManyTitle": "Lock {{count}} users?",
+    "lockManyTitle_one": "Lock {{count}} user?",
+    "lockManyTitle_other": "Lock {{count}} users?",
     "lockText": "This user can no longer sign in and open sessions end.",
     "unlockTitle": "Unlock {{name}}?",
     "unlockText": "This user can sign in again.",
@@ -625,7 +611,8 @@
     "noMatch": "No user matches.",
     "bulk": {
       "label": "Mass actions",
-      "selected": "{{count}} selected",
+      "selected_one": "{{count}} selected",
+      "selected_other": "{{count}} selected",
       "results": "Result per user",
       "allDone": "Done for every user.",
       "someFailed": "{{ok}} done, {{failed}} failed.",
@@ -673,7 +660,8 @@
     "saved": "Saved.",
     "undo": {
       "unlocked": "{{name}} unlocked",
-      "bulk": "{{action}}: {{count}} users"
+      "bulk_one": "{{action}}: {{count}} user",
+      "bulk_other": "{{action}}: {{count}} users"
     },
     "summary_one": "{{count}} user · {{locked}} locked",
     "summary_other": "{{count}} users · {{locked}} locked",
@@ -763,7 +751,6 @@
     "apiToken": "API token",
     "newApiToken": "New API token",
     "apiTokenHint": "Made in the console of the game server. It leaves the panel only to the trusted certificate.",
-    "certificate": "Certificate (SHA-256)",
     "shownCertificate": "Certificate the server shows",
     "trustedCertificate": "Trusted certificate",
     "trust": "Trust this certificate",
@@ -826,7 +813,8 @@
   },
   "agents": {
     "explain": "One agent per host, the machine your game servers run on. Pair new agents and give each host its display name.",
-    "summary": "{{count}} paired · {{connected}} connected",
+    "summary_one": "{{count}} paired · {{connected}} connected",
+    "summary_other": "{{count}} paired · {{connected}} connected",
     "displayName": "Display name",
     "noDisplayName": "–",
     "displayNameEdit": "Set display name",
@@ -1082,6 +1070,18 @@
       "load_warn_duration": {
         "label": "Time until the warning",
         "help": "How long the load must stay that high before it warns, 1 to 60 minutes."
+      },
+      "display_cpu": {
+        "label": "Show CPU",
+        "help": "CPU load of servers and hosts."
+      },
+      "display_mem": {
+        "label": "Show RAM",
+        "help": "Memory in use of servers and hosts."
+      },
+      "display_ports": {
+        "label": "Show ports",
+        "help": "Game ports of the servers."
       },
       "ratelimit_per_minute": {
         "label": "Commands per minute: {{role}}",
@@ -1477,7 +1477,8 @@
     "sent": "Invitation sent to {{name}}",
     "duplicate": "The user already has an assignment in one of these zones.",
     "alreadyAssigned": "already assigned",
-    "serverAdminOfArea": "The user is server admin of this area and cannot be moderator or supporter here."
+    "serverAdminOfArea": "The user is server admin of this area and cannot be moderator or supporter here.",
+    "zones": "Zones"
   },
   "userCombobox": {
     "placeholder": "Type at least 2 characters of the username",
@@ -1561,7 +1562,8 @@
       "name_length": "A display name has at most {{max}} characters.",
       "name_required": "Enter a display name.",
       "no_own_log": "The agent does not send its own log.",
-      "unavailable": "The agent is not connected."
+      "unavailable": "The agent is not connected.",
+      "unsupported": "The agent does not support this. Update the agent."
     },
     "assignment": {
       "already_assigned": "Already assigned in this zone.",
@@ -1691,6 +1693,8 @@
     },
     "server": {
       "action": "The action must be start, stop or restart.",
+      "action_refused": "The agent or Docker refused the action.",
+      "action_timeout": "The action did not finish in time.",
       "agent": "The agent is unknown or not active.",
       "agent_and_container": "Agent and container must be set together.",
       "certificate_untrusted": "Test the connection and trust the certificate of the server first.",
@@ -1700,6 +1704,7 @@
       "game_port": "A game port needs a port from 1 to 65535, TCP or UDP and a name.",
       "host": "The host must be an IP address or a host name.",
       "host_length": "The host has 1 to {{max}} characters.",
+      "log_lines": "The number of lines must be {{min}} to {{max}}.",
       "name_control": "A name must not contain control characters.",
       "name_length": "A name has 1 to {{max}} characters.",
       "name_taken": "A server with this name exists.",
@@ -1720,6 +1725,14 @@
     "session": {
       "password_change_required": "Change your password first.",
       "totp_setup_required": "Set up two-factor sign-in first."
+    },
+    "setting": {
+      "duration": "{{setting}}: enter a duration from {{min}} to {{max}}.",
+      "duration_form": "{{setting}}: enter a duration such as 24h.",
+      "number": "{{setting}}: enter a whole number from {{min}} to {{max}}.",
+      "switch": "{{setting}} must be on or off.",
+      "unknown": "Unknown setting {{setting}}.",
+      "value": "The value of {{setting}} is not valid."
     },
     "smtp": {
       "ca_fetch": "The URL could not be read.",
@@ -1793,5 +1806,32 @@
       "server_twice": "This server is listed twice: {{id}}",
       "unassigned_rename": "The Unassigned zone cannot be renamed."
     }
+  },
+  "notice": {
+    "zone_moved": "The zone {{zone}} now belongs to other server admins.",
+    "moderator_left": "{{name}} left the zone {{zone}} as moderator.",
+    "supporter_left": "{{name}} left the zone {{zone}} as supporter.",
+    "admin_left_one": "{{name}} is no longer server admin of {{count}} server.",
+    "admin_left_other": "{{name}} is no longer server admin of {{count}} servers.",
+    "last_admin_left_one": "{{name}} left as the last server admin of {{count}} server; it has no server admin now.",
+    "last_admin_left_other": "{{name}} left as the last server admin of {{count}} servers; they have no server admin now."
+  },
+  "effect": {
+    "zone_moves": "The zone {{zone}} moves to its new admins as a whole.",
+    "new_unassigned_one": "{{count}} server goes to the Unassigned zone of its new admins.",
+    "new_unassigned_other": "{{count}} servers go to the Unassigned zone of their new admins.",
+    "zone_split_one": "The zone {{zone}} is split between {{count}} admin set.",
+    "zone_split_other": "The zone {{zone}} is split between {{count}} admin sets.",
+    "last_admin": "The zone {{zone}} loses its last admin.",
+    "promotion_one": "{{count}} person of the zone {{zone}} becomes its admin; the assignment ends.",
+    "promotion_other": "{{count}} people of the zone {{zone}} become its admins; their assignments end.",
+    "admin_gains_one": "An admin gains {{count}} server.",
+    "admin_gains_other": "An admin gains {{count}} servers.",
+    "admin_loses_one": "An admin loses {{count}} server.",
+    "admin_loses_other": "An admin loses {{count}} servers.",
+    "people_lose_one": "{{count}} person of the old zone loses access, servers: {{servers}}.",
+    "people_lose_other": "{{count}} people of the old zone lose access, servers: {{servers}}.",
+    "people_gain_one": "{{count}} person of the zone {{zone}} gains access, servers: {{servers}}.",
+    "people_gain_other": "{{count}} people of the zone {{zone}} gain access, servers: {{servers}}."
   }
 }

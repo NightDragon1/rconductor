@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { components } from '@/api/schema';
 import type { Server } from '@/api/servers';
 
 export type CardStatus =
@@ -148,16 +149,30 @@ export type Load = { cpu: LoadValue; ram: LoadValue & { limit?: number } };
 export function loadOf(s: Server): Load | undefined {
   const c = s.runtime?.container;
   if (!c) return undefined;
-  if (c.state !== 'running' || c.stale) return { cpu: { warn: false }, ram: { warn: false } };
-  const [mem, limit] = [c.mem_bytes, c.mem_limit || undefined];
+  if (c.state !== 'running' || c.stale) return noLoad;
   return {
     cpu: { value: c.cpu_load ?? c.cpu_percent, share: c.cpu_load, warn: !!c.cpu_overloaded },
-    ram: {
-      value: mem,
-      limit,
-      share: mem !== undefined && limit ? Math.min(100, (mem / limit) * 100) : undefined,
-      warn: !!c.mem_overloaded,
-    },
+    ram: ramOf(c.mem_bytes, c.mem_limit, c.mem_overloaded),
+  };
+}
+
+const noLoad: Load = { cpu: { warn: false }, ram: { warn: false } };
+
+// ramOf has a share only against a limit.
+function ramOf(value?: number, max?: number, warn = false): Load['ram'] {
+  const limit = max || undefined;
+  const share = value !== undefined && limit ? Math.min(100, (value / limit) * 100) : undefined;
+  return { value, limit, share, warn };
+}
+
+// hostLoadOf is the load of a host (AGT-018): CPU over all cores, RAM of
+// all it has; without values, from an agent before 1.5, and with stale ones
+// there is none.
+export function hostLoadOf(h?: components['schemas']['HostLoad']): Load {
+  if (!h || h.stale) return noLoad;
+  return {
+    cpu: { value: h.cpu_load, share: h.cpu_load, warn: !!h.cpu_overloaded },
+    ram: ramOf(h.mem_bytes, h.mem_total, h.mem_overloaded),
   };
 }
 

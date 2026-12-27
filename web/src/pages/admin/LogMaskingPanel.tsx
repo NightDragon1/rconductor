@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { reasonText } from '@/lib/admin';
 import { usePhone } from '@/lib/phone';
+import { useNote } from '@/lib/message';
 
 type Masking = components['schemas']['LogMasking'];
 const maskingKey = ['settings', 'log-masking'] as const;
@@ -50,7 +51,7 @@ export function LogMaskingPanel() {
     queryFn: async () => must(await api.GET('/settings/log-masking')),
   });
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [message, setMessage] = useNote();
   if (!masking.data) {
     return masking.isPending ? null : <p className="text-danger">{t('app.error')}</p>;
   }
@@ -65,7 +66,7 @@ export function LogMaskingPanel() {
     // Limits are whole numbers; anything else is refused before sending,
     // never sent as 0 or null (UI-016).
     if (![d.maxTexts, d.maxTextChars, d.budget].every((v) => /^\d+$/.test(v.trim()))) {
-      setMessage({ ok: false, text: t('logMasking.notNumber') });
+      setMessage({ ok: false, text: (t) => t('logMasking.notNumber') });
       return;
     }
     const body: components['schemas']['LogMaskingInput'] = {
@@ -85,14 +86,15 @@ export function LogMaskingPanel() {
       const problem = r.error as { reason?: string; detail?: string } | undefined;
       setMessage({
         ok: false,
-        text: problem?.reason === 'conflict' ? t('admin.conflict') : reasonText(t, problem),
+        text: (t) =>
+          problem?.reason === 'conflict' ? t('admin.conflict') : reasonText(t, problem),
       });
       if (problem?.reason === 'conflict') void qc.invalidateQueries({ queryKey: maskingKey });
       return;
     }
     setDraft(null);
     qc.setQueryData(maskingKey, r.data);
-    setMessage({ ok: true, text: t('admin.saved') });
+    setMessage({ ok: true, text: (t) => t('admin.saved') });
   };
 
   const number = (label: string, value: string, key: keyof Draft) => (

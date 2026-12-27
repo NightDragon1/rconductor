@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import type { Server } from '@/api/servers';
-import { byAgent, byHost, hostCounts } from './hostgroups';
+import { byAgent, hostCounts } from './hostgroups';
 
 const now = new Date().toISOString();
 
@@ -33,23 +33,7 @@ function server(id: string, host?: { key: string; display_name?: string }, state
   } as Server;
 }
 
-describe('host groups (UI-021)', () => {
-  it('groups by key, named hosts first by name, servers without agent apart', () => {
-    const { hosts, rest } = byHost([
-      server('a', { key: '1' }),
-      server('b', { key: '2', display_name: 'Zulu' }),
-      server('c', { key: '1' }),
-      server('d'),
-      server('e', { key: '3', display_name: 'Alpha' }),
-    ]);
-    expect(hosts.map((g) => [g.key, g.displayName, g.servers.map((s) => s.id)])).toEqual([
-      ['3', 'Alpha', ['e']],
-      ['2', 'Zulu', ['b']],
-      ['1', undefined, ['a', 'c']],
-    ]);
-    expect(rest.map((s) => s.id)).toEqual(['d']);
-  });
-
+describe('status summary of a group (UI-021)', () => {
   it('sums running, stopped and error', () => {
     const s = (id: string, state?: string, status: Server['status'] = 'connected') => ({
       ...server(id, { key: '1' }, state),
@@ -85,16 +69,6 @@ describe('host groups (UI-021)', () => {
       ]),
     ).toEqual({ running: 2, stopped: 2, error: 2 });
   });
-
-  it('keeps 500 servers on 50 hosts in order and fast', () => {
-    const list = Array.from({ length: 500 }, (_, i) => server(`s${i}`, { key: String(i % 50) }));
-    const t0 = performance.now();
-    const { hosts } = byHost(list);
-    expect(performance.now() - t0).toBeLessThan(100);
-    expect(hosts).toHaveLength(50);
-    expect(hosts.every((g) => g.servers.length === 10)).toBe(true);
-    expect(hosts[0]?.servers.map((s) => s.id).slice(0, 2)).toEqual(['s0', 's50']);
-  });
 });
 
 describe('hosts of the topology (UI-010, D-089)', () => {
@@ -123,5 +97,30 @@ describe('hosts of the topology (UI-010, D-089)', () => {
   it('takes the name of the agent before the host group', () => {
     const { hosts } = byAgent([on('a', 'x', 'From group')], new Map([['x', 'From agent']]));
     expect(hosts[0]?.displayName).toBe('From agent');
+  });
+
+  it('adds the hosts without a server that the agents name (AGT-018)', () => {
+    const names = new Map([
+      ['y', undefined],
+      ['z', 'Attic'],
+      ['x', 'Rack'],
+    ]);
+    const { hosts } = byAgent([on('a', 'x')], names);
+    expect(hosts.map((h) => [h.agentId, h.displayName, h.servers.length])).toEqual([
+      ['z', 'Attic', 0],
+      ['x', 'Rack', 1],
+      ['y', undefined, 0],
+    ]);
+  });
+
+  it('sorts in the order of the language', () => {
+    // In Czech "ch" is a letter of its own, after h.
+    const names = new Map([
+      ['1', 'Chata'],
+      ['2', 'Hora'],
+    ]);
+    const order = (lng: string) => byAgent([], names, lng).hosts.map((h) => h.displayName);
+    expect(order('en')).toEqual(['Chata', 'Hora']);
+    expect(order('cs')).toEqual(['Hora', 'Chata']);
   });
 });

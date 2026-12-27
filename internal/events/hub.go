@@ -86,8 +86,9 @@ type Viewer interface {
 // AgentViews provides the agent data of a server: the current value for a
 // new subscription, and live logs while someone follows them (UI-009).
 type AgentViews interface {
-	// Current returns the last metrics or log lines of the server.
-	Current(ctx context.Context, serverID, kind string) (any, bool)
+	// Current returns the last metrics or log lines of the server, in the
+	// view of the RCON admin or of a server admin.
+	Current(ctx context.Context, serverID, kind string, rconAdmin bool) (any, bool)
 	// FollowLogs keeps the logs of the server streaming until release.
 	FollowLogs(ctx context.Context, serverID string) (release func())
 }
@@ -463,7 +464,8 @@ func (h *Hub) subscribe(ctx context.Context, c *client, topic string) {
 	var current any
 	has := false
 	if agentKind(kind) {
-		current, has = h.agentViews.Current(ctx, server, kind)
+		rights, err := h.perm.For(ctx, c.p.UserID)
+		current, has = h.agentViews.Current(ctx, server, kind, err == nil && rights.Role == perm.RCONAdmin)
 	}
 	h.mu.Lock()
 	if c.subs[topic] != s {
@@ -532,6 +534,35 @@ func (h *Hub) PublishMessage(userIDs []string, e MessageEvent) {
 func (h *Hub) PublishAgentData(serverID, kind string, data any) {
 	h.each(kind, serverID, func(c *client, s *subscription) {
 		h.deliver(c, s, message{Type: "event", Topic: s.topic, Data: data})
+	})
+}
+
+// PublishMetrics sends the metrics of a server to the subscribers of
+// server.<id>.metrics, each in the view of his role now (UI-032).
+func (h *Hub) PublishMetrics(serverID string, rcon, admin any) {
+	h.each("metrics", serverID, func(c *client, s *subscription) {
+		rights, err := h.perm.For(context.Background(), c.p.UserID)
+		if err != nil {
+			return
+		}
+		data := admin
+		if rights.Role == perm.RCONAdmin {
+			data = rcon
+		}
+		h.deliver(c, s, message{Type: "event", Topic: s.topic, Data: data})
+	})
+}
+
+// PublishDisplay tells every server admin over user.rights that what he
+// sees changed, so that the interface loads session and servers again
+// (UI-032).
+func (h *Hub) PublishDisplay() {
+	h.each("rights", "", func(c *client, s *subscription) {
+		rights, err := h.perm.For(context.Background(), c.p.UserID)
+		if err != nil || rights.Role != perm.ServerAdmin {
+			return
+		}
+		h.deliver(c, s, message{Type: "event", Topic: s.topic})
 	})
 }
 
@@ -721,7 +752,7 @@ func (h *Hub) PublishRuntime(serverID string, rcon, admin, reduced any) {
 		sr, ok := rights.Server(serverID)
 		switch {
 		case !ok:
-		case sr.Agent && perm.Role(c.p.Role) == perm.RCONAdmin:
+		case sr.Agent && rights.Role == perm.RCONAdmin:
 			h.deliver(c, s, message{Type: "event", Topic: s.topic, Data: rcon})
 		case sr.Agent:
 			h.deliver(c, s, message{Type: "event", Topic: s.topic, Data: admin})

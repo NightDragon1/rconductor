@@ -11,6 +11,7 @@ import { Field } from '@/components/layout/Field';
 import { RequiredLegend } from '@/components/layout/RequiredLegend';
 import { PasswordInput } from '@/components/PasswordInput';
 import { Input } from '@/components/ui/input';
+import { useText } from '@/lib/message';
 
 // takeToken reads the token from the fragment once and removes it from
 // the address bar: a fragment never reaches a server, and the token goes
@@ -31,7 +32,7 @@ function takeToken(): string {
 export function InvitePage() {
   const { t } = useTranslation();
   const [token] = useState(takeToken);
-  const [error, setError] = useState('');
+  const [error, setError] = useText();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
 
@@ -39,10 +40,10 @@ export function InvitePage() {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const pw = String(f.get('password'));
-    if (pw.length < 12 || pw.length > 128) return setError(t('password.length'));
-    if (pw !== String(f.get('repeat'))) return setError(t('password.mismatch'));
+    if (pw.length < 12 || pw.length > 128) return setError((t) => t('password.length'));
+    if (pw !== String(f.get('repeat'))) return setError((t) => t('password.mismatch'));
     setBusy(true);
-    setError('');
+    setError();
     const r = await api.POST('/invites/redeem', {
       body: {
         token,
@@ -54,7 +55,7 @@ export function InvitePage() {
     setBusy(false);
     if (r.response.ok) return setDone(true);
     const s = r.response.status;
-    setError(t(s === 404 ? 'invite.expired' : s === 503 ? 'login.busy' : 'invite.rejected'));
+    setError((t) => t(s === 404 ? 'invite.expired' : s === 503 ? 'login.busy' : 'invite.rejected'));
   }
 
   return (

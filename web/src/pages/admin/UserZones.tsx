@@ -10,6 +10,7 @@ import { Field } from '@/components/layout/Field';
 import { Button } from '@/components/ui/button';
 import { reasonText } from '@/lib/admin';
 import { InviteAssignDialog } from './InviteAssign';
+import { useText } from '@/lib/message';
 
 // UserZones edits the assignments of one user in the side panel of Users
 // (UI-028, D-127): command list, may manage supporters, approval and
@@ -33,20 +34,20 @@ export function UserZones({
     queryFn: async () =>
       must(await api.GET('/assignments', { params: { query: { user_id: user.id } } })).items,
   });
-  const [error, setError] = useState('');
+  const [error, setError] = useText();
   const [assign, setAssign] = useState(0);
   const refresh = () => {
     for (const k of [zoneAssignmentsKey, managedUsersKey])
       void qc.invalidateQueries({ queryKey: k });
   };
   const run = async (call: () => Promise<{ error?: unknown; response: Response }>) => {
-    setError('');
+    setError();
     try {
       must(await call());
       refresh();
     } catch (e) {
       const conflict = e instanceof ApiError && e.status === 409;
-      setError(
+      setError((t) =>
         conflict
           ? t('zones.conflict')
           : reasonText(t, e instanceof ApiError ? e.problem : undefined),
