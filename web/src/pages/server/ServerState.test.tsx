@@ -105,14 +105,16 @@ describe('load in the head of the server page', () => {
 describe('hidden values on the overview', () => {
   const at = new Date().toISOString();
   const net = { net_rx: 1, net_tx: 1, blk_read: 1, blk_write: 1, at, stale: false };
-  const cpu = { cpu_percent: 456, cpu_load: 38 };
+  // The live metrics have CPU in percent of one core only; the share of
+  // what the container may use comes with the server (D-354).
+  const cpu = { cpu_percent: 456 };
   const mem = { mem_bytes: 5 * gb, mem_limit: 8 * gb };
-  const load = async (values: object, ui: object) => {
+  const load = async (values: object, ui: object, cpu_load?: number) => {
     metrics = { ...net, ...values };
     await page(
       OverviewTab,
       'server_admin',
-      server({ state: 'running', container: container({}) }),
+      server({ state: 'running', container: container({ cpu_load }) }),
       ui,
     );
     await screen.findByText('Network');
@@ -120,7 +122,7 @@ describe('hidden values on the overview', () => {
   };
 
   it('shows both while nothing is hidden', async () => {
-    const text = await load({ ...cpu, ...mem }, { display_cpu: true, display_mem: true });
+    const text = await load({ ...cpu, ...mem }, { display_cpu: true, display_mem: true }, 38);
     expect(text).toContain('CPU38 %');
     expect(text).toContain('RAM5.0 / 8.0 GB');
   });
@@ -131,13 +133,18 @@ describe('hidden values on the overview', () => {
     expect(noCPU).toContain('RAM5.0 / 8.0 GB');
     expect(noCPU).toContain('Network');
     cleanup();
-    const noRAM = await load(cpu, { display_cpu: true, display_mem: false });
+    const noRAM = await load(cpu, { display_cpu: true, display_mem: false }, 38);
     expect(noRAM).toContain('CPU38 %');
     expect(noRAM).not.toContain('RAM');
   });
 
+  it('shows the plain CPU value of an agent before 1.5', async () => {
+    const text = await load({ cpu_percent: 12, ...mem }, {});
+    expect(text).toContain('CPU12 %');
+  });
+
   it('takes the values away at once, before the next measurement', async () => {
-    const text = await load({ ...cpu, ...mem }, { display_cpu: false, display_mem: false });
+    const text = await load({ ...cpu, ...mem }, { display_cpu: false, display_mem: false }, 38);
     expect(text).not.toMatch(/CPU|RAM|NaN/);
   });
 });

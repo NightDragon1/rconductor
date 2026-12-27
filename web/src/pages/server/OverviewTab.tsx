@@ -20,9 +20,8 @@ import { formatDateTime } from '@/lib/datetime';
 interface Metrics {
   // CPU and RAM are missing for a server admin while the panel hides them
   // (UI-032).
+  // Of one core; the server has the share of what the container may use.
   cpu_percent?: number;
-  // CPU of what the container may use (D-354); an agent before 1.5 has none.
-  cpu_load?: number;
   mem_bytes?: number;
   mem_limit?: number;
   net_rx: number;
@@ -66,7 +65,9 @@ export function OverviewTab() {
   const hidden = useHidden();
   if (!server) return null;
 
-  const cpu = metrics?.cpu_load ?? metrics?.cpu_percent;
+  // As in the head and on the card (D-354); an agent before 1.5 has only
+  // the plain value.
+  const cpu = server.runtime?.container?.cpu_load ?? metrics?.cpu_percent;
   const mb = (bytes: number) =>
     bytes >= 2 ** 30
       ? t('overview.bytes', { value: decimal(lng, gib(bytes)), unit: 'GB' })

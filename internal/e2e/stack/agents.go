@@ -71,10 +71,10 @@ func (*fakeHost) Run(ctx context.Context, out agent.Sender) error {
 	}
 	creative := func(ago time.Duration, n int) agentproto.Container { return creativeAt(now.Add(-ago), n) }
 	snap := agentproto.Snapshot{Containers: []agentproto.Container{
-		{ID: "c1", Name: "mc-survival", Image: imageDigest, State: "running", StartedAt: now.Add(-50 * time.Hour), Volumes: []string{"mc-survival-data"},
+		{ID: "c1", Name: "mc-survival", Image: imageDigest, State: "running", StartedAt: now.Add(-50 * time.Hour), CPUCores: 4, Volumes: []string{"mc-survival-data"},
 			Ports: []agentproto.Port{{Private: 25565, Public: 25565, Proto: "tcp"}, {Private: 8100, Public: 8100, Proto: "tcp"}}},
 		creative(3*time.Minute, 1),
-		{ID: "c3", Name: "mc-lobby", Image: imageCreativ, State: "exited"},
+		{ID: "c3", Name: "mc-lobby", Image: imageCreativ, State: "exited", FinishedAt: now.Add(-5 * time.Hour)},
 		{ID: "c4", Name: "mc-arena", Image: imageCreativ, State: "running", StartedAt: now.Add(-26 * time.Hour)},
 		{ID: "c5", Name: hostileContainer, Image: "§a<b>evil</b>\u202E:tag", State: "running", Health: agentproto.HealthHealthy, StartedAt: now.Add(-time.Hour)},
 		{ID: "c6", Name: "<script>window.__xss=1</script>\u202Exe", Image: imageCreativ, State: "exited"},
@@ -90,8 +90,10 @@ func (*fakeHost) Run(ctx context.Context, out agent.Sender) error {
 		}
 	}
 	const gib = 1 << 30
-	metrics := agentproto.Metrics{Containers: []agentproto.Metric{
-		{Name: "mc-survival", CPUPercent: 38, MemBytes: 5 * gib, MemLimit: 8 * gib},
+	// survival uses 38 % of its four cores (UI-030); the host is not
+	// overloaded (AGT-018).
+	metrics := agentproto.Metrics{Host: &agentproto.HostMetric{CPUPercent: 22, MemBytes: 19 * gib, MemTotal: 32 * gib}, Containers: []agentproto.Metric{
+		{Name: "mc-survival", CPUPercent: 152, MemBytes: 5 * gib, MemLimit: 8 * gib},
 		{Name: "mc-creative", CPUPercent: 92, MemBytes: 3 * gib, MemLimit: 6 * gib},
 		{Name: "mc-arena", CPUPercent: 31, MemBytes: 11 * gib, MemLimit: 16 * gib},
 	}}

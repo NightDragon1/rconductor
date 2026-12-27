@@ -22,6 +22,8 @@ test('ports and volumes per role (UI-005)', async ({ page, state }) => {
     const volumes = page.getByRole('region', { name: 'Volumes' });
     await expect(volumes).toContainText('mc-survival-data');
     await expect(volumes).toContainText(/7\.0 GB, measured/);
+    // CPU of its four cores, as in the head (UI-030).
+    await expect(page.getByRole('region', { name: 'Load', exact: true })).toContainText('CPU38 %');
   }
   // The card carries the game ports only.
   await page.goto('consoles');
@@ -61,6 +63,9 @@ test('topology per role, live without reload (UI-010)', async ({ page, state, br
   await expect(host1).toContainText(/Agent \S+ · connected/);
   await expect(host1).not.toContainText('host-1');
   await expect(host1).not.toContainText('older than panel');
+  // The load of the host in its third line (AGT-018).
+  await expect(host1).toContainText(/CPU\s*22 %/);
+  await expect(host1).toContainText(/RAM\s*19\.0 \/ 32\.0 GB/);
   await expect(hosts.getByRole('link', { name: 'survival', exact: true })).toBeVisible();
   const rest = hosts.getByRole('listitem').filter({ hasText: 'Without agent' });
   const outpost = rest.getByRole('listitem').filter({ hasText: /^outpost/ });
@@ -105,6 +110,8 @@ test('topology per role, live without reload (UI-010)', async ({ page, state, br
   await page.goto('topology');
   await expect(page.getByRole('link', { name: 'survival' })).toBeVisible();
   await expect(hostOf(page, 'survival')).toContainText('Agent · connected');
+  await expect(hostOf(page, 'survival')).toContainText(/CPU\s*22 %/);
+  await expect(hostOf(page, 'survival')).toContainText(/RAM\s*19\.0 \/ 32\.0 GB/);
   await expect(page.getByRole('main')).not.toContainText('host-1');
   // No link to the agents for him.
   await expect(page.locator('a[href*="admin/agents"]')).toHaveCount(0);
