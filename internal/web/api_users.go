@@ -31,24 +31,24 @@ func adminError(err error) error {
 	var conflict *users.ConflictError
 	switch {
 	case errors.Is(err, users.ErrBusy):
-		return &problem{status: http.StatusServiceUnavailable, reason: api.ReasonCodeBusy, retryAfter: 5, detail: "busy, try again"}
+		return &problem{status: http.StatusServiceUnavailable, reason: api.ReasonCodeBusy, retryAfter: 5, code: "panel.busy", detail: "busy, try again"}
 	case errors.Is(err, servers.ErrContainerBound):
-		return &problem{status: http.StatusConflict, reason: api.ReasonCodeContainerBound, detail: err.Error()}
+		return &problem{status: http.StatusConflict, reason: api.ReasonCodeContainerBound, code: "server.container_bound", detail: err.Error()}
 	case errors.Is(err, users.ErrNotFound):
 		return &problem{status: http.StatusNotFound, reason: api.ReasonCodeNotFound}
 	case errors.As(err, &conflict):
 		// A double assignment names its reason (ROLE-014 Rev 3).
-		return &problem{status: http.StatusConflict, reason: api.ReasonCode(conflict.Reason()), detail: conflict.Detail}
+		return &problem{status: http.StatusConflict, reason: api.ReasonCode(conflict.Reason()), code: conflict.Code, detail: conflict.Detail}
 	case errors.Is(err, users.ErrConflict):
-		return &problem{status: http.StatusConflict, reason: api.ReasonCodeConflict, detail: "changed by someone else since it was read"}
+		return &problem{status: http.StatusConflict, reason: api.ReasonCodeConflict, code: "request.changed", detail: "changed by someone else since it was read"}
 	case errors.Is(err, users.ErrOwnTOTPRequired):
-		return &problem{status: http.StatusConflict, reason: api.ReasonCodeOwnTotpRequired, detail: err.Error()}
+		return &problem{status: http.StatusConflict, reason: api.ReasonCodeOwnTotpRequired, code: "totp.own_required", detail: err.Error()}
 	case errors.Is(err, users.ErrPreconditionRequired):
-		return &problem{status: http.StatusPreconditionRequired, reason: api.ReasonCodePreconditionRequired, detail: "If-Match with the version read before is required"}
+		return &problem{status: http.StatusPreconditionRequired, reason: api.ReasonCodePreconditionRequired, code: "request.precondition", detail: "If-Match with the version read before is required"}
 	case errors.Is(err, users.ErrForbidden):
-		return &problem{status: http.StatusForbidden, reason: api.ReasonCodeForbidden, detail: err.Error()}
+		return &problem{status: http.StatusForbidden, reason: api.ReasonCodeForbidden, code: "request.forbidden", detail: err.Error()}
 	case errors.As(err, &inv):
-		return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodeInvalid, detail: inv.Detail}
+		return &problem{status: http.StatusUnprocessableEntity, reason: api.ReasonCodeInvalid, code: inv.Code, detail: inv.Detail, params: inv.Params}
 	}
 	return err
 }
@@ -104,7 +104,7 @@ func (s *apiServer) GetUser(ctx context.Context, req api.GetUserRequestObject) (
 
 func (s *apiServer) UpdateUser(ctx context.Context, req api.UpdateUserRequestObject) (api.UpdateUserResponseObject, error) {
 	if req.Body == nil {
-		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "body required"}
+		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, code: "request.body_required", detail: "body required"}
 	}
 	var u users.Update
 	if req.Body.Role != nil {

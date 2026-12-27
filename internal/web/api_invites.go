@@ -68,7 +68,7 @@ func (s *apiServer) ListInvites(ctx context.Context, _ api.ListInvitesRequestObj
 
 func (s *apiServer) CreateInvite(ctx context.Context, req api.CreateInviteRequestObject) (api.CreateInviteResponseObject, error) {
 	if req.Body == nil {
-		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "body required"}
+		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, code: "request.body_required", detail: "body required"}
 	}
 	in := users.ZoneInviteInput{Role: perm.Role(req.Body.Role), CommandListID: idOf(req.Body.CommandListId),
 		MayManageSupporters: req.Body.MayManageSupporters != nil && *req.Body.MayManageSupporters}
@@ -100,12 +100,12 @@ func (s *apiServer) DeleteInvite(ctx context.Context, req api.DeleteInviteReques
 
 func (s *apiServer) RedeemInvite(ctx context.Context, req api.RedeemInviteRequestObject) (api.RedeemInviteResponseObject, error) {
 	if req.Body == nil || s.invites == nil {
-		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "body required"}
+		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, code: "request.body_required", detail: "body required"}
 	}
 	u, err := s.invites.Redeem(ctx, req.Body.Token, req.Body.Pseudonym, req.Body.Password, RequestID(ctx), req.Body.Language)
 	switch {
 	case errors.Is(err, users.ErrInviteInvalid):
-		return nil, &problem{status: http.StatusNotFound, reason: api.ReasonCodeNotFound, detail: err.Error()}
+		return nil, &problem{status: http.StatusNotFound, reason: api.ReasonCodeNotFound, code: "invite.invalid", detail: err.Error()}
 	case errors.Is(err, password.ErrBusy):
 		return nil, errBusy()
 	case err != nil:

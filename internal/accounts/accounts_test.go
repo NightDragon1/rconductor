@@ -23,7 +23,7 @@ type mails struct {
 	sent map[string]int
 }
 
-func (m *mails) SendDeletionNotice(_ context.Context, to string, _ time.Time) string {
+func (m *mails) SendDeletionNotice(_ context.Context, _, to string, _ time.Time) string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.sent[to]++

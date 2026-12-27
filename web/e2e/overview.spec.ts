@@ -174,12 +174,12 @@ test('moderator cards have no agent data (UI-006)', async ({ page, state }) => {
     await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
     await page.goto('consoles');
     const survival = card(page, 'survival');
-    await expect(survival).toHaveAttribute('data-status', 'online');
-    await expect(survival).toContainText('online');
+    await expect(survival).toHaveAttribute('data-status', 'running');
+    await expect(survival).toContainText('running');
     await expect(survival).toContainText('Profile: Minecraft (Java Edition)');
     await expect(survival).toContainText('Players 2');
     await expect(survival.getByText('CPU', { exact: true })).toHaveCount(0);
-    await expect(survival).not.toContainText('since');
+    await expect(survival).toContainText('since');
     await expect(survival).not.toContainText('GB');
     // The game version is a server datum (UI-006, AGT-006).
     await expect(survival).toContainText('Version 26.3');

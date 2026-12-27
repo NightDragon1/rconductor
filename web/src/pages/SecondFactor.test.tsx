@@ -33,7 +33,11 @@ describe('second factor (AUTH-008)', () => {
       screen.getByRole('link', { name: 'Lost your authenticator app?' }).getAttribute('href'),
     ).toBe('/recover');
     post.mockResolvedValueOnce(
-      reply(401, undefined, { reason: 'unauthenticated', detail: 'code wrong' }),
+      reply(401, undefined, {
+        reason: 'unauthenticated',
+        code: 'auth.code_wrong',
+        detail: 'the code is another one',
+      }),
     );
     fireEvent.change(screen.getByLabelText('Code from the app*'), { target: { value: '000000' } });
     fireEvent.submit(screen.getByRole('button', { name: 'Sign in' }));
@@ -43,6 +47,7 @@ describe('second factor (AUTH-008)', () => {
     post.mockResolvedValueOnce(
       reply(401, undefined, {
         reason: 'unauthenticated',
+        code: 'auth.no_pending',
         detail: 'no waiting sign-in, start again',
       }),
     );

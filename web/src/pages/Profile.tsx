@@ -42,18 +42,12 @@ function Note({ m }: { m: Message }) {
 type Picture = { file: File; url: string } | 'remove' | null;
 
 function problemOf(e: unknown) {
-  return e instanceof ApiError ? { reason: e.problem?.reason, detail: e.problem?.detail } : {};
+  return e instanceof ApiError ? (e.problem ?? {}) : {};
 }
 
-// A failed mail is 503 with its category at the end of the detail
-// (D-231). Only time-out and refusal are worth another try; any other
-// category means the mail setup is wrong (FB-16, D-260). The category
-// itself is never shown.
-const retryable = ['timeout', 'rejected'];
-const mailSetupWrong = (detail?: string) => {
-  const category = /: ([a-z_]+)$/m.exec(detail ?? '')?.[1];
-  return category !== undefined && !retryable.includes(category);
-};
+// A failed mail is 503 (D-231); its code tells a wrong mail setup from a
+// failure worth another try (FB-16, D-260).
+const mailSetupWrong = (p?: { code?: string }) => p?.code === 'email.mail_setup';
 
 // ProfilePage is the own profile (AUTH-009, D-212): one block of account
 // details saved together, the password, the second factor. Who sees what
@@ -156,7 +150,7 @@ export function ProfilePage() {
         const p = problemOf(e);
         if (e instanceof ApiError && e.status === 503 && changed.email) {
           // The rest is saved; the mail did not go out (FB-8).
-          const key = mailSetupWrong(p.detail) ? 'profile.mailSetup' : 'profile.mailFailed';
+          const key = mailSetupWrong(p) ? 'profile.mailSetup' : 'profile.mailFailed';
           setInfo({ ok: false, text: t(key, { email: (email ?? '').trim() }) });
           discard();
         } else {
@@ -227,7 +221,7 @@ export function ProfilePage() {
                 : t(
                     status !== 503
                       ? 'admin.reason.other'
-                      : mailSetupWrong((r.error as { detail?: string } | undefined)?.detail)
+                      : mailSetupWrong(r.error as { code?: string } | undefined)
                         ? 'profile.resendSetup'
                         : 'profile.resendFailed',
                   ),

@@ -31,6 +31,8 @@ type ContainerView struct {
 	agentproto.Container
 	UpdatedAt   time.Time
 	RestartLoop bool
+	// StateSince is when the panel saw the container change to its state.
+	StateSince time.Time
 }
 
 // MetricView is the last sample of a container; Stale is set after 30 s,
@@ -49,6 +51,7 @@ type MetricView struct {
 type containerEntry struct {
 	c        agentproto.Container
 	updated  time.Time
+	since    time.Time // when the panel saw c.State begin
 	metric   *agentproto.Metric
 	metricAt time.Time
 	high     high
@@ -74,6 +77,9 @@ func (e *containerEntry) started(t time.Time) {
 func (e *containerEntry) take(c agentproto.Container, now time.Time) {
 	if c.State != "running" || c.ID != e.c.ID || !c.StartedAt.Equal(e.c.StartedAt) {
 		e.high = high{}
+	}
+	if c.State != e.c.State || c.ID != e.c.ID {
+		e.since = now
 	}
 	e.c, e.updated = c, now
 }
@@ -388,7 +394,7 @@ func (d *AgentData) Container(agentID, name string) (ContainerView, bool) {
 	if e == nil {
 		return ContainerView{}, false
 	}
-	v := ContainerView{Container: e.c, UpdatedAt: e.updated, RestartLoop: e.inLoop(d.now())}
+	v := ContainerView{Container: e.c, UpdatedAt: e.updated, RestartLoop: e.inLoop(d.now()), StateSince: e.since}
 	v.Ports, v.Volumes = slices.Clone(e.c.Ports), slices.Clone(e.c.Volumes)
 	if !a.connected {
 		v.State = StateUnknown
