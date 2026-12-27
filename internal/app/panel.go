@@ -328,6 +328,8 @@ func runPanel(ctx context.Context, cfg config.Panel, logs *logging.Factory, sink
 	views.SetPlayers(runtime)
 	statusViews.Store(views)
 	hub.SetAgentViews(views)
+	views.WatchDisplay(ctx, hub)
+	checker.OnInvalidate(views.DisplayChanged)
 	diagSvc := diag.NewService(st, logs.Module("diag"))
 	diagSvc.Use(agents, masking.Always())
 	serverSvc.OnChange(func(string) {

@@ -236,6 +236,10 @@ var settingRules = map[string]rule{
 	// Warning of a lasting load (UI-030).
 	agentview.SettingLoadPercent:  intRule(agentview.MinLoadPercent, agentview.MaxLoadPercent),
 	agentview.SettingLoadDuration: durationRule(agentview.MinLoadDuration, agentview.MaxLoadDuration),
+	// What server admins see (UI-032).
+	agentview.SettingDisplayCPU:   boolRule,
+	agentview.SettingDisplayMem:   boolRule,
+	agentview.SettingDisplayPorts: boolRule,
 	// Second factor (AUTH-008).
 	auth.SettingTOTPRequired:                boolRule,
 	auth.SettingSecondFactorWindow:          durationRule(auth.MinSecondFactorWindow, time.Hour),

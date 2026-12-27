@@ -47,6 +47,11 @@ func EnsureDefaults(ctx context.Context, st *store.Store) error {
 			return err
 		}
 	}
+	for _, key := range []string{SettingDisplayCPU, SettingDisplayMem, SettingDisplayPorts} {
+		if _, err := st.EnsureDefault(ctx, key, true); err != nil {
+			return err
+		}
+	}
 	_, err := st.EnsureDefault(ctx, SettingLoadPercent, cache.DefaultLoadPercent)
 	return err
 }

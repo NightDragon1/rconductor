@@ -1083,6 +1083,18 @@
         "label": "Time until the warning",
         "help": "How long the load must stay that high before it warns, 1 to 60 minutes."
       },
+      "display_cpu": {
+        "label": "Show CPU",
+        "help": "CPU load of servers and hosts."
+      },
+      "display_mem": {
+        "label": "Show RAM",
+        "help": "Memory in use of servers and hosts."
+      },
+      "display_ports": {
+        "label": "Show ports",
+        "help": "Game ports of the servers."
+      },
       "ratelimit_per_minute": {
         "label": "Commands per minute: {{role}}",
         "help": "Rate limit per user and server."
