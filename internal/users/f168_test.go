@@ -144,7 +144,7 @@ func TestF170InviteListOfTheCurrentArea(t *testing.T) {
 	f.exec(`UPDATE zones SET area_key = ? WHERE id = 'zz'`, f.ids["zb"])
 
 	var inv *InvalidError
-	if _, err := iv.Redeem(ctx, redeem, "Newbie", goodPassword, "req"); !errors.As(err, &inv) {
+	if _, err := iv.Redeem(ctx, redeem, "Newbie", goodPassword, "req", nil); !errors.As(err, &inv) {
 		t.Fatalf("redeem: %v, want invalid", err)
 	}
 	if f.count(`SELECT count(*) FROM users WHERE pseudonym = 'Newbie'`) != 0 || f.count(`SELECT count(*) FROM invites WHERE used_at IS NOT NULL`) != 0 {

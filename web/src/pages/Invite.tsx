@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
+import { browserLanguage } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { AuthFrame, FormError } from '@/components/AuthFrame';
 import { Field } from '@/components/layout/Field';
@@ -43,7 +44,12 @@ export function InvitePage() {
     setBusy(true);
     setError('');
     const r = await api.POST('/invites/redeem', {
-      body: { token, pseudonym: String(f.get('pseudonym')).trim(), password: pw },
+      body: {
+        token,
+        pseudonym: String(f.get('pseudonym')).trim(),
+        password: pw,
+        language: browserLanguage(),
+      },
     });
     setBusy(false);
     if (r.response.ok) return setDone(true);

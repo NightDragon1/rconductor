@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api/client';
 import { meKey } from '@/api/me';
 import { formatDateTime } from '@/lib/datetime';
+import i18n, { languages } from '@/i18n';
 import { renderPage, setLanguage } from '@/test/render';
 import { ProfilePage } from './Profile';
 
@@ -54,7 +55,7 @@ describe('account details card (FB-12, FB-14; D-212, D-213)', () => {
     ).toBeTruthy();
     expect(within(c).getByRole('button', { name: 'Change picture' })).toBeTruthy();
     const labels = [...c.querySelectorAll('label')].map((l) => l.textContent);
-    expect(labels).toEqual(['Username*', 'First name', 'Last name', 'Email address*']);
+    expect(labels).toEqual(['Username*', 'First name', 'Last name', 'Email address*', 'Language']);
     for (const name of ['Username', 'Email address'])
       expect(field(name).getAttribute('aria-required')).toBe('true');
     for (const name of ['First name', 'Last name'])
@@ -72,6 +73,24 @@ describe('account details card (FB-12, FB-14; D-212, D-213)', () => {
     expect(
       (within(c).getByRole('button', { name: 'Save changes' }) as HTMLButtonElement).disabled,
     ).toBe(true);
+  });
+
+  it('offers the languages under their own name and saves the choice (NFR-007)', async () => {
+    setLanguage('en');
+    i18n.addResourceBundle('de', 'translation', {});
+    languages.push({ code: 'de', name: 'Deutsch' });
+    const patch = vi.spyOn(api, 'PATCH').mockResolvedValue(reply(200));
+    await renderPage(ProfilePage, data({ language: 'en' }));
+    const select = within(card()).getByRole('combobox', { name: 'Language' });
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['English', 'Deutsch']);
+    fireEvent.change(select, { target: { value: 'de' } });
+    fireEvent.click(within(card()).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(patch).toHaveBeenCalledWith('/me', { body: { language: 'de' } }));
+    languages.pop();
   });
 
   it('saves first and last name apart, without a password when the address stays', async () => {

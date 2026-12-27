@@ -90,7 +90,7 @@ func TestInviteR2AndFieldRights(t *testing.T) {
 	if _, err := iv.Claim(ctx, f.as("u1"), token); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("claim before approval: %v", err)
 	}
-	if _, err := iv.Redeem(ctx, token, "Newbie", goodPassword, "req"); !errors.Is(err, ErrInviteInvalid) {
+	if _, err := iv.Redeem(ctx, token, "Newbie", goodPassword, "req", nil); !errors.Is(err, ErrInviteInvalid) {
 		t.Fatalf("redeem before approval: %v", err)
 	}
 	if _, err := iv.ApproveInvite(ctx, f.as("zm"), inv.ID); !errors.Is(err, ErrForbidden) {
@@ -141,7 +141,7 @@ func TestRedeemZoneInvite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	u, err := iv.Redeem(ctx, token, "Newbie", goodPassword, "req")
+	u, err := iv.Redeem(ctx, token, "Newbie", goodPassword, "req", nil)
 	if err != nil || u.Role != RoleMember || u.DeletionAt != nil {
 		t.Fatalf("redeem = %+v, %v", u, err)
 	}

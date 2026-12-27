@@ -98,7 +98,8 @@ describe('settings, audit and profile', () => {
       ],
     ]);
     // The * of a required field is a mark, not a text (FB-14).
-    const data = /^(boss|\*)$/;
+    // Languages stand under their own name (D-350).
+    const data = /^(boss|\*|English)$/;
     expect(unmarked(container).filter((s) => !data.test(s))).toEqual([]);
   });
 });
