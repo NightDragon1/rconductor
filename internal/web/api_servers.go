@@ -93,7 +93,7 @@ func serverInput(b *api.ServerInput) (servers.Input, error) {
 }
 
 func bodyRequired() error {
-	return &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "body required"}
+	return &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, code: "request.body_required", detail: "body required"}
 }
 
 func (s *apiServer) ListServers(ctx context.Context, _ api.ListServersRequestObject) (api.ListServersResponseObject, error) {
@@ -216,7 +216,7 @@ func (s *apiServer) GetServerLogs(ctx context.Context, req api.GetServerLogsRequ
 		n = *req.Params.Lines
 	}
 	if n < 1 || n > servers.MaxTailLines {
-		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "lines must be 1 to 500"}
+		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, code: "server.log_lines", detail: "lines must be 1 to 500", params: map[string]any{"min": 1, "max": 500}}
 	}
 	t, err := s.servers.Logs(ctx, adminRequest(ctx), req.Id.String(), n)
 	if err != nil {
@@ -236,17 +236,17 @@ func actionError(err error) error {
 	var failed *servers.ActionFailedError
 	switch {
 	case errors.Is(err, servers.ErrAgentUnavailable):
-		return &problem{status: http.StatusServiceUnavailable, reason: api.ReasonCodeAgentUnavailable, detail: err.Error()}
+		return &problem{status: http.StatusServiceUnavailable, reason: api.ReasonCodeAgentUnavailable, code: "agent.unavailable", detail: err.Error()}
 	case errors.Is(err, servers.ErrAgentUnsupported):
-		return &problem{status: http.StatusConflict, reason: api.ReasonCodeAgentUnsupported, detail: err.Error()}
+		return &problem{status: http.StatusConflict, reason: api.ReasonCodeAgentUnsupported, code: "agent.unsupported", detail: err.Error()}
 	case errors.Is(err, servers.ErrRCONUnavailable):
 		return &problem{status: http.StatusServiceUnavailable, reason: api.ReasonCodeServerUnavailable}
 	case errors.Is(err, servers.ErrActionTimeout):
-		return &problem{status: http.StatusGatewayTimeout, reason: api.ReasonCodeTimeout, detail: err.Error()}
+		return &problem{status: http.StatusGatewayTimeout, reason: api.ReasonCodeTimeout, code: "server.action_timeout", detail: err.Error()}
 	case errors.Is(err, servers.ErrActionRateLimited):
 		return &problem{status: http.StatusTooManyRequests, reason: api.ReasonCodeRateLimited, retryAfter: 6}
 	case errors.As(err, &failed):
-		return &problem{status: http.StatusBadGateway, reason: api.ReasonCodeActionFailed, detail: failed.Error()}
+		return &problem{status: http.StatusBadGateway, reason: api.ReasonCodeActionFailed, code: "server.action_refused", detail: failed.Error()}
 	}
 	return adminError(err)
 }
