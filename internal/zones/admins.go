@@ -482,7 +482,10 @@ func (p *plan) accessEffects() {
 	for _, e := range []struct {
 		kind, verb, code string
 		m                map[string][]string
-	}{{"access_gained", "gains", "effect.admin_gains", gained}, {"access_lost", "loses", "effect.admin_loses", lost}} {
+	}{
+		{kind: "access_gained", verb: "gains", code: "effect.admin_gains", m: gained},
+		{kind: "access_lost", verb: "loses", code: "effect.admin_loses", m: lost},
+	} {
 		for _, u := range slices.Sorted(maps.Keys(e.m)) {
 			ids := slices.Sorted(slices.Values(e.m[u]))
 			p.effects = append(p.effects, Effect{Kind: e.kind, UserIDs: []string{u}, ServerIDs: ids,

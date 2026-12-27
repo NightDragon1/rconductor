@@ -187,6 +187,17 @@ func TestNFR007EveryCodeHasAText(t *testing.T) {
 			t.Error(p)
 		}
 	})
+	// A text no refusal, notice or effect has is left over (NFR-023).
+	for _, in := range []any{texts["error"], map[string]any{"notice": texts["notice"], "effect": texts["effect"]}} {
+		for area, reasons := range in.(map[string]any) {
+			for reason := range reasons.(map[string]any) {
+				key := area + "." + reason
+				if !all[key] && !all[strings.TrimSuffix(strings.TrimSuffix(key, "_one"), "_other")] {
+					t.Errorf("%s: nothing has this code", key)
+				}
+			}
+		}
+	}
 	if !all["server.name_taken"] || !all["request.invalid"] || !all["user.contact_length"] || !all["notice.zone_moved"] || !all["notice.admin_left"] || !all["effect.zone_split"] {
 		t.Errorf("only %d codes found: %v", len(all), slices.Sorted(maps.Keys(all)))
 	}
