@@ -75,7 +75,7 @@ type ActionResult struct {
 // agent only restart works, by the profile's stop command (AGT-009).
 func (s *Service) Action(ctx context.Context, req users.Request, id, action string) (ActionResult, error) {
 	if action != agentproto.ActionStart && action != agentproto.ActionStop && action != agentproto.ActionRestart {
-		return ActionResult{}, &users.InvalidError{Detail: "action must be start, stop or restart"}
+		return ActionResult{}, &users.InvalidError{Code: "server.action", Detail: "action must be start, stop or restart"}
 	}
 	// Actions are for the RCON admin and server admins only (Design 2.2);
 	// the role is checked before the server is looked up.

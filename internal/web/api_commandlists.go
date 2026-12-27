@@ -55,7 +55,7 @@ func (s *apiServer) ListCommandLists(ctx context.Context, req api.ListCommandLis
 
 func (s *apiServer) CreateCommandList(ctx context.Context, req api.CreateCommandListRequestObject) (api.CreateCommandListResponseObject, error) {
 	if req.Body == nil {
-		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "body required"}
+		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, code: "request.body_required", detail: "body required"}
 	}
 	var entries []users.Entry
 	if e := entriesOf(req.Body.Entries); e != nil {
@@ -82,7 +82,7 @@ func (s *apiServer) GetCommandList(ctx context.Context, req api.GetCommandListRe
 
 func (s *apiServer) UpdateCommandList(ctx context.Context, req api.UpdateCommandListRequestObject) (api.UpdateCommandListResponseObject, error) {
 	if req.Body == nil {
-		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "body required"}
+		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, code: "request.body_required", detail: "body required"}
 	}
 	l, err := s.users.UpdateCommandList(ctx, adminRequest(ctx), req.Id.String(), req.Body.Name, entriesOf(req.Body.Entries), ifMatch(req.Params.IfMatch))
 	if err != nil {

@@ -1,0 +1,18 @@
+{
+  "test": {
+    "subject": "RCONductor test mail",
+    "body": "This is a test mail from RCONductor. The panel can send mail over the configured SMTP server.\n"
+  },
+  "recovery": {
+    "subject": "RCONductor: reset your two-factor sign-in",
+    "body": "Someone asked to reset the two-factor sign-in of your RCONductor account.\n\nIf it was you, open this link within the time it is valid and enter your password:\n\n{{link}}\n\nThe link works once. If it was not you, ignore this mail; nothing changes.\n"
+  },
+  "deletion": {
+    "subject": "RCONductor: your account will be deleted",
+    "body": "Your RCONductor account has no assignment to any server.\n\nIt will be deleted on {{date}} unless an administrator assigns you again before then.\nNothing is needed from you if you no longer use it.\n"
+  },
+  "email_confirm": {
+    "subject": "Confirm your email address for RCONductor",
+    "body": "Someone asked to use this address for the RCONductor account {{account}}.\n\nTo confirm it, open this link:\n\n{{link}}\n\nThe link is valid until {{until}} and works once. A newer request replaces it.\n\nIf you did not ask for this, ignore this mail. Nothing changes without your confirmation.\n"
+  }
+}

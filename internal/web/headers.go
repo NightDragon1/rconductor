@@ -68,7 +68,7 @@ func withBodyLimit(next http.Handler) http.Handler {
 			limit = MaxPictureBody
 		}
 		if r.ContentLength > limit {
-			WriteProblem(w, http.StatusRequestEntityTooLarge, api.ReasonCodeInvalid, "the request is too large")
+			WriteProblemCode(w, http.StatusRequestEntityTooLarge, api.ReasonCodeInvalid, "request.too_large", "the request is too large", nil)
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
@@ -77,7 +77,7 @@ func withBodyLimit(next http.Handler) http.Handler {
 			body, err := io.ReadAll(r.Body)
 			var tooLarge *http.MaxBytesError
 			if errors.As(err, &tooLarge) {
-				WriteProblem(w, http.StatusRequestEntityTooLarge, api.ReasonCodeInvalid, "the request is too large")
+				WriteProblemCode(w, http.StatusRequestEntityTooLarge, api.ReasonCodeInvalid, "request.too_large", "the request is too large", nil)
 				return
 			}
 			r.Body = io.NopCloser(bytes.NewReader(body))
@@ -102,7 +102,7 @@ func (s *apiServer) limitBodies(next http.Handler) http.Handler {
 		defer cancel()
 		if err := budget.Acquire(ctx, n); err != nil {
 			w.Header().Set("Retry-After", "5")
-			WriteProblem(w, http.StatusServiceUnavailable, api.ReasonCodeBusy, "the panel is busy, try again")
+			WriteProblemCode(w, http.StatusServiceUnavailable, api.ReasonCodeBusy, "panel.busy", "the panel is busy, try again", nil)
 			return false
 		}
 		return true
@@ -130,9 +130,9 @@ func (s *apiServer) limitBodies(next http.Handler) http.Handler {
 		if _, err := body.ReadFrom(r.Body); err != nil {
 			var tooLarge *http.MaxBytesError
 			if errors.As(err, &tooLarge) {
-				WriteProblem(w, http.StatusRequestEntityTooLarge, api.ReasonCodeInvalid, "the request is too large")
+				WriteProblemCode(w, http.StatusRequestEntityTooLarge, api.ReasonCodeInvalid, "request.too_large", "the request is too large", nil)
 			} else {
-				WriteProblem(w, http.StatusBadRequest, api.ReasonCodeInvalid, "the request could not be read")
+				WriteProblemCode(w, http.StatusBadRequest, api.ReasonCodeInvalid, "request.unreadable", "the request could not be read", nil)
 			}
 			return
 		}

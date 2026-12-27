@@ -21,7 +21,8 @@ import { useUndo, useUnsaved } from '@/lib/undo';
 import { cn } from '@/lib/utils';
 import { lockedOk, reasonText } from '@/lib/admin';
 import { plainText } from '@/lib/foreign';
-import { areaTitle } from '@/lib/zones';
+import { ownAreaTitle } from '@/lib/area';
+import type { Refusal } from '@/lib/problem';
 import { Card, Cards } from './Cards';
 import { PhoneNote } from './PhoneNote';
 import { PageHeader } from '@/components/PageHeader';
@@ -282,7 +283,7 @@ export function CommandListsPage() {
   const areaKey = choices.length === 1 ? (choices[0]?.key ?? '') : picked;
   const areaOf = (key?: string) =>
     key
-      ? areaTitle(
+      ? ownAreaTitle(
           t,
           areas.data?.find((a) => a.key === key),
           zones.data ?? [],
@@ -312,7 +313,7 @@ export function CommandListsPage() {
       await qc.invalidateQueries({ queryKey: commandListsKey });
       setOpen(l.id);
     } catch (err) {
-      setError(reasonText(t, (err as { problem?: { reason?: string; detail?: string } }).problem));
+      setError(reasonText(t, (err as { problem?: Refusal }).problem));
     }
   };
 

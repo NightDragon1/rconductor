@@ -23,7 +23,7 @@ func (s *apiServer) OpenWebSocket(ctx context.Context, _ api.OpenWebSocketReques
 	h := httpOf(ctx)
 	// CSRF protection of the upgrade (Design 2.1, 2.3).
 	if origin := h.r.Header.Get("Origin"); origin == "" || origin != s.expectedOrigin(h.r) {
-		return nil, &problem{status: http.StatusForbidden, reason: api.ReasonCodeForbidden, detail: "origin not allowed"}
+		return nil, &problem{status: http.StatusForbidden, reason: api.ReasonCodeForbidden, code: "request.origin", detail: "origin not allowed"}
 	}
 	if s.hub == nil {
 		return nil, &problem{status: http.StatusServiceUnavailable, reason: api.ReasonCodeBusy}

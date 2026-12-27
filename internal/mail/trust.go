@@ -90,10 +90,10 @@ func colons(h string) string {
 func normalFingerprint(v string) (string, error) {
 	h := strings.ReplaceAll(v, ":", "")
 	if len(h) != 2*sha256.Size {
-		return "", errors.New("a SHA-256 fingerprint has 64 hex digits")
+		return "", &users.InvalidError{Code: "smtp.fingerprint_length", Detail: "a SHA-256 fingerprint has 64 hex digits", Params: map[string]any{"digits": 2 * sha256.Size}}
 	}
 	if _, err := hex.DecodeString(h); err != nil {
-		return "", errors.New("a SHA-256 fingerprint has only hex digits")
+		return "", &users.InvalidError{Code: "smtp.fingerprint_digits", Detail: "a SHA-256 fingerprint has only hex digits"}
 	}
 	return colons(h), nil
 }
@@ -102,24 +102,24 @@ func normalFingerprint(v string) (string, error) {
 // is set (a download), and returns it with its PEM.
 func parseCA(data []byte, der bool) (*x509.Certificate, string, error) {
 	if len(data) > maxCA {
-		return nil, "", errors.New("the certificate is larger than 64 KiB")
+		return nil, "", &users.InvalidError{Code: "smtp.ca_too_large", Detail: "the certificate is larger than 64 KiB", Params: map[string]any{"max": maxCA >> 10}}
 	}
 	block, rest := pem.Decode(data)
 	switch {
 	case block != nil && block.Type == "CERTIFICATE" && len(bytes.TrimSpace(rest)) == 0:
 		data = block.Bytes
 	case block != nil && block.Type == "CERTIFICATE":
-		return nil, "", errors.New("give exactly one certificate")
+		return nil, "", &users.InvalidError{Code: "smtp.ca_one", Detail: "give exactly one certificate"}
 	case block != nil || !der:
-		return nil, "", errors.New("not a PEM certificate")
+		return nil, "", &users.InvalidError{Code: "smtp.ca_not_pem", Detail: "not a PEM certificate"}
 	}
 	c, err := x509.ParseCertificate(data)
 	if err != nil {
-		return nil, "", errors.New("the certificate cannot be read")
+		return nil, "", &users.InvalidError{Code: "smtp.ca_unreadable", Detail: "the certificate cannot be read"}
 	}
 	if !c.BasicConstraintsValid || !c.IsCA {
 		// The certificate comes along for the audit of the refusal (F-177).
-		return c, "", errors.New("the certificate is not a CA certificate")
+		return c, "", &users.InvalidError{Code: "smtp.ca_not_ca", Detail: "the certificate is not a CA certificate"}
 	}
 	return c, string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: c.Raw})), nil
 }
@@ -189,12 +189,12 @@ func (s *Service) SetCA(ctx context.Context, req users.Request, pemText string, 
 	if pemText != "" {
 		c, normal, err := parseCA([]byte(pemText), false)
 		if err != nil {
-			return View{}, &users.InvalidError{Detail: err.Error()}
+			return View{}, err
 		}
 		if confirmed != nil {
 			want, err := normalFingerprint(*confirmed)
 			if err != nil || want != Fingerprint(c.Raw) {
-				return View{}, &users.InvalidError{Detail: "the certificate is not the one confirmed"}
+				return View{}, &users.InvalidError{Code: "smtp.ca_not_confirmed", Detail: "the certificate is not the one confirmed"}
 			}
 		}
 		next, pemText = c, normal
@@ -210,7 +210,7 @@ func (s *Service) SetCA(ctx context.Context, req users.Request, pemText string, 
 		return View{}, err
 	}
 	if next == nil && cur.mode == TrustCA {
-		return View{}, &users.InvalidError{Detail: "the CA is in use; choose another trust first"}
+		return View{}, &users.InvalidError{Code: "smtp.ca_in_use", Detail: "the CA is in use; choose another trust first"}
 	}
 	if err := writeSetting(ctx, q, settingCA, pemText); err != nil {
 		return View{}, err
@@ -271,7 +271,7 @@ func (s *Service) FetchCA(ctx context.Context, req users.Request, raw string) (F
 func (s *Service) fetchCA(ctx context.Context, req users.Request, raw string) (_ Fetched, seen *x509.Certificate, _ error) {
 	u, err := url.Parse(raw)
 	if err != nil || len(raw) > 2048 || u.Scheme != "https" || u.Host == "" || u.User != nil || hasControl(raw) {
-		return Fetched{}, nil, &users.InvalidError{Detail: "give an https URL without user or password"}
+		return Fetched{}, nil, &users.InvalidError{Code: "smtp.ca_url", Detail: "give an https URL without user or password"}
 	}
 	if !s.take(ctx, req.Actor.ID) {
 		return Fetched{}, nil, ErrRateLimited
@@ -291,23 +291,23 @@ func (s *Service) fetchCA(ctx context.Context, req users.Request, raw string) (_
 	defer client.CloseIdleConnections()
 	hreq, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
-		return Fetched{}, nil, &users.InvalidError{Detail: "give an https URL"}
+		return Fetched{}, nil, &users.InvalidError{Code: "smtp.ca_url_https", Detail: "give an https URL"}
 	}
 	resp, err := client.Do(hreq)
 	if err != nil {
-		return Fetched{}, nil, &users.InvalidError{Detail: fetchProblem(err)}
+		return Fetched{}, nil, fetchProblem(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return Fetched{}, nil, &users.InvalidError{Detail: fmt.Sprintf("the URL answered with HTTP %d", resp.StatusCode)}
+		return Fetched{}, nil, &users.InvalidError{Code: "smtp.ca_http_status", Detail: fmt.Sprintf("the URL answered with HTTP %d", resp.StatusCode), Params: map[string]any{"status": resp.StatusCode}}
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxCA+1))
 	if err != nil {
-		return Fetched{}, nil, &users.InvalidError{Detail: fetchProblem(err)}
+		return Fetched{}, nil, fetchProblem(err)
 	}
 	c, normal, err := parseCA(body, true)
 	if err != nil {
-		return Fetched{}, c, &users.InvalidError{Detail: err.Error()}
+		return Fetched{}, c, err
 	}
 	if _, err := audit.Write(ctx, s.st.DB, audit.Entry{
 		Kind: audit.KindAdmin, ActorID: req.Actor.ID, ActorRole: string(req.Actor.Role), SessionID: req.SessionID,
@@ -320,18 +320,18 @@ func (s *Service) fetchCA(ctx context.Context, req users.Request, raw string) (_
 }
 
 // fetchProblem names why a download failed, without the server's words.
-func fetchProblem(err error) string {
+func fetchProblem(err error) error {
 	var ua x509.UnknownAuthorityError
 	var he x509.HostnameError
 	switch {
 	case errors.Is(err, errRedirect):
-		return "the URL redirects to another host"
+		return &users.InvalidError{Code: "smtp.ca_redirect", Detail: "the URL redirects to another host"}
 	case connectCategory(err) == CategoryTimeout:
-		return "the URL did not answer in time"
+		return &users.InvalidError{Code: "smtp.ca_timeout", Detail: "the URL did not answer in time"}
 	case errors.As(err, &ua), errors.As(err, &he):
-		return "the certificate of the URL's site is not trusted"
+		return &users.InvalidError{Code: "smtp.ca_untrusted", Detail: "the certificate of the URL's site is not trusted"}
 	}
-	return "the URL could not be read"
+	return &users.InvalidError{Code: "smtp.ca_fetch", Detail: "the URL could not be read"}
 }
 
 // Probe connects with the saved setup, reads the server's certificate and

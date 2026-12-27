@@ -50,9 +50,13 @@ const (
 
 // Effect is one consequence of a change, for the preview (M-4, M-5).
 type Effect struct {
-	ZoneID    string
-	Kind      string
-	Text      string
+	ZoneID string
+	Kind   string
+	Text   string
+	// Code is set where Kind alone does not name the text, Params holds
+	// the values of the text, for its translation (D-339).
+	Code      string
+	Params    map[string]any
 	UserIDs   []string
 	ServerIDs []string
 }
@@ -149,7 +153,12 @@ func (s *Service) Areas(ctx context.Context, a Actor) ([]Area, error) {
 	out := []Area{}
 	for _, k := range slices.Compact(areas) {
 		ar := Area{Key: k, Admins: []UserRef{}, ServerIDs: []string{}}
-		for _, id := range AdminsOf(k) {
+		admins := AdminsOf(k)
+		if !a.RCONAdmin && !slices.Contains(admins, a.UserID) {
+			// Moderators and supporters get no names (UI-021).
+			admins = nil
+		}
+		for _, id := range admins {
 			p, err := s.st.Queries.GetUserPseudonym(ctx, id)
 			if err != nil && !errors.Is(err, sql.ErrNoRows) {
 				return nil, fmt.Errorf("load admin: %w", err)
@@ -505,6 +514,7 @@ func (s *Service) moveEffects(ctx context.Context, z Zone, ids []string) ([]Effe
 		}
 		if len(users) > 0 {
 			out = append(out, Effect{ZoneID: zone, Kind: "access_lost", UserIDs: users, ServerIDs: srv,
+				Code: "effect.people_lose", Params: map[string]any{"count": len(users), "servers": len(srv)},
 				Text: strconv.Itoa(len(users)) + " people of the old zone lose " + strconv.Itoa(len(srv)) + " servers"})
 		}
 	}
@@ -515,6 +525,7 @@ func (s *Service) moveEffects(ctx context.Context, z Zone, ids []string) ([]Effe
 	}
 	if len(users) > 0 && len(moved) > 0 {
 		out = append(out, Effect{ZoneID: z.ID, Kind: "access_gained", UserIDs: users, ServerIDs: moved,
+			Code: "effect.people_gain", Params: map[string]any{"count": len(users), "zone": z.Name, "servers": len(moved)},
 			Text: strconv.Itoa(len(users)) + " people of " + z.Name + " gain " + strconv.Itoa(len(moved)) + " servers"})
 	}
 	slices.SortFunc(out, func(x, y Effect) int { return strings.Compare(x.ZoneID+x.Kind, y.ZoneID+y.Kind) })

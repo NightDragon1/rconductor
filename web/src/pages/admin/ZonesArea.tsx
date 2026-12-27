@@ -35,6 +35,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { reasonText } from '@/lib/admin';
 import { usePhone } from '@/lib/phone';
+import { effectText } from '@/lib/problem';
 
 type Move = { zone: Zone; servers: string[]; effects: PreviewEffect[] };
 
@@ -250,7 +251,7 @@ export function AreaZones({
           {move.effects.length > 0 && (
             <ul className="list-disc pl-5 text-body">
               {move.effects.map((e, i) => (
-                <li key={i}>{e.text}</li>
+                <li key={i}>{effectText(t, e)}</li>
               ))}
             </ul>
           )}

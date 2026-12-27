@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { InviteAssignDialog } from './InviteAssign';
 import { AdminColumns } from './ZonesAdmins';
-import { areaLabel } from '@/lib/zones';
+import { ownAreaLabel } from '@/lib/area';
 import { AreaZones } from './ZonesArea';
 
 // ZonesPage is the structure of the rights model 1.4 (UI-026, D-127): the
@@ -79,7 +79,7 @@ export function ZonesPage() {
                   active={a.key === current?.key}
                   onClick={() => setArea(a.key)}
                 >
-                  {areaLabel(t, a)} · {a.server_ids.length}
+                  {ownAreaLabel(t, a, zones.data ?? [])} · {a.server_ids.length}
                 </TabButton>
               ))}
             </div>
