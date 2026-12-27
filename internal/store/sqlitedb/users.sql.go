@@ -166,6 +166,19 @@ func (q *Queries) GetUser(ctx context.Context, id string) (GetUserRow, error) {
 	return i, err
 }
 
+const getUserLanguage = `-- name: GetUserLanguage :one
+SELECT language FROM users WHERE id = ? AND deleted_at IS NULL
+`
+
+// The language of the interface and of mails; NULL until the user has one
+// (NFR-007).
+func (q *Queries) GetUserLanguage(ctx context.Context, id string) (sql.NullString, error) {
+	row := q.db.QueryRowContext(ctx, getUserLanguage, id)
+	var language sql.NullString
+	err := row.Scan(&language)
+	return language, err
+}
+
 const getUserVersion = `-- name: GetUserVersion :one
 SELECT version FROM users WHERE id = ? AND deleted_at IS NULL
 `
@@ -466,6 +479,21 @@ type SetUserEmailByAdminParams struct {
 
 func (q *Queries) SetUserEmailByAdmin(ctx context.Context, arg SetUserEmailByAdminParams) error {
 	_, err := q.db.ExecContext(ctx, setUserEmailByAdmin, arg.Email, arg.UpdatedAt, arg.ID)
+	return err
+}
+
+const setUserLanguage = `-- name: SetUserLanguage :exec
+UPDATE users SET language = ?, updated_at = ? WHERE id = ?
+`
+
+type SetUserLanguageParams struct {
+	Language  sql.NullString
+	UpdatedAt string
+	ID        string
+}
+
+func (q *Queries) SetUserLanguage(ctx context.Context, arg SetUserLanguageParams) error {
+	_, err := q.db.ExecContext(ctx, setUserLanguage, arg.Language, arg.UpdatedAt, arg.ID)
 	return err
 }
 

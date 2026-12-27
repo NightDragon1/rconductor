@@ -36,7 +36,7 @@ var notices = []struct {
 // Mailer sends the notice before the deletion; it returns the category of
 // a failure, or "".
 type Mailer interface {
-	SendDeletionNotice(ctx context.Context, to string, at time.Time) string
+	SendDeletionNotice(ctx context.Context, userID, to string, at time.Time) string
 }
 
 // Result counts what a run did.
@@ -118,7 +118,7 @@ func (j *Job) run(ctx context.Context) (Result, error) {
 			continue
 		}
 		if send && r.Email != "" {
-			if j.mail.SendDeletionNotice(ctx, r.Email, due) == "" {
+			if j.mail.SendDeletionNotice(ctx, r.ID, r.Email, due) == "" {
 				res.Mails++
 			}
 		}
