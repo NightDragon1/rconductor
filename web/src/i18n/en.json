@@ -1075,6 +1075,14 @@
         "label": "Keyboard shortcuts",
         "help": "Single keys for frequent actions, for everyone."
       },
+      "load_warn_percent": {
+        "label": "Load warning from (%)",
+        "help": "CPU and RAM of servers and hosts turn to the warning color from this share, 50 to 100 %. A server's RAM counts only against its limit."
+      },
+      "load_warn_duration": {
+        "label": "Time until the warning",
+        "help": "How long the load must stay that high before it warns, 1 to 60 minutes."
+      },
       "ratelimit_per_minute": {
         "label": "Commands per minute: {{role}}",
         "help": "Rate limit per user and server."
