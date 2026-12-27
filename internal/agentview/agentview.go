@@ -215,6 +215,7 @@ func (v *View) publishRuntime(ctx context.Context, serverID string) {
 func New(st *store.Store, data *cache.AgentData, agents Agents, bus Bus, log *slog.Logger) *View {
 	v := &View{st: st, data: data, agents: agents, bus: bus, log: log, follows: map[string]*follow{},
 		orders: map[string]*logOrders{}, run: strconv.FormatInt(time.Now().UnixNano(), 36), in: newInsight()}
+	data.UseLoadLimits(v.loadLimits)
 	data.OnMetrics(v.metrics)
 	data.OnChange(func(agentID, container string) {
 		v.metrics(agentID, []string{container})

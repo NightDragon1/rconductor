@@ -155,22 +155,25 @@ describe('loadOf', () => {
       cpu: { value: 95, warn: false },
       ram: { value: 7.9 * gb, limit: 8 * gb, warn: false },
     });
+    // The bars show the share of what the server may use (UI-029).
+    expect(loadOf(withContainer('running', c))?.cpu.share).toBe(95);
+    expect(loadOf(withContainer('running', c))?.ram.share).toBe(98.75);
     const over = { ...c, cpu_overloaded: true, mem_overloaded: true };
     expect(loadOf(withContainer('running', over))).toMatchObject({
       cpu: { value: 95, warn: true },
       ram: { value: 7.9 * gb, limit: 8 * gb, warn: true },
     });
   });
-  it('keeps the plain CPU value of an agent before 1.5 without a warning', () => {
-    expect(loadOf(withContainer('running', { cpu_percent: 240 }))?.cpu).toMatchObject({
-      value: 240,
-      warn: false,
-    });
+  it('keeps the plain CPU value of an agent before 1.5 without bar and warning', () => {
+    const cpu = loadOf(withContainer('running', { cpu_percent: 240 }))?.cpu;
+    expect(cpu).toMatchObject({ value: 240, warn: false });
+    expect(cpu?.share).toBeUndefined();
   });
   it('has no limit for RAM where the container has none (D-360)', () => {
     const ram = loadOf(withContainer('running', { mem_bytes: 64 * gb, mem_limit: 0 }))?.ram;
     expect(ram).toMatchObject({ value: 64 * gb, warn: false });
     expect(ram?.limit).toBeUndefined();
+    expect(ram?.share).toBeUndefined();
   });
   it('shows no value for a stopped server or stale values', () => {
     const none = { cpu: { warn: false }, ram: { warn: false } };

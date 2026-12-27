@@ -134,7 +134,9 @@ export function sinceOf(s: Server): string | undefined {
   return undefined;
 }
 
-export type LoadValue = { value?: number; warn: boolean };
+// LoadValue is one load value: share is what the bar shows in percent,
+// missing where nothing bounds the value.
+export type LoadValue = { value?: number; share?: number; warn: boolean };
 export type Load = { cpu: LoadValue; ram: LoadValue & { limit?: number } };
 
 // loadOf is the load of a card: CPU in percent of what the container may
@@ -147,9 +149,15 @@ export function loadOf(s: Server): Load | undefined {
   const c = s.runtime?.container;
   if (!c) return undefined;
   if (c.state !== 'running' || c.stale) return { cpu: { warn: false }, ram: { warn: false } };
+  const [mem, limit] = [c.mem_bytes, c.mem_limit || undefined];
   return {
-    cpu: { value: c.cpu_load ?? c.cpu_percent, warn: !!c.cpu_overloaded },
-    ram: { value: c.mem_bytes, limit: c.mem_limit || undefined, warn: !!c.mem_overloaded },
+    cpu: { value: c.cpu_load ?? c.cpu_percent, share: c.cpu_load, warn: !!c.cpu_overloaded },
+    ram: {
+      value: mem,
+      limit,
+      share: mem !== undefined && limit ? Math.min(100, (mem / limit) * 100) : undefined,
+      warn: !!c.mem_overloaded,
+    },
   };
 }
 
