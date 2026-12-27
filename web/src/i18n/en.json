@@ -1171,7 +1171,7 @@
     "none": "No entries."
   },
   "profile": {
-    "explain": "Your details, picture, password and second factor; only those who manage you see your name and contacts.",
+    "explain": "Your details and sign-in; only those who manage you see your name and contacts.",
     "contacts": "Contacts",
     "contactKind": "Kind of contact",
     "contactValue": "Contact",
