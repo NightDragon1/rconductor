@@ -3,9 +3,9 @@
 import type { Page } from '@playwright/test';
 import { expect, login, secret, test } from './fixtures';
 
-// The nodes of the topology hold their lines (FB-22): on a desktop the
-// status with since and the agent line with the count are not cut off, and
-// on a phone the status line stays inside its node.
+// The nodes of the topology hold their lines (FB-22): on a desktop status,
+// since, load and the agent line with the count are not cut off, all server
+// nodes are as high (D-355), and in a narrow view the lines stay inside.
 async function topology(page: Page, width: number, height: number) {
   await page.setViewportSize({ width, height });
   await page.goto('consoles/topology');
@@ -26,17 +26,22 @@ test('a desktop shows the whole status and agent line of each node (FB-22)', asy
       .map((e) => e.textContent),
   );
   expect(cut).toEqual([]);
+  const heights = await page
+    .locator('li[data-status]')
+    .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+  expect(heights.length).toBeGreaterThan(1);
+  expect(new Set(heights).size).toBe(1);
 });
 
 // A phone shows the cards instead (FB-26); the narrowest view with a
 // topology is the next one up.
-test('a narrow view keeps the status line inside its server node (FB-22)', async ({ page }) => {
+test('a narrow view keeps every line inside its server node (FB-22)', async ({ page }) => {
   await topology(page, 768, 844);
   const out = await page.evaluate(() =>
     Array.from(document.querySelectorAll('li[data-status]')).flatMap((li) => {
       const node = li.getBoundingClientRect();
-      const status = li.querySelector('p')?.getBoundingClientRect();
-      return status && status.height > 0 && status.bottom <= node.bottom - 4
+      const last = li.querySelector('a > :last-child')?.getBoundingClientRect();
+      return last && last.height > 0 && last.bottom <= node.bottom - 4
         ? []
         : [li.getAttribute('data-status')];
     }),

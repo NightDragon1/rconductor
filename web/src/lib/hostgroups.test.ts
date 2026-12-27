@@ -98,4 +98,29 @@ describe('hosts of the topology (UI-010, D-089)', () => {
     const { hosts } = byAgent([on('a', 'x', 'From group')], new Map([['x', 'From agent']]));
     expect(hosts[0]?.displayName).toBe('From agent');
   });
+
+  it('adds the hosts without a server that the agents name (AGT-018)', () => {
+    const names = new Map([
+      ['y', undefined],
+      ['z', 'Attic'],
+      ['x', 'Rack'],
+    ]);
+    const { hosts } = byAgent([on('a', 'x')], names);
+    expect(hosts.map((h) => [h.agentId, h.displayName, h.servers.length])).toEqual([
+      ['z', 'Attic', 0],
+      ['x', 'Rack', 1],
+      ['y', undefined, 0],
+    ]);
+  });
+
+  it('sorts in the order of the language', () => {
+    // In Czech "ch" is a letter of its own, after h.
+    const names = new Map([
+      ['1', 'Chata'],
+      ['2', 'Hora'],
+    ]);
+    const order = (lng: string) => byAgent([], names, lng).hosts.map((h) => h.displayName);
+    expect(order('en')).toEqual(['Chata', 'Hora']);
+    expect(order('cs')).toEqual(['Hora', 'Chata']);
+  });
 });
