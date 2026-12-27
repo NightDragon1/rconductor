@@ -39,7 +39,8 @@ function server(c?: Partial<Container>, status: Server['status'] = 'connected'):
         stale: false,
         agent_connected: true,
         started_at: started,
-        cpu_percent: 38,
+        cpu_percent: 456,
+        cpu_load: 38,
         mem_bytes: 5 * gb,
         mem_limit: 8 * gb,
         ...c,
@@ -92,7 +93,22 @@ describe('server card head (FB-15, UI-004)', () => {
   });
 });
 
-describe('server card load (FB-15, D-238, UI-006)', () => {
+// SRV-009, UI-006: a role without container data sees state and instant.
+describe('server card state for every role', () => {
+  it('says since when a server is stopped', async () => {
+    const since = '2026-12-14T07:00:00Z';
+    const el = await card({
+      ...base,
+      status: 'offline',
+      runtime: { kind: 'runtime', server_id: 's1', state: 'stopped', state_since: since },
+    });
+    const line = within(el).getByText(`stopped · since ${formatDateTime(since, 'en')}`);
+    expect(line.className).toContain('text-muted');
+    expect(within(el).queryByText('CPU')).toBeNull();
+  });
+});
+
+describe('server card load (FB-15, UI-030, UI-006)', () => {
   it('shows CPU in percent and RAM in GB with an icon', async () => {
     const el = await card(server({}));
     const cpu = load(el, 'CPU');
@@ -105,8 +121,13 @@ describe('server card load (FB-15, D-238, UI-006)', () => {
     expect(ram?.className).not.toContain('text-warn');
   });
 
-  it('turns value and icon to the warning colour from 90 %', async () => {
-    const el = await card(server({ cpu_percent: 90, mem_bytes: 7.5 * gb }));
+  it('turns to the warning colour only for a lasting overload (UI-030)', async () => {
+    const high = { cpu_load: 99, mem_bytes: 7.9 * gb };
+    const calm = await card(server(high));
+    expect(load(calm, 'CPU')?.className).not.toContain('text-warn');
+    expect(load(calm, 'RAM')?.className).not.toContain('text-warn');
+    cleanup();
+    const el = await card(server({ ...high, cpu_overloaded: true, mem_overloaded: true }));
     expect(load(el, 'CPU')?.className).toContain('text-warn');
     expect(load(el, 'RAM')?.className).toContain('text-warn');
   });

@@ -319,9 +319,15 @@ describe('topology (UI-010)', () => {
         },
       });
       const list = [
-        one('calm', { cpu_percent: 38, mem_bytes: 5 * gb, mem_limit: 8 * gb }),
-        one('busy', { cpu_percent: 95, mem_bytes: 7.5 * gb, mem_limit: 8 * gb }),
-        one('down', { state: 'exited', cpu_percent: 1, mem_bytes: gb, mem_limit: 8 * gb }),
+        one('calm', { cpu_load: 38, mem_bytes: 5 * gb, mem_limit: 8 * gb }),
+        one('busy', {
+          cpu_load: 95,
+          cpu_overloaded: true,
+          mem_bytes: 7.5 * gb,
+          mem_limit: 8 * gb,
+          mem_overloaded: true,
+        }),
+        one('down', { state: 'exited', cpu_load: 1, mem_bytes: gb, mem_limit: 8 * gb }),
       ];
       await renderPage(TopologyPage, [
         [sessionKey, session(role)],
@@ -342,7 +348,7 @@ describe('topology (UI-010)', () => {
       expect(fact('calm', 'CPU').querySelector('svg')).not.toBeNull();
       expect(fact('calm', 'RAM').querySelector('svg')).not.toBeNull();
       expect(fact('calm', 'CPU').className).not.toContain('text-warn');
-      // The threshold turns value and icon to the warning colour (D-238).
+      // A lasting overload turns value and icon to the warning colour (UI-030).
       expect(fact('busy', 'CPU').className).toContain('text-warn');
       expect(fact('busy', 'RAM').className).toContain('text-warn');
       // Stopped: no since, a dash for each value.
