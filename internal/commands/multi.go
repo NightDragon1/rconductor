@@ -48,6 +48,8 @@ type MultiItem struct {
 	Result    string
 	Reason    string
 	Detail    string
+	Code      string
+	Params    map[string]any
 	Command   string
 	Response  string
 	Truncated bool
@@ -94,14 +96,14 @@ func (s *Service) Multi(ctx context.Context, req users.Request, serverIDs []stri
 		}
 	}
 	if len(ids) == 0 {
-		return "", nil, &users.InvalidError{Detail: "name at least one server"}
+		return "", nil, &users.InvalidError{Code: "command.server_required", Detail: "name at least one server"}
 	}
 	if strings.TrimSpace(input) == "" {
-		return "", nil, &users.InvalidError{Detail: "a command is required"}
+		return "", nil, &users.InvalidError{Code: "command.required", Detail: "a command is required"}
 	}
 	limit := s.multiSetting(ctx, users.SettingMultiMaxServers, limits.DefaultMultiMaxServers, limits.MinMultiMaxServers, limits.MaxMultiMaxServers)
 	if len(ids) > limit {
-		return "", nil, &users.InvalidError{Detail: fmt.Sprintf("at most %d servers at once", limit)}
+		return "", nil, &users.InvalidError{Code: "command.server_count", Detail: fmt.Sprintf("at most %d servers at once", limit), Params: map[string]any{"max": limit}}
 	}
 	batch, err := store.NewID()
 	if err != nil {
@@ -226,7 +228,8 @@ func (s *Service) multiOne(ctx context.Context, req users.Request, serverID, inp
 	case errors.Is(err, users.ErrNotFound):
 		return MultiItem{ServerID: serverID, Result: ResultNotFound, Reason: "not_found"}
 	case errors.As(err, &denied):
-		it.Result, it.Reason, it.Detail = ResultDenied, denied.Reason, denied.Detail
+		it.Result, it.Reason = ResultDenied, denied.Reason
+		it.Code, it.Detail, it.Params = denied.Code, denied.Detail, denied.Params
 	case errors.Is(err, ErrTimeout):
 		it.Result, it.Reason = ResultTimeout, ReasonTimeout
 	case errors.Is(err, ErrBusy):

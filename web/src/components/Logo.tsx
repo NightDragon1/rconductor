@@ -32,3 +32,22 @@ export function Logo({ className, markOnly = false }: { className?: string; mark
     </>
   );
 }
+
+// WordMark is the full word mark of the sidebar (UI-029): the mark and the
+// name beside it as text; only "RCON" has the gradient of the logo.
+export function WordMark() {
+  const { t } = useTranslation();
+  return (
+    <span role="img" aria-label={t('app.logo')} className="flex items-center gap-2.5">
+      <img src={markLight} alt="" className="logo-light size-11" />
+      <img src={markDark} alt="" className="logo-dark size-11" />
+      <span className="flex flex-col">
+        <span className="text-body leading-[18px] font-medium text-muted">{t('app.org')}</span>
+        <span className="text-[23px] leading-[26px] font-semibold">
+          <span className="logo-gradient">{t('app.nameStart')}</span>
+          {t('app.nameEnd')}
+        </span>
+      </span>
+    </span>
+  );
+}

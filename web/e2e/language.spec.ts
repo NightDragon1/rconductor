@@ -12,6 +12,8 @@ const dataTexts = [
   /^(admin|sadmin|mod|sup|[A-Z]{2})$/, // pseudonym and its initials
   /^Minecraft \(Java Edition\)$/, // name in the game profile
   /^SHA256:/, // key fingerprint
+  // Languages stand under their own name (D-350).
+  /^(English|Deutsch|Polski|Čeština|Slovenčina|Magyar|Français|Italiano|Español)$/,
   // An area in a select, where no <bdi> fits: its admins and zones.
   /^(sadmin|hadmin)( \+ \S+)* \([^)]*\)$/,
 ];

@@ -14,24 +14,20 @@ import {
 } from '@/api/servers';
 import { DockerHost, dockerHostParts } from '@/components/DockerHost';
 import { PageHeader } from '@/components/PageHeader';
+import { useMemoryText, useStatusText } from '@/lib/facttext';
+import { StatusEdge } from '@/components/ServerFacts';
 import { ServerNumber } from '@/components/ServerNumber';
 import { TabBar } from '@/components/TabBar';
 import { useServer } from '@/api/live-servers';
 import { useZones } from '@/api/zones';
-import { decimal, gib, span, useNow } from '@/lib/format';
+import { span, useNow } from '@/lib/format';
 import { topProfile } from '@/lib/profiles';
 import { agentCan, isAdmin, stripCodes, tabsFor } from '@/lib/serverpage';
-import { cardStatus, toneOf, type Tone } from '@/lib/status';
+import { serverFacts, type Tone } from '@/lib/status';
 import { cn } from '@/lib/utils';
 import { ServerActions } from './ServerActions';
 import { ForeignText } from '@/components/ForeignText';
 
-const edge: Record<Tone, string> = {
-  ok: 'border-l-ok',
-  warn: 'border-l-warn',
-  danger: 'border-l-danger',
-  muted: 'border-l-border',
-};
 const text: Record<Tone, string> = {
   ok: 'text-ok',
   warn: 'text-warn',
@@ -80,38 +76,36 @@ function FavoriteStar({ id }: { id: string }) {
 }
 
 function Head({ server, role }: { server: Server; role?: string }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const now = useNow();
+  const memory = useMemoryText();
   const admin = isAdmin(role);
   const profiles = useProfiles();
   const agents = useAgents(role === 'rcon_admin' && !!server.agent_id);
   const commands = useAllowedCommands(server.id, !admin);
-  const status = cardStatus(server);
-  const tone = toneOf[status];
+  const { status, tone, since, load } = serverFacts(server);
+  const statusText = useStatusText({ status, since });
   const c = server.runtime?.container;
   const profile = topProfile(t, server.profile_ids, profiles.data ?? []) || undefined;
   // Only the RCON admin may read the agents; the server admin sees the
   // state alone (F10).
   const agent = agents.data?.find((a) => a.id === server.agent_id);
   const agentName = agent?.name;
-  const lng = i18n.language;
   return (
     <section
       aria-label={server.name}
-      className={cn(
-        'flex flex-wrap items-start justify-between gap-4 rounded-lg border border-l-4 border-border bg-surface p-card max-md:gap-2 max-md:p-3',
-        edge[tone],
-      )}
+      className="relative flex flex-wrap items-start justify-between gap-4 rounded-lg border border-border bg-surface p-card pl-5 max-md:gap-2 max-md:p-3 max-md:pl-4"
     >
+      <StatusEdge tone={tone} />
       <div className="flex min-w-0 flex-col gap-2 max-md:flex-1">
         <div className="flex flex-wrap items-center gap-3 max-md:gap-x-2 max-md:gap-y-0">
           {admin && <FavoriteStar id={server.id} />}
           <span className={cn('flex items-center gap-1.5 text-body', text[tone])}>
             {/* On a phone the edge shows the status, the path stands above (FB-26). */}
             <span className={cn('size-2 rounded-full max-md:hidden', dot[tone])} aria-hidden />
-            {status === 'running' && c?.started_at
-              ? t('server.runningSince', { span: span(t, now - Date.parse(c.started_at)) })
-              : t(`status.${status}`)}
+            {status === 'running' && since
+              ? t('server.runningSince', { span: span(t, now - Date.parse(since)) })
+              : statusText}
           </span>
         </div>
         <div className="flex flex-wrap gap-x-5 gap-y-1 text-body max-md:gap-x-3">
@@ -130,18 +124,13 @@ function Head({ server, role }: { server: Server; role?: string }) {
               <ForeignText text={stripCodes(server.runtime.game_version)} />
             </Fact>
           )}
-          {c?.cpu_percent !== undefined && (
+          {load?.cpu.value !== undefined && (
             <Fact label={t('card.cpu')}>
-              {t('card.percent', { value: Math.round(c.cpu_percent) })}
+              {t('card.percent', { value: Math.round(load.cpu.value) })}
             </Fact>
           )}
-          {c?.mem_bytes !== undefined && !!c.mem_limit && (
-            <Fact label={t('card.ram')}>
-              {t('card.memory', {
-                used: decimal(lng, gib(c.mem_bytes)),
-                limit: decimal(lng, gib(c.mem_limit)),
-              })}
-            </Fact>
+          {load?.ram.value !== undefined && (
+            <Fact label={t('card.ram')}>{memory(load.ram.value, load.ram.limit)}</Fact>
           )}
           {admin && server.agent_id && c && (
             <span className="max-md:hidden">

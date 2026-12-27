@@ -98,6 +98,9 @@ function data(role: string) {
 // host: the link to the agent for the RCON admin.
 const hosts = () => screen.getByRole('list', { name: 'Hosts' });
 const branches = () => [...hosts().children] as [HTMLElement, HTMLElement, HTMLElement];
+// edge is the status line on the left of a node (UI-029).
+const edge = (node: Element | null | undefined) =>
+  node?.querySelector(':scope > [data-edge]')?.className;
 const agentLink = (id: string) =>
   hosts().querySelector(`a[href="/admin/agents#${id}"]`) as HTMLElement;
 
@@ -153,10 +156,11 @@ describe('topology (UI-010)', () => {
     expect(alpha.getAttribute('href')).toBe('/consoles/s1');
     expect(alpha.querySelector('bdi')?.className).toContain('font-mono');
     const card = alpha.parentElement as HTMLElement;
-    expect(card.className).toContain('border-l-ok');
+    expect(edge(card)).toContain('bg-ok');
+    expect(card.className).not.toMatch(/border-l-/);
     expect(within(card).getByText('running').className).toContain('text-ok');
     const gamma = within(hosts()).getByRole('link', { name: 'gamma' }).parentElement as HTMLElement;
-    expect(gamma.className).toContain('border-l-danger');
+    expect(edge(gamma)).toContain('bg-danger');
     expect(within(gamma).getByText('offline').className).toContain('text-danger');
   });
 
@@ -191,7 +195,7 @@ describe('topology (UI-010)', () => {
       // A fault says since when it holds (D-249), like on the card.
       const line = within(card).getByText(new RegExp(`^${status}( · since .+)?$`));
       expect(line.className).toContain(`text-${tone}`);
-      expect(card.className).toContain(tone === 'muted' ? 'border-l-border' : `border-l-${tone}`);
+      expect(edge(card)).toContain(tone === 'muted' ? 'bg-control' : `bg-${tone}`);
     }
   });
 
@@ -200,9 +204,9 @@ describe('topology (UI-010)', () => {
     await renderPage(TopologyPage, data('rcon_admin'));
     const old = agentLink('a2');
     expect(old.textContent).toContain('Agent older than panel');
-    expect(old.className).toContain('border-l-warn');
+    expect(edge(old)).toContain('bg-warn');
     expect(agentLink('a1').textContent).not.toContain('older');
-    expect(agentLink('a1').className).toContain('border-l-ok');
+    expect(edge(agentLink('a1'))).toContain('bg-ok');
     expect(screen.getAllByText('Agent older than panel')).toHaveLength(1);
     // Load values only at the servers; the host load comes later (FB-22).
     for (const b of branches())
@@ -226,7 +230,8 @@ describe('topology (UI-010)', () => {
   it('keeps a host without warning at two lines, the count in the agent line (FB-22)', async () => {
     setLanguage('en');
     await renderPage(TopologyPage, data('rcon_admin'));
-    const lines = (el: Element) => [...el.children].map((c) => c.textContent);
+    const lines = (el: Element) =>
+      [...el.children].filter((c) => !c.matches('[data-edge]')).map((c) => c.textContent);
     // Host 1: name, then agent, state and count in one line.
     expect(lines(agentLink('a1'))).toHaveLength(2);
     expect(lines(agentLink('a1'))[1]).toMatch(/^Agent .+ · .+ · 1 server$/);
@@ -319,9 +324,15 @@ describe('topology (UI-010)', () => {
         },
       });
       const list = [
-        one('calm', { cpu_percent: 38, mem_bytes: 5 * gb, mem_limit: 8 * gb }),
-        one('busy', { cpu_percent: 95, mem_bytes: 7.5 * gb, mem_limit: 8 * gb }),
-        one('down', { state: 'exited', cpu_percent: 1, mem_bytes: gb, mem_limit: 8 * gb }),
+        one('calm', { cpu_load: 38, mem_bytes: 5 * gb, mem_limit: 8 * gb }),
+        one('busy', {
+          cpu_load: 95,
+          cpu_overloaded: true,
+          mem_bytes: 7.5 * gb,
+          mem_limit: 8 * gb,
+          mem_overloaded: true,
+        }),
+        one('down', { state: 'exited', cpu_load: 1, mem_bytes: gb, mem_limit: 8 * gb }),
       ];
       await renderPage(TopologyPage, [
         [sessionKey, session(role)],
@@ -332,6 +343,8 @@ describe('topology (UI-010)', () => {
         within(hosts()).getByRole('link', { name: id }).parentElement as HTMLElement;
       const fact = (id: string, name: 'CPU' | 'RAM') =>
         within(node(id)).getByText(name).parentElement as HTMLElement;
+      const value = (id: string, name: 'CPU' | 'RAM') =>
+        fact(id, name).querySelector('[data-value]')?.className;
       // Status · since when it runs, with its tone.
       const calm = within(node('calm')).getByText(
         `running · since ${formatDateTime(started, 'en')}`,
@@ -341,10 +354,11 @@ describe('topology (UI-010)', () => {
       expect(fact('calm', 'RAM').textContent).toBe('RAM5.0 / 8.0 GB');
       expect(fact('calm', 'CPU').querySelector('svg')).not.toBeNull();
       expect(fact('calm', 'RAM').querySelector('svg')).not.toBeNull();
-      expect(fact('calm', 'CPU').className).not.toContain('text-warn');
-      // The threshold turns value and icon to the warning colour (D-238).
-      expect(fact('busy', 'CPU').className).toContain('text-warn');
-      expect(fact('busy', 'RAM').className).toContain('text-warn');
+      expect(value('calm', 'CPU')).not.toContain('text-warn');
+      expect(fact('calm', 'CPU').querySelector('[data-bar]')).not.toBeNull();
+      // A lasting overload turns the value to the warning colour (UI-030).
+      expect(value('busy', 'CPU')).toContain('text-warn');
+      expect(value('busy', 'RAM')).toContain('text-warn');
       // Stopped: no since, a dash for each value.
       expect(within(node('down')).getByText('stopped')).toBeTruthy();
       expect(node('down').textContent).not.toContain('since');
