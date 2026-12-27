@@ -149,7 +149,7 @@ func (s *Service) List(ctx context.Context, req users.Request, limit int, before
 		return Page{}, err
 	}
 	if limit < 1 || limit > maxPage {
-		return Page{}, &users.InvalidError{Detail: "limit is 1 to 100"}
+		return Page{}, &users.InvalidError{Code: "request.limit", Detail: "limit is 1 to 100", Params: map[string]any{"min": 1, "max": maxPage}}
 	}
 	at, after := "", ""
 	switch {
@@ -316,7 +316,7 @@ func (s *Service) Comments(ctx context.Context, req users.Request, id string, li
 		return nil, "", err
 	}
 	if limit < 1 || limit > maxPage {
-		return nil, "", &users.InvalidError{Detail: "limit is 1 to 100"}
+		return nil, "", &users.InvalidError{Code: "request.limit", Detail: "limit is 1 to 100", Params: map[string]any{"min": 1, "max": maxPage}}
 	}
 	at := ""
 	switch {
@@ -380,10 +380,10 @@ func (s *Service) Comment(ctx context.Context, req users.Request, id, text strin
 	text, _ = foreign.Text(text, len(text))
 	switch {
 	case foreign.Blank(text):
-		return Comment{}, &users.InvalidError{Detail: "text is required"}
+		return Comment{}, &users.InvalidError{Code: "message.text_required", Detail: "text is required"}
 	case len(text) > MaxCommentBytes,
 		utf8.RuneCountInString(text) > s.limit(ctx, users.SettingMessagesMaxComment, users.DefaultMessagesMaxComment, 1):
-		return Comment{}, &users.InvalidError{Detail: "text is too long"}
+		return Comment{}, &users.InvalidError{Code: "message.text_length", Detail: "text is too long"}
 	}
 	perHour := s.limit(ctx, users.SettingCommentsPerHour, users.DefaultCommentsPerHour, 1)
 	now := s.now()
@@ -510,28 +510,28 @@ func (s *Service) Send(ctx context.Context, req users.Request, in Input) (Messag
 	in.Text, _ = foreign.Text(in.Text, len(in.Text))
 	switch {
 	case foreign.Blank(in.Text):
-		return Message{}, &users.InvalidError{Detail: "text is required"}
+		return Message{}, &users.InvalidError{Code: "message.text_required", Detail: "text is required"}
 	case len(in.Text) > MaxTextBytes:
-		return Message{}, &users.InvalidError{Detail: "text is too long"}
+		return Message{}, &users.InvalidError{Code: "message.text_length", Detail: "text is too long"}
 	case in.Audience == AudienceUsers && len(in.UserIDs) == 0:
-		return Message{}, &users.InvalidError{Detail: "user_ids is required for audience users"}
+		return Message{}, &users.InvalidError{Code: "message.users_required", Detail: "user_ids is required for audience users"}
 	case in.Audience != AudienceUsers && in.UserIDs != nil:
-		return Message{}, &users.InvalidError{Detail: "user_ids is only for audience users"}
+		return Message{}, &users.InvalidError{Code: "message.users_not_allowed", Detail: "user_ids is only for audience users"}
 	case len(in.UserIDs) > MaxUserIDs:
-		return Message{}, &users.InvalidError{Detail: "too many user_ids"}
+		return Message{}, &users.InvalidError{Code: "message.user_count", Detail: "too many user_ids"}
 	}
 	seen := make(map[string]bool, len(in.UserIDs))
 	for _, id := range in.UserIDs {
 		if seen[id] {
-			return Message{}, &users.InvalidError{Detail: "user_ids repeats an entry"}
+			return Message{}, &users.InvalidError{Code: "message.user_twice", Detail: "user_ids repeats an entry"}
 		}
 		seen[id] = true
 	}
 	if utf8.RuneCountInString(in.Text) > s.limit(ctx, users.SettingMessagesMaxText, users.DefaultMessagesMaxText, users.MinMessagesMaxText) {
-		return Message{}, &users.InvalidError{Detail: "text is too long"}
+		return Message{}, &users.InvalidError{Code: "message.text_length", Detail: "text is too long"}
 	}
 	if len(in.UserIDs) > s.limit(ctx, users.SettingMessagesMaxRecipients, users.DefaultMessagesMaxRecipients, 1) {
-		return Message{}, &users.InvalidError{Detail: "too many user_ids"}
+		return Message{}, &users.InvalidError{Code: "message.user_count", Detail: "too many user_ids"}
 	}
 	m, to, err := s.store(ctx, req, in)
 	if err == nil {
@@ -548,7 +548,7 @@ func (s *Service) recipients(ctx context.Context, q *sqlitedb.Queries, req users
 	if in.Audience == AudienceUsers {
 		for _, id := range in.UserIDs {
 			if _, err := q.GetActiveUserRole(ctx, id); errors.Is(err, sql.ErrNoRows) {
-				return nil, &users.InvalidError{Detail: "user_ids names an unknown user"}
+				return nil, &users.InvalidError{Code: "message.user_unknown", Detail: "user_ids names an unknown user"}
 			} else if err != nil {
 				return nil, err
 			}
@@ -572,7 +572,7 @@ func (s *Service) recipients(ctx context.Context, q *sqlitedb.Queries, req users
 		}
 	}
 	if len(to) == 0 {
-		return nil, &users.InvalidError{Detail: "the audience has no recipient"}
+		return nil, &users.InvalidError{Code: "message.no_recipient", Detail: "the audience has no recipient"}
 	}
 	if len(to) > maxResolved {
 		return nil, ErrTooManyRecipients
@@ -755,7 +755,7 @@ func encodeCursor(at, id string) string {
 // decodeCursor reads a cursor; anything that is not one is invalid (400).
 // The position is only compared with the caller's view, never looked up.
 func decodeCursor(c string) (at, id string, err error) {
-	bad := &users.InvalidError{Detail: "cursor is not one of this list"}
+	bad := &users.InvalidError{Code: "request.cursor", Detail: "cursor is not one of this list"}
 	if len(c) > maxCursor {
 		return "", "", bad
 	}

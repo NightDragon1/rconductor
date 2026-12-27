@@ -191,22 +191,28 @@ func TestCheckParams(t *testing.T) {
 		{"Steve_The_Seventeen day", "player", "not a player name"},
 	}
 	for _, c := range cases {
-		name, prob, ok := CheckParams(Tokens(c.args), params, mc)
-		if name != c.name || prob != c.prob || ok != (c.prob == "") {
-			t.Errorf("%q = %q %q %v, want %q %q", c.args, name, prob, ok, c.name, c.prob)
+		p := CheckParams(Tokens(c.args), params, mc)
+		if c.prob == "" {
+			if p != nil {
+				t.Errorf("%q = %+v, want no problem", c.args, p)
+			}
+			continue
+		}
+		if p == nil || p.Name != c.name || p.Text != c.prob {
+			t.Errorf("%q = %+v, want %q %q", c.args, p, c.name, c.prob)
 		}
 	}
-	if _, _, ok := CheckParams(Tokens("steve DAY"), params, Syntax{CaseSensitive: true, Player: mc.Player}); ok {
+	if CheckParams(Tokens("steve DAY"), params, Syntax{CaseSensitive: true, Player: mc.Player}) == nil {
 		t.Error("case-sensitive profile took DAY for day")
 	}
 	// Further arguments only after a text parameter: CMD-004 rules the
 	// path, not the form of the arguments.
 	player := []profiles.Param{{Name: "player", Type: profiles.ParamPlayer}}
-	if name, prob, ok := CheckParams(Tokens("x y"), player, mc); ok || name != "" || prob != "unexpected argument" {
-		t.Errorf("whitelist add x y = %q %q %v", name, prob, ok)
+	if p := CheckParams(Tokens("x y"), player, mc); p == nil || p.Name != "" || p.Text != "unexpected argument" {
+		t.Errorf("whitelist add x y = %+v", p)
 	}
-	if _, prob, ok := CheckParams(Tokens("extra"), nil, mc); ok || prob != "unexpected argument" {
-		t.Errorf("list extra = %q %v", prob, ok)
+	if p := CheckParams(Tokens("extra"), nil, mc); p == nil || p.Text != "unexpected argument" {
+		t.Errorf("list extra = %+v", p)
 	}
 }
 
