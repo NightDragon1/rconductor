@@ -835,6 +835,48 @@ func (e ServerRuntimeKind) Valid() bool {
 	}
 }
 
+// Defines values for ServerRuntimeState.
+const (
+	ServerRuntimeStateAuthFailed   ServerRuntimeState = "auth_failed"
+	ServerRuntimeStateCertMismatch ServerRuntimeState = "cert_mismatch"
+	ServerRuntimeStateDead         ServerRuntimeState = "dead"
+	ServerRuntimeStateOffline      ServerRuntimeState = "offline"
+	ServerRuntimeStateOnline       ServerRuntimeState = "online"
+	ServerRuntimeStatePaused       ServerRuntimeState = "paused"
+	ServerRuntimeStateRconError    ServerRuntimeState = "rcon_error"
+	ServerRuntimeStateRestarting   ServerRuntimeState = "restarting"
+	ServerRuntimeStateRunning      ServerRuntimeState = "running"
+	ServerRuntimeStateStopped      ServerRuntimeState = "stopped"
+)
+
+// Valid indicates whether the value is a known member of the ServerRuntimeState enum.
+func (e ServerRuntimeState) Valid() bool {
+	switch e {
+	case ServerRuntimeStateAuthFailed:
+		return true
+	case ServerRuntimeStateCertMismatch:
+		return true
+	case ServerRuntimeStateDead:
+		return true
+	case ServerRuntimeStateOffline:
+		return true
+	case ServerRuntimeStateOnline:
+		return true
+	case ServerRuntimeStatePaused:
+		return true
+	case ServerRuntimeStateRconError:
+		return true
+	case ServerRuntimeStateRestarting:
+		return true
+	case ServerRuntimeStateRunning:
+		return true
+	case ServerRuntimeStateStopped:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SystemLogLevel.
 const (
 	SystemLogLevelError SystemLogLevel = "error"
@@ -961,9 +1003,12 @@ type Agent struct {
 	DockerHost *DockerHost `json:"docker_host,omitempty"`
 
 	// Fingerprint SHA256:<base64> of the agent key.
-	Fingerprint string             `json:"fingerprint"`
-	Id          openapi_types.UUID `json:"id"`
-	LastSeenAt  *time.Time         `json:"last_seen_at,omitempty"`
+	Fingerprint string `json:"fingerprint"`
+
+	// Host CPU and memory of an agent's host (AGT-018), for the RCON admin and for a server admin on the servers of his; missing from an agent before 1.5 or with a Docker daemon on another machine. The switches display.cpu and display.mem leave the values out for a server admin (UI-032).
+	Host       *HostLoad          `json:"host,omitempty"`
+	Id         openapi_types.UUID `json:"id"`
+	LastSeenAt *time.Time         `json:"last_seen_at,omitempty"`
 
 	// Name Foreign data from the agent (SEC-006).
 	Name     string              `json:"name"`
@@ -1278,17 +1323,29 @@ type ContainerRuntime struct {
 
 	// Capabilities Capabilities the agent reported when it connected last (AGT-013), such as container.action, logs and metrics; missing while the panel has not seen the agent since its start. Like the rest of the container part only for RCON admin and server admin in scope (AGT-008, UI-006). Foreign data from the agent (SEC-006).
 	Capabilities *[]string `json:"capabilities,omitempty"`
-	CpuPercent   *float64  `json:"cpu_percent,omitempty"`
+
+	// CpuLoad CPU in percent of what the container may use: its CPU limit, without one all cores of the host (D-354). Missing from an agent before 1.5.
+	CpuLoad *float64 `json:"cpu_load,omitempty"`
+
+	// CpuOverloaded cpu_load holds load.warn_percent for load.warn_duration (UI-030).
+	CpuOverloaded *bool    `json:"cpu_overloaded,omitempty"`
+	CpuPercent    *float64 `json:"cpu_percent,omitempty"`
 
 	// Health Result of the container's Docker healthcheck while it runs (UI-021, UI-011); missing without a healthcheck or from an agent that does not report it, then the state alone counts.
 	Health *ContainerRuntimeHealth `json:"health,omitempty"`
 
+	// Host CPU and memory of an agent's host (AGT-018), for the RCON admin and for a server admin on the servers of his; missing from an agent before 1.5 or with a Docker daemon on another machine. The switches display.cpu and display.mem leave the values out for a server admin (UI-032).
+	Host *HostLoad `json:"host,omitempty"`
+
 	// Image Foreign data from the agent (SEC-006).
-	Image     *string    `json:"image,omitempty"`
-	MemBytes  *int64     `json:"mem_bytes,omitempty"`
-	MemLimit  *int64     `json:"mem_limit,omitempty"`
-	MetricsAt *time.Time `json:"metrics_at,omitempty"`
-	Name      string     `json:"name"`
+	Image    *string `json:"image,omitempty"`
+	MemBytes *int64  `json:"mem_bytes,omitempty"`
+	MemLimit *int64  `json:"mem_limit,omitempty"`
+
+	// MemOverloaded mem_bytes holds load.warn_percent of mem_limit for load.warn_duration (UI-030); never without a limit.
+	MemOverloaded *bool      `json:"mem_overloaded,omitempty"`
+	MetricsAt     *time.Time `json:"metrics_at,omitempty"`
+	Name          string     `json:"name"`
 
 	// Ports Ports of the container (UI-005): the server admin gets the game ports, the RCON admin also the RCON port and every other published port.
 	Ports        *[]PortRuntime `json:"ports,omitempty"`
@@ -1481,6 +1538,21 @@ type HostGroup struct {
 	Key string `json:"key"`
 }
 
+// HostLoad CPU and memory of an agent's host (AGT-018), for the RCON admin and for a server admin on the servers of his; missing from an agent before 1.5 or with a Docker daemon on another machine. The switches display.cpu and display.mem leave the values out for a server admin (UI-032).
+type HostLoad struct {
+	// CpuLoad CPU in percent over all cores (D-341).
+	CpuLoad       *float64 `json:"cpu_load,omitempty"`
+	CpuOverloaded *bool    `json:"cpu_overloaded,omitempty"`
+
+	// MemBytes Memory in use.
+	MemBytes      *int64 `json:"mem_bytes,omitempty"`
+	MemOverloaded *bool  `json:"mem_overloaded,omitempty"`
+	MemTotal      *int64 `json:"mem_total,omitempty"`
+
+	// Stale No sample for more than 30 s.
+	Stale bool `json:"stale"`
+}
+
 // Invite defines model for Invite.
 type Invite struct {
 	ClaimedBy *openapi_types.UUID `json:"claimed_by,omitempty"`
@@ -1542,13 +1614,18 @@ type InviteList struct {
 
 // InviteRedeem defines model for InviteRedeem.
 type InviteRedeem struct {
-	Password  string `json:"password"`
-	Pseudonym string `json:"pseudonym"`
-	Token     string `json:"token"`
+	// Language Language of the interface and of mails to the user (NFR-007), one of en, de, pl, cs, sk, hu, fr, it, es; missing until the account has one. Another value is refused with 422.
+	Language  *Language `json:"language,omitempty"`
+	Password  string    `json:"password"`
+	Pseudonym string    `json:"pseudonym"`
+	Token     string    `json:"token"`
 }
 
 // InviteStatus defines model for InviteStatus.
 type InviteStatus string
+
+// Language Language of the interface and of mails to the user (NFR-007), one of en, de, pl, cs, sk, hu, fr, it, es; missing until the account has one. Another value is refused with 422.
+type Language = string
 
 // LogMaskText defines model for LogMaskText.
 type LogMaskText struct {
@@ -1610,10 +1687,16 @@ type LoginRequest struct {
 // Message defines model for Message.
 type Message struct {
 	// Audience Who gets a message (D-085): all, server_admins, moderators and users (user_ids) for the RCON admin; scope and scope_moderators for a server admin, by his scope at sending time.
-	Audience     MessageAudience    `json:"audience"`
+	Audience MessageAudience `json:"audience"`
+
+	// Code Set for a system message (D-339): the interface shows its text for this code; text holds the English one. Missing for older messages.
+	Code         *string            `json:"code,omitempty"`
 	CommentCount int                `json:"comment_count"`
 	CreatedAt    time.Time          `json:"created_at"`
 	Id           openapi_types.UUID `json:"id"`
+
+	// Params Values for the text of code, strings and numbers by name; user and foreign data in them is shown as text only (SEC-006).
+	Params *map[string]interface{} `json:"params,omitempty"`
 
 	// Read Read by me; true for a message I sent.
 	Read bool `json:"read"`
@@ -1701,9 +1784,15 @@ type MultiCommandInput struct {
 
 // MultiCommandItem defines model for MultiCommandItem.
 type MultiCommandItem struct {
+	// Code Reason of its own for the text of detail (NFR-007), see Problem.
+	Code *string `json:"code,omitempty"`
+
 	// Command The command as sent, after cleaning.
 	Command *string `json:"command,omitempty"`
 	Detail  *string `json:"detail,omitempty"`
+
+	// Params Values for the text of code, strings and numbers by name; user and foreign data in them is shown as text only (SEC-006).
+	Params *map[string]interface{} `json:"params,omitempty"`
 
 	// Reason Machine-readable reason of a rejection (Design 3.5).
 	Reason *ReasonCode `json:"reason,omitempty"`
@@ -1806,9 +1895,15 @@ type PreviewDecisionKind string
 
 // PreviewEffect defines model for PreviewEffect.
 type PreviewEffect struct {
+	// Code Set where kind alone does not name the text (D-339); text holds the English one.
+	Code *string `json:"code,omitempty"`
+
 	// Kind zone_moves (M-2), new_unassigned (M-1), zone_split (M-3), last_admin (M-6), promotion (M-12), access_gained, access_lost.
-	Kind      string                `json:"kind"`
-	ServerIds *[]openapi_types.UUID `json:"server_ids,omitempty"`
+	Kind string `json:"kind"`
+
+	// Params Values for the text of code, strings and numbers by name; user and foreign data in them is shown as text only (SEC-006).
+	Params    *map[string]interface{} `json:"params,omitempty"`
+	ServerIds *[]openapi_types.UUID   `json:"server_ids,omitempty"`
 
 	// Text The effect in words, for the dialog (D-133).
 	Text    string                `json:"text"`
@@ -1818,11 +1913,17 @@ type PreviewEffect struct {
 
 // Problem Problem Details for HTTP APIs (RFC 9457).
 type Problem struct {
+	// Code Reason of its own for the text of detail, as area.reason such as server.name_taken (NFR-007, D-325); the interface translates it and shows detail for a code it does not know.
+	Code *string `json:"code,omitempty"`
+
 	// Detail Human-readable explanation of this occurrence.
 	Detail *string `json:"detail,omitempty"`
 
 	// Instance URI reference of this occurrence.
 	Instance *string `json:"instance,omitempty"`
+
+	// Params Values for the text of code, strings and numbers by name; user and foreign data in them is shown as text only (SEC-006).
+	Params *map[string]interface{} `json:"params,omitempty"`
 
 	// Reason Machine-readable reason of a rejection (Design 3.5).
 	Reason *ReasonCode `json:"reason,omitempty"`
@@ -1870,6 +1971,9 @@ type ProfileUpdate struct {
 
 	// FirstName An empty string removes the first name (FB-12).
 	FirstName *string `json:"first_name,omitempty"`
+
+	// Language Language of the interface and of mails to the user (NFR-007), one of en, de, pl, cs, sk, hu, fr, it, es; missing until the account has one. Another value is refused with 422.
+	Language *Language `json:"language,omitempty"`
 
 	// LastName An empty string removes the last name (FB-12).
 	LastName *string `json:"last_name,omitempty"`
@@ -2208,10 +2312,19 @@ type ServerRuntime struct {
 	PlayersAt    *time.Time         `json:"players_at,omitempty"`
 	PlayersStale *bool              `json:"players_stale,omitempty"`
 	ServerId     openapi_types.UUID `json:"server_id"`
+
+	// State State of the server for every role in scope (SRV-009, UI-006). With a connected agent the state of the container, rcon_error while it runs and RCON does not answer; without one the reachability over RCON: online, offline, auth_failed or cert_mismatch.
+	State *ServerRuntimeState `json:"state,omitempty"`
+
+	// StateSince Since when state holds: start or stop of the container, else the change as the panel saw it; missing while unknown, such as for a container that never ran or an agent before 1.5 (SRV-009).
+	StateSince *time.Time `json:"state_since,omitempty"`
 }
 
 // ServerRuntimeKind defines model for ServerRuntime.Kind.
 type ServerRuntimeKind string
+
+// ServerRuntimeState State of the server for every role in scope (SRV-009, UI-006). With a connected agent the state of the container, rcon_error while it runs and RCON does not answer; without one the reachability over RCON: online, offline, auth_failed or cert_mismatch.
+type ServerRuntimeState string
 
 // Session defines model for Session.
 type Session struct {
@@ -2229,6 +2342,11 @@ type Session struct {
 
 	// Ui Global interface settings everyone needs (revision 2.4 candidate 7); only the RCON admin changes them in /settings.
 	Ui struct {
+		// DisplayCpu display.cpu, for a server admin (UI-032): with false the API gives him no CPU values. The same for display_mem and display_ports; missing for other roles.
+		DisplayCpu   *bool `json:"display_cpu,omitempty"`
+		DisplayMem   *bool `json:"display_mem,omitempty"`
+		DisplayPorts *bool `json:"display_ports,omitempty"`
+
 		// ServerAdmin Model 1.4: the user is server admin of at least one server, so the interface shows zones, users and command lists (UI-026). Only hides entries; the backend decides.
 		ServerAdmin *bool `json:"server_admin,omitempty"`
 
@@ -2246,8 +2364,11 @@ type Session struct {
 
 // SessionUser defines model for SessionUser.
 type SessionUser struct {
-	Id        openapi_types.UUID `json:"id"`
-	Pseudonym string             `json:"pseudonym"`
+	Id openapi_types.UUID `json:"id"`
+
+	// Language Language of the interface and of mails to the user (NFR-007), one of en, de, pl, cs, sk, hu, fr, it, es; missing until the account has one. Another value is refused with 422.
+	Language  *Language `json:"language,omitempty"`
+	Pseudonym string    `json:"pseudonym"`
 
 	// Role The kind of account (ROLE-001). From 1.4 an account is rcon_admin or member; the role on a server comes from server admins and assignments (ROLE-011). An invitation with role member comes only from the RCON admin and has no zones (D-144).
 	Role Role `json:"role"`
@@ -2353,7 +2474,10 @@ type User struct {
 	HasAvatar   bool               `json:"has_avatar"`
 	Id          openapi_types.UUID `json:"id"`
 	IsEmergency bool               `json:"is_emergency"`
-	LastLoginAt *time.Time         `json:"last_login_at,omitempty"`
+
+	// Language Language of the interface and of mails to the user (NFR-007), one of en, de, pl, cs, sk, hu, fr, it, es; missing until the account has one. Another value is refused with 422.
+	Language    *Language  `json:"language,omitempty"`
+	LastLoginAt *time.Time `json:"last_login_at,omitempty"`
 
 	// LastName Shown to the user and to the roles that manage the user (AUTH-009, FB-12).
 	LastName *string `json:"last_name,omitempty"`
