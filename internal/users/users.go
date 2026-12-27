@@ -46,7 +46,13 @@ var (
 )
 
 // InvalidError is a request that breaks a rule of the data.
-type InvalidError struct{ Detail string }
+type InvalidError struct {
+	// Code names the reason as area.reason, Params the values in the text
+	// (NFR-007); Detail is the English text.
+	Code   string
+	Detail string
+	Params map[string]any
+}
 
 func (e *InvalidError) Error() string { return e.Detail }
 
@@ -501,7 +507,7 @@ func (s *Service) checkUpdate(ctx context.Context, req Request, id string, u *Up
 		return ErrForbidden
 	}
 	if u.SupportersAllowed != nil {
-		return &InvalidError{Detail: "the supporter release is set at the assignment"}
+		return &InvalidError{Code: "user.supporter_release", Detail: "the supporter release is set at the assignment"}
 	}
 	if u.Role != nil {
 		// Nobody makes an equal role (ROLE-008): no promotion to RCON admin.
@@ -510,7 +516,7 @@ func (s *Service) checkUpdate(ctx context.Context, req Request, id string, u *Up
 			return ErrForbidden
 		}
 		if *u.Role != RoleMember {
-			return &InvalidError{Detail: "role must be member"}
+			return &InvalidError{Code: "user.role", Detail: "role must be member"}
 		}
 		r, err := s.st.Queries.GetUser(ctx, id)
 		if err != nil {
@@ -533,13 +539,13 @@ func checkValues(u *Update) error {
 		return ErrPreconditionRequired
 	}
 	for _, f := range []struct {
-		v    **string
-		what string
-	}{{&u.FirstName, "the first name"}, {&u.LastName, "the last name"}} {
+		v     **string
+		field textField
+	}{{&u.FirstName, firstNameField}, {&u.LastName, lastNameField}} {
 		if *f.v == nil {
 			continue
 		}
-		v, err := plainText(**f.v, maxName, f.what)
+		v, err := plainText(**f.v, maxName, f.field)
 		if err != nil {
 			return err
 		}
@@ -550,7 +556,7 @@ func checkValues(u *Update) error {
 		if v != "" || *u.Email != "" {
 			a, err := mail.ParseAddress(v)
 			if len(v) > 254 || err != nil || a.Name != "" || a.Address != v || strings.ContainsFunc(*u.Email, unicode.IsControl) {
-				return &InvalidError{Detail: "email must be one plain address"}
+				return &InvalidError{Code: "user.email", Detail: "email must be one plain address"}
 			}
 		}
 		u.Email = &v
@@ -595,7 +601,7 @@ const maxNameLen = 64
 func validName(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || utf8.RuneCountInString(name) > maxNameLen {
-		return "", &InvalidError{Detail: fmt.Sprintf("a name has 1 to %d characters", maxNameLen)}
+		return "", &InvalidError{Code: "list.name_length", Detail: fmt.Sprintf("a name has 1 to %d characters", maxNameLen), Params: map[string]any{"max": maxNameLen}}
 	}
 	return name, nil
 }

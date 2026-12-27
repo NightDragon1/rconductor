@@ -30,7 +30,13 @@ var (
 )
 
 // InvalidError is input that cannot be stored (422).
-type InvalidError struct{ Detail string }
+type InvalidError struct {
+	// Code names the reason as area.reason, Params the values in the text
+	// (NFR-007); Detail is the English text.
+	Code   string
+	Detail string
+	Params map[string]any
+}
 
 func (e *InvalidError) Error() string { return e.Detail }
 
@@ -165,7 +171,7 @@ func (s *Service) Areas(ctx context.Context, a Actor) ([]Area, error) {
 func CheckName(n string) (string, error) {
 	n = strings.TrimSpace(n)
 	if n == "" || utf8.RuneCountInString(n) > MaxName || strings.ContainsFunc(n, func(r rune) bool { return !unicode.IsPrint(r) }) {
-		return "", &InvalidError{Detail: "name: 1 to 64 printable characters"}
+		return "", &InvalidError{Code: "zone.name", Detail: "name: 1 to 64 printable characters", Params: map[string]any{"max": MaxName}}
 	}
 	return n, nil
 }
@@ -177,7 +183,7 @@ func CheckSayPrefix(p string) (string, error) {
 	bad := !utf8.ValidString(p) || utf8.RuneCountInString(p) > MaxSayPrefix || strings.ContainsRune(p, '§') ||
 		strings.ContainsFunc(p, func(r rune) bool { return !unicode.IsPrint(r) && r != ' ' })
 	if bad {
-		return "", &InvalidError{Detail: "say_prefix: at most 16 printable characters without §"}
+		return "", &InvalidError{Code: "zone.say_prefix", Detail: "say_prefix: at most 16 printable characters without §", Params: map[string]any{"max": MaxSayPrefix}}
 	}
 	return p, nil
 }
@@ -339,7 +345,7 @@ func (s *Service) Update(ctx context.Context, a Actor, id string, name, prefix *
 	newName, newPrefix := z.Name, z.SayPrefix
 	if name != nil {
 		if z.IsUnassigned {
-			return Zone{}, &InvalidError{Detail: "name: the Unassigned zone cannot be renamed"}
+			return Zone{}, &InvalidError{Code: "zone.unassigned_rename", Detail: "name: the Unassigned zone cannot be renamed"}
 		}
 		if newName, err = CheckName(*name); err != nil {
 			return Zone{}, err
@@ -435,7 +441,7 @@ func (s *Service) Move(ctx context.Context, a Actor, zoneID string, serverIDs []
 			return nil, ErrNotFound
 		}
 		if area != z.AreaKey {
-			return nil, &InvalidError{Detail: "server_ids: server " + id + " belongs to another area"}
+			return nil, &InvalidError{Code: "zone.server_other_area", Detail: "server_ids: server " + id + " belongs to another area", Params: map[string]any{"id": id}}
 		}
 	}
 	effects, err := s.moveEffects(ctx, z, ids)

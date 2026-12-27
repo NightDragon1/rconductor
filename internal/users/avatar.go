@@ -47,20 +47,20 @@ var ErrBusy = errors.New("too many pictures in work")
 // such as EXIF; only PNG and JPEG are accepted.
 func processAvatar(ctx context.Context, data []byte) ([]byte, string, error) {
 	if len(data) > MaxAvatarBytes {
-		return nil, "", &InvalidError{Detail: "a profile picture has at most 1 MiB"}
+		return nil, "", &InvalidError{Code: "avatar.too_large", Detail: "a profile picture has at most 1 MiB", Params: map[string]any{"max": MaxAvatarBytes >> 20}}
 	}
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil || (format != "png" && format != "jpeg") {
-		return nil, "", &InvalidError{Detail: "a profile picture is a PNG or JPEG image"}
+		return nil, "", &InvalidError{Code: "avatar.format", Detail: "a profile picture is a PNG or JPEG image"}
 	}
 	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width > maxAvatarPixels || cfg.Height > maxAvatarPixels {
-		return nil, "", &InvalidError{Detail: "a profile picture has at most 4096 × 4096 pixels"}
+		return nil, "", &InvalidError{Code: "avatar.pixels", Detail: "a profile picture has at most 4096 × 4096 pixels", Params: map[string]any{"max": maxAvatarPixels}}
 	}
 	if cfg.ColorModel == color.CMYKModel {
-		return nil, "", &InvalidError{Detail: "a profile picture is in RGB or grayscale"}
+		return nil, "", &InvalidError{Code: "avatar.colors", Detail: "a profile picture is in RGB or grayscale"}
 	}
 	if format == "jpeg" && jpegScans(data) > maxJPEGScans {
-		return nil, "", &InvalidError{Detail: "the image cannot be read"}
+		return nil, "", &InvalidError{Code: "avatar.unreadable", Detail: "the image cannot be read"}
 	}
 	weight := int64(cfg.Width) * int64(cfg.Height) * avatarBytesPerPixel
 	wait, cancel := context.WithTimeout(ctx, avatarDecodeWait)
@@ -71,7 +71,7 @@ func processAvatar(ctx context.Context, data []byte) ([]byte, string, error) {
 	defer avatarDecoding.Release(weight)
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
-		return nil, "", &InvalidError{Detail: "the image cannot be read"}
+		return nil, "", &InvalidError{Code: "avatar.unreadable", Detail: "the image cannot be read"}
 	}
 	img = downscale(img, avatarSize)
 	var out bytes.Buffer
