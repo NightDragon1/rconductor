@@ -8,19 +8,12 @@ import { portsOf } from '@/lib/ports';
 import type { Server } from '@/api/servers';
 import { span } from '@/lib/format';
 import { stripCodes } from '@/lib/serverpage';
-import { serverFacts, shownImage, type Tone } from '@/lib/status';
-import { LoadLine, StatusLine } from '@/components/ServerFacts';
+import { serverFacts, shownImage } from '@/lib/status';
+import { LoadLine, StatusEdge, StatusLine } from '@/components/ServerFacts';
 import { cn } from '@/lib/utils';
 import { ForeignText } from '@/components/ForeignText';
 
-const edge: Record<Tone, string> = {
-  ok: 'border-l-ok',
-  warn: 'border-l-warn',
-  danger: 'border-l-danger',
-  muted: 'border-l-border',
-};
-
-// ServerCard shows one server (UI-004): status edge, name, status with
+// ServerCard shows one server (UI-004): status line, name, status with
 // since when (FB-15), image or profile, load and players. Fields without a source are left
 // out; stale values are marked, not hidden (Design 6.1). Moderators and
 // supporters get no container part from the API, so their card has no
@@ -45,12 +38,11 @@ export function ServerCard({
       aria-label={server.name}
       data-status={status}
       className={cn(
-        'relative flex min-w-0 flex-col gap-3 rounded-lg border border-l-4 border-border bg-surface p-card',
+        'relative flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface p-card pl-5',
         'hover:border-control hover:bg-surface-raised has-[a:focus-visible]:bg-surface-raised',
-        edge[tone],
-        status === 'stopped' && 'opacity-90',
       )}
     >
+      <StatusEdge tone={tone} />
       <div className="min-w-0">
         <h3 className="wrap-anywhere md:truncate font-mono font-semibold">
           <ServerNumber number={server.number} />
@@ -74,7 +66,7 @@ export function ServerCard({
           </p>
         )}
       </div>
-      <LoadLine facts={facts} />
+      <LoadLine load={facts.load} />
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-body">
         {rt?.players !== undefined && (
           <span>
