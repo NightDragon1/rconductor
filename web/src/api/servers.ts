@@ -138,11 +138,14 @@ export function useServerProfile(id: string | undefined) {
   });
 }
 
-export function useAgents(enabled: boolean) {
+// useAgents lists the agents; with an interval it asks again while the page
+// is open, for what no live topic brings.
+export function useAgents(enabled: boolean, refetchInterval?: number) {
   return useQuery({
     queryKey: agentsKey,
     queryFn: async () => must(await api.GET('/agents')).items,
     enabled,
+    refetchInterval,
   });
 }
 
