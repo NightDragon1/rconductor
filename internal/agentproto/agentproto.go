@@ -91,6 +91,9 @@ const (
 	// CapSelfLogs comes with 1.2 (D-091): logs.tail and logs.follow for
 	// SelfContainer read the agent's own container.
 	CapSelfLogs = "logs.self"
+	// CapHostMetrics comes with 1.5 (AGT-018): metrics carry the load of
+	// the host.
+	CapHostMetrics = "host.metrics"
 )
 
 // SelfContainer names the agent's own container in logs.tail, logs.follow
@@ -127,6 +130,7 @@ const (
 	MaxLogLine      = 8 << 10
 	MaxContainers   = 1000
 	maxName         = 255
+	maxCores        = 1 << 16
 )
 
 // Envelope is the frame of every message: id is unique per message, ref
@@ -212,6 +216,12 @@ type Container struct {
 	Image     string    `json:"image"`
 	State     string    `json:"state"`
 	StartedAt time.Time `json:"started_at,omitzero"`
+	// FinishedAt is when the container stopped last, missing when it never
+	// did; CPUCores is the CPU it may use, its limit or every core of the
+	// host. Both are new within major version 1 (SRV-009, UI-030); an agent
+	// before 1.5 does not send them.
+	FinishedAt time.Time `json:"finished_at,omitzero"`
+	CPUCores   float64   `json:"cpu_cores,omitempty"`
 	// RestartCount counts restarts by the restart policy; with StartedAt
 	// it is new within major version 1 (capability restart_info, revision
 	// 2.4 candidate 2).
@@ -237,7 +247,9 @@ type ContainerEvent struct {
 	Gone      bool      `json:"gone,omitempty"`
 }
 
-// Metric holds the usage of one container.
+// Metric holds the usage of one container. MemLimit is its configured
+// limit since 1.5, 0 without one; an agent before sends the memory of the
+// host then.
 type Metric struct {
 	Name       string  `json:"name"`
 	CPUPercent float64 `json:"cpu_percent"`
@@ -249,9 +261,26 @@ type Metric struct {
 	BlkWrite   uint64  `json:"blk_write"`
 }
 
-// Metrics holds the usage of all allowed containers, every 10 s.
+// Metrics holds the usage of all allowed containers, every 10 s. Host is
+// new within major version 1 (capability host.metrics): it is missing when
+// the Docker daemon runs on another machine than the agent.
 type Metrics struct {
-	Containers []Metric `json:"containers"`
+	Containers []Metric    `json:"containers"`
+	Host       *HostMetric `json:"host,omitempty"`
+}
+
+// HostMetric is the load of the host, these three values and nothing else
+// (AGT-018, AGT-004): CPU in percent over all cores, memory in bytes.
+type HostMetric struct {
+	CPUPercent float64 `json:"cpu_percent"`
+	MemBytes   int64   `json:"mem_bytes"`
+	MemTotal   int64   `json:"mem_total"`
+}
+
+// Plausible reports whether the values can be the load of a host; the
+// panel drops all three otherwise (SEC-006).
+func (h HostMetric) Plausible() bool {
+	return h.CPUPercent >= 0 && h.CPUPercent <= 100 && h.MemTotal > 0 && h.MemBytes >= 0 && h.MemBytes <= h.MemTotal
 }
 
 // Actions of container.action.
@@ -468,6 +497,14 @@ func (c *Container) Clean() {
 	c.State = foreign.Name(c.State, 32)
 	if !slices.Contains(healthValues, c.Health) {
 		c.Health = ""
+	}
+	if !(c.CPUCores > 0 && c.CPUCores <= maxCores) { // also NaN
+		c.CPUCores = 0
+	}
+	// Docker gives the year 1 for a container that never stopped; a stop
+	// tomorrow is no clock that is merely off.
+	if c.FinishedAt.Year() <= 1 || c.FinishedAt.After(time.Now().Add(24*time.Hour)) {
+		c.FinishedAt = time.Time{}
 	}
 	if len(c.Ports) > 64 {
 		c.Ports = c.Ports[:64]

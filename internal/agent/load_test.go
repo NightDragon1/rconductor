@@ -6,8 +6,12 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"testing/synctest"
@@ -17,6 +21,7 @@ import (
 	"github.com/moby/moby/api/types/system"
 
 	"github.com/NightDragon1/rconductor/internal/agentproto"
+	"github.com/NightDragon1/rconductor/internal/config"
 )
 
 // fields are the fields of a JSON object as they go over the wire.
@@ -178,4 +183,104 @@ func TestMetricsRound(t *testing.T) {
 			t.Errorf("round took %s with %d samples at once, want 10s with 8", took, fd.most)
 		}
 	})
+}
+
+// TestHostLoadOnlyOfThisMachine covers AGT-018: with a daemon behind TCP
+// the host goes out only when that daemon knows the agent's own container,
+// as through a socket proxy; the capability goes with it.
+func TestHostLoadOnlyOfThisMachine(t *testing.T) {
+	const self = "4f6e1d0a"
+	for name, c := range map[string]struct {
+		dockerHost, selfID string
+		known, want        bool
+	}{
+		"socket":                           {"unix:///var/run/docker.sock", "", false, true},
+		"proxy on this machine":            {"tcp://socket-proxy:2375", self, true, true},
+		"other machine":                    {"tcp://198.51.100.7:2375", "", false, false},
+		"other machine, not reached first": {"tcp://198.51.100.7:2375", self, false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fd := &fakeDocker{info: system.Info{Name: "h"}}
+			if c.known {
+				fd.items = []container.Summary{{ID: self, Names: []string{"/agent"}}}
+			}
+			d := newDocker(fd, config.Agent{DockerHost: c.dockerHost}, slog.New(slog.DiscardHandler))
+			d.selfID = c.selfID
+			if got := hostOnWire(t, d, 5) != nil; got != c.want {
+				t.Errorf("host sent = %v, want %v", got, c.want)
+			}
+			if c.known || c.selfID == "" {
+				if got := slices.Contains(d.Capabilities(), agentproto.CapHostMetrics); got != c.want {
+					t.Errorf("capability = %v, want %v", got, c.want)
+				}
+			}
+		})
+	}
+}
+
+// TestCPUFromProcStat: busy is everything but idle and iowait, and guest
+// time is not counted twice. By hand: from the first to the second reading
+// 200 of 800 ticks are busy, so 25 %.
+func TestCPUFromProcStat(t *testing.T) {
+	const first = "cpu  1000 100 500 8000 300 50 50 0 400 0\n" +
+		"cpu0 500 50 250 4000 150 25 25 0 200 0\ncpu1 500 50 250 4000 150 25 25 0 200 0\n" +
+		"intr 12345 1 2\nctxt 99\ncpufreq x\n"
+	const second = "cpu  1100 110 560 8500 400 55 65 10 480 0\ncpu0 1 1 1 1 1 1 1 1 0 0\n"
+	a, cores, err := parseCPU(first)
+	if err != nil || cores != 2 || a != (cpuTimes{busy: 1700, total: 10000}) {
+		t.Fatalf("first = %+v, %d cores, %v", a, cores, err)
+	}
+	b, _, err := parseCPU(second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := b.percentSince(a); !ok || got != 25 {
+		t.Errorf("CPU = %v %v, want 25", got, ok)
+	}
+	for name, pair := range map[string][2]cpuTimes{
+		"no reading before": {b, {}}, "no time passed": {a, a}, "counters went back": {a, b},
+	} {
+		if got, ok := pair[0].percentSince(pair[1]); ok {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+	for _, bad := range []string{"", "intr 1 2 3\n", "cpu  a b c d\n", "cpu  -1 0 0 5\n", "cpu 0 0 0 0\n"} {
+		if got, _, err := parseCPU(bad); err == nil {
+			t.Errorf("%q gives %+v", bad, got)
+		}
+	}
+}
+
+// TestMemoryFromProcMeminfo: in use is what is not available, in bytes; by
+// hand 16000000 - 6000000 kB = 10240000000 bytes.
+func TestMemoryFromProcMeminfo(t *testing.T) {
+	used, total, err := parseMemory("MemTotal:       16000000 kB\nMemFree:         1000000 kB\nMemAvailable:    6000000 kB\nHugePages_Total:       0\n")
+	if err != nil || used != 10_240_000_000 || total != 16_384_000_000 {
+		t.Errorf("used %d, total %d, %v", used, total, err)
+	}
+	for _, bad := range []string{"", "MemTotal: 16 kB\n", "MemAvailable: 6 kB\n", "MemTotal: 5 kB\nMemAvailable: 6 kB\n",
+		"MemTotal: x kB\nMemAvailable: 6 kB\n", "MemTotal: 5 kB\nMemAvailable: -6 kB\n"} {
+		if used, total, err := parseMemory(bad); err == nil {
+			t.Errorf("%q gives %d of %d", bad, used, total)
+		}
+	}
+}
+
+// TestCoresWithoutInfo: a socket proxy that refuses to describe the host
+// leaves the cores of this machine; a daemon elsewhere leaves none.
+func TestCoresWithoutInfo(t *testing.T) {
+	d, fd, _ := newTestDocker(t)
+	d.host.proc = t.TempDir()
+	if err := os.WriteFile(filepath.Join(d.host.proc, "stat"), []byte("cpu 1 1 1 1\ncpu0 1 1 1 1\ncpu1 1 1 1 1\ncpu2 1 1 1 1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fd.infoErr = errors.New("403 Forbidden")
+	d.Host(context.Background())
+	if got := string(containerOnWire(t, d)["cpu_cores"]); got != "3" {
+		t.Errorf("cpu_cores = %q, want 3", got)
+	}
+	d.host.local = false
+	if got, ok := containerOnWire(t, d)["cpu_cores"]; ok {
+		t.Errorf("cpu_cores with a daemon elsewhere = %s", got)
+	}
 }
