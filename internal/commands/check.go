@@ -157,6 +157,26 @@ func CatalogEntry(tokens []string, catalog []profiles.Command, caseSensitive boo
 	return best, found
 }
 
+// ParamProblem is a parameter that does not fit: Name is empty for an
+// unexpected argument, Values are those of a choice.
+type ParamProblem struct {
+	Name, Code, Text string
+	Values           []string
+}
+
+// refuse writes the problem into a refusal, with its code and values
+// (NFR-007).
+func (p *ParamProblem) refuse(d *DeniedError) {
+	d.Code, d.Detail = p.Code, p.Text
+	if p.Name != "" {
+		d.Detail = "parameter " + p.Name + ": " + p.Text
+		d.Params = map[string]any{"name": p.Name}
+	}
+	if len(p.Values) > 0 {
+		d.Params["values"] = strings.Join(p.Values, ", ")
+	}
+}
+
 // CheckParams checks the arguments after a catalog path against its
 // parameters for moderators and supporters (revision 2.4 candidate 19):
 // a player is a name after the profile's pattern, never a selector or a
@@ -164,41 +184,41 @@ func CatalogEntry(tokens []string, catalog []profiles.Command, caseSensitive boo
 // range; text the rest of the line; required parameters must be there.
 // Further arguments are allowed only after a text parameter: CMD-004
 // rules the path, not the form of the arguments. It returns the first
-// parameter that does not fit (empty for an unexpected argument) and why.
-func CheckParams(args []string, params []profiles.Param, syn Syntax) (name, problem string, ok bool) {
+// parameter that does not fit and why, or nil.
+func CheckParams(args []string, params []profiles.Param, syn Syntax) *ParamProblem {
 	for i, p := range params {
 		if i >= len(args) {
 			if p.Optional {
-				return "", "", true
+				return nil
 			}
-			return p.Name, "missing", false
+			return &ParamProblem{Name: p.Name, Code: "command.param_missing", Text: "missing"}
 		}
 		a := args[i]
 		switch p.Type {
 		case profiles.ParamText:
-			return "", "", true // the rest of the line
+			return nil // the rest of the line
 		case profiles.ParamPlayer:
 			if !PlayerName(a, syn) {
-				return p.Name, "not a player name", false
+				return &ParamProblem{Name: p.Name, Code: "command.param_player", Text: "not a player name"}
 			}
 		case profiles.ParamChoice:
 			if !slices.ContainsFunc(p.Values, func(v string) bool { return equal(a, v, syn.CaseSensitive) }) {
-				return p.Name, "not one of " + strings.Join(p.Values, ", "), false
+				return &ParamProblem{Name: p.Name, Code: "command.param_choice", Text: "not one of " + strings.Join(p.Values, ", "), Values: p.Values}
 			}
 		case profiles.ParamNumber:
 			n, err := strconv.Atoi(a)
 			if err != nil {
-				return p.Name, "not a whole number", false
+				return &ParamProblem{Name: p.Name, Code: "command.param_number", Text: "not a whole number"}
 			}
 			if (p.Min != nil && n < *p.Min) || (p.Max != nil && n > *p.Max) {
-				return p.Name, "out of range", false
+				return &ParamProblem{Name: p.Name, Code: "command.param_range", Text: "out of range"}
 			}
 		}
 	}
 	if len(args) > len(params) {
-		return "", "unexpected argument", false
+		return &ParamProblem{Code: "command.extra_argument", Text: "unexpected argument"}
 	}
-	return "", "", true
+	return nil
 }
 
 // PlayerName reports whether a token may stand for a player: after the

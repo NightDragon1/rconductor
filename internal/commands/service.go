@@ -92,8 +92,11 @@ type DeniedError struct {
 	Reason     string
 	RetryAfter time.Duration
 	// Detail names what is wrong, e.g. the parameter of a catalog
-	// command; it holds no foreign data.
+	// command; it holds no foreign data. Code names the same reason as
+	// area.reason, Params the values in the text (NFR-007).
+	Code   string
 	Detail string
+	Params map[string]any
 }
 
 func (e *DeniedError) Error() string { return "command refused: " + e.Reason }
@@ -340,14 +343,11 @@ func (s *Service) Send(ctx context.Context, req users.Request, serverID, input s
 			return Result{}, err
 		}
 		if c, found := CatalogEntry(tokens, catalog, syn.CaseSensitive); found {
-			if name, problem, ok := CheckParams(tokens[len(Tokens(c.Path)):], c.Params, syn); !ok {
+			if p := CheckParams(tokens[len(Tokens(c.Path)):], c.Params, syn); p != nil {
 				err := s.deny(ctx, req, serverID, cmd, ReasonInvalid, 0)
 				var d *DeniedError
 				if errors.As(err, &d) {
-					d.Detail = problem
-					if name != "" {
-						d.Detail = "parameter " + name + ": " + problem
-					}
+					p.refuse(d)
 				}
 				return Result{}, err
 			}

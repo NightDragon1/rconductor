@@ -355,11 +355,11 @@ func (s *Service) Get(ctx context.Context, req users.Request, id string) (Server
 func plainName(v string) (string, error) {
 	v = strings.TrimSpace(v)
 	if v == "" || utf8.RuneCountInString(v) > maxNameLen {
-		return "", &users.InvalidError{Detail: fmt.Sprintf("a name has 1 to %d characters", maxNameLen)}
+		return "", &users.InvalidError{Code: "server.name_length", Detail: fmt.Sprintf("a name has 1 to %d characters", maxNameLen), Params: map[string]any{"max": maxNameLen}}
 	}
 	for _, r := range v {
 		if unicode.IsControl(r) {
-			return "", &users.InvalidError{Detail: "a name must not contain control characters"}
+			return "", &users.InvalidError{Code: "server.name_control", Detail: "a name must not contain control characters"}
 		}
 	}
 	return v, nil
@@ -367,18 +367,18 @@ func plainName(v string) (string, error) {
 
 func validHost(h string) error {
 	if h == "" || len(h) > maxHostLen {
-		return &users.InvalidError{Detail: fmt.Sprintf("host has 1 to %d characters", maxHostLen)}
+		return &users.InvalidError{Code: "server.host_length", Detail: fmt.Sprintf("host has 1 to %d characters", maxHostLen), Params: map[string]any{"max": maxHostLen}}
 	}
 	if net.ParseIP(h) != nil {
 		return nil
 	}
 	for label := range strings.SplitSeq(h, ".") {
 		if label == "" || len(label) > 63 || strings.HasPrefix(label, "-") || strings.HasSuffix(label, "-") {
-			return &users.InvalidError{Detail: "host must be an IP address or a host name"}
+			return &users.InvalidError{Code: "server.host", Detail: "host must be an IP address or a host name"}
 		}
 		for _, r := range label {
 			if !hostChar(r) {
-				return &users.InvalidError{Detail: "host must be an IP address or a host name"}
+				return &users.InvalidError{Code: "server.host", Detail: "host must be an IP address or a host name"}
 			}
 		}
 	}
@@ -392,7 +392,7 @@ func hostChar(r rune) bool {
 func validPorts(ports []profiles.GamePort) error {
 	for _, p := range ports {
 		if p.Port < 1 || p.Port > 65535 || (p.Proto != "tcp" && p.Proto != "udp") || strings.TrimSpace(p.Name) == "" || len(p.Name) > maxNameLen {
-			return &users.InvalidError{Detail: "a game port has port 1 to 65535, proto tcp or udp and a name"}
+			return &users.InvalidError{Code: "server.game_port", Detail: "a game port has port 1 to 65535, proto tcp or udp and a name"}
 		}
 	}
 	return nil
@@ -440,7 +440,7 @@ func (s *Service) check(ctx context.Context, q *sqlitedb.Queries, f fields, in I
 			// a server; a change of protocol comes only with new
 			// credentials in the same request, and drops the pin (D-076).
 			if !protocolChange {
-				return f, &users.InvalidError{Detail: "the profiles need the protocol of the server (" + f.protocol + "); change the protocol together with new credentials"}
+				return f, &users.InvalidError{Code: "server.other_protocol", Detail: "the profiles need the protocol of the server (" + f.protocol + "); change the protocol together with new credentials", Params: map[string]any{"protocol": f.protocol}}
 			}
 			f.protocol, f.fingerprint = top.Protocol, ""
 		}
@@ -455,7 +455,7 @@ func (s *Service) check(ctx context.Context, q *sqlitedb.Queries, f fields, in I
 	}
 	if in.Port != nil {
 		if *in.Port < 1 || *in.Port > 65535 {
-			return f, &users.InvalidError{Detail: "port must be 1 to 65535"}
+			return f, &users.InvalidError{Code: "server.port", Detail: "port must be 1 to 65535", Params: map[string]any{"min": 1, "max": 65535}}
 		}
 		f.port = *in.Port
 	}
@@ -478,7 +478,7 @@ func (s *Service) check(ctx context.Context, q *sqlitedb.Queries, f fields, in I
 		} else {
 			a, err := q.GetAgent(ctx, id)
 			if errors.Is(err, sql.ErrNoRows) || (err == nil && a.Status != "active") {
-				return f, &users.InvalidError{Detail: "unknown or inactive agent"}
+				return f, &users.InvalidError{Code: "server.agent", Detail: "unknown or inactive agent"}
 			}
 			if err != nil {
 				return f, err
@@ -488,22 +488,22 @@ func (s *Service) check(ctx context.Context, q *sqlitedb.Queries, f fields, in I
 	if in.ContainerName != nil {
 		n := strings.TrimSpace(*in.ContainerName)
 		if n != "" && !validContainerName(n) {
-			return f, &users.InvalidError{Detail: "a container name has letters, digits, _ . - (at most 255)"}
+			return f, &users.InvalidError{Code: "server.container_name", Detail: "a container name has letters, digits, _ . - (at most 255)"}
 		}
 		f.container = sql.NullString{String: n, Valid: n != ""}
 	}
 	if f.container.Valid != f.agentID.Valid {
-		return f, &users.InvalidError{Detail: "agent_id and container_name go together"}
+		return f, &users.InvalidError{Code: "server.agent_and_container", Detail: "agent_id and container_name go together"}
 	}
 	if !slices.Contains(profiles.Protocols, f.protocol) {
-		return f, &users.InvalidError{Detail: "the profile's protocol is not supported"}
+		return f, &users.InvalidError{Code: "server.protocol", Detail: "the profile's protocol is not supported"}
 	}
 	if in.TLSFingerprint != nil {
 		f.fingerprint = ""
 		if strings.TrimSpace(*in.TLSFingerprint) != "" {
 			fp, ok := httpapi.NormalizeFingerprint(*in.TLSFingerprint)
 			if !ok {
-				return f, &users.InvalidError{Detail: "tls_fingerprint must be the SHA-256 of the certificate in hex"}
+				return f, &users.InvalidError{Code: "server.fingerprint", Detail: "tls_fingerprint must be the SHA-256 of the certificate in hex"}
 			}
 			f.fingerprint = fp
 		}
@@ -518,7 +518,7 @@ func (s *Service) check(ctx context.Context, q *sqlitedb.Queries, f fields, in I
 // trusted certificate (PROT-003, D-071).
 func requirePin(f fields) error {
 	if f.protocol == httpapi.Protocol && f.fingerprint == "" {
-		return &users.InvalidError{Detail: "test the connection and trust the certificate of the server first"}
+		return &users.InvalidError{Code: "server.certificate_untrusted", Detail: "test the connection and trust the certificate of the server first"}
 	}
 	return nil
 }
@@ -539,7 +539,7 @@ func validContainerName(n string) bool {
 
 func checkPassword(pw logging.Secret) error {
 	if n := pw.Len(); n < 1 || n > maxPasswordLen {
-		return &users.InvalidError{Detail: fmt.Sprintf("the password has 1 to %d characters", maxPasswordLen)}
+		return &users.InvalidError{Code: "server.password_length", Detail: fmt.Sprintf("the password has 1 to %d characters", maxPasswordLen), Params: map[string]any{"max": maxPasswordLen}}
 	}
 	return nil
 }
@@ -638,21 +638,21 @@ const maxProfiles = 16
 // generic one, a new generic one goes to the end.
 func checkProfiles(ctx context.Context, q *sqlitedb.Queries, old, given []string) ([]profiles.Loaded, error) {
 	if len(given) == 0 {
-		return nil, &users.InvalidError{Detail: "profile_ids needs at least one profile"}
+		return nil, &users.InvalidError{Code: "server.profile_required", Detail: "profile_ids needs at least one profile"}
 	}
 	if len(given) > maxProfiles {
-		return nil, &users.InvalidError{Detail: fmt.Sprintf("profile_ids takes at most %d profiles", maxProfiles)}
+		return nil, &users.InvalidError{Code: "server.profile_count", Detail: fmt.Sprintf("profile_ids takes at most %d profiles", maxProfiles), Params: map[string]any{"max": maxProfiles}}
 	}
 	seen := map[string]bool{}
 	for _, id := range given {
 		if seen[id] {
-			return nil, &users.InvalidError{Detail: "a profile is in profile_ids twice"}
+			return nil, &users.InvalidError{Code: "server.profile_twice", Detail: "a profile is in profile_ids twice"}
 		}
 		seen[id] = true
 	}
 	loaded, err := profiles.Load(ctx, q, given)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, &users.InvalidError{Detail: "unknown profile"}
+		return nil, &users.InvalidError{Code: "server.profile_unknown", Detail: "unknown profile"}
 	}
 	if err != nil {
 		return nil, err
@@ -665,10 +665,10 @@ func checkProfiles(ctx context.Context, q *sqlitedb.Queries, old, given []string
 	}
 	for _, l := range loaded[1:] {
 		if l.Protocol != loaded[0].Protocol {
-			return nil, &users.InvalidError{Detail: "all profiles of a server need the same protocol"}
+			return nil, &users.InvalidError{Code: "server.profile_protocols", Detail: "all profiles of a server need the same protocol"}
 		}
 		if dialect(l) != dialect(loaded[0]) {
-			return nil, &users.InvalidError{Detail: "all profiles of a server need the same http_api dialect"}
+			return nil, &users.InvalidError{Code: "server.profile_dialects", Detail: "all profiles of a server need the same http_api dialect"}
 		}
 	}
 	return sortIn(old, loaded), nil
@@ -785,7 +785,7 @@ func (s *Service) Create(ctx context.Context, req users.Request, in Input) (Serv
 		return Server{}, err
 	}
 	if in.Name == nil || in.ProfileIDs == nil || in.Host == nil || in.Password == nil {
-		return Server{}, &users.InvalidError{Detail: "name, profile_ids, host and password are required"}
+		return Server{}, &users.InvalidError{Code: "server.required", Detail: "name, profile_ids, host and password are required"}
 	}
 	f, err := s.check(ctx, s.st.Queries, fields{}, in, false)
 	if err != nil {
@@ -832,7 +832,7 @@ func (s *Service) Create(ctx context.Context, req users.Request, in Input) (Serv
 		}
 		// A number taken twice is a fault of the counter, not of the input.
 		if strings.Contains(err.Error(), "UNIQUE") && !strings.Contains(err.Error(), "servers.number") {
-			return Server{}, &users.InvalidError{Detail: "a server with this name exists"}
+			return Server{}, &users.InvalidError{Code: "server.name_taken", Detail: "a server with this name exists"}
 		}
 		return Server{}, err
 	}
@@ -932,7 +932,7 @@ func (s *Service) Update(ctx context.Context, req users.Request, id string, in I
 			return Server{}, ErrContainerBound
 		}
 		if strings.Contains(err.Error(), "UNIQUE") {
-			return Server{}, &users.InvalidError{Detail: "a server with this name exists"}
+			return Server{}, &users.InvalidError{Code: "server.name_taken", Detail: "a server with this name exists"}
 		}
 		return Server{}, err
 	}

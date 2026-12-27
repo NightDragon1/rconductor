@@ -84,16 +84,16 @@ func (s *Service) SystemLog(ctx context.Context, req users.Request, q LogQuery) 
 	_, known := ranks[q.Level]
 	switch {
 	case q.Limit < 1 || q.Limit > maxLogLimit:
-		return Page{}, &users.InvalidError{Detail: "limit is 1 to 500"}
+		return Page{}, &users.InvalidError{Code: "request.limit", Detail: "limit is 1 to 500", Params: map[string]any{"min": 1, "max": maxLogLimit}}
 	case !known:
-		return Page{}, &users.InvalidError{Detail: "level is info, warn or error"}
+		return Page{}, &users.InvalidError{Code: "diagnostics.level", Detail: "level is info, warn or error"}
 	case q.After < 0:
-		return Page{}, &users.InvalidError{Detail: "after is at least 1"}
+		return Page{}, &users.InvalidError{Code: "diagnostics.after", Detail: "after is at least 1"}
 	}
 	if q.Source != "panel" {
 		u, err := uuid.Parse(q.Source)
 		if err != nil {
-			return Page{}, &users.InvalidError{Detail: "source is panel or the ID of an agent"}
+			return Page{}, &users.InvalidError{Code: "diagnostics.source", Detail: "source is panel or the ID of an agent"}
 		}
 		q.Source = u.String() // one spelling per agent
 	} else if err := period(q.From, q.To); err != nil {

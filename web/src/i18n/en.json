@@ -1169,6 +1169,7 @@
     "firstName": "First name",
     "lastName": "Last name",
     "email": "Email address",
+    "language": "Language",
     "emailHint": "For notifications and to recover your account.",
     "pending": "Pending confirmation",
     "pendingText": "We sent a link to {{email}}. Until you confirm it, {{old}} stays in use. The link is valid until {{until}}.",

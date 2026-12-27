@@ -102,7 +102,7 @@ func (s *apiServer) RedeemInvite(ctx context.Context, req api.RedeemInviteReques
 	if req.Body == nil || s.invites == nil {
 		return nil, &problem{status: http.StatusBadRequest, reason: api.ReasonCodeInvalid, detail: "body required"}
 	}
-	u, err := s.invites.Redeem(ctx, req.Body.Token, req.Body.Pseudonym, req.Body.Password, RequestID(ctx))
+	u, err := s.invites.Redeem(ctx, req.Body.Token, req.Body.Pseudonym, req.Body.Password, RequestID(ctx), req.Body.Language)
 	switch {
 	case errors.Is(err, users.ErrInviteInvalid):
 		return nil, &problem{status: http.StatusNotFound, reason: api.ReasonCodeNotFound, detail: err.Error()}
@@ -112,5 +112,5 @@ func (s *apiServer) RedeemInvite(ctx context.Context, req api.RedeemInviteReques
 		return nil, adminError(err)
 	}
 	id, _ := uuid.Parse(u.ID)
-	return api.RedeemInvite201JSONResponse(api.SessionUser{Id: id, Pseudonym: u.Pseudonym, Role: api.Role(u.Role)}), nil
+	return api.RedeemInvite201JSONResponse(api.SessionUser{Id: id, Pseudonym: u.Pseudonym, Role: api.Role(u.Role), Language: req.Body.Language}), nil
 }
