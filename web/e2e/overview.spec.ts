@@ -152,11 +152,16 @@ test('cards show only fields with a source (UI-004)', async ({ page, state }) =>
   await expect(survival).toContainText('Version 26.3');
   await expect(card(page, 'creative')).not.toContainText('Version');
   await expect(card(page, 'outpost')).not.toContainText('Version');
-  // The hosts frame the cards, on by default since 1.2 (UI-021); a server
-  // without agent stands in its own group.
+  // The zones frame the cards (UI-021); a server without a zone stands
+  // under Unassigned, with or without an agent.
   await expect(page.getByRole('region').filter({ has: survival })).toHaveCount(1);
   await expect(
-    page.getByRole('region', { name: 'Servers without agent' }).getByRole('article', {
+    page.getByRole('region', { name: 'core', exact: true }).getByRole('article', {
+      name: 'survival',
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'Unassigned', exact: true }).getByRole('article', {
       name: 'outpost',
     }),
   ).toBeVisible();

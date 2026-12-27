@@ -41,14 +41,14 @@ type CommandList struct {
 func normalizePath(p string) (string, error) {
 	for _, r := range p {
 		if unicode.IsControl(r) && r != '\t' {
-			return "", &InvalidError{Detail: "a command path must not contain control characters"}
+			return "", &InvalidError{Code: "list.path_control", Detail: "a command path must not contain control characters"}
 		}
 	}
 	// The pipeline strips the prefix from a command, so an entry with it
 	// would never match (CAT-002).
 	p = strings.Join(strings.Fields(strings.TrimPrefix(strings.TrimSpace(p), "/")), " ")
 	if p == "" || utf8.RuneCountInString(p) > maxPathLen {
-		return "", &InvalidError{Detail: fmt.Sprintf("a command path has 1 to %d characters", maxPathLen)}
+		return "", &InvalidError{Code: "list.path_length", Detail: fmt.Sprintf("a command path has 1 to %d characters", maxPathLen), Params: map[string]any{"max": maxPathLen}}
 	}
 	return p, nil
 }
@@ -183,7 +183,7 @@ func (s *Service) UpdateCommandList(ctx context.Context, req Request, id string,
 	if newName != l.Name {
 		if err := q.RenameCommandList(ctx, sqlitedb.RenameCommandListParams{Name: newName, UpdatedAt: store.Now(), ID: id}); err != nil {
 			if strings.Contains(err.Error(), "UNIQUE") {
-				return CommandList{}, &InvalidError{Detail: "the owner already has a list with this name"}
+				return CommandList{}, &InvalidError{Code: "list.name_taken_owner", Detail: "the owner already has a list with this name"}
 			}
 			return CommandList{}, err
 		}
@@ -218,7 +218,7 @@ func listUnused(ctx context.Context, q *sqlitedb.Queries, id string) error {
 		return err
 	}
 	if n > 0 {
-		return &InvalidError{Detail: "assignments or invitations use the list"}
+		return &InvalidError{Code: "list.in_use", Detail: "assignments or invitations use the list"}
 	}
 	return nil
 }
