@@ -108,6 +108,11 @@ const allKeys: Record<string, unknown> = {
       [`ratelimit.${r}.burst`, 10],
     ]),
   ),
+  'load.warn_percent': 90,
+  'load.warn_duration': '10m0s',
+  'display.cpu': true,
+  'display.mem': true,
+  'display.ports': true,
   'some.new_key': 1,
 };
 const groups = [
@@ -230,5 +235,27 @@ describe('settings in groups from 1024 px (O8)', () => {
       const data = new Set(Object.keys(allKeys));
       expect(unmarked(container).filter((s) => !data.has(s))).toEqual([]);
     }
+  });
+});
+
+// UI-030, UI-032: when a load warns, and what server admins see.
+describe('load and display settings', () => {
+  it('has the three switches in one section that says whom they concern', async () => {
+    localStorage.clear();
+    await setLanguage('en');
+    await renderPage(SettingsPage, [[settingsKey, { values: allKeys, etag: '"1"' }]]);
+    const section = screen.getByRole('region', { name: 'Values for server admins' });
+    expect(
+      within(section)
+        .getAllByRole('checkbox')
+        .map((c) => c.id),
+    ).toEqual(['setting-display.cpu', 'setting-display.mem', 'setting-display.ports']);
+    expect(section.textContent).toContain('only for server admins');
+    // The note stays without the explanations.
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Show explanations' }));
+    expect(section.textContent).toContain('only for server admins');
+    const load = screen.getByRole('region', { name: 'Load warning' });
+    expect(within(load).getByLabelText(/^Load warning from/)).toBeTruthy();
+    expect(within(load).getByLabelText(/^Time until the warning/)).toBeTruthy();
   });
 });

@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { cleanup, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import type { Session } from '@/api/client';
 import type { Server } from '@/api/servers';
+import { sessionKey } from '@/api/session';
 import { formatDateTime } from '@/lib/datetime';
 import { renderPage, setLanguage } from '@/test/render';
 import { ServerCard } from './ServerCard';
@@ -49,9 +51,12 @@ function server(c?: Partial<Container>, status: Server['status'] = 'connected'):
   };
 }
 
-async function card(s: Server) {
+async function card(s: Server, ui: Partial<Session['ui']> = {}) {
   setLanguage('en');
-  await renderPage(() => <ServerCard server={s} now={Date.parse('2026-12-15T12:00:00Z')} />);
+  await renderPage(
+    () => <ServerCard server={s} now={Date.parse('2026-12-15T12:00:00Z')} />,
+    [[sessionKey, { user: { id: 'u', pseudonym: 'me', role: 'member' }, ui }]],
+  );
   return screen.getByRole('article', { name: s.name });
 }
 
@@ -178,6 +183,27 @@ describe('server card load (FB-15, UI-030, UI-006)', () => {
 
   it('shows no load without a container part', async () => {
     const el = await card(base);
+    expect(within(el).queryByText('CPU')).toBeNull();
+    expect(within(el).queryByText('RAM')).toBeNull();
+    expect(el.textContent).not.toContain('GB');
+  });
+});
+
+// UI-032: a value the panel hides from server admins is gone with its icon
+// and bar; a missing value alone stays a dash.
+describe('hidden values on the card', () => {
+  it.each([
+    ['CPU', 'RAM', { display_cpu: false, display_mem: true }],
+    ['RAM', 'CPU', { display_cpu: true, display_mem: false }],
+  ] as const)('leaves out %s and keeps %s', async (hidden, kept, ui) => {
+    const none = { cpu_load: undefined, cpu_percent: undefined, mem_bytes: undefined };
+    const el = await card(server(none), ui);
+    expect(within(el).queryByText(hidden)).toBeNull();
+    expect(load(el, kept).text).toBe(`${kept}–`);
+  });
+
+  it('has no load line with both hidden', async () => {
+    const el = await card(server({}), { display_cpu: false, display_mem: false });
     expect(within(el).queryByText('CPU')).toBeNull();
     expect(within(el).queryByText('RAM')).toBeNull();
     expect(el.textContent).not.toContain('GB');

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Page } from '@playwright/test';
 import { expect, login, secret, test } from './fixtures';
+import { pages } from './pages';
 
 // FB-13 (UI-001, FB-14): every page with tabs has the same page head, a
 // title, one line of description of fixed height and the tab bar. The tab
@@ -67,24 +68,30 @@ for (const [view, size] of [['desktop', { width: 1280, height: 800 }]] as const)
   });
 }
 
-test('a long description stays one line, its full text in the title (FB-13)', async ({
+// D-329: on a desktop the description of every page fits its one line
+// without being cut; in a narrower view it wraps and shows in full.
+test('no description is cut: one line on a desktop, wrapped below (FB-13)', async ({
   page,
   state,
 }) => {
-  // The narrowest view above a phone; on a phone it wraps (FB-26).
-  await page.setViewportSize({ width: 768, height: 844 });
   await login(page, 'admin', secret(state, 'admin'));
-  await page.goto('admin/servers');
+  await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
   const line = page.locator('[data-page-description]');
-  await expect(line).toBeVisible();
-  const { height, lineHeight, title, text } = await line.evaluate((e) => ({
-    height: e.getBoundingClientRect().height,
-    lineHeight: parseFloat(getComputedStyle(e).lineHeight),
-    title: e.getAttribute('title'),
-    text: e.textContent,
-  }));
-  expect(height).toBeLessThanOrEqual(lineHeight + 1);
-  expect(title).toBe(text);
+  const measure = () =>
+    line.evaluate((e) => ({
+      lines: Math.round(
+        e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight),
+      ),
+      cut: e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight,
+    }));
+  for (const path of pages.admin ?? []) {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(path || './');
+    await expect(line).toBeVisible();
+    expect.soft(await measure(), path).toEqual({ lines: 1, cut: false });
+    await page.setViewportSize({ width: 768, height: 844 });
+    expect.soft((await measure()).cut, `${path} at 768 px`).toBe(false);
+  }
 });
 
 test('on a phone a long description wraps and shows in full (FB-26)', async ({ page, state }) => {

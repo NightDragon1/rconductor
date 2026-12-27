@@ -457,6 +457,33 @@ describe('topology (UI-010)', () => {
     expect(gamma.querySelector('a')?.children).toHaveLength(4);
   });
 
+  // UI-032: hidden values go at servers and hosts, both together with their
+  // line; the server nodes stay as high as each other.
+  it.each([
+    [{ display_cpu: false }, 'RAM16.0 / 64.0 GB', 3, 4],
+    [{ display_mem: false }, 'CPU18 %', 3, 4],
+    [{ display_cpu: false, display_mem: false }, undefined, 2, 3],
+  ])('leaves out hidden load values %o', async (ui, load, hostLines, serverLines) => {
+    setLanguage('en');
+    const s = { ...session('server_admin'), ui: { ...session('server_admin').ui, ...ui } };
+    await renderPage(TopologyPage, [
+      [sessionKey, s],
+      [serversKey, servers],
+    ]);
+    const host = branches()[0].firstElementChild as HTMLElement;
+    expect(host.children[3]?.textContent).toBe(load);
+    expect(host.style.height).toBe(`${nodeHeight(hostLines)}px`);
+    const nodes = [...hosts().querySelectorAll<HTMLElement>('li[data-status]')];
+    expect(nodes.map((n) => n.style.height)).toEqual(
+      nodes.map(() => `${nodeHeight(serverLines)}px`),
+    );
+    for (const [flag, name] of [
+      ['display_cpu', 'CPU'],
+      ['display_mem', 'RAM'],
+    ] as const)
+      if (flag in ui) expect(document.body.textContent).not.toContain(name);
+  });
+
   it('has no text outside the language files (NFR-007)', async () => {
     setLanguage('xx');
     const { container: el } = await renderPage(TopologyPage, data('rcon_admin'));
