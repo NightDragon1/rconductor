@@ -47,12 +47,12 @@ func (s *Service) SetFavorites(ctx context.Context, req Request, ids []string) (
 			continue
 		}
 		if _, ok := rights.Server(id); !ok {
-			return nil, &InvalidError{Detail: "unknown server " + id}
+			return nil, &InvalidError{Code: "favorite.unknown_server", Detail: "unknown server " + id, Params: map[string]any{"id": id}}
 		}
 		clean = append(clean, id)
 	}
 	if len(clean) > MaxFavorites {
-		return nil, &InvalidError{Detail: fmt.Sprintf("at most %d favorites", MaxFavorites)}
+		return nil, &InvalidError{Code: "favorite.count", Detail: fmt.Sprintf("at most %d favorites", MaxFavorites), Params: map[string]any{"max": MaxFavorites}}
 	}
 	tx, err := s.st.DB.BeginTx(ctx, nil)
 	if err != nil {
