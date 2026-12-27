@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/NightDragon1/rconductor/internal/accounts"
@@ -254,6 +255,8 @@ func runPanel(ctx context.Context, cfg config.Panel, logs *logging.Factory, sink
 	// reconnecting in the background.
 	var runtime *cache.Cache
 	var hub *eventbus.Hub
+	// The connections start before the views exist.
+	var statusViews atomic.Pointer[agentview.View]
 	conns := connmgr.New(rcon.Registry{"source-rcon": source.Adapter{}, httpapi.Protocol: httpapi.Adapter{}}, serverSvc, logs.Module("rcon"), connmgr.Options{
 		ProbeInterval: cfg.RCON.Probe, IdleProbe: cfg.RCON.IdleProbe, ProbeTimeout: cfg.RCON.ProbeTimeout,
 		MaxBackoff: cfg.RCON.MaxBackoff, DialTimeout: cfg.RCON.DialTimeout, QueueSize: cfg.RCON.Queue,
@@ -266,6 +269,9 @@ func runPanel(ctx context.Context, cfg config.Panel, logs *logging.Factory, sink
 			}
 			if hub != nil {
 				hub.PublishStatus(id, s, time.Now())
+			}
+			if v := statusViews.Load(); v != nil {
+				v.StatusChanged(id)
 			}
 		},
 	})
@@ -318,7 +324,9 @@ func runPanel(ctx context.Context, cfg config.Panel, logs *logging.Factory, sink
 	views := agentview.New(st, agentData, agents, hub, logs.Module("agent"))
 	views.UseMasking(ctx, masking)
 	serverSvc.UseMasking(masking)
+	views.UseReachability(conns.Status)
 	views.SetPlayers(runtime)
+	statusViews.Store(views)
 	hub.SetAgentViews(views)
 	diagSvc := diag.NewService(st, logs.Module("diag"))
 	diagSvc.Use(agents, masking.Always())
