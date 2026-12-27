@@ -104,6 +104,9 @@ func main() {
 	trusted := flag.String("trusted", "", "RCD_TRUSTED_PROXIES of the panel, as behind a configured proxy")
 	host := flag.String("host", "", "host name the browser uses instead of the address, e.g. rcon.lan for a page outside a secure context")
 	flag.Parse()
+	if err := freshUI(*dist, "web"); err != nil {
+		log.Fatal(err)
+	}
 	if err := run(*addr, *host, *dist, *base, *trusted, *statePath, *logPath); err != nil {
 		log.Fatal(err)
 	}

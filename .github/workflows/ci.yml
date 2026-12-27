@@ -145,6 +145,15 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: scripts/expected-red.sh range "$BASE" "$HEAD"
+      # Its own run was red: the test really failed before the fix.
+      - if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          REPO: ${{ github.repository }}
+          API: ${{ github.api_url }}
+          TOKEN: ${{ github.token }}
+        run: scripts/expected-red.sh proof "$BASE" "$HEAD"
       # A change that weakens the checks needs the trailer Guard-Allow.
       - if: github.event_name == 'pull_request'
         run: make guard
