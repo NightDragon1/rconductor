@@ -18,8 +18,9 @@ RCON port, and none of yours should.
 
 The files use `docker.io/nightdragon1/...:1`. The same tags are on ghcr.io; to
 use it, set `RCD_IMAGE_REPO=ghcr.io/nightdragon1`. Panel and agent must have the same major version, the first number of the version; the
-tag `1` gives you that. Versions have two parts: `1.1`, `1.2`. The first number
-rises when something is incompatible. See [Updating](#updating).
+tag `1` gives you that. Versions have two parts, such as `1.5`; a maintenance
+release with fixes only has a third, such as `1.5.1`. The first number rises when
+something is incompatible. See [Updating](#updating).
 
 Values come from the environment or an `.env` file next to the Compose file:
 `DOCKER_GID`, `RCD_PAIRING_TOKEN`, `RCD_VERSION`

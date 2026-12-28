@@ -35,7 +35,7 @@ is the job of a reverse proxy. Never publish the RCON port of a game server.
 
 Images: `docker.io/nightdragon1/rconductor-panel` and `rconductor-agent`, for amd64
 and arm64. The same images are on ghcr.io: use `ghcr.io/nightdragon1/` instead.
-Use the exact version such as `1.4`; the moving tags such as `1.x` are explained in the
+Use the exact version such as `1.5`; the moving tags such as `1.x` are explained in the
 README under Image tags.
 
 ### How to run – A: docker run
@@ -49,7 +49,7 @@ docker run -d --name rconductor-panel --network rconductor --restart unless-stop
   --memory 1g --pids-limit 256 \
   -p 8080:8080 -e RCD_AGENT_PUBLIC_ADDR=rconductor-panel:8443 \
   -v rconductor-data:/data -v rconductor-secrets:/secrets -v rconductor-backups:/backups \
-  docker.io/nightdragon1/rconductor-panel:1.4
+  docker.io/nightdragon1/rconductor-panel:1.5
 until docker logs rconductor-panel 2>&1 | grep password:; do sleep 1; done
 ```
 
@@ -62,7 +62,7 @@ docker run -d --name rconductor-agent --network rconductor --restart unless-stop
   --group-add "$(stat -c %g /var/run/docker.sock)" \
   -e RCD_PAIRING_TOKEN=rcd1.... \
   -v /var/run/docker.sock:/var/run/docker.sock -v rconductor-agent-secrets:/secrets \
-  docker.io/nightdragon1/rconductor-agent:1.4
+  docker.io/nightdragon1/rconductor-agent:1.5
 ```
 
 The agent runs as a non-root user and reaches the Docker socket through the
@@ -76,7 +76,7 @@ memory limit; raise it together with `RCD_MAX_CONNECTIONS`.
 ```yaml
 services:
   panel:
-    image: ${RCD_IMAGE_REPO:-docker.io/nightdragon1}/rconductor-panel:1.4
+    image: ${RCD_IMAGE_REPO:-docker.io/nightdragon1}/rconductor-panel:1.5
     restart: unless-stopped
     read_only: true
     mem_limit: 1g
@@ -94,7 +94,7 @@ services:
       - secrets:/secrets
       - backups:/backups
   agent:
-    image: ${RCD_IMAGE_REPO:-docker.io/nightdragon1}/rconductor-agent:1.4
+    image: ${RCD_IMAGE_REPO:-docker.io/nightdragon1}/rconductor-agent:1.5
     restart: unless-stopped
     read_only: true
     mem_limit: 1g
@@ -137,13 +137,12 @@ one, are in [deploy/compose](https://github.com/NightDragon1/rconductor/tree/mai
 
 | Tag | Points to |
 | --- | --- |
-| `1.4` or `1.4.1` | exactly this release, never moves |
-| `1.4.x` | the newest release of the series 1.4, with its fixes |
+| `1.5` or `1.5.1` | exactly this release, never moves |
+| `1.5.x` | the newest release of the series 1.5, with its fixes |
 | `1.x` or `1` | the newest release of version 1 |
 | `latest` | the newest release of all; it also moves to a new major version, so better use `1.x` |
 
-`X.Y.x`, `1.x` and `latest` exist from the first release after 1.4 on; until then use `1`
-or the exact version. Release candidates have only their exact tag.
+Release candidates have only their exact tag.
 
 ## Important variables
 

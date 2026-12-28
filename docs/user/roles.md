@@ -1,6 +1,6 @@
 # Roles and rights
 
-> **Version:** applies to RCONductor 1.4. (changed in 1.4) Server groups and user
+> **Version:** applies to RCONductor 1.5. (changed in 1.4) Server groups and user
 > groups are gone; rights come from server admins, zones and assignments.
 
 The backend checks every request; the interface only hides what you may not use.
