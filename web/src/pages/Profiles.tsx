@@ -346,7 +346,7 @@ export function ProfilesPage() {
           <h2 className="text-section-title font-semibold">{t('profiles.all')}</h2>
           <Input
             type="search"
-            className="w-full sm:w-64"
+            className="w-full sm:w-96"
             placeholder={t('profiles.search')}
             aria-label={t('profiles.searchLabel')}
             value={query}

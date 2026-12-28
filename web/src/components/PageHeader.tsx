@@ -32,7 +32,7 @@ export function PageHeader({
 }) {
   return (
     <div className="flex flex-col">
-      <div className="flex min-h-head-title items-center justify-between gap-3">
+      <div className="flex min-h-head-title items-center justify-between gap-3 max-md:flex-wrap">
         <h1
           title={titleText}
           className={cn('min-w-0 text-page-title font-semibold', titleText && 'truncate')}

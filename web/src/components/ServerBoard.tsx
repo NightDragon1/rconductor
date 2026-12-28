@@ -111,7 +111,7 @@ export function ServerBoard({
       </PageHeader>
       <Input
         type="search"
-        className="w-full sm:w-64"
+        className="w-full sm:w-80"
         placeholder={t('home.search')}
         aria-label={t('home.searchLabel')}
         value={query}

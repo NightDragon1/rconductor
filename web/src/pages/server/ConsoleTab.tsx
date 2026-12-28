@@ -301,7 +301,10 @@ function AdminConsole() {
         size="sm"
         aria-pressed={tracks[key]}
         onClick={() => flip(key)}
-        className={cn('flex-1 px-2', tracks[key] ? 'border-accent' : 'text-muted')}
+        className={cn(
+          'flex-1 px-2 leading-tight whitespace-normal max-md:min-w-min',
+          tracks[key] ? 'border-accent' : 'text-muted',
+        )}
       >
         {label}
       </Button>
@@ -364,13 +367,13 @@ function AdminConsole() {
         className="flex flex-col rounded-lg border border-border bg-surface"
       >
         {phone ? (
-          // On a phone: the tracks in one row, the tools as a grid of equal
-          // width, the filter in full width (FB-26).
+          // On a phone: the tracks in one row, the tools of equal width as
+          // long as their texts fit, the filter in full width (FB-26, NFR-023).
           <div className="flex flex-col gap-2 border-b border-border p-3">
             <div role="group" aria-label={t('console.tracks')} className="flex flex-wrap gap-2">
               {trackList}
             </div>
-            <div className="grid grid-cols-3 gap-2 [&>button]:w-full [&>button]:px-2 [&>button]:leading-tight [&>button]:whitespace-normal">
+            <div className="flex flex-wrap gap-2 [&>button]:min-w-min [&>button]:flex-1 [&>button]:basis-0 [&>button]:px-2 [&>button]:leading-tight [&>button]:whitespace-normal">
               {palette}
               {templates}
               {several}

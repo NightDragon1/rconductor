@@ -266,13 +266,13 @@ export function AgentsPage() {
       key: 'fingerprint',
       header: t('agents.fingerprint'),
       cell: (a) => (
-        <span
+        <bdi
           data-fingerprint
           className="block max-w-40 truncate font-mono text-hint"
           title={a.fingerprint}
         >
           {a.fingerprint}
-        </span>
+        </bdi>
       ),
     },
     {

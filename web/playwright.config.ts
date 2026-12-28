@@ -18,7 +18,7 @@ const stacks = [
 ];
 const insecureOnly = /clipboard\.spec\.ts/;
 const phoneOnly = /mobile\.spec\.ts/;
-const languageOnly = /language\.spec\.ts/;
+const languageOnly = /(language|layout)\.spec\.ts/;
 
 export default defineConfig<{ stack: string }>({
   testDir: 'e2e',
