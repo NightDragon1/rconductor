@@ -367,7 +367,7 @@ export function ProfilesPage() {
         )}
         {list.length > 0 && wide && current && (
           // From 1024 px: the list on the left, the chosen profile on the right (O6).
-          <div className="grid grid-cols-[18rem_minmax(0,1fr)] items-start gap-4">
+          <div className="grid grid-cols-[22rem_minmax(0,1fr)] items-start gap-4">
             <ul
               aria-label={t('profiles.all')}
               className="flex flex-col overflow-hidden rounded-lg border border-border bg-surface"

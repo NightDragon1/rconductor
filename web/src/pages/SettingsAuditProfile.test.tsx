@@ -99,7 +99,8 @@ describe('settings, audit and profile', () => {
     ]);
     // The * of a required field is a mark, not a text (FB-14).
     // Languages stand under their own name (D-350).
-    const data = /^(boss|\*|English)$/;
+    const data =
+      /^(boss|\*|English|Deutsch|Polski|Čeština|Slovenčina|Magyar|Français|Italiano|Español)$/;
     expect(unmarked(container).filter((s) => !data.test(s))).toEqual([]);
   });
 });

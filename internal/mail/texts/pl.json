@@ -1,0 +1,18 @@
+{
+  "test": {
+    "subject": "Wiadomość testowa RCONductor",
+    "body": "To jest wiadomość testowa z RCONductor. Panel może wysyłać pocztę przez skonfigurowany serwer SMTP.\n"
+  },
+  "recovery": {
+    "subject": "RCONductor: reset logowania dwuskładnikowego",
+    "body": "Otrzymaliśmy prośbę o zresetowanie logowania dwuskładnikowego twojego konta RCONductor.\n\nJeśli to twoja prośba, otwórz ten link, dopóki jest ważny, i wpisz swoje hasło:\n\n{{link}}\n\nLink działa jeden raz. Jeśli to nie twoja prośba, zignoruj tę wiadomość; nic się nie zmieni.\n"
+  },
+  "deletion": {
+    "subject": "RCONductor: twoje konto zostanie usunięte",
+    "body": "Twoje konto RCONductor nie ma przypisania do żadnego serwera.\n\nZostanie usunięte {{date}}, chyba że administrator wcześniej ponownie je przypisze.\nJeśli konto nie jest ci już potrzebne, nie musisz nic robić.\n"
+  },
+  "email_confirm": {
+    "subject": "Potwierdź swój adres e-mail dla RCONductor",
+    "body": "Otrzymaliśmy prośbę o użycie tego adresu dla konta RCONductor {{account}}.\n\nAby go potwierdzić, otwórz ten link:\n\n{{link}}\n\nLink jest ważny do {{until}} i działa jeden raz. Nowsza prośba go zastępuje.\n\nJeśli to nie twoja prośba, zignoruj tę wiadomość. Bez twojego potwierdzenia nic się nie zmieni.\n"
+  }
+}

@@ -706,7 +706,7 @@
     "passableFor": "{{path}} passable to supporters",
     "path": "Command path",
     "none": "No command lists.",
-    "explain": "A command path allows whole tokens and everything after them (CMD-004). Passable commands can be given to supporters.",
+    "explain": "A command path allows whole tokens and everything after them. Passable commands can be given to supporters.",
     "oneLocked": "At least one command must stay locked for supporters. Not saved.",
     "addLabel": "Add a command path",
     "addPlaceholder": "whitelist add",
@@ -1652,7 +1652,7 @@
       "supporter_uses": "A supporter uses the list, so all its commands stay passable."
     },
     "log_mask": {
-      "budget_ms": "The time per line must be {{min}} to {{max}} ms.",
+      "budget_ms": "The time per batch of lines must be {{min}} to {{max}} ms.",
       "max_text_chars": "The length of a text must be {{min}} to {{max}} characters.",
       "max_texts": "The number of texts must be {{min}} to {{max}}.",
       "text": "Text {{position}} must have {{min}} to {{max}} characters on one line.",
