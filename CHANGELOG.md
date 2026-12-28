@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.5
+
+### New
+- Interface, mails, error messages and notices in English, German, Polish, Czech, Slovak, Hungarian, French, Italian and Spanish; preset by the browser, then chosen under Your profile without a reload (NFR-007, NFR-023 to NFR-031).
+- The topology shows CPU and RAM of every host, for the RCON admin also hosts without servers; needs an agent 1.5 (AGT-018, AGT-004).
+- Load bars for CPU and RAM, orange only for a lasting load: 90 % for 10 minutes by default, both are settings (UI-030).
+- The RCON admin can hide CPU, RAM and ports from server admins, in the interface and the API (UI-032).
+- Every role sees the state of a server and since when, also for a stopped one (SRV-009, UI-006).
+
+### Changed
+- CPU of a server is the share of what it may use: its CPU limit, or all cores of the host. Values are lower than in 1.4, where 100 % was one core (UI-030).
+- Server cards are grouped by zone instead of by host, with the server admins of a zone for admins (UI-021).
+- One set of colors and sizes in both designs, the full name in the side bar, dates in the way of the language (UI-029, NFR-007).
+- API: refusals carry `code` and `params`; a server has `state` and `state_since`; /areas names server admins to admins only (NFR-007, UI-006, UI-021).
+- Image tags: X.Y.x, X.x and latest move with the final releases; X.Y and X.Y.Z stay (NFR-013).
+
+### Security
+- Updated base images (SEC-013).
+
 ## 1.4
 
 ### New
