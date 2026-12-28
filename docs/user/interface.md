@@ -1,8 +1,8 @@
 # Interface
 
-> **Version:** applies to RCONductor 1.4. Parts marked (new in 1.4) or (changed in 1.4)
-> differ from 1.3, parts marked (changed in 1.3) differ from 1.2,
-> parts marked (new in 1.2) are not in 1.1, parts marked (new in 1.1) are not in 1.0.
+> **Version:** applies to RCONductor 1.5. Parts marked (new in 1.5) or (changed in 1.5)
+> differ from 1.4, parts marked (new in 1.4) or (changed in 1.4) differ from 1.3,
+> parts marked (changed in 1.3) differ from 1.2, parts marked (new in 1.2) are not in 1.1, parts marked (new in 1.1) are not in 1.0.
 
 The interface comes in several languages (changed in 1.5, see [Languages](#languages-new-in-15))
 and in a dark design (default) and a light one.
