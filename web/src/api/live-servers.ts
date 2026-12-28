@@ -3,7 +3,14 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { useTopic } from '@/lib/live-context';
-import { applyOverview, serversKey, useServers, type Server } from './servers';
+import {
+  applyOverview,
+  profilesKey,
+  serverProfileKey,
+  serversKey,
+  useServers,
+  type Server,
+} from './servers';
 import { sessionKey, useSession } from './session';
 import { areasKey, zonesKey } from './zones';
 
@@ -19,7 +26,15 @@ export function useLiveServers() {
   // with them the zones that frame the cards (UI-021).
   useTopic(session ? 'user.rights' : undefined, (m) => {
     if (m.type !== 'event') return;
-    for (const queryKey of [serversKey, sessionKey, zonesKey, areasKey])
+    // The profiles hold game ports, which the RCON admin may hide (UI-032).
+    for (const queryKey of [
+      serversKey,
+      sessionKey,
+      zonesKey,
+      areasKey,
+      profilesKey,
+      serverProfileKey,
+    ])
       void qc.invalidateQueries({ queryKey });
   });
   return useServers();

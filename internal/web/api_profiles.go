@@ -22,9 +22,7 @@ func (s *apiServer) ListProfiles(ctx context.Context, _ api.ListProfilesRequestO
 	}
 	p, _ := principal(ctx)
 	admin := perm.Role(p.Role) == perm.RCONAdmin
-	// Ports by role (D-056): the RCON port only for the RCON admin, game
-	// ports also for server admins, none for moderators and supporters.
-	gamePorts := admin || s.topRole(ctx, p) == perm.ServerAdmin
+	gamePorts := s.seesGamePorts(ctx, p)
 	out := api.ProfileList{Items: make([]api.GameProfile, 0, len(list))}
 	for _, sp := range list {
 		id, _ := uuid.Parse(sp.ID)
@@ -113,7 +111,7 @@ func (s *apiServer) GetServerProfile(ctx context.Context, req api.GetServerProfi
 		out.Wrappers = append(out.Wrappers, r.Wrappers...)
 		out.Separators = append(out.Separators, r.Separators...)
 		p, _ := principal(ctx)
-		if role := s.topRole(ctx, p); role == perm.RCONAdmin || role == perm.ServerAdmin {
+		if s.seesGamePorts(ctx, p) {
 			ports := make([]api.GamePort, 0, len(eff.Ports.Game))
 			for _, gp := range eff.Ports.Game {
 				ports = append(ports, api.GamePort{Port: gp.Port, Proto: api.GamePortProto(gp.Proto), Name: gp.Name})
@@ -148,4 +146,17 @@ func (s *apiServer) topRole(ctx context.Context, p auth.Principal) perm.Role {
 		return ""
 	}
 	return r
+}
+
+// seesGamePorts tells whether a user gets the game ports of profiles
+// (D-056): the RCON admin, a server admin unless they are hidden (UI-032),
+// no other role. The RCON port is only for the RCON admin.
+func (s *apiServer) seesGamePorts(ctx context.Context, p auth.Principal) bool {
+	switch s.topRole(ctx, p) {
+	case perm.RCONAdmin:
+		return true
+	case perm.ServerAdmin:
+		return s.runtime == nil || s.runtime.Display(ctx).Ports
+	}
+	return false
 }
