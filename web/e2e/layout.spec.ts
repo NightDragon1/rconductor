@@ -221,6 +221,8 @@ test('the check finds a fault of every kind (NFR-023)', async ({ page }) => {
         <p id="one">First text</p><p id="two">Second text</p>
         <select id="sel"><option>A long option that is cut</option></select>
         <p id="data"><bdi>A long name of a server that is cut</bdi></p>
+        <div data-page-description>One <a id="shifted">line</a></div>
+        <div data-page-description>Two<br>lines</div>
       </div>`,
     );
     const set = (id: string, css: string) => {
@@ -233,6 +235,7 @@ test('the check finds a fault of every kind (NFR-023)', async ({ page }) => {
     set('out', `${line}padding:0;justify-content:flex-start`);
     set('two', 'margin-top:-20px');
     set('sel', 'width:60px');
+    set('shifted', 'position:relative;top:1px');
   });
   const found = (await measure(page)).faults.join('\n');
   expect(found).toContain('cut: A long own text');
@@ -240,6 +243,9 @@ test('the check finds a fault of every kind (NFR-023)', async ({ page }) => {
   expect(found).toContain('overlap: First text | Second text');
   expect(found).toContain('cut in its field: A long option');
   expect(found).not.toContain('A long name of a server');
+  // Parts of one line that stand a pixel apart are no second line.
+  expect(found).toContain('description on 2 lines: Twolines');
+  expect(found).not.toContain('One line');
 });
 
 test('level 2 is a list and no fault (D-353)', () => {

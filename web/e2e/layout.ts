@@ -182,13 +182,21 @@ export const measure = (page: Page): Promise<Measure> =>
         if (w > 2 && h > 4) faults.add(`overlap: ${a.text} | ${b.text}`);
       }
     });
-    // The description of a page stays on one line on a desktop (D-329).
-    for (const e of Array.from(root.querySelectorAll('[data-page-description]'))) {
+    // lines counts the lines of an element; parts of one line may stand a
+    // pixel apart.
+    const lines = (e: Element) => {
       const range = document.createRange();
       range.selectNodeContents(e);
-      const tops = new Set(Array.from(range.getClientRects()).map((r) => Math.round(r.top)));
-      if (window.innerWidth >= 1024 && tops.size > 1)
-        faults.add(`description on ${tops.size} lines: ${short(e.textContent ?? '')}`);
+      const tops: number[] = [];
+      for (const l of Array.from(range.getClientRects()))
+        if (l.height > 4 && !tops.some((t) => Math.abs(t - l.top) < 8)) tops.push(l.top);
+      return tops.length;
+    };
+    // The description of a page stays on one line on a desktop (D-329).
+    for (const e of Array.from(root.querySelectorAll('[data-page-description]'))) {
+      const n = lines(e);
+      if (window.innerWidth >= 1024 && n > 1)
+        faults.add(`description on ${n} lines: ${short(e.textContent ?? '')}`);
     }
     // The chosen option of a select and the hint of an empty field.
     const pen = document.createElement('canvas').getContext('2d');
@@ -224,12 +232,6 @@ export const measure = (page: Page): Promise<Measure> =>
         const r = e.getBoundingClientRect();
         if (seen.has(e) || r.width <= 1 || r.height <= 1) continue;
         seen.add(e);
-        const range = document.createRange();
-        range.selectNodeContents(e);
-        const tops: number[] = [];
-        if (kind !== 'card')
-          for (const l of Array.from(range.getClientRects()))
-            if (l.height > 4 && !tops.some((t) => Math.abs(t - l.top) < 8)) tops.push(l.top);
         // row: how many of the brothers before it stand beside it.
         const before = Array.from(e.parentElement?.children ?? []).slice(
           0,
@@ -242,7 +244,7 @@ export const measure = (page: Page): Promise<Measure> =>
         items.push({
           kind,
           label: short(e.getAttribute('aria-label') ?? e.textContent ?? ''),
-          lines: tops.length,
+          lines: kind === 'card' ? 0 : lines(e),
           height: Math.round(r.height),
           row,
         });
