@@ -62,6 +62,9 @@ class Run {
         `layout ${this.view} ${user} ${lng}: level 2 ${n(2)}, level 3 ${n(3)}, ${ms[lng] ?? 0} ms`,
       );
     }
+    // The list of level 2 stands in the log of a green run too (D-353).
+    for (const c of cases.filter((c) => c.level === 2))
+      console.log(`level 2: ${c.lng} ${c.view} ${user} ${c.page}: ${c.what}`);
     const faults = cases.filter((c) => c.level === 3);
     expect(faults.map((c) => `${c.lng} ${c.view} ${c.page}: ${c.what}`)).toEqual([]);
   }
