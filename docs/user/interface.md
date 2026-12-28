@@ -294,7 +294,7 @@ never see these values.
 | --- | --- |
 | Show CPU | CPU of servers and hosts |
 | Show RAM | RAM of servers and hosts |
-| Show ports | game ports on cards, server page and Manage servers |
+| Show ports | game ports on cards, server page, Manage servers and in the game profiles |
 
 This holds on cards, server page and topology and also in the API and its live updates,
 not only in the interface. Open pages follow at once, without a reload.
