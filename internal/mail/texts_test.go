@@ -104,8 +104,11 @@ func TestNFR007MailLanguage(t *testing.T) {
 	for kind, e := range texts["en"] {
 		german[kind] = mailText{"DE " + e.Subject, "DE " + e.Body}
 	}
+	// The real files of both languages stay out of this test.
+	real := maps.Clone(texts)
 	texts["de"] = german
-	t.Cleanup(func() { delete(texts, "de") })
+	delete(texts, "hu")
+	t.Cleanup(func() { texts = real })
 	ctx := context.Background()
 	srv := startSMTP(t, f.cert, func(s *fakeSMTP) { s.starttls = true })
 	f.set(t, srv, EncryptionSTARTTLS, true)

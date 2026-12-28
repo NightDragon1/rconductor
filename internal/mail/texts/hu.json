@@ -1,0 +1,18 @@
+{
+  "test": {
+    "subject": "RCONductor: tesztlevél",
+    "body": "Ez egy tesztlevél az RCONductortól. A panel tud e-mailt küldeni a beállított SMTP-szerveren keresztül.\n"
+  },
+  "recovery": {
+    "subject": "RCONductor: a kétfaktoros bejelentkezés visszaállítása",
+    "body": "Valaki az RCONductor-fiókod kétfaktoros bejelentkezésének visszaállítását kérte.\n\nHa te voltál, nyisd meg ezt a linket, amíg érvényes, és add meg a jelszavadat:\n\n{{link}}\n\nA link egyszer használható. Ha nem te voltál, hagyd figyelmen kívül ezt az e-mailt; semmi sem változik.\n"
+  },
+  "deletion": {
+    "subject": "RCONductor: a fiókod törlődni fog",
+    "body": "Az RCONductor-fiókod egyetlen szerverhez sincs hozzárendelve.\n\nA törlés ideje: {{date}}. A fiók csak akkor marad meg, ha egy adminisztrátor addig újra hozzárendel.\nHa már nem használod, nincs teendőd.\n"
+  },
+  "email_confirm": {
+    "subject": "Erősítsd meg az e-mail-címedet az RCONductorhoz",
+    "body": "Valaki ezt a címet szeretné használni ehhez az RCONductor-fiókhoz: {{account}}.\n\nA megerősítéshez nyisd meg ezt a linket:\n\n{{link}}\n\nA link érvényes eddig: {{until}}, és egyszer használható. Egy újabb kérés érvényteleníti.\n\nHa nem te kérted, hagyd figyelmen kívül ezt az e-mailt. A megerősítésed nélkül semmi sem változik.\n"
+  }
+}

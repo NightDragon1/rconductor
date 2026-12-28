@@ -1,0 +1,23 @@
+{
+  "RCON": ["RCON"],
+  "Moderator": ["Moderator"],
+  "Supporter": ["Supporter"],
+  "Agent": ["Agent"],
+  "Zone": ["Zone"],
+  "Audit": ["Audit"],
+  "Host": ["Host"],
+  "Server admin": ["Server admin"],
+  "RCON admin": ["RCON admin"],
+  "Console": ["Konsole"],
+  "Command list": ["Befehlsliste"],
+  "Command": ["Befehl"],
+  "Settings": ["Einstellung"],
+  "Game profile": ["Spielprofil"],
+  "Template": ["Vorlage"],
+  "Invitation": ["Einladung"],
+  "Assignment": ["Zuweisung"],
+  "Backup": ["Sicherung"],
+  "Fingerprint": ["Fingerabdruck", "Fingerabdrück"],
+  "Session": ["Sitzung"],
+  "Two-factor": ["Zwei-Faktor"]
+}
