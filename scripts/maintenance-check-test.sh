@@ -4,8 +4,7 @@
 #
 # Tests maintenance-check.sh in a throwaway repository with fake curl (the
 # forge), grype and docker. Never calls a server.
-# Backticks and $ in single quotes are literal Markdown and shell text.
-# shellcheck disable=SC2016
+# shellcheck disable=SC2016 # backticks and $ in single quotes are literal Markdown and shell text
 set -euo pipefail
 # No git setting of the caller reaches the test repository.
 while IFS= read -r v; do unset "$v"; done < <(env | awk -F= '/^GIT_/ { print $1 }')
