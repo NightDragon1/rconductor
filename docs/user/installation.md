@@ -72,6 +72,9 @@ when it connects; what it cannot do, the panel hides, and the API answers `409` 
 the reason `agent_unsupported`. Only an update of the agent helps then. A newer agent
 with an older panel is not supported, so update the panel before the agents.
 
+(new in 1.5) Update the agents to 1.5 as well: the load of the host, CPU as a share of the
+available CPU with its load bar and warning, and "since" for stopped servers need it.
+
 Your data stays in the volumes. On the first start after an update the panel
 migrates the database by itself and writes a backup first, as
 `/backups/rconductor-<UTC time>-pre-migrate-v<N>.db`. Agents keep their pairing, you
@@ -133,7 +136,8 @@ entered again. Store a copy of `/secrets/master.key` in a safe place.
 One agent runs on each game host. It is the only part with access to the
 Docker socket, connects out to the panel's agent port (it opens no port
 itself) and manages only containers with the label `rconductor.manage=true`:
-start, stop, restart, status, metrics and logs. It cannot create, remove
+start, stop, restart, status, metrics and logs; (new in 1.5) it also reports CPU and RAM
+of its host. It cannot create, remove
 or change containers, run commands in them or touch images and volumes.
 
 Pairing needs the RCON admin. Either create a pairing token in the panel

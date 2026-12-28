@@ -49,7 +49,7 @@ docker run -d --name rconductor-panel --network rconductor --restart unless-stop
   --memory 1g --pids-limit 256 \
   -p 8080:8080 -e RCD_AGENT_PUBLIC_ADDR=rconductor-panel:8443 \
   -v rconductor-data:/data -v rconductor-secrets:/secrets -v rconductor-backups:/backups \
-  docker.io/nightdragon1/rconductor-panel:1.3
+  docker.io/nightdragon1/rconductor-panel:1.4
 until docker logs rconductor-panel 2>&1 | grep password:; do sleep 1; done
 ```
 
@@ -62,7 +62,7 @@ docker run -d --name rconductor-agent --network rconductor --restart unless-stop
   --group-add "$(stat -c %g /var/run/docker.sock)" \
   -e RCD_PAIRING_TOKEN=rcd1.... \
   -v /var/run/docker.sock:/var/run/docker.sock -v rconductor-agent-secrets:/secrets \
-  docker.io/nightdragon1/rconductor-agent:1.3
+  docker.io/nightdragon1/rconductor-agent:1.4
 ```
 
 The agent runs as a non-root user and reaches the Docker socket through the
@@ -76,7 +76,7 @@ memory limit; raise it together with `RCD_MAX_CONNECTIONS`.
 ```yaml
 services:
   panel:
-    image: ${RCD_IMAGE_REPO:-docker.io/nightdragon1}/rconductor-panel:1.3
+    image: ${RCD_IMAGE_REPO:-docker.io/nightdragon1}/rconductor-panel:1.4
     restart: unless-stopped
     read_only: true
     mem_limit: 1g
@@ -94,7 +94,7 @@ services:
       - secrets:/secrets
       - backups:/backups
   agent:
-    image: ${RCD_IMAGE_REPO:-docker.io/nightdragon1}/rconductor-agent:1.3
+    image: ${RCD_IMAGE_REPO:-docker.io/nightdragon1}/rconductor-agent:1.4
     restart: unless-stopped
     read_only: true
     mem_limit: 1g
@@ -131,7 +131,7 @@ one, are in [deploy/compose](https://github.com/NightDragon1/rconductor/tree/mai
 1. Open `http://<host>:8080`, sign in as `admin` with the password from the log and set a new one.
 2. Under **Agents**, **Pair an agent**, **Make token**; give the token to the agent and start it.
 3. Give your game containers the label `rconductor.manage=true`; the agent manages only those.
-4. Under **Servers**, tab **Manage servers**, **New server**: name, game profile, host, RCON port and password.
+4. Under **Manage servers**, **New server**: name, game profile, host, RCON port and password.
 
 ## Image tags
 

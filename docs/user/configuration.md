@@ -73,7 +73,7 @@ These only fill in the Compose files in `deploy/compose/`; the programs do not r
 | `RCD_LABEL` | text | `rconductor.manage=true` | `key=value` | label that allows a container |
 | `RCD_AGENT_MAX_BACKOFF_SECONDS` | number | 120 | 5 to 3600 | longest wait between two connection attempts |
 | `RCD_AGENT_DIAL_TIMEOUT_SECONDS` | number | 15 | 1 to 120 | time for one connection attempt |
-| `RCD_METRICS_INTERVAL_SECONDS` | number | 10 | 1 to 300 | how often metrics are sent |
+| `RCD_METRICS_INTERVAL_SECONDS` | number | 10 | 1 to 300 | how often metrics are sent; keep it below 30, else the load warning never appears and values show as old (changed in 1.5) |
 | `RCD_MAX_LOG_FOLLOWS` | number | 16 | 1 to 256 | live logs at once |
 | `RCD_ACTIONS_PER_MINUTE` | number | 10 | 1 to 600 | start, stop, restart per container and minute |
 | `RCD_ACTIONS_BURST` | number | 3 | 1 to 100 | of those in one go |
@@ -167,6 +167,19 @@ confirmation lifetime".
 | `accounts.unassigned_retention` | duration | 90 days | 8 days to 10 years | how long an account without assignment lasts before it is deleted; mails go out 14, 7 and 2 days before |
 | `email.confirm_lifetime` | duration | 24h | 10m to 7 days | validity of the link that confirms a new mail address |
 | `accounts.username_change_interval` | duration | 14 days | 24h to 365 days | after a user changes his own username, how long until he can change it again (new in 1.4) |
+
+## Settings of load and display (new in 1.5)
+
+Set by the RCON admin under Settings, under **Load warning** and **Values for server
+admins**. What they do is in [Interface](interface.md#status-load-and-hidden-values-new-in-15).
+
+| Setting | Type | Default | Allowed | Purpose |
+| --- | --- | --- | --- | --- |
+| `load.warn_percent` | number | 90 | 50 to 100 | share of CPU or RAM from which the load counts as high |
+| `load.warn_duration` | duration | 10m | 1m to 60m | how long it must stay high before it turns to the warning color |
+| `display.cpu` | boolean | on | on, off | server admins see CPU of servers and hosts |
+| `display.mem` | boolean | on | on, off | server admins see RAM of servers and hosts |
+| `display.ports` | boolean | on | on, off | server admins see the game ports |
 
 ## Mail (SMTP) (new in 1.1)
 
