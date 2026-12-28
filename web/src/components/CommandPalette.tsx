@@ -18,7 +18,7 @@ function Entry({ e }: { e: PaletteEntry }) {
   const { t } = useTranslation();
   return (
     <>
-      <span className="w-20 shrink-0 text-hint text-muted">{t(`palette.kind.${e.kind}`)}</span>
+      <span className="w-28 shrink-0 text-hint text-muted">{t(`palette.kind.${e.kind}`)}</span>
       <span className="flex min-w-0 flex-col">
         {e.kind === 'command' && (
           <>

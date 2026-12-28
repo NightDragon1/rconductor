@@ -793,7 +793,7 @@
     "portName": "Name",
     "addPort": "+ Port",
     "address": "Address",
-    "explainAdmin": "Create servers and set their agent and container; zones group them under Zones.",
+    "explainAdmin": "Create servers with their agent and container; group them under Zones.",
     "explainRead": "The servers of your scope, read only.",
     "explainProfiles": "The servers of your scope; you may change the game profiles of a server.",
     "credentials": {
@@ -1459,7 +1459,7 @@
   },
   "invite14": {
     "title": "Invite or assign",
-    "explainLink": "The link works for a new account and for an existing account. An existing user signs in and sees \"Invitation open\" under My profile › Assignments.",
+    "explainLink": "The link works for a new account and for an existing account. An existing user signs in and sees \"Invitation open\" under Your profile › Assignments.",
     "explainUser": "The user gets an assignment in each chosen zone.",
     "mode": {
       "user": "Existing user",

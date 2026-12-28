@@ -12,7 +12,11 @@
 //   fixed         no text in the interface that is not from a key
 //   glossary      the terms of glossary/<language>.json in every text whose
 //                 English one has them
+//   length        no text above its budget in length-budget.json (D-328)
 //
+// The budget holds the most characters for the narrow places, measured in
+// the browser: the descriptions of pages, which stay on one line of a
+// desktop (D-329), the navigation and the hints of search fields.
 // A glossary file maps an English term to the words the language may use
 // for it, for example { "Console": ["Konsole"], "RCON": ["RCON"] }. A term
 // counts as a whole word of the English text, also with a plural s; of the
@@ -68,6 +72,13 @@ const base = (key: string) => key.replace(form, '');
 // A family is a text with plural forms; en.json has the form other of it.
 const isPlural = (key: string) => form.test(key) && en.has(`${base(key)}_other`);
 
+const budgetFile = join(root, 'length-budget.json');
+const budget = existsSync(budgetFile)
+  ? (JSON.parse(readFileSync(budgetFile, 'utf8')) as Record<string, number>)
+  : {};
+for (const key of Object.keys(budget))
+  if (!en.has(key)) findings.push(`language length-budget.json: ${key} is not in en.json`);
+
 const names = (text: string) =>
   [...text.matchAll(/\{\{\s*([^}]*?)\s*\}\}/g)].map((m) => m[1] ?? '').sort();
 
@@ -93,6 +104,9 @@ for (const lng of languages) {
     const english = en.get(key) ?? en.get(`${base(key)}_other`) ?? '';
     if (names(text).join() !== names(english).join())
       report(`placeholders: ${key} has ${names(text).join(' ')}, not ${names(english).join(' ')}`);
+    const length = [...text].length;
+    const most = budget[key] ?? Infinity;
+    if (length > most) report(`length: ${key} has ${length} characters, at most ${most}`);
   }
   if (lng === 'en') continue;
   const file = join(root, 'glossary', `${lng}.json`);

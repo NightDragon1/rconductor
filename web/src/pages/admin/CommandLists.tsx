@@ -335,7 +335,7 @@ export function CommandListsPage() {
         <div className="flex flex-col gap-stack">
           <Input
             type="search"
-            className="w-full sm:w-72"
+            className="w-full sm:w-96"
             placeholder={t('lists.search')}
             aria-label={t('lists.searchLabel')}
             value={q}

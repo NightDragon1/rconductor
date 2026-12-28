@@ -7,12 +7,15 @@ import license from 'rollup-plugin-license';
 import { defineConfig } from 'vitest/config';
 import { pseudo } from './src/test/pseudo';
 
-// In the mode language every text is marked; only the E2E test of NFR-007
-// builds it, see playwright.config.ts.
+// In the mode language every text is marked and the tests reach i18next, to
+// switch the language of an open page (NFR-023); only the E2E tests of the
+// languages build it, see playwright.config.ts.
 const testLanguage = {
   name: 'test-language',
   enforce: 'pre' as const,
   transform(code: string, id: string) {
+    if (id.endsWith('/i18n/index.ts'))
+      return `${code}\nObject.assign(globalThis, { rcdTestI18n: i18n });\n`;
     return id.endsWith('/i18n/en.json') ? JSON.stringify(pseudo(JSON.parse(code))) : undefined;
   },
 };
