@@ -2386,7 +2386,7 @@ export interface components {
             /** @description Most characters of an entered command; a say the panel builds with message_command counts the built command in bytes (D-081). */
             max_length: number;
             wrappers: string[];
-            /** @description Game ports of the profile; only for the RCON admin and server admins (D-056), missing for other roles. */
+            /** @description Game ports of the profile; only for the RCON admin and server admins (D-056), missing for other roles and for server admins while display.ports is off (UI-032). */
             game_ports?: components["schemas"]["GamePort"][];
             formatting?: components["schemas"]["Formatting"];
             message_command?: components["schemas"]["MessageCommand"];
@@ -2406,7 +2406,7 @@ export interface components {
             max_length: number;
             wrappers: string[];
             separators: string[];
-            /** @description Game ports of the topmost profile that sets them (D-074), not the ports stored for the server (those are on the server); only for the RCON admin and the server admin of this server (D-056), missing for other roles. */
+            /** @description Game ports of the topmost profile that sets them (D-074), not the ports stored for the server (those are on the server); only for the RCON admin and the server admin of this server (D-056), missing for other roles and for server admins while display.ports is off (UI-032). */
             game_ports?: components["schemas"]["GamePort"][];
             formatting?: components["schemas"]["Formatting"];
             message_command?: components["schemas"]["MessageCommand"];

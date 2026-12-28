@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { LiveMessage } from '@/lib/live';
 import { renderPage, setLanguage } from '@/test/render';
 import { useLiveServers } from './live-servers';
-import { serversKey } from './servers';
+import { profilesKey, serversKey } from './servers';
 import { sessionKey } from './session';
 import { areasKey, zonesKey } from './zones';
 
@@ -24,7 +24,7 @@ function Page() {
 // UI-021: the cards stand by zone, so a change of the rights of the user
 // asks for the zones and areas again, not only for the servers.
 describe('user.rights', () => {
-  it('renews servers, session, zones and areas', async () => {
+  it('renews servers, session, zones, areas and profiles', async () => {
     await setLanguage('en');
     const user = { id: 'u', pseudonym: 'me', role: 'member' };
     const { qc } = await renderPage(Page, [
@@ -32,6 +32,8 @@ describe('user.rights', () => {
       [serversKey, []],
       [zonesKey, []],
       [areasKey, []],
+      [profilesKey, []],
+      [['server-profile', 's1'], {}],
       [['other'], []],
     ]);
     // The page itself fetches nothing here: only the marks count.
@@ -40,6 +42,9 @@ describe('user.rights', () => {
     const stale = (key: readonly unknown[]) => qc.getQueryState(key)?.isInvalidated;
     await waitFor(() => expect(stale(zonesKey)).toBe(true));
     for (const key of [serversKey, sessionKey, areasKey]) expect(stale(key), key[0]).toBe(true);
+    // The game ports of the profiles follow the switch (UI-032).
+    expect(stale(profilesKey)).toBe(true);
+    expect(stale(['server-profile', 's1'])).toBe(true);
     expect(stale(['other'])).toBe(false);
     vi.unstubAllGlobals();
   });

@@ -22,6 +22,7 @@ export type User = components['schemas']['User'];
 
 export const serversKey = ['servers'] as const;
 export const profilesKey = ['profiles'] as const;
+export const serverProfileKey = ['server-profile'] as const;
 export const agentsKey = ['agents'] as const;
 export const usersKey = ['users'] as const;
 
@@ -129,7 +130,7 @@ export function useProfiles() {
 // answer, not a fault: it is not asked again.
 export function useServerProfile(id: string | undefined) {
   return useQuery({
-    queryKey: ['server-profile', id],
+    queryKey: [...serverProfileKey, id],
     queryFn: async () =>
       must(await api.GET('/servers/{id}/profile', { params: { path: { id: id ?? '' } } })),
     enabled: id !== undefined,

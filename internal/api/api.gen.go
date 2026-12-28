@@ -1393,7 +1393,7 @@ type EffectiveProfile struct {
 	// Formatting Display of the formatting codes in game server answers (CMD-017), from the profile field formatting; for a server the topmost profile that sets it (D-074). minecraft shows § codes as styles of a fixed list; without the field the codes are removed before display (SEC-006).
 	Formatting *Formatting `json:"formatting,omitempty"`
 
-	// GamePorts Game ports of the topmost profile that sets them (D-074), not the ports stored for the server (those are on the server); only for the RCON admin and the server admin of this server (D-056), missing for other roles.
+	// GamePorts Game ports of the topmost profile that sets them (D-074), not the ports stored for the server (those are on the server); only for the RCON admin and the server admin of this server (D-056), missing for other roles and for server admins while display.ports is off (UI-032).
 	GamePorts *[]GamePort `json:"game_ports,omitempty"`
 
 	// MaxLength Most characters of an entered command; a say the panel builds with message_command counts the built command in bytes (D-081).
@@ -1466,7 +1466,7 @@ type GameProfile struct {
 	// Formatting Display of the formatting codes in game server answers (CMD-017), from the profile field formatting; for a server the topmost profile that sets it (D-074). minecraft shows § codes as styles of a fixed list; without the field the codes are removed before display (SEC-006).
 	Formatting *Formatting `json:"formatting,omitempty"`
 
-	// GamePorts Game ports of the profile; only for the RCON admin and server admins (D-056), missing for other roles.
+	// GamePorts Game ports of the profile; only for the RCON admin and server admins (D-056), missing for other roles and for server admins while display.ports is off (UI-032).
 	GamePorts  *[]GamePort        `json:"game_ports,omitempty"`
 	Id         openapi_types.UUID `json:"id"`
 	ImportedAt time.Time          `json:"imported_at"`
