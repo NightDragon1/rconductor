@@ -1,0 +1,1840 @@
+{
+  "app": {
+    "name": "RCONductor",
+    "nameStart": "RCON",
+    "nameEnd": "ductor",
+    "loading": "Betöltés…",
+    "moreActions": "További műveletek",
+    "error": "Hiba történt. Próbáld újra.",
+    "org": "ShadowGhost.NET",
+    "logo": "ShadowGhost.NET RCONductor",
+    "mark": "RCONductor",
+    "version": "RCONductor {{version}}",
+    "later": "Ez az oldal egy későbbi lépésben készül el."
+  },
+  "about": {
+    "open": "Névjegy",
+    "title": "Az RCONductor névjegye",
+    "close": "Bezárás",
+    "version": "Verzió",
+    "commit": "Commit",
+    "buildDate": "Build dátuma",
+    "author": "© 2026 NightDragon",
+    "license": "Licenc: AGPL-3.0-or-later. A programhoz SEMMILYEN GARANCIA NEM JÁR.",
+    "more": "Bővebben:",
+    "licenseText": "Licencszöveg",
+    "thirdParty": "Harmadik felek licencei",
+    "tabAbout": "Névjegy",
+    "tabThirdParty": "Harmadik felek",
+    "tabThirdPartyCount": "Harmadik felek ({{count}})",
+    "noThirdParty": "Ez a build nem tartalmaz listát a harmadik felek komponenseiről.",
+    "seeLicense": "lásd a licencszöveget",
+    "agents": "Agentek",
+    "noAgents": "Nincs párosított agent.",
+    "connected": "csatlakozva",
+    "disconnected": "nincs kapcsolat",
+    "agentVersion": "Verzió",
+    "majorDiffers": "A főverziója eltér a panelétől ({{major}}). Frissítsd az agentet vagy a panelt.",
+    "line": "{{name}} {{version}} · {{license}} ·",
+    "github": "GitHub"
+  },
+  "login": {
+    "title": "Bejelentkezés",
+    "pseudonym": "Felhasználónév",
+    "password": "Jelszó",
+    "submit": "Bejelentkezés",
+    "failed": "Hibás felhasználónév vagy jelszó.",
+    "locked": "Túl sok próbálkozás. Várj egy kicsit, majd próbáld újra.",
+    "busy": "A panel túlterhelt. Próbáld újra egy kis idő múlva.",
+    "codeTitle": "Kód megadása",
+    "codeExplain": "A fiókod kétfaktoros bejelentkezést használ. Add meg a hitelesítő alkalmazásban látható kódot.",
+    "codeFailed": "Hibás kód.",
+    "again": "A bejelentkezés ideje lejárt. Jelentkezz be újra.",
+    "lostFactor": "Elveszett a hitelesítő alkalmazás?"
+  },
+  "password": {
+    "show": "Jelszó megjelenítése",
+    "hide": "Jelszó elrejtése",
+    "title": "Új jelszó választása",
+    "explain": "Ideiglenes jelszóval jelentkeztél be. A folytatáshoz válassz saját jelszót.",
+    "current": "Jelenlegi jelszó",
+    "new": "Új jelszó",
+    "repeat": "Új jelszó ismét",
+    "submit": "Jelszó módosítása",
+    "mismatch": "A két új jelszó nem egyezik.",
+    "length": "12–128 karakter szükséges.",
+    "failed": "A jelszó nem változott. Ellenőrizd a jelenlegi jelszót."
+  },
+  "nav": {
+    "logout": "Kijelentkezés",
+    "theme": "Megjelenés: {{design}}. Váltás",
+    "logoutFailed": "A kijelentkezés nem sikerült, továbbra is be vagy jelentkezve.",
+    "design": {
+      "auto": "automatikus, a rendszer szerint",
+      "light": "világos",
+      "dark": "sötét"
+    },
+    "label": "Fő navigáció",
+    "menu": "Menü",
+    "collapse": "Összecsukás",
+    "expand": "Navigáció kibontása",
+    "overview": "Áttekintés",
+    "consoles": "Konzolok",
+    "servers": "Szerverek",
+    "topology": "Topológia",
+    "audit": "Audit",
+    "profiles": "Játékprofilok",
+    "admin": "Adminisztráció",
+    "users": "Felhasználók",
+    "commandLists": "Parancslisták",
+    "serverAdmin": "Szerverek kezelése",
+    "manageServers": "Szerverek kezelése",
+    "agents": "Agentek",
+    "settings": "Beállítások",
+    "profile": "Saját profil",
+    "messages": "Üzenetek",
+    "systemLog": "Rendszernapló",
+    "zones": "Zone-ok"
+  },
+  "home": {
+    "explain": "Ami most a figyelmedet igényli. A teljes szerverlista a Konzolok alatt található.",
+    "title": "Áttekintés",
+    "summaryServers_one": "{{count}} szerver",
+    "summaryServers_other": "{{count}} szerver",
+    "search": "Szerverek keresése …",
+    "searchLabel": "Szerverek keresése név szerint",
+    "empty": "Még nincs szerver.",
+    "noMatch": "Nincs a keresésnek megfelelő szerver.",
+    "hostUnnamed": "Host {{n}}",
+    "hostSummary_one": "{{count}} szerver · fut: {{running}} · leállítva: {{stopped}} · hiba: {{error}}",
+    "hostSummary_other": "{{count}} szerver · fut: {{running}} · leállítva: {{stopped}} · hiba: {{error}}"
+  },
+  "role": {
+    "rcon_admin": "RCON admin",
+    "server_admin": "Server admin",
+    "moderator": "Moderator",
+    "supporter": "Supporter",
+    "member": "Tag"
+  },
+  "notFound": {
+    "title": "Az oldal nem található",
+    "back": "Vissza az áttekintéshez"
+  },
+  "health": {
+    "servers": "Szerverek",
+    "agentsSub": "csatlakozva",
+    "restartLoop": "újra meg újra újraindul (legalább 3 indulás 10 percen belül)",
+    "rconOffline": "az RCON nem érhető el",
+    "rconAuth": "RCON-jelszó elutasítva",
+    "certMismatch": "nem a megbízhatónak jelölt tanúsítványt mutatja",
+    "containerRunning": "a konténer fut",
+    "agentGone": "az agent nem csatlakozik",
+    "userLocked": "fiók zárolva",
+    "since": "{{time}} óta"
+  },
+  "card": {
+    "profile": "Profil: {{name}}",
+    "statusSince": "{{status}} · {{date}} óta",
+    "cpu": "CPU",
+    "ram": "RAM",
+    "percent": "{{value}} %",
+    "memory": "{{used}} / {{limit}} GB",
+    "gb": "{{value}} GB",
+    "none": "–",
+    "players": "Játékosok",
+    "playersValue": "{{count}}",
+    "version": "Verzió",
+    "stale": "Elavult értékek · {{age}}",
+    "playersStale": "Elavult játékosadat",
+    "open": "{{name}} megnyitása"
+  },
+  "status": {
+    "running": "fut",
+    "healthy": "egészséges",
+    "starting": "indul",
+    "unhealthy": "nem egészséges",
+    "paused": "szünetel",
+    "restarting": "újraindul",
+    "dead": "működésképtelen",
+    "restartLoop": "újraindulási hurok",
+    "rconError": "RCON-hiba",
+    "stopped": "leállítva",
+    "unknown": "ismeretlen",
+    "online": "online",
+    "offline": "offline",
+    "authFailed": "RCON-jelszó elutasítva",
+    "certMismatch": "tanúsítvány megváltozott"
+  },
+  "time": {
+    "seconds": "{{count}} mp",
+    "minutes": "{{count}} perc",
+    "hours": "{{count}} óra",
+    "days": "{{count}} nap",
+    "ago": "ennyi ideje: {{span}}"
+  },
+  "server": {
+    "breadcrumb": "Navigációs útvonal",
+    "tabs": "Szerver lapjai",
+    "runningSince": "futási idő: {{span}}",
+    "profile": "Profil",
+    "players": "Játékosok",
+    "agent": "Agent",
+    "agentConnected": "csatlakozva",
+    "agentGone": "nincs kapcsolat",
+    "commandList": "Parancslista",
+    "commandCount_one": "{{count}} parancs",
+    "commandCount_other": "{{count}} parancs",
+    "tab": {
+      "overview": "Áttekintés",
+      "console": "Konzol",
+      "commands": "Parancsok",
+      "logs": "Naplók",
+      "history": "Előzmények"
+    },
+    "favorite": "Hozzáadás a kedvencekhez",
+    "unfavorite": "Eltávolítás a kedvencekből"
+  },
+  "actions": {
+    "label": "Szerverműveletek",
+    "start": "Indítás",
+    "stop": "Leállítás",
+    "restart": "Újraindítás",
+    "restartRcon": "Újraindítás RCON-on",
+    "cancel": "Mégse",
+    "agentGone": "Az agent nem csatlakozik; a műveletek nem végezhetők el.",
+    "unsupported": "Az agent nem támogatja a műveleteket. Frissítsd az agentet.",
+    "confirm": {
+      "stopTitle": "{{name}} leállítása?",
+      "stop": "A konténer leáll. A játékosok kapcsolata megszakad; a szerver az újbóli elindításig nem működik.",
+      "restartTitle": "{{name}} újraindítása?",
+      "restart": "A konténer újraindul. A játékosok kapcsolata rövid időre megszakad.",
+      "rconTitle": "{{name}} újraindítása RCON-on?",
+      "rcon": "A szerver a saját leállító parancsával áll le. Csak akkor indul újra, ha érvényben van valamilyen újraindítási mechanizmus (például Docker restart: always vagy unless-stopped; az on-failure szabályos leállásnál nem lép életbe)."
+    },
+    "done": {
+      "start": "Indítás elküldve.",
+      "stop": "Leállítás elküldve.",
+      "restart": "Újraindítás elküldve.",
+      "rcon": "Leállító parancs elküldve."
+    },
+    "error": {
+      "agent_unavailable": "Az agent nem csatlakozik.",
+      "agent_unsupported": "Az agent ezt nem támogatja. Frissítsd az agentet.",
+      "action_failed": "Az agent vagy a Docker elutasította a műveletet.",
+      "rate_limited": "Túl sok művelet. Várj egy kicsit.",
+      "timeout": "Az agent nem válaszolt időben.",
+      "server_unavailable": "A szerver nem érhető el RCON-on.",
+      "forbidden": "Ez a művelet nem engedélyezett.",
+      "other": "A művelet nem sikerült."
+    }
+  },
+  "smtp": {
+    "title": "E-mail (SMTP)",
+    "explain": "A panel ezen a szerveren keresztül küld e-mailt, például a második faktor helyreállításához. A jelszó titkosítva tárolódik, és soha többé nem jelenik meg.",
+    "host": "SMTP-host",
+    "port": "Port",
+    "encryption": "Titkosítás",
+    "mode": {
+      "starttls": "STARTTLS",
+      "ssl": "SSL/TLS",
+      "none": "nincs"
+    },
+    "from": "Feladó címe",
+    "username": "Felhasználó",
+    "password": "Jelszó",
+    "passwordSet": "megadva; a cseréhez írj be újat",
+    "passwordNone": "nincs megadva",
+    "passwordUnreadable": "megadva, de nem olvasható",
+    "passwordUnreadableHint": "A tárolt jelszó nem fejthető vissza (például mert másik mesterkulccsal lett elmentve), ezért nem megy ki e-mail. Add meg újra a jelszót, és mentsd el.",
+    "removePassword": "Tárolt jelszó eltávolítása",
+    "noTLS": "Titkosítás nélkül a panel nem küld sem felhasználónevet, sem jelszót.",
+    "test": "Tesztlevél küldése",
+    "testTitle": "Tesztlevél küldése",
+    "testText": "A panel egy rögzített szövegű tesztlevelet küld erre a címre az elmentett beállításokkal.",
+    "to": "Címzett",
+    "send": "Küldés",
+    "sent": "A tesztlevél elküldve.",
+    "rateLimited": "Túl sok tesztlevél. Várj egy percet.",
+    "failed": {
+      "auth": "Nincs elküldve: az SMTP-szerver elutasította a felhasználót vagy a jelszót.",
+      "tls": "Nincs elküldve: nincs biztonságos kapcsolat (hiányzik a STARTTLS, vagy a tanúsítvány nem megbízható).",
+      "connect": "Nincs elküldve: az SMTP-szerver nem érhető el.",
+      "timeout": "Nincs elküldve: az SMTP-szerver nem válaszolt időben.",
+      "rejected": "Nincs elküldve: az SMTP-szerver elutasította a feladót vagy a címzettet.",
+      "no_starttls": "A szerver nem kínál STARTTLS-t ezen a porton: {{port}}.",
+      "untrusted": "A tanúsítvány nem megbízható, mert a kiállítója ({{issuer}}) nem megbízható. Töltsd fel fent a gyökér-CA-t.",
+      "pin_missing": "Még nincs rögzített tanúsítvány. Hasonlítsd össze a lenti ujjlenyomatot a levelezőszerveren láthatóval, és csak utána jelöld megbízhatónak.",
+      "pin_mismatch": "A szerver tanúsítványa nem a rögzített tanúsítvány. Csak akkor fogadd el az új ujjlenyomatot, ha te cserélted le a tanúsítványt a levelezőszerveren."
+    },
+    "trust": {
+      "title": "Megbízható szervertanúsítvány",
+      "explain": "A panel ellenőrzi, kivel kommunikál, mielőtt elküldi a levelezési jelszót és a helyreállító linkeket. Az otthoni vagy céges levelezőszerverek gyakran saját CA által kiadott tanúsítványt használnak, amelyet a panel nem ismer.",
+      "public": "Nyilvános CA",
+      "upload": "Gyökér-CA feltöltése",
+      "file": "Gyökér-CA fájlja (PEM)",
+      "caCurrent": "Megbízható gyökér-CA:",
+      "caStored": "A gyökér-CA tárolva és használatban van.",
+      "url": "Gyökér-CA URL-ről",
+      "urlField": "A gyökér-CA URL-je",
+      "urlPlaceholder": "https://",
+      "fetch": "Lekérés",
+      "compare": "Hasonlítsd össze az ujjlenyomatot a CA-d ujjlenyomatával, mielőtt megbízhatónak jelölöd.",
+      "confirmCA": "Megbízom ebben a CA-ban",
+      "pin": "Ismeretlen tanúsítvány elfogadása",
+      "pinWarn": "Kevésbé biztonságos: hasonlítsd össze az ujjlenyomatot a levelezőszerveren láthatóval.",
+      "pinnedValue": "Rögzített ujjlenyomat: {{value}}",
+      "probe": "A szerver tanúsítványának megjelenítése",
+      "probeOk": "A szerver tanúsítványa megbízható.",
+      "confirmPin": "Megbízom ebben a tanúsítványban",
+      "pinned": "Tanúsítvány rögzítve.",
+      "subject": "Tulajdonos: {{value}}",
+      "sha256": "SHA-256: {{value}}",
+      "notAfter": "Érvényes eddig: {{value}}"
+    }
+  },
+  "logMasking": {
+    "title": "Napló maszkolása",
+    "explain": "Elrejti az ismert titkokat a konténernaplókban, mielőtt azok a böngészőbe kerülnének: egy beépített lista, a játékprofilok mintái és az alábbi rögzített szövegek alapján. A szövegek titkosítva tárolódnak, és soha többé nem jelennek meg.",
+    "enabled": "Konténernaplók maszkolása",
+    "offWarn": "Kikapcsolva a konténernaplók változtatás nélkül jutnak el a böngészőbe.",
+    "textCount_one": "{{count}} tárolt szöveg",
+    "textCount_other": "{{count}} tárolt szöveg",
+    "texts": "Szövegek cseréje, soronként egy",
+    "textsHint": "Üresen hagyva a tárolt szövegek megmaradnak. Minden szöveg legalább 4 karakter hosszú legyen.",
+    "ignoreCase": "Kis- és nagybetűk egyenértékűek ezeknél a szövegeknél",
+    "removeTexts": "Minden tárolt szöveg eltávolítása",
+    "maxTexts": "Szövegek maximális száma",
+    "maxTextChars": "Szövegenként legfeljebb ennyi karakter",
+    "budget": "Idő sorblokkonként (ms)",
+    "budgetHint": "Az idő lejártakor még hátralévő sorokat a panel visszatartja, maszkolatlanul soha nem jelennek meg.",
+    "notNumber": "A korlátok csak egész számok lehetnek."
+  },
+  "topology": {
+    "explain": "Élő kép a panelről, a hostokról és agentjeikről, valamint az egyes hostokon számodra látható szerverekről.",
+    "panel": "Panel",
+    "panelInfo": "{{version}} · {{web}} web · {{agents}} agentek",
+    "hosts": "Hostok",
+    "sep": "·",
+    "agentOlder": "Az agent régebbi a panelnél",
+    "servers_one": "{{count}} szerver",
+    "servers_other": "{{count}} szerver",
+    "agent": "Agent",
+    "noAgent": "Agent nélkül",
+    "state": {
+      "connected": "csatlakozva",
+      "disconnected": "nincs kapcsolat",
+      "unknown": "ismeretlen állapot"
+    }
+  },
+  "ports": {
+    "label": "Portok",
+    "internal": "nem publikus",
+    "steam": "Csatlakozás",
+    "value": "{{port}}/{{proto}}",
+    "proto": {
+      "tcp": "tcp",
+      "udp": "udp"
+    },
+    "kind": {
+      "game": "játék",
+      "rcon": "RCON",
+      "other": "port"
+    }
+  },
+  "volumes": {
+    "label": "Kötetek",
+    "size": "{{size}}, mérve {{ago}}"
+  },
+  "overview": {
+    "status": "Állapot",
+    "since": "{{time}} óta",
+    "players": "Online játékosok",
+    "noPlayers": "Senki sincs online.",
+    "noPlayerList": "A játékprofilban nincs játékoslista.",
+    "playerCount_one": "{{count}} játékos",
+    "playerCount_other": "{{count}} játékos",
+    "playerCountOf_one": "{{count}} / {{max}} játékos",
+    "playerCountOf_other": "{{count}} / {{max}} játékos",
+    "noNames": "Ennél a játéknál nem érhetők el a játékosnevek",
+    "playersAt": "frissítve {{ago}}",
+    "stale": "elavult",
+    "load": "Terhelés",
+    "cpu": "CPU",
+    "ram": "RAM",
+    "net": "Hálózat",
+    "disk": "Lemez",
+    "netValue": "↓ {{rx}} · ↑ {{tx}}",
+    "diskValue": "olvasva: {{read}} · írva: {{write}}",
+    "bytes": "{{value}} {{unit}}",
+    "metricsAt": "mérve {{ago}}",
+    "noMetrics": "Még nincs mérési adat.",
+    "rcon": "RCON állapota"
+  },
+  "multi": {
+    "open": "Több szerver",
+    "title": "Küldés több szerverre",
+    "explain": "Egy parancs a hatáskörödbe tartozó több szerverre. Minden szervernél külön ellenőrzés és külön válasz van; a parancs minden szerver gyakorisági korlátjába beleszámít.",
+    "servers": "Szerverek",
+    "addGroup": "{{name}} hozzáadása",
+    "command": "Parancs",
+    "send_one": "Küldés {{count}} szerverre",
+    "send_other": "Küldés {{count}} szerverre",
+    "results": "Eredmények",
+    "result": {
+      "ok": "OK",
+      "denied": "megtagadva",
+      "error": "hiba",
+      "timeout": "időtúllépés",
+      "not_found": "nem található",
+      "skipped": "nincs elküldve, elfogyott az időkeret"
+    }
+  },
+  "templates": {
+    "title": "Sablonok",
+    "explain": "Parancsok helyőrzőkkel, például {player}. Kitöltés után a sablon a beviteli sorba kerül; a panel ugyanúgy ellenőrzi, mint a begépelt parancsot.",
+    "none": "Még nincs sablon.",
+    "search": "Sablonok keresése",
+    "new": "Új sablon",
+    "edit": "Szerkesztés",
+    "editName": "{{name}} szerkesztése",
+    "delete": "Törlés",
+    "deleteName": "{{name}} törlése",
+    "deleteTitle": "Törlöd ezt a sablont: {{name}}?",
+    "deleteText": "A sablon ezen a szerveren mindenki számára megszűnik. A már elküldött parancsok megmaradnak az előzményekben.",
+    "name": "Név",
+    "text": "Parancs",
+    "textHelp": "A helyőrzők formája {name}, kisbetűvel, pl. kick {player} {reason}; a {player} a játékoslistából választható. Az első szó rögzített.",
+    "save": "Mentés",
+    "use": "Beillesztés a beviteli sorba"
+  },
+  "history": {
+    "title": "Előzmények",
+    "empty": "Még nincs parancs.",
+    "ownOnly": "Csak a saját parancsaim",
+    "more": "Továbbiak betöltése",
+    "response": "Válasz",
+    "truncated": "A válasz 64 KiB-nál levágva.",
+    "copy": "Válasz másolása",
+    "result": {
+      "ok": "OK",
+      "denied": "megtagadva",
+      "error": "hiba",
+      "timeout": "időtúllépés"
+    }
+  },
+  "copy": {
+    "copy": "Másolás",
+    "copied": "Másolva",
+    "pressCtrlC": "Kijelölve. Másolás: Ctrl+C."
+  },
+  "console": {
+    "running": "Folyamatban …",
+    "olderInHistory": "A régebbi parancsok az Előzmények lapon találhatók.",
+    "historyFailed": "Az előzményeket nem sikerült betölteni.",
+    "retry": "Újrapróbálás",
+    "tracks": "Sávok",
+    "own": "Saját parancsok",
+    "others": "Mások parancsai",
+    "logs": "Naplók",
+    "filter": "Szűrés …",
+    "filterLabel": "Konzol szűrése",
+    "placeholder": "Parancs …",
+    "notConnected": "Nincs RCON-kapcsolat – a parancsok nem lesznek elküldve",
+    "timeline": "Idővonal",
+    "jump": "Ugrás ide: {{what}}",
+    "logLines": "Naplósorok",
+    "older": "Régebbi parancsok betöltése",
+    "empty": "Még nincs parancs.",
+    "collapse": "Összecsukás",
+    "expand": "Kibontás",
+    "copy": "Blokk másolása",
+    "input": "Parancs",
+    "send": "Küldés",
+    "suggestions": "Javaslatok",
+    "tab": "Tab",
+    "hint": "Tab: az első javaslat átvétele · nyílbillentyűk: lépkedés a saját parancsok között",
+    "ownOnly": "Válaszok a saját parancsaidra",
+    "slashHint": "Ezen a szerveren a parancsok / jellel kezdődnek. Enélkül a játék csevegésnek veheti a beírt szöveget (a Factorio így tesz).",
+    "favorites": "Kedvencek",
+    "omitted_one": "⋯ {{count}} sor kihagyva",
+    "omitted_other": "⋯ {{count}} sor kihagyva"
+  },
+  "palette": {
+    "open": "Parancspaletta",
+    "openKey": "Parancspaletta (Ctrl+K)",
+    "title": "Parancspaletta",
+    "explain": "Keresés az itt használható parancsok, sablonok és kedvenc szerverek között. A parancs vagy sablon a beviteli sorba kerül.",
+    "search": "Parancsok, sablonok és kedvencek keresése",
+    "results": "Találatok",
+    "none": "Nincs találat.",
+    "more": "Megjelenítve: {{shown}} / {{total}}. A szűkítéshez írj be többet.",
+    "kind": {
+      "command": "Parancs",
+      "template": "Sablon",
+      "favorite": "Kedvenc"
+    }
+  },
+  "commands": {
+    "optional": "{{name}} (nem kötelező)",
+    "args": "Argumentumok",
+    "run": "Futtatás",
+    "search": "Parancsok keresése",
+    "noMatch": "Nincs megfelelő parancs.",
+    "none": "Ezen a szerveren nincs számodra elérhető parancs.",
+    "players": "Online játékosok",
+    "pick": "Név beírása a játékosmezőbe",
+    "pickHint": "Kattints egy játékosmezőre, majd egy névre",
+    "showAll": "Összes megjelenítése",
+    "reason": {
+      "not_found": "Ennek a szervernek már nem adhatsz parancsot",
+      "not_in_list": "Nem szerepel a parancslistádon",
+      "wrapper_blocked": "Ez a parancs a szerepköröd számára tiltott",
+      "rate_limited": "Túl sok parancs. Várj egy kicsit.",
+      "rate_limited_wait": "Túl sok parancs. Próbáld újra {{s}} mp múlva.",
+      "invalid": "A megadott értékek nem illenek a parancs mezőihez",
+      "server_unavailable": "A szerver nem érhető el",
+      "timeout": "A szerver nem válaszolt időben",
+      "busy": "A szerver túlterhelt",
+      "command_failed": "A játék szerint a parancs nem sikerült",
+      "message_too_long": "Az üzenet a neveddel és az előtaggal együtt túl hosszú a szervernek",
+      "other": "A parancs nem sikerült"
+    },
+    "previewMark": "›"
+  },
+  "form": {
+    "required": "Kötelező",
+    "oneWord": "Egy szó, szóköz nélkül",
+    "choice": "Válassz egyet az értékek közül",
+    "whole": "Egész szám",
+    "range": "Tartományon kívül",
+    "player": "Nem játékosnév"
+  },
+  "logs": {
+    "follow": "Követés",
+    "wrap": "Sortörés",
+    "clear": "Nézet ürítése",
+    "copy": "Látható sorok másolása",
+    "earlier": "Korábbi sorok betöltése",
+    "lines": "Naplósorok",
+    "empty": "Még nincs naplósor.",
+    "noMatch": "Nincs a szűrőnek megfelelő sor.",
+    "agentGone": "Az agent nem csatlakozik; nem érkeznek új sorok.",
+    "rateLimited": "Túl sok kérés ehhez a konténerhez. Próbáld újra {{s}} mp múlva.",
+    "unsupported": "Az agent nem támogatja a naplókat. Frissítsd az agentet.",
+    "failed": "A korábbi sorokat nem sikerült beolvasni.",
+    "split": {
+      "bracket": "Zárójeles rész szűrése",
+      "bracketHint": "[Thread/LEVEL] …",
+      "text": "Zárójelek utáni szöveg szűrése",
+      "op": "A két szűrő kapcsolata",
+      "ops": {
+        "and": "és",
+        "or": "vagy",
+        "xor": "csak az egyik"
+      },
+      "problem": {
+        "tooLong": "Az egyik szűrő hosszabb, mint {{max}} karakter; a szűrő nem érvényesül.",
+        "control": "Az egyik szűrő vezérlőkaraktert tartalmaz; a szűrő nem érvényesül."
+      }
+    }
+  },
+  "invite": {
+    "title": "Meghívó elfogadása",
+    "explain": "Válassz felhasználónevet és jelszót. A többiek a felhasználónevedet látják.",
+    "submit": "Fiók létrehozása",
+    "done": "A fiókod elkészült. Jelentkezz be a felhasználóneveddel és a jelszavaddal.",
+    "noToken": "Ez a link nem tartalmaz meghívót. Nyisd meg újra a kapott linket.",
+    "expired": "Ez a meghívó érvénytelen vagy lejárt. Kérj új linket.",
+    "rejected": "A felhasználónév foglalt vagy nem engedélyezett. Válassz másikat."
+  },
+  "undo": {
+    "undo": "Visszavonás",
+    "seconds": "{{s}} mp",
+    "saved": "Mentve: {{what}}",
+    "leaveTitle": "Kilépsz mentés nélkül?",
+    "leaveText": "Az itteni módosításaid még nincsenek mentve, és elvesznek.",
+    "leave": "Módosítások elvetése"
+  },
+  "admin": {
+    "explainRcon": "Minden nálad alacsonyabb szerepkörű felhasználó és minden nyitott meghívó. Új felhasználók meghívólinkkel hívhatók meg.",
+    "explainModerator": "A supportereid és a nyitott meghívóid. Új supporterek meghívólinkkel hívhatók meg.",
+    "explain": "A szervereiden jogosult felhasználók, pl. moderatorok és supporterek, meg a nyitott meghívóid. Új felhasználó meghívólinkkel hívható meg.",
+    "save": "Mentés",
+    "phoneReadOnly": "Telefonon csak olvasható. A módosításhoz használj nagyobb képernyőt.",
+    "phoneReadOnlyUsers": "Telefonon csak olvasható, kivéve a zárolást, a feloldást és a munkamenetek befejezését. Más módosításhoz használj nagyobb képernyőt.",
+    "locked": "Zárolva",
+    "lockTitle": "{{name}} zárolása?",
+    "lockManyTitle_one": "{{count}} felhasználó zárolása?",
+    "lockManyTitle_other": "{{count}} felhasználó zárolása?",
+    "lockText": "A felhasználó többé nem tud bejelentkezni, és a nyitott munkamenetei befejeződnek.",
+    "unlockTitle": "{{name}} zárolásának feloldása?",
+    "unlockText": "A felhasználó újra be tud jelentkezni.",
+    "sessionsTitle": "{{name}} munkameneteinek befejezése?",
+    "sessionsText": "A felhasználó mindenhol kijelentkezik, és újra be kell jelentkeznie.",
+    "search": "Felhasználónév, név, zone, szerver …",
+    "searchLabel": "Felhasználók keresése",
+    "filterRole": "Szűrés szerepkör szerint",
+    "filterStatus": "Szűrés állapot szerint",
+    "allRoles": "Szerepkör: mind",
+    "status": {
+      "all": "Állapot: mind",
+      "active": "aktív",
+      "locked": "zárolva",
+      "invited": "meghívva"
+    },
+    "statusLabel": "Állapot",
+    "role": "Szerepkör",
+    "groupsScope": "Szerverek / zone-ok",
+    "lastActive": "Utolsó aktivitás",
+    "never": "soha",
+    "allServers": "minden szerver",
+    "invitation": "Meghívó",
+    "inviteOpen": "Nyitott meghívó",
+    "inviteWaiting": "Jóváhagyásra vár",
+    "approveInvite": "Jóváhagyás",
+    "actions": "Műveletek",
+    "edit": "Szerkesztés",
+    "editName": "{{name}} szerkesztése",
+    "inviteCreated": "Létrehozva",
+    "inviteCreatedAgo": "Létrehozva {{when}}",
+    "inviteExpires": "Lejárat",
+    "invitedBy": "Meghívta",
+    "expired": "lejárt",
+    "declined": "elutasítva",
+    "expiresIn": "lejáratig {{span}}",
+    "expiresOn": "lejár: {{date}}",
+    "withdraw": "Visszavonás",
+    "withdrawTitle": "Visszavonod a meghívót?",
+    "withdrawText": "A link azonnal érvényét veszti.",
+    "selectAll": "Összes kijelölése",
+    "select": "{{name}} kijelölése",
+    "noMatch": "Nincs megfelelő felhasználó.",
+    "bulk": {
+      "label": "Tömeges műveletek",
+      "selected_one": "{{count}} kijelölve",
+      "selected_other": "{{count}} kijelölve",
+      "results": "Eredmény felhasználónként",
+      "allDone": "Minden felhasználónál kész.",
+      "someFailed": "Kész: {{ok}}, sikertelen: {{failed}}.",
+      "ok": "kész"
+    },
+    "reason": {
+      "forbidden": "Ennél a felhasználónál nem engedélyezett",
+      "not_found": "Nem található, vagy nem te kezeled",
+      "invalid": "Így nem lehetséges",
+      "rate_limited": "Túl sok módosítás, próbáld újra kicsit később",
+      "busy": "A panel túlterhelt, próbáld újra",
+      "other": "Sikertelen",
+      "conflict": "Valaki más módosította – töltsd be újra",
+      "container_bound": "Ez a konténer már egy másik szerverhez tartozik.",
+      "own_totp_required": "Előbb magadnak állítsd be a kétfaktoros bejelentkezést a Saját profil alatt, és csak utána tedd mindenki számára kötelezővé."
+    },
+    "lock": "Zárolás",
+    "unlock": "Feloldás",
+    "remove": "Eltávolítás …",
+    "removed": "Eltávolítva.",
+    "removeTitle_one": "{{count}} felhasználó eltávolítása?",
+    "removeTitle_other": "{{count}} felhasználó eltávolítása?",
+    "removeText": "A felhasználók azonnal elveszítik a hozzáférésüket és a hozzárendeléseiket. Ez nem vonható vissza.",
+    "removeAssignments": "Megszűnő hozzárendelések:",
+    "removeServerAdmin_one": "Server admin {{count}} szerveren; a más admin nélkül maradó terület hozzád kerül.",
+    "removeServerAdmin_other": "Server admin {{count}} szerveren; a más admin nélkül maradó terület hozzád kerül.",
+    "removeKept": "A területek zone-jai és parancslistái megmaradnak.",
+    "close": "Bezárás",
+    "closePanel": "Részletek bezárása",
+    "panel": "{{name}} részletei",
+    "created": "létrehozva: {{time}}",
+    "lastLogin": "utolsó bejelentkezés: {{time}}",
+    "firstName": "Utónév",
+    "lastName": "Vezetéknév",
+    "unknownServer": "ismeretlen szerver",
+    "removeItem": "{{name}} eltávolítása",
+    "endSessions": "Munkamenetek befejezése",
+    "sessionsEnded": "Minden munkamenet befejezve.",
+    "resetPassword": "Jelszó visszaállítása",
+    "resetTitle": "{{name}} jelszavának visszaállítása?",
+    "resetText": "A jelenlegi jelszót egy ideiglenes jelszó váltja fel; a felhasználó minden munkamenete befejeződik. Az új jelszó csak egyszer látható.",
+    "resetDone": "Jelszó visszaállítva.",
+    "tempPassword": "Ideiglenes jelszó, csak most látható:",
+    "copyPassword": "Jelszó másolása",
+    "saved": "Mentve.",
+    "undo": {
+      "unlocked": "{{name}} zárolása feloldva",
+      "bulk_one": "{{action}}: {{count}} felhasználó",
+      "bulk_other": "{{action}}: {{count}} felhasználó"
+    },
+    "summary_one": "{{count}} felhasználó · {{locked}} zárolva",
+    "summary_other": "{{count}} felhasználó · {{locked}} zárolva",
+    "invitesOpen_one": "{{count}} nyitott meghívó",
+    "invitesOpen_other": "{{count}} nyitott meghívó",
+    "conflict": "Valaki más módosította – töltsd be újra",
+    "reload": "Újratöltés",
+    "factor": "Kétfaktoros",
+    "factorOn": "be",
+    "factorOff": "ki",
+    "recoveryMail": "Helyreállítási cím",
+    "mailSet": "megadva",
+    "mailNone": "nincs",
+    "resetFactor": "Második faktor visszaállítása",
+    "resetFactorTitle": "{{name}} második faktorának visszaállítása?",
+    "resetFactorText": "A felhasználó kétfaktoros bejelentkezése kikapcsol, és minden munkamenete befejeződik.",
+    "resetFactorDone": "Második faktor visszaállítva.",
+    "invite": {
+      "create": "Link létrehozása",
+      "once": "Ez a link csak most látható. A meghívót a link # jel utáni része tartalmazza.",
+      "copy": "Link másolása"
+    }
+  },
+  "lists": {
+    "intro": "Egy moderatorcsoport által küldhető parancsok listái; a továbbadható parancsokat supporterek is megkaphatják.",
+    "edit": "Szerkesztés",
+    "summary_one": "{{count}} parancslista",
+    "summary_other": "{{count}} parancslista",
+    "search": "Név vagy parancs …",
+    "searchLabel": "Parancslisták keresése",
+    "newName": "Új lista neve",
+    "create": "Lista létrehozása",
+    "area": "Terület",
+    "areaOfNew": "Az új lista területe",
+    "areaChoose": "Terület választása …",
+    "name": "Név",
+    "entries": "Parancsok",
+    "passable": "Továbbadható",
+    "yes": "igen",
+    "no": "nem",
+    "passableCount": "{{count}}",
+    "passableFor": "{{path}}: továbbadható supportereknek",
+    "path": "Parancsútvonal",
+    "none": "Nincs parancslista.",
+    "explain": "Egy parancsútvonal egész szavakat és minden utánuk következőt engedélyez. A továbbadható parancsokat supporterek is megkaphatják.",
+    "oneLocked": "Legalább egy parancsnak zárolva kell maradnia a supporterek elől. Nincs mentve.",
+    "addLabel": "Parancsútvonal hozzáadása",
+    "addPlaceholder": "whitelist add",
+    "add": "Hozzáadás",
+    "delete": "Lista törlése …",
+    "deleteTitle": "Törlöd ezt a listát: {{name}}?",
+    "deleteText": "Az ezt a listát használó moderatorcsoportok azonnal elveszítik a parancsaikat. Ez nem vonható vissza.",
+    "undo": {
+      "changed": "Lista módosítva: {{name}}"
+    }
+  },
+  "servers": {
+    "explainCards": "Minden számodra látható szerver egy kártyán; a megnyitott szerveren parancsok küldhetők és az előzmények is láthatók.",
+    "tabs": "Szervernézetek",
+    "tab": {
+      "cards": "Kártyák",
+      "topology": "Topológia"
+    },
+    "id": "ID",
+    "numberLabel": "Szerver sorszáma: {{number}}",
+    "new": "Új szerver",
+    "edit": "Szerkesztés",
+    "view": "Megtekintés",
+    "create": "Szerver létrehozása",
+    "save": "Mentés",
+    "saveAsNew": "Mentés újként",
+    "createdStay": "Szerver létrehozva: {{name}}. A Mentés ezt módosítja; a Mentés újként egy másikat hoz létre.",
+    "savedAsNew": "Új szerverként létrehozva: {{name}}.",
+    "saveAsNewPassword": "Az új szerverhez add meg újra az RCON-jelszót.",
+    "saveAsNewToken": "Az új szerverhez add meg újra az API-tokent.",
+    "testConnection": "Kapcsolat tesztelése",
+    "testResult": {
+      "ok": "A kapcsolat működik: a játékszerver elfogadta a jelszót.",
+      "auth_failed": "A játékszerver elutasította a jelszót.",
+      "unreachable": "A játékszerver ezen a címen nem érhető el.",
+      "ok_token": "A kapcsolat működik: a játékszerver elfogadta az API-tokent.",
+      "auth_failed_token": "A játékszerver elutasította az API-tokent.",
+      "unpinned": "A játékszerver tanúsítványa még nem megbízható. Hasonlítsd össze az ujjlenyomatát a szerveren láthatóval, és csak utána jelöld megbízhatónak. Semmi nem lett elküldve.",
+      "cert_mismatch": "A játékszerver nem a megbízhatónak jelölt tanúsítványt mutatja. Semmi nem lett elküldve."
+    },
+    "apiPort": "API-port",
+    "apiToken": "API-token",
+    "newApiToken": "Új API-token",
+    "apiTokenHint": "A játékszerver konzoljában hozható létre. A panel csak a megbízható tanúsítvánnyal azonosított szervernek küldi el.",
+    "shownCertificate": "A szerver által mutatott tanúsítvány",
+    "trustedCertificate": "Megbízható tanúsítvány",
+    "trust": "Megbízom ebben a tanúsítványban",
+    "trustPending": "Mentéskor válik megbízhatóvá.",
+    "validUntil": "Érvényes eddig: {{date}}",
+    "validUnknown": "Az érvényesség vége még nem ismert",
+    "certSoon": "A megbízható tanúsítvány lejár: {{date}}. A megbízhatósága megmarad; ha a szerver új tanúsítványt készít, teszteld, és jelöld azt is megbízhatónak.",
+    "certExpired": "A megbízható tanúsítvány lejárt: {{date}}. A megbízhatósága megmarad; ha a szerver új tanúsítványt készít, teszteld, és jelöld azt is megbízhatónak.",
+    "delete": "Szerver törlése …",
+    "deleteTitle": "Törlöd ezt a szervert: {{name}}?",
+    "deleteText": "Az előzményei megmaradnak az auditban; a zone-jából azonnal kikerül. Ez nem vonható vissza.",
+    "name": "Név",
+    "profile": "Játékprofil",
+    "specificProfile": "{{name}} (specifikus)",
+    "profiles": "Játékprofilok, a legfelső az első",
+    "noProfile": "Még nincs játékprofil.",
+    "addProfile": "Játékprofil hozzáadása",
+    "addProfileOption": "+ Profil",
+    "moveUp": "{{name}} mozgatása feljebb",
+    "moveDown": "{{name}} mozgatása lejjebb",
+    "profilesHint": "A sorrend húzással vagy a nyilakkal módosítható.",
+    "profileOrder": "Egy általános profil egy specifikus fölött áll; a specifikusnak kellene felül lennie.",
+    "topProfile": "{{name}}, +{{count}}",
+    "choose": "Választás …",
+    "host": "Host",
+    "port": "RCON-port",
+    "password": "RCON-jelszó",
+    "newPassword": "Új RCON-jelszó",
+    "unchanged": "változatlan",
+    "agent": "Agent",
+    "noAgent": "Nincs agent",
+    "agentSet": "beállítva",
+    "container": "Konténer",
+    "containerOnce": "Egy konténer csak egy szerverhez tartozhat. A másik szerver által használt konténert a panel elutasítja.",
+    "containerOption": "{{name}} · {{state}}",
+    "agentAway": "Az agent nem csatlakozik; az utoljára ismert konténerek láthatók.",
+    "ownPorts": "Saját játékportok a profil portjai helyett",
+    "portNumber": "Port",
+    "proto": "Protokoll",
+    "portName": "Név",
+    "addPort": "+ Port",
+    "address": "Cím",
+    "explainAdmin": "Szerverek létrehozása agenttel és konténerrel; csoportosítás: Zone-ok.",
+    "explainRead": "A hatáskörödbe tartozó szerverek, csak olvasásra.",
+    "explainProfiles": "A hatáskörödbe tartozó szerverek; a szerverek játékprofiljait módosíthatod.",
+    "credentials": {
+      "missing": "Nincs tárolt RCON-jelszó. Adj meg egyet.",
+      "reenter": "Az RCON-jelszó másik mesterkulccsal lett tárolva. Add meg újra."
+    },
+    "credentialsShort": {
+      "missing": "hiányzik a jelszó",
+      "reenter": "add meg újra a jelszót"
+    },
+    "undo": {
+      "changed": "Szerver módosítva: {{name}}"
+    },
+    "search": "Név vagy host …",
+    "searchLabel": "Szerverek keresése",
+    "zone": "Zone"
+  },
+  "agents": {
+    "explain": "Hostonként egy agent; a host a játékszervereket futtató gép. Új agentek párosítása és a hostok megjelenített neve.",
+    "summary_one": "{{count}} párosítva · {{connected}} csatlakozva",
+    "summary_other": "{{count}} párosítva · {{connected}} csatlakozva",
+    "displayName": "Megjelenített név",
+    "noDisplayName": "–",
+    "displayNameEdit": "Megjelenített név megadása",
+    "displayNameTitle": "A host megjelenített neve",
+    "displayNameExplain": "Az áttekintésben minden szerepkör ezt a nevet látja a host szerverei fölött, a hostnevet soha. Üresen hagyva a név törlődik.",
+    "displayNameSave": "Mentés",
+    "pair": "Agent párosítása",
+    "pairTitle": "Agent párosítása",
+    "pairExplain": "Hozz létre egy egyszer használható tokent. Az alábbi Compose-szolgáltatás ezzel indítja el az agentet a hoston.",
+    "makeToken": "Token létrehozása",
+    "compose": "Compose-szolgáltatás",
+    "copyCompose": "Compose-szolgáltatás másolása",
+    "once": "A token ebben a szolgáltatásban van, és csak most látható; egyszer használható, 24 órán belül.",
+    "fingerprint": "Ujjlenyomat",
+    "copyFingerprint": "Ujjlenyomat másolása",
+    "fingerprintCopied": "{{name}} ujjlenyomata másolva.",
+    "fingerprintPairing": "Párosítás ujjlenyomattal",
+    "fingerprintHint": "Alapértelmezés szerint kikapcsolva. A várakozó agentek lent jelennek meg jóváhagyásra; 30 perc után magától kikapcsol.",
+    "name": "Név",
+    "version": "Verzió",
+    "lastSeen": "Utoljára látva",
+    "dockerHost": "Docker-host",
+    "connectedFrom": "Csatlakozás innen",
+    "none": "Még nincs agent.",
+    "connected": "csatlakozva",
+    "disconnected": "nincs kapcsolat",
+    "status": {
+      "pending": "jóváhagyásra vár",
+      "revoked": "visszavonva",
+      "active": "aktív"
+    },
+    "approve": "Jóváhagyás",
+    "approved": "{{name}} jóváhagyva.",
+    "reject": "Elutasítás",
+    "revoke": "Visszavonás",
+    "revokeTitle": "{{name}} visszavonása?",
+    "revokeText": "Az agent azonnal elveszíti a kapcsolatát; a rajta lévő szerverek agent és konténer nélkül maradnak. Ez nem vonható vissza.",
+    "revoked": "{{name}} visszavonva.",
+    "search": "Agent neve …",
+    "searchLabel": "Agentek keresése"
+  },
+  "settings": {
+    "showHelp": "Magyarázatok megjelenítése",
+    "displayNote": "Ezek a kapcsolók csak a server adminokra vonatkoznak. Az RCON admin mindig minden értéket lát, a moderatorok és a supporterek soha.",
+    "explain": "A panel globális beállításai csoportokban, a ritkán használtak a Speciális alatt; Visszavonás néhány másodpercig lehetséges.",
+    "undo_one": "{{count}} beállítás módosítva",
+    "undo_other": "{{count}} beállítás módosítva",
+    "supportersOffTitle": "Kikapcsolod a supportereket?",
+    "supportersOffText": "Minden supporter azonnal elveszíti a hozzáférését, és minden munkamenete befejeződik.",
+    "supportersOff": "Kikapcsolás",
+    "section": {
+      "sessions": "Munkamenetek",
+      "login": "Bejelentkezés védelme",
+      "invitations": "Meghívók",
+      "supporters": "Supporterek",
+      "ratelimits": "Gyakorisági korlátok",
+      "load": "Terhelési figyelmeztetés",
+      "display": "Értékek a server adminoknak",
+      "commands": "Parancsok",
+      "audit": "Audit",
+      "websocket": "Élő kapcsolatok",
+      "profiles": "Játékprofilok",
+      "agents": "Agentek",
+      "interface": "Felület",
+      "backups": "Biztonsági mentések",
+      "mail": "E-mail",
+      "other": "Egyéb",
+      "twofactor": "Kétfaktoros bejelentkezés",
+      "messages": "Üzenetek",
+      "diagnostics": "Diagnosztika"
+    },
+    "group": {
+      "security": "Biztonság",
+      "users": "Felhasználók",
+      "messages": "Üzenetek",
+      "servers": "Szerverek, parancsok",
+      "agents": "Agentek",
+      "system": "Rendszer",
+      "other": "Egyéb"
+    },
+    "groupsLabel": "Beállításcsoportok",
+    "advanced": "Speciális",
+    "key": {
+      "backup_interval": {
+        "label": "Biztonsági mentés gyakorisága",
+        "help": "Milyen időközönként készít a panel biztonsági mentést az adatbázisáról."
+      },
+      "backup_keep_auto": {
+        "label": "Megőrzött automatikus biztonsági mentések",
+        "help": "Hány rendszeres biztonsági mentés marad meg; a régebbiek törlődnek."
+      },
+      "backup_keep_pre_migration": {
+        "label": "Megőrzött, frissítés előtti biztonsági mentések",
+        "help": "Hány, adatbázis-frissítés előtt készült biztonsági mentés marad meg."
+      },
+      "session_idle_timeout": {
+        "label": "Munkamenet tétlenségi ideje",
+        "help": "Aktivitás nélkül a munkamenet ennyi idő után befejeződik."
+      },
+      "session_max_lifetime": {
+        "label": "Munkamenet élettartama",
+        "help": "A munkamenet legkésőbb ennyi idő után befejeződik."
+      },
+      "login_max_failures": {
+        "label": "Sikertelen bejelentkezések a zárolásig",
+        "help": "Ennyi hibás jelszó után zárol, fiókonként és címenként."
+      },
+      "login_max_client_failures": {
+        "label": "Sikertelen bejelentkezések címenként",
+        "help": "Ennyi sikertelen kísérlet után zárol egy címet, az összes nevet együtt számolva. Az azonos cím mögött lévők számlálója közös."
+      },
+      "login_overflow_gap": {
+        "label": "Várósor: idő bejelentkezésenként",
+        "help": "Ha minden számláló foglalt, a bejelentkezések egyenként mennek végbe; ennyi idő telik el kettő között."
+      },
+      "login_overflow_line": {
+        "label": "Várósor: helyek",
+        "help": "Hány bejelentkezés várhat egyszerre, ha minden számláló foglalt."
+      },
+      "login_max_tracked": {
+        "label": "Bejelentkezési számlálók a memóriában",
+        "help": "Ha elfogynak, a még nem számolt bejelentkezések egy közös sorban várnak."
+      },
+      "login_lockout_duration": {
+        "label": "Zárolás sikertelen bejelentkezések után",
+        "help": "Mennyi ideig marad zárolva a bejelentkezés túl sok sikertelen kísérlet után."
+      },
+      "invite_lifetime": {
+        "label": "Meghívó élettartama",
+        "help": "Mennyi ideig használható egy meghívólink."
+      },
+      "diagnostics_max_bytes": {
+        "label": "Diagnosztikai csomag mérete (bájt)",
+        "help": "A diagnosztikai csomag mérete tömörítés előtt, bájtban; ennél nagyobb csomagnál rövidebb lesz a rendszernapló időszaka."
+      },
+      "diagnostics_parallel": {
+        "label": "Egyidejű diagnosztikai csomagok",
+        "help": "Hány diagnosztikai csomag készülhet egyszerre; a további kéréseket a panel átmenetileg elutasítja."
+      },
+      "system_log_max_bytes": {
+        "label": "Rendszernapló mérete (bájt)",
+        "help": "A rendszernapló teljes mérete bájtban; először a legrégebbi bejegyzések törlődnek. A 7 napnál régebbiek mindenképp törlődnek."
+      },
+      "supporters_enabled": {
+        "label": "Supporterek",
+        "help": "A moderatoroknak lehetnek supportereik. Kikapcsoláskor minden supporter munkamenete befejeződik."
+      },
+      "agents_display_name_max": {
+        "label": "Host megjelenített nevének hossza",
+        "help": "Hány karakteres lehet egy host megjelenített neve."
+      },
+      "audit_retention_days": {
+        "label": "Audit megőrzése (nap)",
+        "help": "Az ennél régebbi auditbejegyzések törlődnek."
+      },
+      "ws_max_sockets_per_session": {
+        "label": "Élő kapcsolatok munkamenetenként",
+        "help": "E fölött a munkamenet legrégebbi kapcsolata bezárul."
+      },
+      "ws_max_subscriptions_per_socket": {
+        "label": "Feliratkozások kapcsolatonként",
+        "help": "Hány élő témát követhet egyszerre egy böngészőlap."
+      },
+      "commands_multi_max_servers": {
+        "label": "Szerverek többszerveres parancsonként",
+        "help": "Hány szervert jelölhet meg egy több szerverre küldött parancs."
+      },
+      "commands_multi_parallel": {
+        "label": "Egyidejű szerverek többszerveres parancsnál",
+        "help": "Hány szerveren fut egyszerre egy több szerverre küldött parancs."
+      },
+      "commands_templates_per_server": {
+        "label": "Sablonok szerverenként",
+        "help": "Hány parancssablonja lehet egy szervernek."
+      },
+      "messages_max_text": {
+        "label": "Üzenet hossza",
+        "help": "Hány karakteres lehet egy üzenet."
+      },
+      "messages_max_recipients": {
+        "label": "Kiválasztott címzettek",
+        "help": "Hány felhasználó választható ki egyenként egy üzenethez."
+      },
+      "messages_max_resolved_recipients": {
+        "label": "Címzettek üzenetenként",
+        "help": "Hány felhasználóhoz juthat el egy üzenet; ennél nagyobb kört a panel elutasít."
+      },
+      "messages_per_hour": {
+        "label": "Üzenetek óránként",
+        "help": "Hány üzenetet küldhet óránként egy felhasználó; a törlés nem csökkenti a számot."
+      },
+      "messages_max_comment": {
+        "label": "Hozzászólás hossza",
+        "help": "Hány karakteres lehet egy üzenethez írt hozzászólás."
+      },
+      "messages_comments_per_hour": {
+        "label": "Hozzászólások óránként",
+        "help": "Hány hozzászólást írhat óránként egy felhasználó; a törlés nem csökkenti a számot."
+      },
+      "messages_retention_days": {
+        "label": "Üzenetek megőrzése (nap)",
+        "help": "Hány napig marad meg egy üzenet; utána a hozzászólásaival együtt véglegesen törlődik."
+      },
+      "servers_http_parallel": {
+        "label": "Egyidejű kérések (HTTPS API)",
+        "help": "Hány parancs mehet egyszerre egy HTTPS API-t használó játékszerverre."
+      },
+      "servers_connection_test_per_minute": {
+        "label": "Kapcsolattesztek percenként",
+        "help": "Milyen gyakran tesztelhet egy felhasználó RCON-adatokat a szerver párbeszédablakában."
+      },
+      "profiles_poll_interval": {
+        "label": "Játékprofilok ellenőrzése",
+        "help": "Milyen gyakran keres a panel megváltozott profilfájlokat."
+      },
+      "smtp_timeout": {
+        "label": "E-mail időkorlátja",
+        "help": "Egy e-mail küldésének leghosszabb ideje a csatlakozástól a befejezésig."
+      },
+      "smtp_test_per_minute": {
+        "label": "Tesztlevelek percenként",
+        "help": "Hány tesztlevelet küldhet percenként egy felhasználó."
+      },
+      "users_candidates_per_minute": {
+        "label": "Felhasználókeresések percenként",
+        "help": "Milyen gyakran kereshet egy felhasználó meglévő felhasználót a hozzárendeléshez."
+      },
+      "agent_version_retry": {
+        "label": "Verziókeresés gyakorisága",
+        "help": "Konténerindítás után milyen időközönként kérdezi le újra a panel az agenttől a játék verzióját."
+      },
+      "agent_version_window": {
+        "label": "Verziókeresés időtartama",
+        "help": "Konténerindítás után mennyi ideig keresi a panel a játék verzióját."
+      },
+      "agent_volume_interval": {
+        "label": "Kötetméret mérésének gyakorisága",
+        "help": "Milyen időközönként méri meg minden agent a kötetei foglalt méretét."
+      },
+      "agent_volume_stale": {
+        "label": "Kötetméret elavulása",
+        "help": "Ennyi idő után a mért kötetméret elavultnak számít."
+      },
+      "agents_fingerprint_pairing": {
+        "label": "Párosítás ujjlenyomattal",
+        "help": "A várakozó agentek jóváhagyhatók; 30 perc után magától kikapcsol."
+      },
+      "ui_shortcuts_enabled": {
+        "label": "Billentyűparancsok",
+        "help": "Egyes billentyűk a gyakori műveletekhez, mindenkinek."
+      },
+      "load_warn_percent": {
+        "label": "Terhelési figyelmeztetés ettől (%)",
+        "help": "A szerverek és hostok CPU- és RAM-értéke ettől az aránytól vált figyelmeztető színre, 50–100 %. Egy szerver RAM-ja csak a saját korlátjához képest számít."
+      },
+      "load_warn_duration": {
+        "label": "Idő a figyelmeztetésig",
+        "help": "Mennyi ideig kell ilyen magasnak maradnia a terhelésnek a figyelmeztetéshez, 1–60 perc."
+      },
+      "display_cpu": {
+        "label": "CPU megjelenítése",
+        "help": "A szerverek és hostok CPU-terhelése."
+      },
+      "display_mem": {
+        "label": "RAM megjelenítése",
+        "help": "A szerverek és hostok memóriahasználata."
+      },
+      "display_ports": {
+        "label": "Portok megjelenítése",
+        "help": "A szerverek játékportjai."
+      },
+      "ratelimit_per_minute": {
+        "label": "Parancsok percenként: {{role}}",
+        "help": "Gyakorisági korlát felhasználónként és szerverenként."
+      },
+      "ratelimit_burst": {
+        "label": "Parancsok egymás után: {{role}}",
+        "help": "Hány érkezhet egyszerre, mielőtt a korlát életbe lép."
+      },
+      "auth_totp_required": {
+        "label": "Kétfaktoros bejelentkezés mindenkinek",
+        "help": "Akinek még nincs, annak minden más előtt be kell állítania."
+      },
+      "auth_second_factor_window": {
+        "label": "Idő a kód megadására",
+        "help": "Mennyi idő van a kód megadására a helyes jelszó után; 5 hibás kód szintén véget vet neki."
+      },
+      "auth_recovery_lifetime": {
+        "label": "Helyreállító link élettartama",
+        "help": "Mennyi ideig érvényes a második faktor helyreállító linkje; csak az utolsó számít."
+      },
+      "auth_email_confirm_failures_per_hour": {
+        "label": "Sikertelen címmegerősítések óránként",
+        "help": "Ismeretlen, lejárt vagy már használt megerősítő linkek klienscímenként (IPv6 esetén /64-enként); az érvényes linkek soha nem számítanak bele."
+      },
+      "auth_recovery_per_hour": {
+        "label": "Helyreállítási kérések óránként",
+        "help": "Felhasználónként és klienscímenként (IPv6 esetén /64-enként)."
+      },
+      "auth_recovery_workers": {
+        "label": "Egyidejű helyreállítások",
+        "help": "Hány helyreállítási kérést dolgoz fel egyszerre a háttérben a panel."
+      },
+      "auth_recovery_queue": {
+        "label": "Helyreállítási várósor",
+        "help": "Hány helyreállítási kérés várhat a háttérben; a továbbiakat a panel ugyanazzal a válasszal eldobja."
+      },
+      "accounts_unassigned_retention": {
+        "label": "Szerepkör nélküli fiókok megőrzése",
+        "help": "Mennyi ideig marad meg egy server admin szerepkör és hozzárendelés nélküli fiók a törlése előtt."
+      },
+      "email_confirm_lifetime": {
+        "label": "E-mail-megerősítés élettartama",
+        "help": "Mennyi ideig használható az új e-mail-címet megerősítő link."
+      },
+      "accounts_username_change_interval": {
+        "label": "Saját felhasználónév módosítási időköze",
+        "help": "Mennyi idő után módosíthatja újra egy felhasználó a saját felhasználónevét."
+      }
+    },
+    "badDuration": "Egy szám és óra, perc vagy mp, pl. 72 óra."
+  },
+  "audit": {
+    "explain": "Ki, mit és mikor tett; a server adminok csak a hatáskörükbe tartozó bejegyzéseket látják.",
+    "kind": "Típus",
+    "time": "Idő",
+    "action": "Művelet",
+    "user": "Felhasználó",
+    "role": "Szerepkör",
+    "result": "Eredmény",
+    "allKinds": "Típus: mind",
+    "server": "Szerver",
+    "allServers": "Szerver: mind",
+    "kinds": {
+      "command": "Parancs",
+      "agent": "Agent",
+      "admin": "Adminisztráció",
+      "auth": "Bejelentkezés"
+    },
+    "entries": "Auditbejegyzések",
+    "details": "Részletek",
+    "none": "Nincs bejegyzés."
+  },
+  "profile": {
+    "explain": "Adataid és bejelentkezésed; a nevedet és elérhetőségeidet csak a kezelőid látják.",
+    "contacts": "Elérhetőségek",
+    "contactKind": "Elérhetőség típusa",
+    "contactValue": "Elérhetőség",
+    "addContact": "Elérhetőség hozzáadása",
+    "pictureAlt": "Profilképed",
+    "removePicture": "Kép eltávolítása",
+    "pictureRefused": "A kép elutasítva. Használj kis méretű PNG- vagy JPEG-képet.",
+    "passwordHint": "A jelszó módosításakor a többi munkameneted befejeződik.",
+    "passwordChanged": "Jelszó módosítva.",
+    "details": "Fiókadatok",
+    "whoSees": "Mások a felhasználónevedet és a képedet látják. A nevedet, az e-mail-címedet és az elérhetőségeidet csak azok, akik kezelnek téged.",
+    "changePicture": "Kép módosítása",
+    "choosePicture": "Kép kiválasztása (PNG vagy JPEG)",
+    "username": "Felhasználónév",
+    "usernameEvery_one": "Naponta egyszer módosítható.",
+    "usernameEvery_other": "{{count}} naponta egyszer módosítható.",
+    "usernameNext": "Következő módosítás: {{next}}",
+    "firstName": "Utónév",
+    "lastName": "Vezetéknév",
+    "email": "E-mail-cím",
+    "language": "Nyelv",
+    "emailHint": "Értesítésekhez és a fiókod helyreállításához.",
+    "pending": "Megerősítésre vár",
+    "pendingText": "Linket küldtünk erre a címre: {{email}}. A megerősítésig ez marad használatban: {{old}}. A link érvényes eddig: {{until}}.",
+    "pendingTextNone": "Linket küldtünk erre a címre: {{email}}. A megerősítésig nincs használatban lévő cím. A link érvényes eddig: {{until}}.",
+    "resend": "Link újraküldése",
+    "cancelChange": "Módosítás elvetése",
+    "resent": "Új linket küldtünk erre a címre: {{email}}.",
+    "resendFailed": "Az e-mailt nem sikerült elküldeni. Próbáld újra később.",
+    "mailFailed": "A többi módosításod mentve. Nem sikerült e-mailt küldeni erre a címre: {{email}}, ezért a cím nem változott. Próbáld újra később.",
+    "resendSetup": "Az e-mail-küldés nincs megfelelően beállítva. Egy adminisztrátornak ellenőriznie kell az e-mail-beállításokat.",
+    "mailSetup": "A többi módosításod mentve. Nem sikerült e-mailt küldeni erre a címre: {{email}}, ezért a cím nem változott. Az e-mail-küldés nincs megfelelően beállítva. Egy adminisztrátornak ellenőriznie kell az e-mail-beállításokat.",
+    "needNewEmail": "Új e-mail-cím",
+    "saved": "Módosítások mentve.",
+    "required": "Adj meg egy értéket.",
+    "password": "Jelszó"
+  },
+  "passwordConfirm": {
+    "title": "Megerősítés jelszóval",
+    "explain": "Néhány módosításod csak a jelszavad megadása után lép életbe:",
+    "others": "A többi módosításod is ezekkel együtt lesz mentve.",
+    "password": "Jelszó",
+    "code": "Kód a hitelesítő alkalmazásból",
+    "cancel": "Mégse",
+    "apply": "Módosítások alkalmazása",
+    "passwordWrong": "Hibás jelszó.",
+    "codeWrong": "Hibás kód.",
+    "codeUsed": "Ez a kód már fel lett használva. Várd meg a következőt.",
+    "tooMany_one": "Túl sok próbálkozás. Próbáld újra {{count}} perc múlva.",
+    "tooMany_other": "Túl sok próbálkozás. Próbáld újra {{count}} perc múlva."
+  },
+  "confirmEmail": {
+    "loading": "Link ellenőrzése…",
+    "title": "E-mail-cím megerősítése",
+    "forAccount": "Az érintett RCONductor-fiók: {{username}}. A link érvényes eddig: {{until}}.",
+    "confirm": "Megerősítem, hogy ez az e-mail-cím helyes",
+    "notYou": "Nem te vagy az? Hagyd figyelmen kívül ezt az oldalt; semmi sem változik.",
+    "doneTitle": "E-mail-cím megerősítve",
+    "done": "A fiókod címe mostantól: {{email}}. Ide érkeznek az értesítések és a helyreállító linkek.",
+    "toPanel": "Tovább az RCONductorba",
+    "goneTitle": "Ez a link már nem használható",
+    "goneAt": "Lejárt (ekkor: {{at}}), már fel lett használva, vagy egy újabb link váltotta fel.",
+    "gone": "Lejárt, már fel lett használva, vagy egy újabb link váltotta fel.",
+    "newLink": "Új linkhez jelentkezz be, és kérd újra a profilodban.",
+    "signIn": "Bejelentkezés",
+    "tooMany_one": "Túl sok próbálkozás. Próbáld újra {{count}} perc múlva.",
+    "tooMany_other": "Túl sok próbálkozás. Próbáld újra {{count}} perc múlva.",
+    "failed": "A linket nem sikerült ellenőrizni. Próbáld újra később."
+  },
+  "profiles": {
+    "explain": "A játékprofilok a parancsaikkal, és az egyes szervereid által használt összevont profil.",
+    "all": "Minden játékprofil",
+    "details": "A játékprofil részletei",
+    "search": "Profilok és parancsok keresése",
+    "searchLabel": "Játékprofilok keresése név, parancs vagy leírás szerint",
+    "empty": "Még nincs játékprofil.",
+    "noMatch": "Nincs találat.",
+    "failed": "A játékprofilokat nem sikerült betölteni.",
+    "kind": {
+      "generic": "általános",
+      "specific": "specifikus"
+    },
+    "commandCount_one": "{{count}} parancs",
+    "commandCount_other": "{{count}} parancs",
+    "protocol": "Protokoll",
+    "caseSensitive": "Kis- és nagybetűérzékeny",
+    "stripPrefix": "Eltávolított előtag",
+    "maxLength": "Maximális hossz",
+    "wrappers": "Burkoló parancsok",
+    "separators": "Elválasztók",
+    "defaultPort": "RCON-port",
+    "gamePorts": "Játékportok",
+    "yes": "igen",
+    "no": "nem",
+    "none": "nincs",
+    "catalogOf": "{{name}} parancsai",
+    "noCommands": "Nincs parancs.",
+    "params": "Paraméterek",
+    "optional": "nem kötelező",
+    "min": "min. {{value}}",
+    "max": "max. {{value}}",
+    "values": "értékek",
+    "type": {
+      "player": "játékos",
+      "text": "szöveg",
+      "choice": "választás",
+      "number": "szám"
+    },
+    "from": "forrás:",
+    "effective": "Egy szerver érvényes profilja",
+    "pickServer": "Szerver",
+    "pickServerOption": "Szerver választása",
+    "order": "Profilok, a legfelső az első",
+    "effectiveCatalog": "Érvényes parancsok",
+    "effectiveMissing": "Ehhez a szerverhez nincs érvényes profil.",
+    "effectiveFailed": "Az érvényes profilt nem sikerült betölteni."
+  },
+  "twofactor": {
+    "title": "Kétfaktoros bejelentkezés",
+    "isOn": "Bekapcsolva: a bejelentkezéshez a hitelesítő alkalmazás kódja is szükséges.",
+    "isOff": "Kikapcsolva: a bejelentkezéshez csak a jelszó szükséges.",
+    "setupExplain": "Erősítsd meg a jelszavaddal. Ezután olvasd be a kódot egy hitelesítő alkalmazással, és add meg az első kódot.",
+    "password": "Jelszavad",
+    "start": "Beállítás",
+    "scan": "Olvasd be ezt a kódot a hitelesítő alkalmazással, vagy gépeld be a titkos kulcsot.",
+    "qr": "QR-kód a hitelesítő alkalmazáshoz",
+    "secret": "Titkos kulcs",
+    "copySecret": "Titkos kulcs másolása",
+    "uri": "Cím az alkalmazáshoz",
+    "copyUri": "Cím másolása",
+    "code": "Kód az alkalmazásból",
+    "confirm": "Bekapcsolás",
+    "nowOn": "A kétfaktoros bejelentkezés be van kapcsolva.",
+    "off": "A kétfaktoros bejelentkezés ki van kapcsolva.",
+    "switchOff": "Kikapcsolás",
+    "requiredOn": "A kétfaktoros bejelentkezés mindenki számára kötelező; nem kapcsolható ki.",
+    "requiredTitle": "Kétfaktoros bejelentkezés beállítása",
+    "requiredExplain": "A kétfaktoros bejelentkezés kötelező. A folytatáshoz állítsd be.",
+    "wrong": "Hibás jelszó vagy kód.",
+    "locked": "Túl sok próbálkozás. Várj egy kicsit, majd próbáld újra.",
+    "alreadyOn": "A kétfaktoros bejelentkezés már be van kapcsolva.",
+    "itemOn": "Kétfaktoros bejelentkezés bekapcsolása",
+    "itemOff": "Kétfaktoros bejelentkezés kikapcsolása"
+  },
+  "recover": {
+    "title": "Kétfaktoros bejelentkezés visszaállítása",
+    "explain": "Add meg a felhasználónevedet. Ha a kétfaktoros bejelentkezés be van kapcsolva, és van megadott cím, arra a címre érkezik egy link.",
+    "send": "Link küldése",
+    "sent": "Ha van megfelelő fiók, a link már úton van. Rövid ideig érvényes.",
+    "redeemExplain": "A kétfaktoros bejelentkezés visszaállításához add meg a jelszavadat. Utána a jelszavaddal jelentkezhetsz be.",
+    "reset": "Visszaállítás",
+    "done": "A kétfaktoros bejelentkezés visszaállítva; minden munkamenet befejeződött. Jelentkezz be a jelszavaddal.",
+    "failed": "A link érvénytelen, vagy a jelszó hibás.",
+    "toLogin": "Tovább a bejelentkezéshez"
+  },
+  "messages": {
+    "explain": "Üzenetváltásaid a szervereiden lévő panelfelhasználókkal.",
+    "list": "Üzenetek",
+    "none": "Még nincs üzenet.",
+    "noneSelected": "Nincs kiválasztott üzenet.",
+    "pick": "Az olvasáshoz válassz egy üzenetet a bal oldalon.",
+    "message": "Üzenet",
+    "back": "Vissza az üzenetekhez",
+    "close": "Bezárás",
+    "more": "Továbbiak betöltése",
+    "new": "Új üzenet",
+    "to": "Címzett",
+    "audience": {
+      "all": "Minden felhasználó",
+      "server_admins": "Server adminok",
+      "moderators": "Moderatorok",
+      "users": "Kiválasztott felhasználók",
+      "scope": "Mindenki a szervereimen",
+      "scope_moderators": "Moderatorok a szervereimen"
+    },
+    "users": "Címzettek",
+    "noUsers": "Nincs választható felhasználó.",
+    "text": "Szöveg",
+    "send": "Küldés",
+    "sent": "Elküldve.",
+    "sentTo_one": "Elküldve {{count}} címzettnek.",
+    "sentTo_other": "Elküldve {{count}} címzettnek.",
+    "failed": "Sikertelen.",
+    "failedWith": "Sikertelen: {{reason}}",
+    "unreadMark": "új",
+    "unread_one": "{{count}} olvasatlan üzenet",
+    "unread_other": "{{count}} olvasatlan üzenet",
+    "mine": "te küldted",
+    "comments_one": "{{count}} hozzászólás",
+    "comments_other": "{{count}} hozzászólás",
+    "recipients_one": "{{count}} címzett",
+    "recipients_other": "{{count}} címzett",
+    "delete": "Üzenet törlése",
+    "deleteTitle": "Törlöd ezt az üzenetet?",
+    "deleteText": "Az üzenet és a hozzászólásai minden címzettnél eltűnnek.",
+    "commentsLabel": "Hozzászólások",
+    "noComments": "Még nincs hozzászólás.",
+    "moreComments": "További hozzászólások",
+    "comment": "Válaszod",
+    "sendComment": "Válasz",
+    "deleteComment": "Törlés"
+  },
+  "systemLog": {
+    "explain": "A panel eseményei a legrégebbivel kezdve, automatikusan frissülve, és kérésre egy agent naplója.",
+    "notice": "Játékosok csevegőüzeneteit is tartalmazhatja.",
+    "source": "Forrás",
+    "panel": "Panel",
+    "level": "Szint",
+    "levels": {
+      "info": "Info és magasabb",
+      "warn": "Figyelmeztetések és hibák",
+      "error": "Csak hibák"
+    },
+    "levelName": {
+      "info": "info",
+      "warn": "figyelmeztetés",
+      "error": "hiba"
+    },
+    "period": "Időszak",
+    "periods": {
+      "hour": "Utolsó óra",
+      "day": "Utolsó 24 óra",
+      "week": "Utolsó 7 nap"
+    },
+    "periodAgent": "Egy agent naplójából az utolsó sorok láthatók; az időszak az exportra vonatkozik.",
+    "entries": "Bejegyzések",
+    "none": "Nincs bejegyzés.",
+    "truncated": "A korlátok miatt levágva; nem minden bejegyzés látható.",
+    "offline": "Az agent offline.",
+    "unsupported": "Ez az agent nem tudja elküldeni a naplóját.",
+    "agentFailed": "Az agent nem tudta beolvasni a naplóját.",
+    "failed": "Sikertelen.",
+    "failedWith": "Sikertelen: {{reason}}",
+    "export": "Diagnosztikai csomag letöltése",
+    "exporting": "Csomag készítése…"
+  },
+  "zones": {
+    "title": "Zone-ok",
+    "description": "Server adminok szerverenként, és szerverek zone-jai területenként. A személyek a Felhasználók alatt szerkeszthetők.",
+    "invite": "Meghívás",
+    "tabAdmins": "Server adminok",
+    "tabAreas": "Zone-ok területenként",
+    "area": "Terület",
+    "noAreas": "Még nincs terület. Egy terület a szerverei server adminjaiból alakul ki.",
+    "noAdmin": "Nincs admin",
+    "servers_one": "{{count}} szerver",
+    "servers_other": "{{count}} szerver",
+    "adminsHint": "Húzz egy szerverkártyát egy adminra a szerver adminjainak cseréjéhez; a Ctrl nyomva tartásával hozzárendelés a meglévők mellé. Billentyűzettel: a kártya menüjében „Áthelyezés ide: …” vagy „Hozzárendelés ehhez is: …”. Az előnézet előtt semmi sem lesz mentve.",
+    "adminsHintPhone": "Telefonon használd a kártya menüjében az „Áthelyezés ide: …” pontot. Az előnézet előtt semmi sem lesz mentve.",
+    "areaHint": "A szerverek húzással mozgathatók a terület zone-jai között. A személyek csak olvashatók.",
+    "areaHintPhone": "Telefonon használd a kártya menüjében az „Áthelyezés ide: …” pontot.",
+    "actionsFor": "Műveletek: {{name}}",
+    "moveTo": "Áthelyezés ide: …",
+    "alsoAssign": "Hozzárendelés ehhez is: …",
+    "removeAdmin": "Admin eltávolítása: {{name}}",
+    "save": "Módosítások mentése",
+    "conflict": "Közben valaki más módosított. Az aktuális állapot betöltve; ellenőrizd, és próbáld újra.",
+    "unassigned": "Besorolatlan",
+    "newZone": "Új zone",
+    "zoneSettings": "Zone beállításai: {{name}}",
+    "edit": "Átnevezés és say előtag",
+    "inviteHere": "Meghívás ebbe a zone-ba",
+    "delete": "Zone törlése",
+    "deleteTitle": "Törlöd ezt a zone-t: {{name}}?",
+    "deleteText": "Csak üres zone törölhető: szerverek, hozzárendelések és meghívók nélkül.",
+    "prefix": "say előtag: {{prefix}}",
+    "noPrefix": "nincs say előtag",
+    "awaitingApproval": "jóváhagyásra vár",
+    "noServersYet": "Még nincs szerver: az itt lévőknek nincsenek jogaik.",
+    "moveTitle": "Áthelyezed ebbe a zone-ba: {{zone}}?",
+    "moveConfirm": "Áthelyezés",
+    "zoneExplain": "A zone egy terület szervereit fogja össze; a szerverein hozzárendeléssel lehet jogokat kapni.",
+    "name": "Név",
+    "sayPrefix": "say előtag",
+    "preview": {
+      "title": "Módosítások előnézete",
+      "explain": "A megerősítésig semmi sem lesz mentve.",
+      "nothing": "Ez a módosítás nem érinti a zone-okat. A megerősítésig semmi sem lesz mentve.",
+      "general": "Server adminok",
+      "zone": "Zone: {{name}}",
+      "back": "Vissza",
+      "askPartial": "Ennek a zone-nak csak egy része változik: {{zone}}. Mi legyen a módosított szerverekkel?",
+      "askLast": "Ez a zone elveszíti az utolsó adminját: {{zone}}. Megmaradjon vagy megszűnjön?"
+    },
+    "choice": {
+      "copy": "Másolás új zone-ként",
+      "copyHint": "A módosított szerverek új zone-t alkotnak az új területen; a személyek hozzáférése megmarad.",
+      "unassigned": "Áthelyezés ide: Besorolatlan",
+      "unassignedHint": "A módosított szerverek a Besorolatlan zone-ba kerülnek; a zone személyei elveszítik a hozzáférésüket ezekhez.",
+      "assign_all": "Hozzárendelés minden szerverhez",
+      "assign_allHint": "A módosítás a zone minden szerverére vonatkozik; a zone egészben kerül át.",
+      "keep": "Megtartás nálam",
+      "keepHint": "A zone server admin nélkül marad meg; a moderatorok és supporterek tovább dolgozhatnak.",
+      "dissolve": "Megszüntetés",
+      "dissolveHint": "A szerverek a Besorolatlan zone-ba kerülnek, és a zone hozzárendelései megszűnnek."
+    }
+  },
+  "invite14": {
+    "title": "Meghívás vagy hozzárendelés",
+    "explainLink": "A link új és meglévő fiókkal is működik. Meglévő fiókkal bejelentkezés után a „Nyitott meghívó” a Saját profil › Hozzárendelések alatt látható.",
+    "explainUser": "A felhasználó minden kiválasztott zone-ban hozzárendelést kap.",
+    "mode": {
+      "user": "Meglévő felhasználó",
+      "link": "Meghívólink"
+    },
+    "user": "Felhasználó",
+    "member": "Fiók szerepkör nélkül",
+    "memberHint": "A szerepkör nélküli fióknak nincsenek jogai, amíg server admin nem lesz, vagy hozzárendelést nem kap.",
+    "zonesOf": "A terület zone-jai: {{area}}",
+    "noZones": "Még nincs zone.",
+    "list": "Parancslista",
+    "chooseList": "Parancslista választása",
+    "passableOnly": "A supporterek listái csak továbbadható parancsokat tartalmazhatnak.",
+    "mayManage": "Kezelhet supportereket",
+    "assign": "Hozzárendelés",
+    "assigned": "Hozzárendelve.",
+    "invite": "Meghívás",
+    "sent": "Meghívó elküldve: {{name}}",
+    "duplicate": "A felhasználónak már van hozzárendelése az egyik zone-ban.",
+    "alreadyAssigned": "már hozzárendelve",
+    "serverAdminOfArea": "A felhasználó ennek a területnek a server adminja, itt nem lehet moderator vagy supporter.",
+    "zones": "Zone-ok"
+  },
+  "userCombobox": {
+    "placeholder": "Írj be legalább 2 karaktert a felhasználónévből",
+    "results": "Találatok a felhasználók között",
+    "searching": "Keresés …",
+    "none": "Nincs megfelelő felhasználó",
+    "failed": "A keresés nem sikerült"
+  },
+  "assignments": {
+    "description": "Hozzárendeléseid, server admin szerepköreid és nyitott meghívóid.",
+    "approveSupporters": "A moderatorok által felvett supporterek várjanak a jóváhagyásomra",
+    "approveSupportersHint": "A területeiden lévő supporterek hozzárendeléseire és meghívóira vonatkozik; a jóváhagyás a Felhasználók alatt történik.",
+    "tab": {
+      "profile": "Profil",
+      "assignments": "Hozzárendelések"
+    },
+    "none": "Nincs hozzárendelésed.",
+    "role": "Szerepkör",
+    "where": "Hol",
+    "servers": "Szerverek",
+    "actions": "Műveletek",
+    "area": "Terület",
+    "zone": "Zone: {{zone}}",
+    "zones_one": "{{count}} zone",
+    "zones_other": "{{count}} zone",
+    "leave": "Kilépés",
+    "leaveZone": "Kilépés a zone-ból: {{zone}}",
+    "leaveZoneTitle": "Kilépsz ebből a zone-ból: {{zone}}?",
+    "leaveZoneText": "Elveszíted a hozzáférésedet a zone szervereihez. A zone kezelői üzenetet kapnak.",
+    "leaveAdmin": "Lemondás a server admin szerepkörről: {{servers}}",
+    "leaveAdminTitle": "Lemondasz a server admin szerepkörről?",
+    "leaveAdminText": "Többé nem leszel server admin ezeken a szervereken: {{servers}}. A szerverek többi adminja veszi át a feladatot; ha nincs másik, az RCON admin üzenetet kap.",
+    "lastOne": "Ez az utolsó hozzárendelésed. Új hozzárendelés nélkül a fiókod a várakozási idő után törlődik.",
+    "invitationOpen": "Nyitott meghívó",
+    "accept": "Meghívó elfogadása",
+    "decline": "Meghívó elutasítása",
+    "banner": "Jelenleg nincsenek jogaid. A fiókod törlődik, ha nem fogadsz el egy hozzárendelést. A törlés ideje: {{date}}."
+  },
+  "userZones": {
+    "title": "Hozzárendelések",
+    "none": "Nincs hozzárendelés a területeiden.",
+    "row": "{{role}} · zone: {{zone}}",
+    "remove": "Eltávolítás",
+    "approve": "Jóváhagyás",
+    "assign": "+ Hozzárendelés zone-hoz",
+    "accountRcon": "Zárolás, törlés, valamint a jelszó, a kétfaktoros bejelentkezés és a munkamenetek visszaállítása: csak az RCON admin számára.",
+    "currentList": "Jelenlegi lista",
+    "unassigned": "Besorolatlan",
+    "deletedOn": "törlés ideje: {{date}}"
+  },
+  "landing": {
+    "serversSub": "fut: {{running}} · leállítva: {{stopped}} · hiba: {{error}}",
+    "agents": "Online agentek",
+    "waiting": "Rád vár",
+    "waitingSub": "jóváhagyás",
+    "unread": "Olvasatlan üzenetek",
+    "attention": "Teendők",
+    "nothing": "Most nincs teendőd.",
+    "assignmentWaits": "jóváhagyásra váró hozzárendelés: {{role}}",
+    "invite": "Meghívó",
+    "inviteWaits": "jóváhagyásra vár, szerepkör: {{role}}",
+    "emailWaits": "megerősítésre vár",
+    "latest": "Legutóbbi üzenetek",
+    "noMessages": "Nincs üzenet.",
+    "allMessages": "Minden üzenet",
+    "yours": "Szervereid",
+    "allServers": "Minden konzol"
+  },
+  "layout": {
+    "required": "kötelező",
+    "unsaved_one": "{{count}} nem mentett módosítás",
+    "unsaved_other": "{{count}} nem mentett módosítás",
+    "discard": "Elvetés",
+    "save": "Módosítások mentése"
+  },
+  "error": {
+    "agent": {
+      "busy": "Az agent egyelőre nem fogad több feladatot.",
+      "log_failed": "Az agent nem tudta beolvasni a naplóját.",
+      "name_control": "A megjelenített név nem tartalmazhat vezérlőkaraktereket.",
+      "name_length": "A megjelenített név legfeljebb {{max}} karakter lehet.",
+      "name_required": "Adj meg egy megjelenített nevet.",
+      "no_own_log": "Az agent nem küldi el a saját naplóját.",
+      "unavailable": "Az agent nem csatlakozik.",
+      "unsupported": "Az agent ezt nem támogatja. Frissítsd az agentet."
+    },
+    "assignment": {
+      "already_assigned": "Ebben a zone-ban már van hozzárendelése.",
+      "manage_supporters": "Csak moderator kezelhet supportereket.",
+      "rcon_admin": "Az RCON adminnak nincs szüksége hozzárendelésre.",
+      "role": "A szerepkör csak moderator vagy supporter lehet.",
+      "server_admin_of_area": "Ennek a területnek a server adminja.",
+      "unassigned": "A Besorolatlan zone-hoz nincs hozzárendelés."
+    },
+    "auth": {
+      "code_used": "Ez a kód már fel lett használva. Várd meg a következőt.",
+      "code_wrong": "Hibás kód.",
+      "credentials": "Hibás felhasználónév vagy jelszó.",
+      "fields_required": "Add meg a felhasználónevet és a jelszót.",
+      "locked": "Túl sok próbálkozás. Várj egy kicsit, majd próbáld újra.",
+      "no_pending": "A bejelentkezés ideje lejárt. Jelentkezz be újra.",
+      "password_wrong": "Hibás jelszó.",
+      "recovery_invalid": "A link vagy a jelszó érvénytelen."
+    },
+    "avatar": {
+      "colors": "A profilkép csak RGB vagy szürkeárnyalatos lehet.",
+      "format": "A profilkép csak PNG- vagy JPEG-kép lehet.",
+      "pixels": "A profilkép legfeljebb {{max}} × {{max}} képpont lehet.",
+      "too_large": "A profilkép túl nagy; legfeljebb {{max}} MiB lehet.",
+      "unreadable": "A kép nem olvasható."
+    },
+    "candidate": {
+      "query_length": "Írj be {{min}}–{{max}} karaktert.",
+      "rate_limited": "Túl sok keresés, próbáld újra később.",
+      "zone_count": "Legfeljebb {{max}} zone választható."
+    },
+    "command": {
+      "extra_argument": "A parancsban nem várt argumentum van.",
+      "length": "A parancs üres vagy túl hosszú.",
+      "message_form": "A játékprofilnak nincs ismert üzenetformátuma.",
+      "param_choice": "{{name}}: nem szerepel az értékek között: {{values}}.",
+      "param_missing": "{{name}}: hiányzik.",
+      "param_number": "{{name}}: nem egész szám.",
+      "param_player": "{{name}}: nem játékosnév.",
+      "param_range": "{{name}}: tartományon kívül.",
+      "required": "Adj meg egy parancsot.",
+      "server_count": "Egyszerre legfeljebb {{max}} szerver választható.",
+      "server_required": "Válassz legalább egy szervert.",
+      "timeout": "A játékszerver nem válaszolt időben.",
+      "too_long": "Az üzenet túl hosszú a szervernek."
+    },
+    "diagnostics": {
+      "after": "A naplóbeli pozíció legalább 1 legyen.",
+      "busy": "Túl sok diagnosztikai csomag készül egyszerre.",
+      "level": "A szint csak info, warn vagy error lehet.",
+      "period": "Az időszak vége a kezdete után legyen, a hossza legfeljebb {{days}} nap.",
+      "source": "A forrás csak a panel vagy egy agent lehet."
+    },
+    "email": {
+      "mail_failed": "A megerősítő e-mailt nem sikerült elküldeni. Próbáld újra később.",
+      "mail_setup": "A megerősítő e-mailt nem sikerült elküldeni. Ellenőrizni kell a panel e-mail-beállításait.",
+      "no_pending": "Egyetlen cím sem vár megerősítő linkre."
+    },
+    "favorite": {
+      "count": "Legfeljebb {{max}} kedvenc lehet.",
+      "unknown_server": "Ismeretlen szerver: {{id}}."
+    },
+    "invite": {
+      "invalid": "A meghívó érvénytelen vagy lejárt.",
+      "one_area": "Egy meghívó zone-jai csak egyazon területhez tartozhatnak.",
+      "role": "A szerepkör csak tag, moderator vagy supporter lehet.",
+      "target_gone": "A meghívó egyik zone-ja vagy a listája már nem létezik.",
+      "unassigned": "A Besorolatlan zone-ba nem szólhat meghívó.",
+      "used": "A meghívót már felhasználták.",
+      "zone_count": "Egy meghívó 1–{{max}} zone-ra szólhat."
+    },
+    "list": {
+      "area_required": "Válassz területet.",
+      "command_twice": "Ez a parancs kétszer szerepel: „{{command}}”.",
+      "in_use": "A listát hozzárendelések vagy meghívók használják.",
+      "name_length": "A név 1–{{max}} karakter lehet.",
+      "name_taken": "Már van ilyen nevű listád.",
+      "name_taken_owner": "A tulajdonosnak már van ilyen nevű listája.",
+      "not_passable": "Egy supporterlista csak továbbadható parancsokat tartalmazhat.",
+      "other_area": "A listának a zone területéhez kell tartoznia.",
+      "path_control": "A parancsútvonal nem tartalmazhat vezérlőkaraktereket.",
+      "path_length": "A parancsútvonal 1–{{max}} karakter lehet.",
+      "supporter_uses": "A listát egy supporter használja, ezért minden parancsának továbbadhatónak kell maradnia."
+    },
+    "log_mask": {
+      "budget_ms": "A sorblokkonkénti idő {{min}}–{{max}} ms lehet.",
+      "max_text_chars": "Egy szöveg hossza {{min}}–{{max}} karakter lehet.",
+      "max_texts": "A szövegek száma {{min}}–{{max}} lehet.",
+      "text": "A szöveg {{min}}–{{max}} karakter lehet, egyetlen sorban. A hibás szöveg sorszáma: {{position}}.",
+      "text_count": "Legfeljebb {{max}} szöveg lehet."
+    },
+    "message": {
+      "no_recipient": "Egyetlen felhasználó sem kapná meg ezt az üzenetet.",
+      "rate_limited": "Túl sok üzenet az elmúlt órában.",
+      "text_length": "A szöveg túl hosszú.",
+      "text_required": "Írj be szöveget.",
+      "too_many_recipients": "Túl sok felhasználó kapná meg ezt az üzenetet.",
+      "user_count": "Túl sok a kiválasztott felhasználó.",
+      "user_twice": "Egy felhasználó kétszer van kiválasztva.",
+      "user_unknown": "Az egyik kiválasztott felhasználó nem létezik.",
+      "users_not_allowed": "Egyes felhasználók csak kiválasztott felhasználóknak szóló üzenethez jelölhetők ki.",
+      "users_required": "Válassz legalább egy felhasználót."
+    },
+    "panel": {
+      "busy": "A panel túlterhelt, próbáld újra.",
+      "no_ui": "Ez a build nem tartalmazza a webes felületet."
+    },
+    "password": {
+      "current_wrong": "A jelenlegi jelszó hibás.",
+      "length": "A jelszó {{min}}–{{max}} karakter lehet.",
+      "same": "Az új jelszónak különböznie kell a jelenlegitől."
+    },
+    "request": {
+      "body_required": "A kérésnek nincs tartalma.",
+      "changed": "Valaki más módosította – töltsd be újra.",
+      "cursor": "A lista megváltozott – töltsd be újra.",
+      "forbidden": "Ennél a felhasználónál nem engedélyezett.",
+      "header_missing": "A böngésző nem küldött el egy kötelező fejlécet.",
+      "invalid": "A kérés érvénytelen.",
+      "limit": "A bejegyzések száma {{min}}–{{max}} lehet.",
+      "not_implemented": "{{operation}}: még nincs megvalósítva.",
+      "origin": "Az oldal címe nem engedélyezett.",
+      "precondition": "Hiányzik a korábban beolvasott verzió – töltsd be újra.",
+      "too_large": "A kérés túl nagy.",
+      "unreadable": "A kérést nem sikerült beolvasni.",
+      "value": "Az érték érvénytelen."
+    },
+    "server": {
+      "action": "A művelet csak start, stop vagy restart lehet.",
+      "action_refused": "Az agent vagy a Docker elutasította a műveletet.",
+      "action_timeout": "A művelet nem fejeződött be időben.",
+      "agent": "Az agent ismeretlen vagy nem aktív.",
+      "agent_and_container": "Az agentet és a konténert együtt kell megadni.",
+      "certificate_untrusted": "Előbb teszteld a kapcsolatot, és jelöld megbízhatónak a szerver tanúsítványát.",
+      "container_bound": "Ez a konténer már egy másik szerverhez tartozik.",
+      "container_name": "A konténernév betűket, számjegyeket és _ . - jeleket tartalmazhat (legfeljebb 255 karakter).",
+      "fingerprint": "Az ujjlenyomat csak a tanúsítvány SHA-256 értéke lehet hexadecimális számjegyekkel.",
+      "game_port": "Egy játékporthoz 1 és 65535 közötti port, TCP vagy UDP, valamint név szükséges.",
+      "host": "A host csak IP-cím vagy hostnév lehet.",
+      "host_length": "A host 1–{{max}} karakter lehet.",
+      "log_lines": "A sorok száma {{min}}–{{max}} lehet.",
+      "name_control": "A név nem tartalmazhat vezérlőkaraktereket.",
+      "name_length": "A név 1–{{max}} karakter lehet.",
+      "name_taken": "Már van ilyen nevű szerver.",
+      "other_protocol": "A profilokhoz a szerver protokollja szükséges ({{protocol}}); a protokollt új hitelesítő adatokkal együtt módosítsd.",
+      "password_length": "A jelszó 1–{{max}} karakter lehet.",
+      "port": "A port {{min}}–{{max}} lehet.",
+      "profile_count": "Legfeljebb {{max}} profil választható.",
+      "profile_dialects": "Egy szerver minden profiljának ugyanazt a HTTP API-dialektust kell használnia.",
+      "profile_protocols": "Egy szerver minden profiljának ugyanazt a protokollt kell használnia.",
+      "profile_required": "Válassz legalább egy profilt.",
+      "profile_twice": "Egy profil kétszer van kiválasztva.",
+      "profile_unknown": "Ismeretlen profil.",
+      "protocol": "A profil protokollja nem támogatott.",
+      "required": "A név, a profil, a host és a jelszó megadása kötelező.",
+      "test_password": "Add meg az RCON-jelszót.",
+      "test_required": "A profil és a host megadása kötelező."
+    },
+    "session": {
+      "password_change_required": "Előbb módosítsd a jelszavadat.",
+      "totp_setup_required": "Előbb állítsd be a kétfaktoros bejelentkezést."
+    },
+    "setting": {
+      "duration": "{{setting}}: adj meg egy időtartamot, legalább {{min}}, legfeljebb {{max}}.",
+      "duration_form": "{{setting}}: adj meg egy időtartamot, például 24h.",
+      "number": "{{setting}}: adj meg egy egész számot, legalább {{min}}, legfeljebb {{max}}.",
+      "switch": "{{setting}}: csak be- vagy kikapcsolt lehet.",
+      "unknown": "Ismeretlen beállítás: {{setting}}.",
+      "value": "{{setting}}: érvénytelen érték."
+    },
+    "smtp": {
+      "ca_fetch": "Az URL-t nem sikerült beolvasni.",
+      "ca_http_status": "Az URL válasza: HTTP {{status}}.",
+      "ca_in_use": "A CA használatban van; előbb válassz másik megbízhatósági módot.",
+      "ca_missing": "Előbb tölts fel egy gyökér-CA-t.",
+      "ca_not_ca": "A tanúsítvány nem CA-tanúsítvány.",
+      "ca_not_confirmed": "A tanúsítvány nem a megerősített tanúsítvány.",
+      "ca_not_pem": "Ez nem PEM-tanúsítvány.",
+      "ca_one": "Pontosan egy tanúsítványt adj meg.",
+      "ca_redirect": "Az URL egy másik hostra irányít át.",
+      "ca_timeout": "Az URL nem válaszolt időben.",
+      "ca_too_large": "A tanúsítvány túl nagy; legfeljebb {{max}} KiB lehet.",
+      "ca_unreadable": "A tanúsítvány nem olvasható.",
+      "ca_untrusted": "Az URL webhelyének tanúsítványa nem megbízható.",
+      "ca_url": "Adj meg egy https URL-t felhasználónév és jelszó nélkül.",
+      "ca_url_https": "Adj meg egy https URL-t.",
+      "encryption": "A titkosítás csak „nincs”, STARTTLS vagy SSL lehet.",
+      "fingerprint_digits": "Egy SHA-256 ujjlenyomat csak hexadecimális számjegyekből áll.",
+      "fingerprint_length": "Egy SHA-256 ujjlenyomat {{digits}} hexadecimális számjegyből áll.",
+      "host": "A host csak hostnév vagy IP-cím lehet.",
+      "not_set_up": "Előbb add meg a hostot és a feladót.",
+      "password_length": "A jelszó legfeljebb {{max}} karakter lehet.",
+      "port": "A port {{min}}–{{max}} lehet.",
+      "recipient": "A címzett csak egyszerű e-mail-cím lehet.",
+      "sender": "A feladó csak egyszerű e-mail-cím lehet.",
+      "trust": "A megbízhatósági mód csak nyilvános, CA vagy ujjlenyomat lehet.",
+      "user": "A felhasználó túl hosszú, vagy vezérlőkaraktert tartalmaz.",
+      "user_needs_tls": "A felhasználóhoz és a jelszóhoz STARTTLS vagy SSL szükséges."
+    },
+    "template": {
+      "count": "Egy szervernek legfeljebb {{max}} sablonja lehet.",
+      "first_word": "A sablon első szava csak rögzített szöveg lehet.",
+      "length": "A sablon egy 1–{{max}} karakteres parancs.",
+      "name_length": "A név 1–{{max}} karakter lehet.",
+      "name_taken": "Ennek a szervernek már van ilyen nevű sablonja.",
+      "placeholder_count": "Egy sablonban legfeljebb {{max}} helyőrző lehet."
+    },
+    "totp": {
+      "active": "A kétfaktoros bejelentkezés már be van kapcsolva.",
+      "own_required": "Előbb magadnak állítsd be a kétfaktoros bejelentkezést a Saját profil alatt, és csak utána tedd mindenki számára kötelezővé.",
+      "required": "A kétfaktoros bejelentkezés mindenki számára kötelező."
+    },
+    "user": {
+      "contact_control": "Az elérhetőség nem tartalmazhat vezérlőkaraktereket.",
+      "contact_count": "Legfeljebb {{max}} elérhetőség lehet.",
+      "contact_length": "Az elérhetőség legfeljebb {{max}} karakter lehet.",
+      "contact_name": "Az elérhetőség neve 1–32 karakter lehet: a-z, 0-9 és _.",
+      "email": "Csak egyetlen egyszerű e-mail-cím adható meg.",
+      "emergency_pseudonym": "A vészhelyzeti admin felhasználóneve nem módosítható.",
+      "first_name_control": "Az utónév nem tartalmazhat vezérlőkaraktereket.",
+      "first_name_length": "Az utónév legfeljebb {{max}} karakter lehet.",
+      "language": "Ismeretlen nyelv.",
+      "last_name_control": "A vezetéknév nem tartalmazhat vezérlőkaraktereket.",
+      "last_name_length": "A vezetéknév legfeljebb {{max}} karakter lehet.",
+      "pseudonym_characters": "A felhasználónév csak betűket, számjegyeket, szóközt és . _ - jeleket tartalmazhat",
+      "pseudonym_length": "A felhasználónév {{min}}–{{max}} karakter lehet.",
+      "pseudonym_locked": "A felhasználónév nemrég módosult; később újra módosítható.",
+      "pseudonym_reserved": "Ez a felhasználónév fenntartott.",
+      "pseudonym_taken": "Ez a felhasználónév már foglalt.",
+      "role": "A szerepkör csak tag lehet.",
+      "supporter_release": "A supporterek kezelésének engedélye a hozzárendelésnél állítható be."
+    },
+    "zone": {
+      "admin_not_possible": "Ez a felhasználó nem lehet server admin: {{id}}",
+      "conflict": "Valaki más közben módosította, a név már foglalt, vagy az elem használatban van.",
+      "decision_required": "Egy zone-ról még dönteni kell.",
+      "name": "A név 1–{{max}} nyomtatható karakter lehet.",
+      "say_prefix": "Az előtag legfeljebb {{max}} nyomtatható karakter lehet, § nélkül.",
+      "server_other_area": "Ez a szerver másik területhez tartozik: {{id}}",
+      "server_twice": "Ez a szerver kétszer szerepel: {{id}}",
+      "unassigned_rename": "A Besorolatlan zone nem nevezhető át."
+    }
+  },
+  "notice": {
+    "zone_moved": "„{{zone}}” zone: mostantól más server adminokhoz tartozik.",
+    "moderator_left": "{{name}} kilépett moderatorként ebből a zone-ból: {{zone}}.",
+    "supporter_left": "{{name}} kilépett supporterként ebből a zone-ból: {{zone}}.",
+    "admin_left_one": "{{name}} már nem server admin {{count}} szerveren.",
+    "admin_left_other": "{{name}} már nem server admin {{count}} szerveren.",
+    "last_admin_left_one": "{{name}} utolsó server adminként lépett ki {{count}} szerverről; ennek most nincs server adminja.",
+    "last_admin_left_other": "{{name}} utolsó server adminként lépett ki {{count}} szerverről; ezeknek most nincs server adminjuk."
+  },
+  "effect": {
+    "zone_moves": "„{{zone}}” zone: egészben átkerül az új adminjaihoz.",
+    "new_unassigned_one": "{{count}} szerver az új adminjai Besorolatlan zone-jába kerül.",
+    "new_unassigned_other": "{{count}} szerver az új adminjai Besorolatlan zone-jába kerül.",
+    "zone_split_one": "„{{zone}}” zone: {{count}} admincsoport között oszlik meg.",
+    "zone_split_other": "„{{zone}}” zone: {{count}} admincsoport között oszlik meg.",
+    "last_admin": "„{{zone}}” zone: elveszíti az utolsó adminját.",
+    "promotion_one": "„{{zone}}” zone: {{count}} személy az adminja lesz; a hozzárendelése megszűnik.",
+    "promotion_other": "„{{zone}}” zone: {{count}} személy az adminja lesz; a hozzárendelésük megszűnik.",
+    "admin_gains_one": "Egy admin {{count}} szervert kap.",
+    "admin_gains_other": "Egy admin {{count}} szervert kap.",
+    "admin_loses_one": "Egy admin {{count}} szervert elveszít.",
+    "admin_loses_other": "Egy admin {{count}} szervert elveszít.",
+    "people_lose_one": "A régi zone-ból {{count}} személy elveszíti a hozzáférését, szerverek: {{servers}}.",
+    "people_lose_other": "A régi zone-ból {{count}} személy elveszíti a hozzáférését, szerverek: {{servers}}.",
+    "people_gain_one": "„{{zone}}” zone: {{count}} személy hozzáférést kap, szerverek: {{servers}}.",
+    "people_gain_other": "„{{zone}}” zone: {{count}} személy hozzáférést kap, szerverek: {{servers}}."
+  }
+}

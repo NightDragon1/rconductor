@@ -346,7 +346,7 @@ export function ProfilesPage() {
           <h2 className="text-section-title font-semibold">{t('profiles.all')}</h2>
           <Input
             type="search"
-            className="w-full sm:w-64"
+            className="w-full sm:w-96"
             placeholder={t('profiles.search')}
             aria-label={t('profiles.searchLabel')}
             value={query}
@@ -367,7 +367,7 @@ export function ProfilesPage() {
         )}
         {list.length > 0 && wide && current && (
           // From 1024 px: the list on the left, the chosen profile on the right (O6).
-          <div className="grid grid-cols-[18rem_minmax(0,1fr)] items-start gap-4">
+          <div className="grid grid-cols-[22rem_minmax(0,1fr)] items-start gap-4">
             <ul
               aria-label={t('profiles.all')}
               className="flex flex-col overflow-hidden rounded-lg border border-border bg-surface"

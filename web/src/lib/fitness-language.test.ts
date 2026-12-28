@@ -95,6 +95,16 @@ describe('fitness function language', () => {
       { 'src/i18n/de.json': { ...de, nav: { console: 'Terminal', hello: 'Hallo {{name}}' } } },
       'de.json glossary: nav.console needs Konsole for console',
     ],
+    [
+      'a text above its budget',
+      { 'length-budget.json': { 'nav.console': 6 } },
+      'de.json length: nav.console has 7 characters, at most 6',
+    ],
+    [
+      'a budget without its text',
+      { 'length-budget.json': { 'nav.gone': 6 } },
+      'length-budget.json: nav.gone is not in en.json',
+    ],
     ['a missing glossary', { 'glossary/de.json': undefined }, 'glossary/de.json is missing'],
     [
       'a language without known plural forms',

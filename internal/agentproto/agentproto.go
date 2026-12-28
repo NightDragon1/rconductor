@@ -489,6 +489,17 @@ const (
 	HealthUnhealthy = "unhealthy"
 )
 
+// instant is a time of an agent in UTC, the zero time when it cannot be one:
+// Docker gives the year 1 for what never was, and tomorrow is no clock that
+// is merely off. The zone counts, else the year in UTC may leave 0 to 9999.
+func instant(t time.Time) time.Time {
+	t = t.UTC()
+	if t.Year() <= 1 || t.After(time.Now().Add(24*time.Hour)) {
+		return time.Time{}
+	}
+	return t
+}
+
 // Clean bounds and cleans a container from the agent (SEC-006).
 func (c *Container) Clean() {
 	c.ID = foreign.Name(c.ID, 128)
@@ -501,11 +512,7 @@ func (c *Container) Clean() {
 	if !(c.CPUCores > 0 && c.CPUCores <= maxCores) { // also NaN
 		c.CPUCores = 0
 	}
-	// Docker gives the year 1 for a container that never stopped; a stop
-	// tomorrow is no clock that is merely off.
-	if c.FinishedAt.Year() <= 1 || c.FinishedAt.After(time.Now().Add(24*time.Hour)) {
-		c.FinishedAt = time.Time{}
-	}
+	c.StartedAt, c.FinishedAt = instant(c.StartedAt), instant(c.FinishedAt)
 	if len(c.Ports) > 64 {
 		c.Ports = c.Ports[:64]
 	}

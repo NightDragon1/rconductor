@@ -1,0 +1,18 @@
+{
+  "test": {
+    "subject": "E-mail de test de RCONductor",
+    "body": "Ceci est un e-mail de test de RCONductor. Le panel peut envoyer des e-mails par le serveur SMTP configuré.\n"
+  },
+  "recovery": {
+    "subject": "RCONductor : réinitialiser ta connexion à deux facteurs",
+    "body": "Quelqu’un a demandé la réinitialisation de la connexion à deux facteurs de ton compte RCONductor.\n\nSi c’était toi, ouvre ce lien tant qu’il est valable et saisis ton mot de passe :\n\n{{link}}\n\nLe lien ne fonctionne qu’une fois. Si ce n’était pas toi, ignore cet e-mail ; rien ne change.\n"
+  },
+  "deletion": {
+    "subject": "RCONductor : ton compte va être supprimé",
+    "body": "Ton compte RCONductor n’a aucune affectation à un serveur.\n\nIl sera supprimé le {{date}}, sauf si un administrateur t’affecte à nouveau avant cette date.\nSi tu ne l’utilises plus, tu n’as rien à faire.\n"
+  },
+  "email_confirm": {
+    "subject": "Confirmer ton adresse e-mail pour RCONductor",
+    "body": "Quelqu’un a demandé à utiliser cette adresse pour le compte RCONductor {{account}}.\n\nPour la confirmer, ouvre ce lien :\n\n{{link}}\n\nLe lien est valable jusqu’au {{until}} et ne fonctionne qu’une fois. Une demande plus récente le remplace.\n\nSi tu n’es pas à l’origine de cette demande, ignore cet e-mail. Rien ne change sans ta confirmation.\n"
+  }
+}

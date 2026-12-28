@@ -439,7 +439,7 @@ export function UsersPage() {
           <Input
             ref={search}
             type="search"
-            className="w-full sm:w-72"
+            className="w-full sm:w-96"
             placeholder={t('admin.search')}
             aria-label={t('admin.searchLabel')}
             value={q}

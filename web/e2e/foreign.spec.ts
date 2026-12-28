@@ -78,7 +78,10 @@ test('a hostile answer stays text in console and history (SEC-006)', async ({ pa
 
 test('hostile answers stay text in the audit log (SEC-006)', async ({ page, state }) => {
   await open(page, state, 'console');
+  // Leaving the page before the answer would cancel the command.
+  const answered = page.waitForResponse((r) => r.request().method() === 'POST');
   await run(page, 'say audited');
+  expect((await answered).ok()).toBe(true);
   // From 1024 px the log is a table: the payload opens in the row below (O6).
   const entry = page.getByRole('row').filter({ hasText: 'cmd.result' }).first();
   // The payload is JSON, so the quotes of the markup stand escaped.

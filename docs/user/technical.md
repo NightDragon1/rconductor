@@ -196,3 +196,7 @@ its `Origin` must be the panel's own address (`RCD_PUBLIC_URL`, or the host the 
 reached), otherwise it is refused with 403. Changes of a user (`PATCH /users/{id}`), an
 assignment or a zone need the version read before in `If-Match`; a stale one is
 answered with 409.
+
+(new in 1.5) Refusals carry a `code` and its `params` beside the English `detail`, so
+scripts should match on `code`, not on text. A server's runtime has `state` and
+`state_since` for every role, and a user has a `language`. See `api/openapi.yaml`.

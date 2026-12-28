@@ -1,0 +1,18 @@
+{
+  "test": {
+    "subject": "RCONductor: testovací e-mail",
+    "body": "Toto je testovací e-mail z RCONductoru. Panel může přes nastavený SMTP server odesílat poštu.\n"
+  },
+  "recovery": {
+    "subject": "RCONductor: reset dvoufaktorového přihlášení",
+    "body": "Někdo požádal o reset dvoufaktorového přihlášení tvého účtu v RCONductoru.\n\nPokud ta žádost přišla od tebe, otevři během doby platnosti tento odkaz a zadej své heslo:\n\n{{link}}\n\nOdkaz funguje jen jednou. Pokud žádost od tebe nepřišla, tento e-mail ignoruj; nic se nezmění.\n"
+  },
+  "deletion": {
+    "subject": "RCONductor: tvůj účet bude smazán",
+    "body": "Tvůj účet v RCONductoru nemá přiřazení k žádnému serveru.\n\nBude smazán {{date}}, pokud tě do té doby administrátor znovu nepřiřadí.\nPokud už účet nepoužíváš, nemusíš nic dělat.\n"
+  },
+  "email_confirm": {
+    "subject": "Potvrď svou e-mailovou adresu pro RCONductor",
+    "body": "Někdo požádal o použití této adresy pro účet {{account}} v RCONductoru.\n\nAdresu potvrdíš otevřením tohoto odkazu:\n\n{{link}}\n\nOdkaz platí do {{until}} a funguje jen jednou. Novější žádost ho nahradí.\n\nPokud žádost nepřišla od tebe, tento e-mail ignoruj. Bez tvého potvrzení se nic nezmění.\n"
+  }
+}

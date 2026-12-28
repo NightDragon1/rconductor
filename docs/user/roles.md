@@ -82,14 +82,14 @@ list and, for a moderator, whether he may manage supporters.
   zones sits in the zone and moves with it.
 - A new person opens the link and creates an account.
 - An existing account opens the link while signed in. The invitation then shows
-  as **Invitation open** under **My profile › Assignments**, with Accept and
+  as **Invitation open** under **Your profile › Assignments**, with Accept and
   Decline. No new password is needed.
 - The RCON admin can invite an account without role. It has no rights until it
   becomes a server admin or gets an assignment.
 
-## My assignments (new in 1.4)
+## Your assignments (new in 1.4)
 
-**My profile › Assignments** lists your assignments, your server admin roles per
+**Your profile › Assignments** lists your assignments, your server admin roles per
 area and open invitations. **Leave** ends one, after a confirmation; the admins of
 the area get a panel message. If a server admin leaves, the other admins of those
 servers take over; without one, the RCON admin gets a message.
@@ -166,7 +166,10 @@ First name, last name, picture and contact details are visible to the user, the 
 and whoever manages that user. Everyone else sees only the username. Server admins
 who share an area see each other read only.
 
-Moderators and supporters never see agent data such as load or containers.
+Moderators and supporters never see agent data such as load or containers. (new in 1.5)
+They do see each server's status and since when, but not the names of server admins.
+The RCON admin can hide CPU, RAM and ports from server admins, see
+[Interface](interface.md#hiding-cpu-ram-and-ports-new-in-15).
 
 Commands in the history and in the live console are visible by role, on the
 servers a user may reach:

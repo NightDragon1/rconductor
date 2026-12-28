@@ -4,7 +4,8 @@
 > differ from 1.3, parts marked (changed in 1.3) differ from 1.2,
 > parts marked (new in 1.2) are not in 1.1, parts marked (new in 1.1) are not in 1.0.
 
-The interface is in English and comes in a dark design (default) and a light one.
+The interface comes in several languages (changed in 1.5, see [Languages](#languages-new-in-15))
+and in a dark design (default) and a light one.
 Entries you may not use are hidden, not greyed out. (new in 1.2) Below the heading
 of every page one grey line says what the page is for.
 
@@ -30,11 +31,13 @@ of an area.
 | Settings | yes | – | – | – |
 | System log (new in 1.2) | yes | – | – | – |
 
+(changed in 1.5) The head of the side bar shows the full name "ShadowGhost.NET RCONductor".
+
 (changed in 1.4) The page Groups is gone; the role columns mean the role on a
 server, see [roles](roles.md).
 
 Your own profile is at the bottom of the side bar, see
-[My profile](#my-profile-changed-in-14).
+[Your profile](#your-profile-changed-in-15).
 (new in 1.2) About, also in the side bar, has two tabs: About with version, commit,
 build date and the paired agents, and Third-party with the full list of the Go and
 UI components and their licenses.
@@ -58,10 +61,12 @@ before that, switching it on is refused with a hint.
 ## Dates and required fields (changed in 1.4)
 
 Dates and times look the same everywhere: "15 Dec 2026, 19:25" (24 hours, with the
-year). Console lines show the time only. Required fields in every form have a red \*
+year), written the way of your language (changed in 1.5). The audit and the system log
+show "2026-12-15 19:25:07" in every language. Console lines show the time only.
+Required fields in every form have a red \*
 and the form shows the legend "\* required".
 
-## My profile (changed in 1.4)
+## Your profile (changed in 1.5)
 
 The tabs are Profile and Assignments, plus the second factor. Pages with tabs show the
 title, one line of subtitle (long text is shortened; hover for the full text) and
@@ -71,7 +76,8 @@ below it the tab bar, always at the same height. Servers and a server use the sa
 Name, email and contacts only those who manage you." It holds the picture (**Change
 picture**), **Username**\* (after a change it stays locked for 14 days; meanwhile the hint "You can change it once every 14 days. Next change: <date>" names the date),
 **First name**, **Last name**, **Email address**\* ("For notifications and to recover
-your account.") and **Contacts** (**Add contact**). Required fields carry a red \*
+your account."), (new in 1.5) **Language** and **Contacts** (**Add contact**). Required
+fields carry a red \*
 and the form shows "\* required" at the bottom. Nothing is saved at once. At the
 bottom "<n> unsaved changes" shows how many changes are open; **Discard** drops them,
 **Save changes** saves them all or none. The password has its own card. Users shows
@@ -117,17 +123,22 @@ consoles. The health overview is gone; its hints are in Needs attention.
 (changed in 1.4) The menu entry Servers is now **Consoles**, at `/consoles`; it has the
 tabs **Cards** and **Topology**, and a role that sees only one tab gets no bar. A server
 page is `/consoles/<server>/<tab>`. The old addresses `/servers…` and `/topology` lead
-to the new ones. Cards shows every server you may see as a card, framed by
-host, with a search; a card has the name in monospace, the status, load and players, (new in 1.1) the game version
-and, for admins, the game ports; (new in 1.2) a container with a healthcheck shows
+to the new ones.
+
+(changed in 1.5) Cards shows every server you may see as a card, grouped by zone, with
+a search by name. A zone's head shows its name, the number of servers, how many are
+running, stopped or in error and, for admins, the names of its server admins. Zones are
+sorted by name; **Unassigned** comes last and only if it has servers. Two zones with the
+same name stay apart, and zones cannot be folded away.
+
+A card has the name in monospace, the status, load and players, (new in 1.1) the game
+version and, for admins, the game ports; (new in 1.2) a container with a healthcheck shows
 healthy, starting or unhealthy instead of running, and paused, restarting and dead by
-name. (changed in 1.4) The status shows as a colored edge on the left and colored text
-"<Status> · since <date>": for an error since the status changed, for running and
-starting since the container started; a stopped server without container data shows no
-"since". There is no status dot on the card; the dots in the filter buttons remain as
-the legend. CPU in % and RAM in GB show with small icons, for the RCON admin and the
-server admin only; from 90 % they turn to the warning color; a stopped or outdated
-server shows "–". 
+name. (changed in 1.5) The status shows as a short colored line on the left edge and
+colored text "<Status> · since <date>", see [Status and "since"](#status-and-since-new-in-15).
+CPU and RAM show with small icons and load bars, for the RCON admin and the server admin
+only, see [CPU and RAM](#cpu-and-ram-new-in-15).
+
 ### Manage servers (new in 1.2, moved in 1.4)
 
 (changed in 1.4) **Manage servers** is under Administration, directly above Zones, at
@@ -143,13 +154,13 @@ Servers and groups under Administration; its old address leads here.
 Consoles, and the old address leads there. (changed in 1.4) The panel with its version is at the top. Below it the
 hosts stand in one row, centered; with many hosts they sit closer and the row scrolls
 sideways. The servers of a host hang vertically under it. Servers without an agent form
-a column of their own at the end. The layout is fixed; nothing can be dragged. A host
-card shows the agent version, the number of servers and, if the agent is older than the
-panel, the warning "Agent older than panel" with a colored border. It follows status
-changes live. A host shows its display name, or "Host 1", "Host 2" and so on without
-one. The RCON admin also sees agent name, address and version, and a host opens its
-agent. The server admin sees the hosts of his servers with their state, without agent
-details.
+a column of their own at the end. The layout is fixed; nothing can be dragged. It
+follows status changes live. A host shows its display name, or "Host 1", "Host 2" and so
+on without one. (changed in 1.5) A host box shows the state of its agent, the number of
+servers and the [load of the host](#load-of-the-host-new-in-15); a server box shows name,
+status, "since" and load. The RCON admin also sees the agent version, the warning "Agent
+older than panel" if it applies, and hosts without any server; a host opens its agent.
+The server admin sees the hosts of his servers, without agent details.
 
 ## Ports and volumes (new in 1.1)
 
@@ -163,7 +174,8 @@ it, their size and when it was measured.
 
 ## Server page
 
-The head shows status and, for admins, Start, Stop and Restart. Without an agent
+The head shows status, players, for admins CPU and RAM (without bars or warning color),
+and Start, Stop and Restart. Without an agent
 only a restart over the stop command is offered. It restarts the server only if a
 restart mechanism is in place, such as Docker `restart: unless-stopped`.
 
@@ -213,6 +225,93 @@ Moderators and supporters see the templates whose fixed part, the words before t
 first placeholder, is a command of their list, by whole words: `kick` allows
 `kick {player}`, not `kickall {player}`. A filled template is checked like a typed
 command, so a value the list or the game profile does not allow is refused.
+
+## Status, load and hidden values (new in 1.5)
+
+### Status and "since" (new in 1.5)
+
+Every role sees since when a server has its status, also for stopped servers: on the
+card, in the topology and on the server page (a running server there as "running for
+<time>").
+
+| Status | "since" means |
+| --- | --- |
+| running | start of the container |
+| stopped | stop of the container; none if it never ran or the agent is older than 1.5 |
+| dead | stop of the container, else the moment the panel saw the change |
+| paused, restarting | the moment the panel saw the change; a panel restart starts it anew |
+| RCON error | last change of the RCON connection; a panel restart starts it anew |
+| online, offline, RCON password rejected, certificate changed (no agent data) | last change of the RCON connection; a panel restart starts it anew |
+
+A healthcheck result or "restart loop" replaces the status text for admins; the date stays
+that of the container or connection.
+
+### CPU and RAM (new in 1.5)
+
+CPU of a server is the share of what it may use: of the container's CPU limit, or of all
+cores of the host if it has none. It never exceeds 100 %. Example: a game server whose
+main thread fully uses one core, on a host with 12 cores and no limit, shows about 8 %
+and never triggers a warning. To be warned, set a CPU limit on the container (such as
+`cpus: 1` in Compose). Pinning to cores (`cpuset`) does not count as a limit.
+
+RAM shows as used and limit, such as "5.0 / 8.0 GB", with a bar. Without a memory limit
+there is only the used value, no bar and no warning. A stopped server or old values show
+"–".
+
+**Warning color.** A bar and its value turn orange only if the load stays high: at least
+`load.warn_percent` (90 %) for `load.warn_duration` (10 minutes). Both are in **Settings**
+under **Load warning**. It applies to CPU and RAM separately, for servers and hosts, on
+the cards and in the topology. The time starts again when
+
+- the value drops below the threshold,
+- a value is missing, or none arrives for more than 30 seconds,
+- the container stops, restarts or is replaced,
+- the agent disconnects or the panel restarts.
+
+Keep `RCD_METRICS_INTERVAL_SECONDS` of the agent below 30 (default 10): with a longer
+interval there is never a warning, and values show as old between two measurements.
+
+An agent older than 1.5 gives CPU as percent of one core, without bar or warning.
+
+### Load of the host (new in 1.5)
+
+The topology shows CPU (over all cores) and RAM (in use and total) in each host box, to
+the RCON admin for all hosts and to a server admin for the hosts of his servers. It is
+everything on the machine the agent runs on, as its `/proc` reports it, not only the
+game servers. There is no value, only "–", with an agent older than 1.5, when the values
+are older than 30 seconds, or when the agent's Docker daemon is on another machine. Under
+LXC this is not tested: the values may be those of the physical machine instead of the
+container.
+
+### Hiding CPU, RAM and ports (new in 1.5)
+
+Under **Settings**, **Values for server admins**, the RCON admin switches **Show CPU**,
+**Show RAM** and **Show ports** (all on by default), for the whole panel. They apply to
+server admins only: the RCON admin always sees everything, moderators and supporters
+never see these values.
+
+| Switched off | Server admins no longer see |
+| --- | --- |
+| Show CPU | CPU of servers and hosts |
+| Show RAM | RAM of servers and hosts |
+| Show ports | game ports on cards, server page and Manage servers |
+
+This holds on cards, server page and topology and also in the API and its live updates,
+not only in the interface. Open pages follow at once, without a reload.
+
+## Languages (new in 1.5)
+
+The interface, mails, error messages and messages from the panel come in English, German,
+Polish, Czech, Slovak, Hungarian, French, Italian and Spanish. Before you sign in the
+browser's language applies, else English. An account without a language takes that of
+the browser once, at its first sign-in or when it is created from an invitation. After
+that choose it under **Your profile**, **Language**, and **Save changes**; no reload
+needed. Mails come in the language of the account, English if it has none. Numbers,
+dates and sorting follow the language too.
+
+Logs, audit entries, the API, command descriptions and the wiki stay in English, as do the
+terms RCON, the role names, Agent, Zone, Audit and Host. Text that people wrote, such as
+messages, stays as written.
 
 ## Messages (new in 1.2)
 
