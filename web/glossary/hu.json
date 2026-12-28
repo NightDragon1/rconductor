@@ -1,0 +1,23 @@
+{
+  "RCON": ["RCON"],
+  "Moderator": ["Moderator"],
+  "Supporter": ["Supporter"],
+  "Agent": ["Agent"],
+  "Zone": ["Zone"],
+  "Audit": ["Audit"],
+  "Host": ["Host"],
+  "Server admin": ["Server admin"],
+  "RCON admin": ["RCON admin"],
+  "Console": ["Konzol"],
+  "Command list": ["Parancslist"],
+  "Command": ["Parancs"],
+  "Settings": ["Beállítás"],
+  "Game profile": ["Játékprofil"],
+  "Template": ["Sablon"],
+  "Invitation": ["Meghívó"],
+  "Assignment": ["Hozzárendelés"],
+  "Backup": ["Biztonsági mentés"],
+  "Fingerprint": ["Ujjlenyomat"],
+  "Session": ["Munkamenet"],
+  "Two-factor": ["Kétfaktoros"]
+}

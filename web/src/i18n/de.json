@@ -1,0 +1,1840 @@
+{
+  "app": {
+    "name": "RCONductor",
+    "nameStart": "RCON",
+    "nameEnd": "ductor",
+    "loading": "Wird geladen …",
+    "moreActions": "Weitere Aktionen",
+    "error": "Etwas ist schiefgelaufen. Bitte erneut versuchen.",
+    "org": "ShadowGhost.NET",
+    "logo": "ShadowGhost.NET RCONductor",
+    "mark": "RCONductor",
+    "version": "RCONductor {{version}}",
+    "later": "Diese Seite folgt in einem späteren Schritt."
+  },
+  "about": {
+    "open": "Info",
+    "title": "Über RCONductor",
+    "close": "Schließen",
+    "version": "Version",
+    "commit": "Commit",
+    "buildDate": "Build-Datum",
+    "author": "© 2026 NightDragon",
+    "license": "Lizenziert unter AGPL-3.0-or-later. Für dieses Programm besteht KEINERLEI GARANTIE.",
+    "more": "Mehr dazu:",
+    "licenseText": "Lizenztext",
+    "thirdParty": "Lizenzen Dritter",
+    "tabAbout": "Info",
+    "tabThirdParty": "Drittanbieter",
+    "tabThirdPartyCount": "Drittanbieter ({{count}})",
+    "noThirdParty": "Dieser Build enthält keine Liste der Komponenten Dritter.",
+    "seeLicense": "siehe Lizenztext",
+    "agents": "Agents",
+    "noAgents": "Keine Agents gekoppelt.",
+    "connected": "verbunden",
+    "disconnected": "nicht verbunden",
+    "agentVersion": "Version",
+    "majorDiffers": "Die Hauptversion weicht vom Panel ab ({{major}}). Agent oder Panel aktualisieren.",
+    "line": "{{name}} {{version}} · {{license}} ·",
+    "github": "GitHub"
+  },
+  "login": {
+    "title": "Anmelden",
+    "pseudonym": "Benutzername",
+    "password": "Passwort",
+    "submit": "Anmelden",
+    "failed": "Benutzername oder Passwort ist falsch.",
+    "locked": "Zu viele Versuche. Bitte warten und erneut versuchen.",
+    "busy": "Das Panel ist ausgelastet. Bitte gleich noch einmal versuchen.",
+    "codeTitle": "Code eingeben",
+    "codeExplain": "Dein Konto nutzt die Zwei-Faktor-Anmeldung. Gib den Code aus deiner Authenticator-App ein.",
+    "codeFailed": "Der Code ist falsch.",
+    "again": "Die Anmeldung ist abgelaufen. Bitte erneut anmelden.",
+    "lostFactor": "Authenticator-App verloren?"
+  },
+  "password": {
+    "show": "Passwort anzeigen",
+    "hide": "Passwort verbergen",
+    "title": "Neues Passwort wählen",
+    "explain": "Du hast dich mit einem temporären Passwort angemeldet. Wähle ein eigenes Passwort, um fortzufahren.",
+    "current": "Aktuelles Passwort",
+    "new": "Neues Passwort",
+    "repeat": "Neues Passwort wiederholen",
+    "submit": "Passwort ändern",
+    "mismatch": "Die beiden neuen Passwörter stimmen nicht überein.",
+    "length": "12 bis 128 Zeichen verwenden.",
+    "failed": "Das Passwort wurde nicht geändert. Bitte das aktuelle Passwort prüfen."
+  },
+  "nav": {
+    "logout": "Abmelden",
+    "theme": "Design: {{design}}. Ändern",
+    "logoutFailed": "Abmelden fehlgeschlagen, du bist noch angemeldet.",
+    "design": {
+      "auto": "automatisch, wie das System",
+      "light": "hell",
+      "dark": "dunkel"
+    },
+    "label": "Hauptnavigation",
+    "menu": "Menü",
+    "collapse": "Einklappen",
+    "expand": "Navigation ausklappen",
+    "overview": "Übersicht",
+    "consoles": "Konsolen",
+    "servers": "Server",
+    "topology": "Topologie",
+    "audit": "Audit",
+    "profiles": "Spielprofile",
+    "admin": "Verwaltung",
+    "users": "Benutzer",
+    "commandLists": "Befehlslisten",
+    "serverAdmin": "Server verwalten",
+    "manageServers": "Server verwalten",
+    "agents": "Agents",
+    "settings": "Einstellungen",
+    "profile": "Dein Profil",
+    "messages": "Nachrichten",
+    "systemLog": "Systemlog",
+    "zones": "Zonen"
+  },
+  "home": {
+    "explain": "Was gerade deine Aufmerksamkeit braucht. Die vollständige Serverliste steht unter Konsolen.",
+    "title": "Übersicht",
+    "summaryServers_one": "{{count}} Server",
+    "summaryServers_other": "{{count}} Server",
+    "search": "Server suchen …",
+    "searchLabel": "Server nach Name suchen",
+    "empty": "Noch keine Server.",
+    "noMatch": "Kein Server passt zur Suche.",
+    "hostUnnamed": "Host {{n}}",
+    "hostSummary_one": "{{count}} Server · läuft: {{running}} · gestoppt: {{stopped}} · Fehler: {{error}}",
+    "hostSummary_other": "{{count}} Server · läuft: {{running}} · gestoppt: {{stopped}} · Fehler: {{error}}"
+  },
+  "role": {
+    "rcon_admin": "RCON admin",
+    "server_admin": "Server admin",
+    "moderator": "Moderator",
+    "supporter": "Supporter",
+    "member": "Mitglied"
+  },
+  "notFound": {
+    "title": "Seite nicht gefunden",
+    "back": "Zurück zur Übersicht"
+  },
+  "health": {
+    "servers": "Server",
+    "agentsSub": "verbunden",
+    "restartLoop": "startet immer wieder neu (3 oder mehr Starts in 10 Minuten)",
+    "rconOffline": "RCON nicht erreichbar",
+    "rconAuth": "RCON-Passwort abgelehnt",
+    "certMismatch": "zeigt ein anderes Zertifikat als das vertrauenswürdige",
+    "containerRunning": "Container läuft",
+    "agentGone": "Agent getrennt",
+    "userLocked": "Konto gesperrt",
+    "since": "seit {{time}}"
+  },
+  "card": {
+    "profile": "Profil: {{name}}",
+    "statusSince": "{{status}} · seit {{date}}",
+    "cpu": "CPU",
+    "ram": "RAM",
+    "percent": "{{value}} %",
+    "memory": "{{used}} / {{limit}} GB",
+    "gb": "{{value}} GB",
+    "none": "–",
+    "players": "Spieler",
+    "playersValue": "{{count}}",
+    "version": "Version",
+    "stale": "Werte veraltet · {{age}}",
+    "playersStale": "Spielerzahl veraltet",
+    "open": "{{name}} öffnen"
+  },
+  "status": {
+    "running": "läuft",
+    "healthy": "in Ordnung",
+    "starting": "startet",
+    "unhealthy": "gestört",
+    "paused": "pausiert",
+    "restarting": "startet neu",
+    "dead": "tot",
+    "restartLoop": "Neustartschleife",
+    "rconError": "RCON-Fehler",
+    "stopped": "gestoppt",
+    "unknown": "unbekannt",
+    "online": "online",
+    "offline": "offline",
+    "authFailed": "RCON-Passwort abgelehnt",
+    "certMismatch": "Zertifikat geändert"
+  },
+  "time": {
+    "seconds": "{{count}} s",
+    "minutes": "{{count}} min",
+    "hours": "{{count}} h",
+    "days": "{{count}} d",
+    "ago": "vor {{span}}"
+  },
+  "server": {
+    "breadcrumb": "Navigationspfad",
+    "tabs": "Server-Reiter",
+    "runningSince": "läuft seit {{span}}",
+    "profile": "Profil",
+    "players": "Spieler",
+    "agent": "Agent",
+    "agentConnected": "verbunden",
+    "agentGone": "getrennt",
+    "commandList": "Befehlsliste",
+    "commandCount_one": "{{count}} Befehl",
+    "commandCount_other": "{{count}} Befehle",
+    "tab": {
+      "overview": "Übersicht",
+      "console": "Konsole",
+      "commands": "Befehle",
+      "logs": "Logs",
+      "history": "Verlauf"
+    },
+    "favorite": "Zu Favoriten hinzufügen",
+    "unfavorite": "Aus Favoriten entfernen"
+  },
+  "actions": {
+    "label": "Serveraktionen",
+    "start": "Starten",
+    "stop": "Stoppen",
+    "restart": "Neu starten",
+    "restartRcon": "Über RCON neu starten",
+    "cancel": "Abbrechen",
+    "agentGone": "Der Agent ist getrennt; Aktionen sind nicht möglich.",
+    "unsupported": "Der Agent unterstützt keine Aktionen. Bitte den Agent aktualisieren.",
+    "confirm": {
+      "stopTitle": "{{name}} stoppen?",
+      "stop": "Der Container wird gestoppt. Alle Spieler werden getrennt; der Server bleibt aus, bis er wieder gestartet wird.",
+      "restartTitle": "{{name}} neu starten?",
+      "restart": "Der Container startet neu. Alle Spieler werden kurz getrennt.",
+      "rconTitle": "{{name}} über RCON neu starten?",
+      "rcon": "Der Server wird mit seinem Stoppbefehl beendet. Er startet nur dann wieder, wenn ein Neustart-Mechanismus greift (zum Beispiel Docker restart: always oder unless-stopped; on-failure greift bei sauberem Beenden nicht)."
+    },
+    "done": {
+      "start": "Start gesendet.",
+      "stop": "Stopp gesendet.",
+      "restart": "Neustart gesendet.",
+      "rcon": "Stoppbefehl gesendet."
+    },
+    "error": {
+      "agent_unavailable": "Der Agent ist nicht verbunden.",
+      "agent_unsupported": "Der Agent unterstützt das nicht. Bitte den Agent aktualisieren.",
+      "action_failed": "Der Agent oder Docker hat die Aktion abgelehnt.",
+      "rate_limited": "Zu viele Aktionen. Bitte einen Moment warten.",
+      "timeout": "Der Agent hat nicht rechtzeitig geantwortet.",
+      "server_unavailable": "Der Server ist über RCON nicht erreichbar.",
+      "forbidden": "Diese Aktion ist nicht erlaubt.",
+      "other": "Die Aktion ist fehlgeschlagen."
+    }
+  },
+  "smtp": {
+    "title": "E-Mail (SMTP)",
+    "explain": "Über diesen Server sendet das Panel E-Mails, zum Beispiel zum Wiederherstellen eines zweiten Faktors. Das Passwort wird verschlüsselt gespeichert und nie wieder angezeigt.",
+    "host": "SMTP-Host",
+    "port": "Port",
+    "encryption": "Verschlüsselung",
+    "mode": {
+      "starttls": "STARTTLS",
+      "ssl": "SSL/TLS",
+      "none": "keine"
+    },
+    "from": "Absenderadresse",
+    "username": "Benutzer",
+    "password": "Passwort",
+    "passwordSet": "gesetzt; zum Ersetzen neu eingeben",
+    "passwordNone": "nicht gesetzt",
+    "passwordUnreadable": "gesetzt, aber nicht lesbar",
+    "passwordUnreadableHint": "Das gespeicherte Passwort lässt sich nicht entschlüsseln (zum Beispiel, weil es mit einem anderen Hauptschlüssel gespeichert wurde), daher gehen keine E-Mails hinaus. Bitte das Passwort neu eingeben und speichern.",
+    "removePassword": "Gespeichertes Passwort entfernen",
+    "noTLS": "Ohne Verschlüsselung sendet das Panel weder Benutzer noch Passwort.",
+    "test": "Testmail senden",
+    "testTitle": "Testmail senden",
+    "testText": "Das Panel sendet mit der gespeicherten Konfiguration eine feste Testmail an diese Adresse.",
+    "to": "Empfängeradresse",
+    "send": "Senden",
+    "sent": "Die Testmail wurde gesendet.",
+    "rateLimited": "Zu viele Testmails. Bitte eine Minute warten.",
+    "failed": {
+      "auth": "Nicht gesendet: Der SMTP-Server hat Benutzer oder Passwort abgelehnt.",
+      "tls": "Nicht gesendet: keine sichere Verbindung (STARTTLS fehlt oder Zertifikat nicht vertrauenswürdig).",
+      "connect": "Nicht gesendet: Der SMTP-Server war nicht erreichbar.",
+      "timeout": "Nicht gesendet: Der SMTP-Server hat nicht rechtzeitig geantwortet.",
+      "rejected": "Nicht gesendet: Der SMTP-Server hat Absender- oder Empfängeradresse abgelehnt.",
+      "no_starttls": "Der Server bietet auf Port {{port}} kein STARTTLS an.",
+      "untrusted": "Zertifikat nicht vertrauenswürdig: Dem Aussteller {{issuer}} wird nicht vertraut. Bitte oben die Root-CA hochladen.",
+      "pin_missing": "Es ist noch kein Zertifikat hinterlegt. Den Fingerabdruck unten mit dem auf deinem Mailserver vergleichen und ihm dann vertrauen.",
+      "pin_mismatch": "Das Zertifikat des Servers ist nicht das hinterlegte. Dem neuen Fingerabdruck nur vertrauen, wenn du das Zertifikat auf deinem Mailserver ersetzt hast."
+    },
+    "trust": {
+      "title": "Dem Zertifikat des Servers vertrauen",
+      "explain": "Das Panel prüft die Gegenstelle, bevor es dein E-Mail-Passwort und Wiederherstellungslinks sendet. Mailserver zu Hause oder in Firmen nutzen oft ein Zertifikat einer eigenen CA, die das Panel nicht kennt.",
+      "public": "Öffentliche CA",
+      "upload": "Root-CA hochladen",
+      "file": "Root-CA-Datei (PEM)",
+      "caCurrent": "Vertrauenswürdige Root-CA:",
+      "caStored": "Root-CA gespeichert und in Verwendung.",
+      "url": "Root-CA von URL",
+      "urlField": "URL der Root-CA",
+      "urlPlaceholder": "https://",
+      "fetch": "Abrufen",
+      "compare": "Den Fingerabdruck mit dem deiner CA vergleichen, bevor du ihr vertraust.",
+      "confirmCA": "Dieser CA vertrauen",
+      "pin": "Unbekanntes Zertifikat akzeptieren",
+      "pinWarn": "Weniger sicher: den Fingerabdruck mit dem auf deinem Mailserver vergleichen.",
+      "pinnedValue": "Hinterlegter Fingerabdruck: {{value}}",
+      "probe": "Zertifikat des Servers anzeigen",
+      "probeOk": "Das Zertifikat des Servers ist vertrauenswürdig.",
+      "confirmPin": "Diesem Zertifikat vertrauen",
+      "pinned": "Zertifikat hinterlegt.",
+      "subject": "Inhaber: {{value}}",
+      "sha256": "SHA-256: {{value}}",
+      "notAfter": "Gültig bis: {{value}}"
+    }
+  },
+  "logMasking": {
+    "title": "Log-Maskierung",
+    "explain": "Maskiert bekannte Geheimnisse in Container-Logs, bevor sie den Browser erreichen: eine eingebaute Liste, die Muster der Spielprofile und die festen Texte unten. Die Texte werden verschlüsselt gespeichert und nie wieder angezeigt.",
+    "enabled": "Container-Logs maskieren",
+    "offWarn": "Ohne Maskierung gelangen Container-Logs unverändert in den Browser.",
+    "textCount_one": "{{count}} Text gespeichert",
+    "textCount_other": "{{count}} Texte gespeichert",
+    "texts": "Texte ersetzen, einer pro Zeile",
+    "textsHint": "Leer lassen, um die gespeicherten Texte zu behalten. Jeder Text braucht mindestens 4 Zeichen.",
+    "ignoreCase": "Groß- und Kleinschreibung bei diesen Texten ignorieren",
+    "removeTexts": "Alle gespeicherten Texte entfernen",
+    "maxTexts": "Höchstzahl Texte",
+    "maxTextChars": "Höchstzahl Zeichen pro Text",
+    "budget": "Zeit pro Zeilenblock (ms)",
+    "budgetHint": "Zeilen, für die die Zeit nicht reicht, werden zurückgehalten und nie unmaskiert angezeigt.",
+    "notNumber": "Die Grenzwerte müssen ganze Zahlen sein."
+  },
+  "topology": {
+    "explain": "Das Panel, seine Hosts mit ihrem Agent und die für dich sichtbaren Server darauf, als Live-Bild.",
+    "panel": "Panel",
+    "panelInfo": "{{version}} · Web {{web}} · Agents {{agents}}",
+    "hosts": "Hosts",
+    "sep": "·",
+    "agentOlder": "Agent älter als Panel",
+    "servers_one": "{{count}} Server",
+    "servers_other": "{{count}} Server",
+    "agent": "Agent",
+    "noAgent": "Ohne Agent",
+    "state": {
+      "connected": "verbunden",
+      "disconnected": "getrennt",
+      "unknown": "Zustand unbekannt"
+    }
+  },
+  "ports": {
+    "label": "Ports",
+    "internal": "nicht veröffentlicht",
+    "steam": "Verbinden",
+    "value": "{{port}}/{{proto}}",
+    "proto": {
+      "tcp": "tcp",
+      "udp": "udp"
+    },
+    "kind": {
+      "game": "Spiel",
+      "rcon": "RCON",
+      "other": "Port"
+    }
+  },
+  "volumes": {
+    "label": "Volumes",
+    "size": "{{size}}, gemessen {{ago}}"
+  },
+  "overview": {
+    "status": "Status",
+    "since": "seit {{time}}",
+    "players": "Spieler online",
+    "noPlayers": "Niemand ist online.",
+    "noPlayerList": "Das Spielprofil hat keine Spielerliste.",
+    "playerCount_one": "{{count}} Spieler",
+    "playerCount_other": "{{count}} Spieler",
+    "playerCountOf_one": "{{count}} / {{max}} Spieler",
+    "playerCountOf_other": "{{count}} / {{max}} Spieler",
+    "noNames": "Spielernamen sind für dieses Spiel nicht verfügbar",
+    "playersAt": "aktualisiert {{ago}}",
+    "stale": "veraltet",
+    "load": "Last",
+    "cpu": "CPU",
+    "ram": "RAM",
+    "net": "Netzwerk",
+    "disk": "Datenträger",
+    "netValue": "↓ {{rx}} · ↑ {{tx}}",
+    "diskValue": "gelesen {{read}} · geschrieben {{write}}",
+    "bytes": "{{value}} {{unit}}",
+    "metricsAt": "gemessen {{ago}}",
+    "noMetrics": "Noch keine Messwerte.",
+    "rcon": "RCON-Status"
+  },
+  "multi": {
+    "open": "Mehrere Server",
+    "title": "An mehrere Server senden",
+    "explain": "Ein Befehl an mehrere Server deiner Zuständigkeit. Jeder Server prüft ihn für sich und antwortet für sich; er zählt für das Ratenlimit jedes Servers.",
+    "servers": "Server",
+    "addGroup": "{{name}} hinzufügen",
+    "command": "Befehl",
+    "send_one": "An {{count}} Server senden",
+    "send_other": "An {{count}} Server senden",
+    "results": "Ergebnisse",
+    "result": {
+      "ok": "OK",
+      "denied": "abgelehnt",
+      "error": "Fehler",
+      "timeout": "Timeout",
+      "not_found": "nicht gefunden",
+      "skipped": "nicht gesendet, Zeitbudget aufgebraucht"
+    }
+  },
+  "templates": {
+    "title": "Vorlagen",
+    "explain": "Befehle mit Platzhaltern wie {player}. Ausgefüllt kommt die Vorlage in die Eingabezeile; das Panel prüft sie wie einen getippten Befehl.",
+    "none": "Noch keine Vorlagen.",
+    "search": "Vorlagen suchen",
+    "new": "Neue Vorlage",
+    "edit": "Bearbeiten",
+    "editName": "{{name}} bearbeiten",
+    "delete": "Löschen",
+    "deleteName": "{{name}} löschen",
+    "deleteTitle": "Vorlage {{name}} löschen?",
+    "deleteText": "Die Vorlage verschwindet für alle auf diesem Server. Bereits gesendete Befehle bleiben im Verlauf.",
+    "name": "Name",
+    "text": "Befehl",
+    "textHelp": "Platzhalter haben die Form {name} in Kleinbuchstaben, z. B. kick {player} {reason}; {player} wählt aus der Spielerliste. Das erste Wort ist fest.",
+    "save": "Speichern",
+    "use": "In die Eingabe übernehmen"
+  },
+  "history": {
+    "title": "Verlauf",
+    "empty": "Noch keine Befehle.",
+    "ownOnly": "Nur meine Befehle",
+    "more": "Mehr laden",
+    "response": "Antwort",
+    "truncated": "Die Antwort wurde bei 64 KiB abgeschnitten.",
+    "copy": "Antwort kopieren",
+    "result": {
+      "ok": "OK",
+      "denied": "abgelehnt",
+      "error": "Fehler",
+      "timeout": "Timeout"
+    }
+  },
+  "copy": {
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "pressCtrlC": "Ausgewählt. Mit Strg+C kopieren."
+  },
+  "console": {
+    "running": "Wird ausgeführt …",
+    "olderInHistory": "Ältere Befehle stehen im Reiter Verlauf.",
+    "historyFailed": "Der Verlauf konnte nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "tracks": "Spuren",
+    "own": "Eigene Befehle",
+    "others": "Befehle anderer",
+    "logs": "Logs",
+    "filter": "Filtern …",
+    "filterLabel": "Konsole filtern",
+    "placeholder": "Befehl …",
+    "notConnected": "RCON ist nicht verbunden – Befehle werden nicht gesendet",
+    "timeline": "Zeitleiste",
+    "jump": "Zu {{what}} springen",
+    "logLines": "Log-Zeilen",
+    "older": "Ältere Befehle laden",
+    "empty": "Noch keine Befehle.",
+    "collapse": "Einklappen",
+    "expand": "Ausklappen",
+    "copy": "Block kopieren",
+    "input": "Befehl",
+    "send": "Senden",
+    "suggestions": "Vorschläge",
+    "tab": "Tab",
+    "hint": "Tab übernimmt den ersten Vorschlag · Pfeiltasten blättern durch deine eigenen Befehle",
+    "ownOnly": "Antworten auf deine eigenen Befehle",
+    "slashHint": "Befehle auf diesem Server beginnen mit /. Ohne / behandelt das Spiel die Eingabe womöglich als Chat (so bei Factorio).",
+    "favorites": "Favoriten",
+    "omitted_one": "⋯ {{count}} Zeile ausgelassen",
+    "omitted_other": "⋯ {{count}} Zeilen ausgelassen"
+  },
+  "palette": {
+    "open": "Befehlspalette",
+    "openKey": "Befehlspalette (Strg+K)",
+    "title": "Befehlspalette",
+    "explain": "Durchsucht die Befehle, Vorlagen und Lieblingsserver, die du hier nutzen darfst. Ein Befehl oder eine Vorlage kommt in die Eingabezeile.",
+    "search": "Befehle, Vorlagen und Favoriten suchen",
+    "results": "Ergebnisse",
+    "none": "Keine Treffer.",
+    "more": "{{shown}} von {{total}} angezeigt. Zum Eingrenzen weitertippen.",
+    "kind": {
+      "command": "Befehl",
+      "template": "Vorlage",
+      "favorite": "Favorit"
+    }
+  },
+  "commands": {
+    "optional": "{{name}} (optional)",
+    "args": "Argumente",
+    "run": "Ausführen",
+    "search": "Befehle suchen",
+    "noMatch": "Kein passender Befehl.",
+    "none": "Auf diesem Server gibt es keine Befehle für dich.",
+    "players": "Spieler online",
+    "pick": "Namen in das Spielerfeld übernehmen",
+    "pickHint": "Erst ein Spielerfeld anklicken, dann einen Namen",
+    "showAll": "Alle anzeigen",
+    "reason": {
+      "not_found": "Du darfst an diesen Server keine Befehle mehr senden",
+      "not_in_list": "Nicht in deiner Befehlsliste",
+      "wrapper_blocked": "Dieser Befehl ist für deine Rolle gesperrt",
+      "rate_limited": "Zu viele Befehle. Bitte einen Moment warten.",
+      "rate_limited_wait": "Zu viele Befehle. In {{s}} s erneut versuchen.",
+      "invalid": "Der Befehl passt nicht zu seinen Feldern",
+      "server_unavailable": "Der Server ist nicht erreichbar",
+      "timeout": "Der Server hat nicht rechtzeitig geantwortet",
+      "busy": "Der Server ist ausgelastet",
+      "command_failed": "Das Spiel hat den Befehl als fehlgeschlagen gemeldet",
+      "message_too_long": "Die Nachricht ist mit deinem Namen und dem Präfix zu lang für den Server",
+      "other": "Der Befehl ist fehlgeschlagen"
+    },
+    "previewMark": "›"
+  },
+  "form": {
+    "required": "Pflichtfeld",
+    "oneWord": "Ein Wort, keine Leerzeichen",
+    "choice": "Einen der Werte wählen",
+    "whole": "Eine ganze Zahl",
+    "range": "Außerhalb des gültigen Bereichs",
+    "player": "Kein Spielername"
+  },
+  "logs": {
+    "follow": "Folgen",
+    "wrap": "Zeilen umbrechen",
+    "clear": "Ansicht leeren",
+    "copy": "Angezeigte Zeilen kopieren",
+    "earlier": "Frühere Zeilen laden",
+    "lines": "Log-Zeilen",
+    "empty": "Noch keine Log-Zeilen.",
+    "noMatch": "Keine Zeile passt zum Filter.",
+    "agentGone": "Der Agent ist getrennt; es kommen keine neuen Zeilen an.",
+    "rateLimited": "Zu viele Anfragen für diesen Container. In {{s}} s erneut versuchen.",
+    "unsupported": "Der Agent unterstützt keine Logs. Bitte den Agent aktualisieren.",
+    "failed": "Die früheren Zeilen konnten nicht gelesen werden.",
+    "split": {
+      "bracket": "Klammerteil filtern",
+      "bracketHint": "[Thread/LEVEL] …",
+      "text": "Text nach den Klammern filtern",
+      "op": "Die beiden Filter verknüpfen",
+      "ops": {
+        "and": "und",
+        "or": "oder",
+        "xor": "nur einer von beiden"
+      },
+      "problem": {
+        "tooLong": "Ein Filter hat mehr als {{max}} Zeichen; er wird nicht angewendet.",
+        "control": "Ein Filter enthält Steuerzeichen; er wird nicht angewendet."
+      }
+    }
+  },
+  "invite": {
+    "title": "Einladung annehmen",
+    "explain": "Wähle deinen Benutzernamen und dein Passwort. Andere sehen dich unter deinem Benutzernamen.",
+    "submit": "Mein Konto erstellen",
+    "done": "Dein Konto ist bereit. Melde dich mit Benutzername und Passwort an.",
+    "noToken": "Dieser Link enthält keine Einladung. Bitte den erhaltenen Link noch einmal öffnen.",
+    "expired": "Diese Einladung ist ungültig oder abgelaufen. Lass dir einen neuen Link geben.",
+    "rejected": "Der Benutzername ist vergeben oder nicht erlaubt. Bitte einen anderen wählen."
+  },
+  "undo": {
+    "undo": "Rückgängig",
+    "seconds": "{{s}} s",
+    "saved": "Gespeichert: {{what}}",
+    "leaveTitle": "Ohne Speichern verlassen?",
+    "leaveText": "Deine Änderungen hier sind noch nicht gespeichert und gehen verloren.",
+    "leave": "Änderungen verwerfen"
+  },
+  "admin": {
+    "explainRcon": "Alle Benutzer unterhalb deiner Rolle und alle offenen Einladungen. Neue Benutzer mit einem Einladungslink einladen.",
+    "explainModerator": "Deine Supporter und deine offenen Einladungen. Neue Supporter mit einem Einladungslink einladen.",
+    "explain": "Benutzer mit Rechten auf deinen Servern, etwa Moderatoren und Supporter, und deine offenen Einladungen. Neue per Einladungslink einladen.",
+    "save": "Speichern",
+    "phoneReadOnly": "Auf dem Smartphone nur lesbar. Für Änderungen einen größeren Bildschirm verwenden.",
+    "phoneReadOnlyUsers": "Auf dem Smartphone nur lesbar, außer Sperren, Entsperren und Beenden von Sitzungen. Für andere Änderungen einen größeren Bildschirm verwenden.",
+    "locked": "Gesperrt",
+    "lockTitle": "{{name}} sperren?",
+    "lockManyTitle_one": "{{count}} Benutzer sperren?",
+    "lockManyTitle_other": "{{count}} Benutzer sperren?",
+    "lockText": "Eine Anmeldung ist dann nicht mehr möglich, und offene Sitzungen enden.",
+    "unlockTitle": "{{name}} entsperren?",
+    "unlockText": "Die Anmeldung ist dann wieder möglich.",
+    "sessionsTitle": "Sitzungen von {{name}} beenden?",
+    "sessionsText": "Das Konto wird überall abgemeldet; danach ist eine neue Anmeldung nötig.",
+    "search": "Benutzername, Name, Zone, Server …",
+    "searchLabel": "Benutzer suchen",
+    "filterRole": "Nach Rolle filtern",
+    "filterStatus": "Nach Status filtern",
+    "allRoles": "Rolle: alle",
+    "status": {
+      "all": "Status: alle",
+      "active": "aktiv",
+      "locked": "gesperrt",
+      "invited": "eingeladen"
+    },
+    "statusLabel": "Status",
+    "role": "Rolle",
+    "groupsScope": "Server / Zonen",
+    "lastActive": "Zuletzt aktiv",
+    "never": "nie",
+    "allServers": "alle Server",
+    "invitation": "Einladung",
+    "inviteOpen": "Einladung offen",
+    "inviteWaiting": "Wartet auf Freigabe",
+    "approveInvite": "Freigeben",
+    "actions": "Aktionen",
+    "edit": "Bearbeiten",
+    "editName": "{{name}} bearbeiten",
+    "inviteCreated": "Erstellt",
+    "inviteCreatedAgo": "Erstellt {{when}}",
+    "inviteExpires": "Läuft ab",
+    "invitedBy": "Eingeladen von",
+    "expired": "abgelaufen",
+    "declined": "abgelehnt",
+    "expiresIn": "läuft in {{span}} ab",
+    "expiresOn": "läuft am {{date}} ab",
+    "withdraw": "Zurückziehen",
+    "withdrawTitle": "Einladung zurückziehen?",
+    "withdrawText": "Der Link funktioniert ab sofort nicht mehr.",
+    "selectAll": "Alle auswählen",
+    "select": "{{name}} auswählen",
+    "noMatch": "Keine passenden Benutzer.",
+    "bulk": {
+      "label": "Sammelaktionen",
+      "selected_one": "{{count}} ausgewählt",
+      "selected_other": "{{count}} ausgewählt",
+      "results": "Ergebnis je Benutzer",
+      "allDone": "Für alle Benutzer erledigt.",
+      "someFailed": "{{ok}} erledigt, {{failed}} fehlgeschlagen.",
+      "ok": "erledigt"
+    },
+    "reason": {
+      "forbidden": "Für dieses Konto nicht erlaubt",
+      "not_found": "Nicht gefunden oder nicht von dir verwaltet",
+      "invalid": "So nicht möglich",
+      "rate_limited": "Zu viele Änderungen, bitte gleich erneut versuchen",
+      "busy": "Das Panel ist ausgelastet, bitte erneut versuchen",
+      "other": "Fehlgeschlagen",
+      "conflict": "Von jemand anderem geändert – bitte neu laden",
+      "container_bound": "Dieser Container gehört bereits zu einem anderen Server.",
+      "own_totp_required": "Richte die Zwei-Faktor-Anmeldung zuerst unter Dein Profil für dich selbst ein, bevor du sie für alle vorschreibst."
+    },
+    "lock": "Sperren",
+    "unlock": "Entsperren",
+    "remove": "Entfernen …",
+    "removed": "Entfernt.",
+    "removeTitle_one": "{{count}} Benutzer entfernen?",
+    "removeTitle_other": "{{count}} Benutzer entfernen?",
+    "removeText": "Zugang und Zuweisungen gehen sofort verloren. Das lässt sich nicht rückgängig machen.",
+    "removeAssignments": "Zuweisungen, die enden:",
+    "removeServerAdmin_one": "Server admin von {{count}} Server; ein Bereich ohne weiteren Admin geht an dich über.",
+    "removeServerAdmin_other": "Server admin von {{count}} Servern; ein Bereich ohne weiteren Admin geht an dich über.",
+    "removeKept": "Zonen und Befehlslisten der Bereiche bleiben erhalten.",
+    "close": "Schließen",
+    "closePanel": "Details schließen",
+    "panel": "Details zu {{name}}",
+    "created": "erstellt {{time}}",
+    "lastLogin": "letzte Anmeldung {{time}}",
+    "firstName": "Vorname",
+    "lastName": "Nachname",
+    "unknownServer": "unbekannter Server",
+    "removeItem": "{{name}} entfernen",
+    "endSessions": "Sitzungen beenden",
+    "sessionsEnded": "Alle Sitzungen beendet.",
+    "resetPassword": "Passwort zurücksetzen",
+    "resetTitle": "Passwort von {{name}} zurücksetzen?",
+    "resetText": "Ein temporäres Passwort ersetzt das aktuelle; alle Sitzungen des Kontos enden. Du siehst es nur einmal.",
+    "resetDone": "Passwort zurückgesetzt.",
+    "tempPassword": "Temporäres Passwort, nur jetzt sichtbar:",
+    "copyPassword": "Passwort kopieren",
+    "saved": "Gespeichert.",
+    "undo": {
+      "unlocked": "{{name}} entsperrt",
+      "bulk_one": "{{action}}: {{count}} Benutzer",
+      "bulk_other": "{{action}}: {{count}} Benutzer"
+    },
+    "summary_one": "{{count}} Benutzer · {{locked}} gesperrt",
+    "summary_other": "{{count}} Benutzer · {{locked}} gesperrt",
+    "invitesOpen_one": "{{count}} Einladung offen",
+    "invitesOpen_other": "{{count}} Einladungen offen",
+    "conflict": "Von jemand anderem geändert – bitte neu laden",
+    "reload": "Neu laden",
+    "factor": "Zwei-Faktor",
+    "factorOn": "an",
+    "factorOff": "aus",
+    "recoveryMail": "Wiederherstellungsadresse",
+    "mailSet": "hinterlegt",
+    "mailNone": "keine",
+    "resetFactor": "Zweiten Faktor zurücksetzen",
+    "resetFactorTitle": "Zweiten Faktor von {{name}} zurücksetzen?",
+    "resetFactorText": "Die Zwei-Faktor-Anmeldung dieses Kontos wird ausgeschaltet, und alle Sitzungen enden.",
+    "resetFactorDone": "Zweiter Faktor zurückgesetzt.",
+    "invite": {
+      "create": "Link erstellen",
+      "once": "Dieser Link wird nur jetzt angezeigt. Er enthält die Einladung in seinem Fragment (dem Teil nach #).",
+      "copy": "Link kopieren"
+    }
+  },
+  "lists": {
+    "intro": "Listen der Befehle, die eine Moderator-Gruppe senden darf; weitergebbare Befehle können auch Supporter erhalten.",
+    "edit": "Bearbeiten",
+    "summary_one": "{{count}} Befehlsliste",
+    "summary_other": "{{count}} Befehlslisten",
+    "search": "Name oder Befehl …",
+    "searchLabel": "Befehlslisten suchen",
+    "newName": "Name einer neuen Liste",
+    "create": "Liste erstellen",
+    "area": "Bereich",
+    "areaOfNew": "Bereich der neuen Liste",
+    "areaChoose": "Bereich wählen …",
+    "name": "Name",
+    "entries": "Befehle",
+    "passable": "Weitergebbar",
+    "yes": "ja",
+    "no": "nein",
+    "passableCount": "{{count}}",
+    "passableFor": "{{path}} an Supporter weitergebbar",
+    "path": "Befehlspfad",
+    "none": "Keine Befehlslisten.",
+    "explain": "Ein Befehlspfad erlaubt ganze Wörter und alles, was danach folgt. Weitergebbare Befehle können auch Supporter erhalten.",
+    "oneLocked": "Mindestens ein Befehl muss für Supporter gesperrt bleiben. Nicht gespeichert.",
+    "addLabel": "Befehlspfad hinzufügen",
+    "addPlaceholder": "whitelist add",
+    "add": "Hinzufügen",
+    "delete": "Liste löschen …",
+    "deleteTitle": "Liste {{name}} löschen?",
+    "deleteText": "Moderator-Gruppen mit dieser Liste verlieren ihre Befehle sofort. Das lässt sich nicht rückgängig machen.",
+    "undo": {
+      "changed": "Liste {{name}} geändert"
+    }
+  },
+  "servers": {
+    "explainCards": "Alle für dich sichtbaren Server als Karten; zum Senden von Befehlen und für den Verlauf eine Karte öffnen.",
+    "tabs": "Serveransichten",
+    "tab": {
+      "cards": "Karten",
+      "topology": "Topologie"
+    },
+    "id": "ID",
+    "numberLabel": "Servernummer {{number}}",
+    "new": "Neuer Server",
+    "edit": "Bearbeiten",
+    "view": "Ansehen",
+    "create": "Server erstellen",
+    "save": "Speichern",
+    "saveAsNew": "Als neu speichern",
+    "createdStay": "Server {{name}} erstellt. „Speichern“ ändert ihn; „Als neu speichern“ erstellt einen weiteren.",
+    "savedAsNew": "Server {{name}} als neuer Server erstellt.",
+    "saveAsNewPassword": "Bitte das RCON-Passwort für den neuen Server noch einmal eingeben.",
+    "saveAsNewToken": "Bitte das API-Token für den neuen Server noch einmal eingeben.",
+    "testConnection": "Verbindung testen",
+    "testResult": {
+      "ok": "Verbindung funktioniert: Der Spielserver hat das Passwort akzeptiert.",
+      "auth_failed": "Der Spielserver hat das Passwort abgelehnt.",
+      "unreachable": "Der Spielserver ist unter dieser Adresse nicht erreichbar.",
+      "ok_token": "Verbindung funktioniert: Der Spielserver hat das API-Token akzeptiert.",
+      "auth_failed_token": "Der Spielserver hat das API-Token abgelehnt.",
+      "unpinned": "Dem Zertifikat des Spielservers wird noch nicht vertraut. Erst den Fingerabdruck mit dem auf dem Server vergleichen, dann dem Zertifikat vertrauen. Es wurde nichts gesendet.",
+      "cert_mismatch": "Der Spielserver zeigt ein anderes Zertifikat als das vertrauenswürdige. Es wurde nichts gesendet."
+    },
+    "apiPort": "API-Port",
+    "apiToken": "API-Token",
+    "newApiToken": "Neues API-Token",
+    "apiTokenHint": "Wird in der Konsole des Spielservers erzeugt. Das Panel sendet es nur, wenn der Server das vertrauenswürdige Zertifikat zeigt.",
+    "shownCertificate": "Vom Server gezeigtes Zertifikat",
+    "trustedCertificate": "Vertrauenswürdiges Zertifikat",
+    "trust": "Diesem Zertifikat vertrauen",
+    "trustPending": "Gilt nach dem Speichern als vertrauenswürdig.",
+    "validUntil": "Gültig bis {{date}}",
+    "validUnknown": "Ablaufdatum noch nicht bekannt",
+    "certSoon": "Das vertrauenswürdige Zertifikat läuft am {{date}} ab. Das Vertrauen bleibt bestehen; erzeugt der Server ein neues Zertifikat, erneut testen und vertrauen.",
+    "certExpired": "Das vertrauenswürdige Zertifikat ist am {{date}} abgelaufen. Das Vertrauen bleibt bestehen; erzeugt der Server ein neues Zertifikat, erneut testen und vertrauen.",
+    "delete": "Server löschen …",
+    "deleteTitle": "Server {{name}} löschen?",
+    "deleteText": "Der Verlauf bleibt im Audit; die Zone verliert den Server sofort. Das lässt sich nicht rückgängig machen.",
+    "name": "Name",
+    "profile": "Spielprofil",
+    "specificProfile": "{{name}} (spezifisch)",
+    "profiles": "Spielprofile, oberstes zuerst",
+    "noProfile": "Noch kein Spielprofil.",
+    "addProfile": "Spielprofil hinzufügen",
+    "addProfileOption": "+ Profil",
+    "moveUp": "{{name}} nach oben",
+    "moveDown": "{{name}} nach unten",
+    "profilesHint": "Reihenfolge durch Ziehen oder mit den Pfeilen ändern.",
+    "profileOrder": "Ein generisches Profil steht über einem spezifischen; das spezifische sollte oben stehen.",
+    "topProfile": "{{name}}, +{{count}}",
+    "choose": "Auswählen …",
+    "host": "Host",
+    "port": "RCON-Port",
+    "password": "RCON-Passwort",
+    "newPassword": "Neues RCON-Passwort",
+    "unchanged": "unverändert",
+    "agent": "Agent",
+    "noAgent": "Kein Agent",
+    "agentSet": "gesetzt",
+    "container": "Container",
+    "containerOnce": "Ein Container gehört zu genau einem Server. Ein Container, den ein anderer Server nutzt, wird abgelehnt.",
+    "containerOption": "{{name}} · {{state}}",
+    "agentAway": "Der Agent ist getrennt; angezeigt werden die zuletzt bekannten Container.",
+    "ownPorts": "Eigene Spielports statt der des Profils",
+    "portNumber": "Port",
+    "proto": "Protokoll",
+    "portName": "Name",
+    "addPort": "+ Port",
+    "address": "Adresse",
+    "explainAdmin": "Server mit Agent und Container anlegen; gruppiert wird unter Zonen.",
+    "explainRead": "Die Server deiner Zuständigkeit, nur lesbar.",
+    "explainProfiles": "Die Server deiner Zuständigkeit; ändern kannst du die Spielprofile eines Servers.",
+    "credentials": {
+      "missing": "Kein RCON-Passwort gespeichert. Bitte eines eingeben.",
+      "reenter": "Das RCON-Passwort wurde mit einem anderen Hauptschlüssel gespeichert. Bitte neu eingeben."
+    },
+    "credentialsShort": {
+      "missing": "Passwort fehlt",
+      "reenter": "Passwort neu eingeben"
+    },
+    "undo": {
+      "changed": "Server {{name}} geändert"
+    },
+    "search": "Name oder Host …",
+    "searchLabel": "Server suchen",
+    "zone": "Zone"
+  },
+  "agents": {
+    "explain": "Ein Agent pro Host, also pro Rechner, auf dem deine Spielserver laufen. Hier neue koppeln und Hosts Anzeigenamen geben.",
+    "summary_one": "{{count}} gekoppelt · {{connected}} verbunden",
+    "summary_other": "{{count}} gekoppelt · {{connected}} verbunden",
+    "displayName": "Anzeigename",
+    "noDisplayName": "–",
+    "displayNameEdit": "Anzeigenamen festlegen",
+    "displayNameTitle": "Anzeigename des Hosts",
+    "displayNameExplain": "Alle Rollen sehen diesen Namen in der Übersicht über den Servern dieses Hosts, nie den Hostnamen. Zum Entfernen leer lassen.",
+    "displayNameSave": "Speichern",
+    "pair": "Agent koppeln",
+    "pairTitle": "Agent koppeln",
+    "pairExplain": "Ein Einmal-Token erzeugen. Der Compose-Dienst unten startet damit den Agent auf dem Host.",
+    "makeToken": "Token erzeugen",
+    "compose": "Compose-Dienst",
+    "copyCompose": "Compose-Dienst kopieren",
+    "once": "Das Token steht in diesem Dienst und wird nur jetzt angezeigt; es gilt einmalig und 24 Stunden lang.",
+    "fingerprint": "Fingerabdruck",
+    "copyFingerprint": "Fingerabdruck kopieren",
+    "fingerprintCopied": "Fingerabdruck von {{name}} kopiert.",
+    "fingerprintPairing": "Kopplung per Fingerabdruck",
+    "fingerprintHint": "Standardmäßig aus. Wartende Agents erscheinen unten zur Freigabe; schaltet sich nach 30 Minuten selbst aus.",
+    "name": "Name",
+    "version": "Version",
+    "lastSeen": "Zuletzt gesehen",
+    "dockerHost": "Docker-Host",
+    "connectedFrom": "Verbunden von",
+    "none": "Noch keine Agents.",
+    "connected": "verbunden",
+    "disconnected": "getrennt",
+    "status": {
+      "pending": "wartet auf Freigabe",
+      "revoked": "widerrufen",
+      "active": "aktiv"
+    },
+    "approve": "Freigeben",
+    "approved": "{{name}} freigegeben.",
+    "reject": "Ablehnen",
+    "revoke": "Widerrufen",
+    "revokeTitle": "{{name}} widerrufen?",
+    "revokeText": "Der Agent verliert sofort seine Verbindung; seine Server verlieren Agent und Container. Das lässt sich nicht rückgängig machen.",
+    "revoked": "{{name}} widerrufen.",
+    "search": "Name des Agents …",
+    "searchLabel": "Agents suchen"
+  },
+  "settings": {
+    "showHelp": "Erklärungen anzeigen",
+    "displayNote": "Diese Schalter gelten nur für Server admins. Der RCON admin sieht immer alle Werte, Moderatoren und Supporter sehen sie nie.",
+    "explain": "Globale Panel-Einstellungen in Gruppen, selten Benötigtes unter „Erweitert“; Änderungen warten einige Sekunden auf „Rückgängig“.",
+    "undo_one": "{{count}} Einstellung geändert",
+    "undo_other": "{{count}} Einstellungen geändert",
+    "supportersOffTitle": "Supporter ausschalten?",
+    "supportersOffText": "Alle Supporter verlieren ihren Zugang, und ihre Sitzungen enden sofort.",
+    "supportersOff": "Ausschalten",
+    "section": {
+      "sessions": "Sitzungen",
+      "login": "Anmeldeschutz",
+      "invitations": "Einladungen",
+      "supporters": "Supporter",
+      "ratelimits": "Ratenlimits",
+      "load": "Lastwarnung",
+      "display": "Werte für Server admins",
+      "commands": "Befehle",
+      "audit": "Audit",
+      "websocket": "Live-Verbindungen",
+      "profiles": "Spielprofile",
+      "agents": "Agents",
+      "interface": "Oberfläche",
+      "backups": "Sicherungen",
+      "mail": "E-Mail",
+      "other": "Sonstiges",
+      "twofactor": "Zwei-Faktor-Anmeldung",
+      "messages": "Nachrichten",
+      "diagnostics": "Diagnose"
+    },
+    "group": {
+      "security": "Sicherheit",
+      "users": "Benutzer",
+      "messages": "Nachrichten",
+      "servers": "Server und Befehle",
+      "agents": "Agents",
+      "system": "System",
+      "other": "Sonstiges"
+    },
+    "groupsLabel": "Einstellungsgruppen",
+    "advanced": "Erweitert",
+    "key": {
+      "backup_interval": {
+        "label": "Sicherungsintervall",
+        "help": "Wie oft das Panel eine Sicherung seiner Datenbank erstellt."
+      },
+      "backup_keep_auto": {
+        "label": "Aufbewahrte automatische Sicherungen",
+        "help": "Wie viele regelmäßige Sicherungen bleiben; ältere werden entfernt."
+      },
+      "backup_keep_pre_migration": {
+        "label": "Aufbewahrte Sicherungen vor Updates",
+        "help": "Wie viele Sicherungen bleiben, die vor einem Datenbank-Update erstellt wurden."
+      },
+      "session_idle_timeout": {
+        "label": "Inaktivität einer Sitzung",
+        "help": "Eine Sitzung ohne Aktivität endet nach dieser Zeit."
+      },
+      "session_max_lifetime": {
+        "label": "Sitzungsdauer",
+        "help": "Eine Sitzung endet spätestens nach dieser Zeit."
+      },
+      "login_max_failures": {
+        "label": "Fehlversuche bis zur Sperre",
+        "help": "Falsche Passwörter je Konto und Adresse bis zur Sperre."
+      },
+      "login_max_client_failures": {
+        "label": "Fehlversuche je Adresse",
+        "help": "Fehlgeschlagene Anmeldungen von einer Adresse, über alle Namen, bis sie gesperrt wird. Alle hinter derselben Adresse teilen sich diesen Zähler."
+      },
+      "login_overflow_gap": {
+        "label": "Warteschlange: Zeitabstand",
+        "help": "Sind alle Anmeldezähler belegt, laufen Anmeldungen einzeln nacheinander; dies ist die Zeit zwischen zwei Anmeldungen."
+      },
+      "login_overflow_line": {
+        "label": "Warteschlange: Plätze",
+        "help": "Wie viele Anmeldungen gleichzeitig warten dürfen, wenn alle Anmeldezähler belegt sind."
+      },
+      "login_max_tracked": {
+        "label": "Anmeldezähler im Speicher",
+        "help": "Sind alle belegt, warten noch nicht gezählte Anmeldungen in einer gemeinsamen Warteschlange."
+      },
+      "login_lockout_duration": {
+        "label": "Sperre nach Fehlversuchen",
+        "help": "Wie lange die Anmeldung nach zu vielen Fehlversuchen gesperrt bleibt."
+      },
+      "invite_lifetime": {
+        "label": "Gültigkeit von Einladungen",
+        "help": "Wie lange ein Einladungslink benutzt werden kann."
+      },
+      "diagnostics_max_bytes": {
+        "label": "Größe des Diagnosepakets (Bytes)",
+        "help": "Bytes eines Diagnosepakets vor der Komprimierung; darüber wird der Zeitraum des Systemlogs verkürzt."
+      },
+      "diagnostics_parallel": {
+        "label": "Gleichzeitige Diagnosepakete",
+        "help": "Wie viele Diagnosepakete gleichzeitig erstellt werden; ein weiteres wird vorübergehend abgelehnt."
+      },
+      "system_log_max_bytes": {
+        "label": "Größe des Systemlogs (Bytes)",
+        "help": "Bytes, die das Systemlog insgesamt behält; die ältesten Einträge fallen zuerst weg. Einträge, die älter als 7 Tage sind, werden immer entfernt."
+      },
+      "supporters_enabled": {
+        "label": "Supporter",
+        "help": "Moderatoren dürfen Supporter haben. Ausschalten beendet alle Sitzungen von Supportern."
+      },
+      "agents_display_name_max": {
+        "label": "Länge des Host-Anzeigenamens",
+        "help": "Zeichen im Anzeigenamen eines Hosts."
+      },
+      "audit_retention_days": {
+        "label": "Audit-Aufbewahrung (Tage)",
+        "help": "Ältere Audit-Einträge werden entfernt."
+      },
+      "ws_max_sockets_per_session": {
+        "label": "Live-Verbindungen je Sitzung",
+        "help": "Darüber wird die älteste Verbindung einer Sitzung geschlossen."
+      },
+      "ws_max_subscriptions_per_socket": {
+        "label": "Abonnements je Verbindung",
+        "help": "Live-Themen, denen ein Browser-Tab gleichzeitig folgen darf."
+      },
+      "commands_multi_max_servers": {
+        "label": "Server je Mehrfachbefehl",
+        "help": "Wie viele Server ein Befehl an mehrere Server nennen darf."
+      },
+      "commands_multi_parallel": {
+        "label": "Mehrfachbefehl: gleichzeitige Server",
+        "help": "Auf wie vielen Servern ein Befehl an mehrere Server gleichzeitig läuft."
+      },
+      "commands_templates_per_server": {
+        "label": "Vorlagen je Server",
+        "help": "Wie viele Befehlsvorlagen ein Server haben darf."
+      },
+      "messages_max_text": {
+        "label": "Nachrichtenlänge",
+        "help": "Zeichen einer Nachricht."
+      },
+      "messages_max_recipients": {
+        "label": "Ausgewählte Empfänger",
+        "help": "Wie viele Benutzer sich für eine Nachricht einzeln auswählen lassen."
+      },
+      "messages_max_resolved_recipients": {
+        "label": "Empfänger je Nachricht",
+        "help": "An wie viele Benutzer eine Nachricht gehen darf; ein größerer Empfängerkreis wird abgelehnt."
+      },
+      "messages_per_hour": {
+        "label": "Nachrichten pro Stunde",
+        "help": "Nachrichten, die ein Konto pro Stunde senden darf; Löschen senkt die Zahl nicht."
+      },
+      "messages_max_comment": {
+        "label": "Kommentarlänge",
+        "help": "Zeichen eines Kommentars zu einer Nachricht."
+      },
+      "messages_comments_per_hour": {
+        "label": "Kommentare pro Stunde",
+        "help": "Kommentare, die ein Konto pro Stunde schreiben darf; Löschen senkt die Zahl nicht."
+      },
+      "messages_retention_days": {
+        "label": "Nachrichten-Aufbewahrung (Tage)",
+        "help": "Tage, die eine Nachricht aufbewahrt wird; danach wird sie mit ihren Kommentaren endgültig gelöscht."
+      },
+      "servers_http_parallel": {
+        "label": "Gleichzeitige Anfragen (HTTPS-API)",
+        "help": "Wie viele Befehle gleichzeitig an einen Spielserver mit HTTPS-API gehen."
+      },
+      "servers_connection_test_per_minute": {
+        "label": "Verbindungstests pro Minute",
+        "help": "Wie oft ein Konto im Serverdialog RCON-Daten testen darf."
+      },
+      "profiles_poll_interval": {
+        "label": "Prüfung der Spielprofile",
+        "help": "Wie oft das Panel nach geänderten Profildateien sucht."
+      },
+      "smtp_timeout": {
+        "label": "Zeitlimit für E-Mails",
+        "help": "Längste Zeit für eine E-Mail, vom Verbinden bis zum Ende."
+      },
+      "smtp_test_per_minute": {
+        "label": "Testmails pro Minute",
+        "help": "Wie viele Testmails ein Konto pro Minute senden darf."
+      },
+      "users_candidates_per_minute": {
+        "label": "Benutzersuchen pro Minute",
+        "help": "Wie oft ein Konto nach vorhandenen Benutzern zum Zuweisen suchen darf."
+      },
+      "agent_version_retry": {
+        "label": "Intervall der Versionssuche",
+        "help": "Wie oft das Panel den Agent nach einem Containerstart erneut nach der Spielversion fragt."
+      },
+      "agent_version_window": {
+        "label": "Dauer der Versionssuche",
+        "help": "Wie lange das Panel nach einem Containerstart nach der Spielversion sucht."
+      },
+      "agent_volume_interval": {
+        "label": "Messintervall der Volume-Größe",
+        "help": "Wie oft jeder Agent die belegte Größe seiner Volumes misst."
+      },
+      "agent_volume_stale": {
+        "label": "Alter der Volume-Größe",
+        "help": "Danach gilt eine gemessene Volume-Größe als veraltet."
+      },
+      "agents_fingerprint_pairing": {
+        "label": "Kopplung per Fingerabdruck",
+        "help": "Wartende Agents können freigegeben werden; schaltet sich nach 30 Minuten selbst aus."
+      },
+      "ui_shortcuts_enabled": {
+        "label": "Tastenkürzel",
+        "help": "Einzelne Tasten für häufige Aktionen, für alle."
+      },
+      "load_warn_percent": {
+        "label": "Lastwarnung ab (%)",
+        "help": "CPU und RAM von Servern und Hosts erscheinen ab diesem Anteil in der Warnfarbe, 50 bis 100 %. Der RAM eines Servers wird nur an seinem Limit gemessen."
+      },
+      "load_warn_duration": {
+        "label": "Zeit bis zur Warnung",
+        "help": "Wie lange die Last so hoch bleiben muss, bis gewarnt wird, 1 bis 60 Minuten."
+      },
+      "display_cpu": {
+        "label": "CPU anzeigen",
+        "help": "CPU-Last von Servern und Hosts."
+      },
+      "display_mem": {
+        "label": "RAM anzeigen",
+        "help": "Belegter Arbeitsspeicher von Servern und Hosts."
+      },
+      "display_ports": {
+        "label": "Ports anzeigen",
+        "help": "Spielports der Server."
+      },
+      "ratelimit_per_minute": {
+        "label": "Befehle pro Minute: {{role}}",
+        "help": "Ratenlimit je Benutzer und Server."
+      },
+      "ratelimit_burst": {
+        "label": "Befehle in Folge: {{role}}",
+        "help": "Wie viele auf einmal kommen dürfen, bevor das Limit greift."
+      },
+      "auth_totp_required": {
+        "label": "Zwei-Faktor-Anmeldung für alle",
+        "help": "Wer noch keine hat, muss sie vor allem anderen einrichten."
+      },
+      "auth_second_factor_window": {
+        "label": "Zeit für den Code",
+        "help": "Wie lange nach dem richtigen Passwort der Code folgen darf; auch 5 falsche Codes beenden die Anmeldung."
+      },
+      "auth_recovery_lifetime": {
+        "label": "Gültigkeit des Wiederherstellungslinks",
+        "help": "Wie lange ein Wiederherstellungslink für den zweiten Faktor gilt; nur der letzte zählt."
+      },
+      "auth_email_confirm_failures_per_hour": {
+        "label": "Fehlgeschlagene Adressbestätigungen pro Stunde",
+        "help": "Unbekannte, abgelaufene oder benutzte Bestätigungslinks je Client-Adresse (IPv6 je /64); gültige Links zählen nie."
+      },
+      "auth_recovery_per_hour": {
+        "label": "Wiederherstellungen pro Stunde",
+        "help": "Anfragen je Benutzer und je Client-Adresse (IPv6 je /64)."
+      },
+      "auth_recovery_workers": {
+        "label": "Gleichzeitige Wiederherstellungen",
+        "help": "Wiederherstellungsanfragen, die gleichzeitig im Hintergrund bearbeitet werden."
+      },
+      "auth_recovery_queue": {
+        "label": "Warteschlange für Wiederherstellungen",
+        "help": "Wiederherstellungsanfragen, die im Hintergrund warten; weitere werden mit derselben Antwort verworfen."
+      },
+      "accounts_unassigned_retention": {
+        "label": "Aufbewahrung von Konten ohne Rolle",
+        "help": "Wie lange ein Konto ohne die Rolle Server admin und ohne Zuweisung bleibt, bevor es gelöscht wird."
+      },
+      "email_confirm_lifetime": {
+        "label": "Gültigkeit der E-Mail-Bestätigung",
+        "help": "Wie lange der Link zum Bestätigen einer neuen E-Mail-Adresse benutzt werden kann."
+      },
+      "accounts_username_change_interval": {
+        "label": "Abstand zwischen Änderungen des eigenen Benutzernamens",
+        "help": "Wie lange es nach einer Änderung des eigenen Benutzernamens dauert, bis er erneut geändert werden kann."
+      }
+    },
+    "badDuration": "Eine Zahl mit h, min oder s verwenden, z. B. 72 h."
+  },
+  "audit": {
+    "explain": "Wer hat was wann getan; Server admins sehen nur die Einträge ihrer Zuständigkeit.",
+    "kind": "Art",
+    "time": "Zeit",
+    "action": "Aktion",
+    "user": "Benutzer",
+    "role": "Rolle",
+    "result": "Ergebnis",
+    "allKinds": "Art: alle",
+    "server": "Server",
+    "allServers": "Server: alle",
+    "kinds": {
+      "command": "Befehl",
+      "agent": "Agent",
+      "admin": "Verwaltung",
+      "auth": "Anmeldung"
+    },
+    "entries": "Audit-Einträge",
+    "details": "Details",
+    "none": "Keine Einträge."
+  },
+  "profile": {
+    "explain": "Deine Angaben und Anmeldung; Name und Kontakte sieht nur, wer dich verwaltet.",
+    "contacts": "Kontakte",
+    "contactKind": "Art des Kontakts",
+    "contactValue": "Kontakt",
+    "addContact": "Kontakt hinzufügen",
+    "pictureAlt": "Dein Profilbild",
+    "removePicture": "Bild entfernen",
+    "pictureRefused": "Das Bild wurde abgelehnt. Bitte ein kleines PNG oder JPEG verwenden.",
+    "passwordHint": "Beim Ändern des Passworts enden deine anderen Sitzungen.",
+    "passwordChanged": "Passwort geändert.",
+    "details": "Kontodaten",
+    "whoSees": "Andere sehen deinen Benutzernamen und dein Bild. Name, E-Mail und Kontakte sieht nur, wer dich verwaltet.",
+    "changePicture": "Bild ändern",
+    "choosePicture": "Bild auswählen (PNG oder JPEG)",
+    "username": "Benutzername",
+    "usernameEvery_one": "Du kannst ihn einmal am Tag ändern.",
+    "usernameEvery_other": "Du kannst ihn alle {{count}} Tage einmal ändern.",
+    "usernameNext": "Nächste Änderung: {{next}}",
+    "firstName": "Vorname",
+    "lastName": "Nachname",
+    "email": "E-Mail-Adresse",
+    "language": "Sprache",
+    "emailHint": "Für Benachrichtigungen und zum Wiederherstellen deines Kontos.",
+    "pending": "Bestätigung ausstehend",
+    "pendingText": "Wir haben einen Link an {{email}} gesendet. Bis du ihn bestätigst, wird weiter {{old}} verwendet. Der Link ist gültig bis {{until}}.",
+    "pendingTextNone": "Wir haben einen Link an {{email}} gesendet. Bis du ihn bestätigst, wird keine Adresse verwendet. Der Link ist gültig bis {{until}}.",
+    "resend": "Link erneut senden",
+    "cancelChange": "Änderung abbrechen",
+    "resent": "Wir haben einen neuen Link an {{email}} gesendet.",
+    "resendFailed": "Die E-Mail konnte nicht gesendet werden. Bitte später erneut versuchen.",
+    "mailFailed": "Deine anderen Änderungen sind gespeichert. Die E-Mail an {{email}} konnte nicht gesendet werden, daher wurde die Adresse nicht geändert. Bitte später erneut versuchen.",
+    "resendSetup": "Der E-Mail-Versand ist nicht richtig eingerichtet. Die Administration muss die E-Mail-Einstellungen prüfen.",
+    "mailSetup": "Deine anderen Änderungen sind gespeichert. Die E-Mail an {{email}} konnte nicht gesendet werden, daher wurde die Adresse nicht geändert. Der E-Mail-Versand ist nicht richtig eingerichtet. Die Administration muss die E-Mail-Einstellungen prüfen.",
+    "needNewEmail": "Neue E-Mail-Adresse",
+    "saved": "Änderungen gespeichert.",
+    "required": "Bitte einen Wert eingeben.",
+    "password": "Passwort"
+  },
+  "passwordConfirm": {
+    "title": "Mit Passwort bestätigen",
+    "explain": "Einige deiner Änderungen gelten erst nach Eingabe deines Passworts:",
+    "others": "Deine anderen Änderungen werden zusammen mit diesen gespeichert.",
+    "password": "Passwort",
+    "code": "Code aus deiner Authenticator-App",
+    "cancel": "Abbrechen",
+    "apply": "Änderungen anwenden",
+    "passwordWrong": "Passwort falsch.",
+    "codeWrong": "Code falsch.",
+    "codeUsed": "Dieser Code wurde bereits verwendet. Bitte auf den nächsten warten.",
+    "tooMany_one": "Zu viele Versuche. In {{count}} Minute erneut versuchen.",
+    "tooMany_other": "Zu viele Versuche. In {{count}} Minuten erneut versuchen."
+  },
+  "confirmEmail": {
+    "loading": "Link wird geprüft …",
+    "title": "E-Mail-Adresse bestätigen",
+    "forAccount": "Für das RCONductor-Konto von {{username}}. Der Link ist gültig bis {{until}}.",
+    "confirm": "Ich bestätige, dass diese E-Mail-Adresse stimmt",
+    "notYou": "Das bist nicht du? Diese Seite ignorieren; es ändert sich nichts.",
+    "doneTitle": "E-Mail-Adresse bestätigt",
+    "done": "{{email}} ist jetzt die Adresse deines Kontos. Benachrichtigungen und Wiederherstellungslinks gehen dorthin.",
+    "toPanel": "Zu RCONductor",
+    "goneTitle": "Dieser Link kann nicht mehr verwendet werden",
+    "goneAt": "Er ist am {{at}} abgelaufen, wurde bereits verwendet oder durch einen neueren Link ersetzt.",
+    "gone": "Er ist abgelaufen, wurde bereits verwendet oder durch einen neueren Link ersetzt.",
+    "newLink": "Für einen neuen Link anmelden und ihn in deinem Profil erneut anfordern.",
+    "signIn": "Anmelden",
+    "tooMany_one": "Zu viele Versuche. In {{count}} Minute erneut versuchen.",
+    "tooMany_other": "Zu viele Versuche. In {{count}} Minuten erneut versuchen.",
+    "failed": "Der Link konnte nicht geprüft werden. Bitte später erneut versuchen."
+  },
+  "profiles": {
+    "explain": "Die Spielprofile mit ihren Befehlen und das zusammengeführte Profil, das jeder deiner Server verwendet.",
+    "all": "Alle Spielprofile",
+    "details": "Details des Spielprofils",
+    "search": "Profile und Befehle suchen",
+    "searchLabel": "Spielprofile nach Name, Befehl oder Beschreibung suchen",
+    "empty": "Noch keine Spielprofile.",
+    "noMatch": "Keine Treffer.",
+    "failed": "Die Spielprofile konnten nicht geladen werden.",
+    "kind": {
+      "generic": "generisch",
+      "specific": "spezifisch"
+    },
+    "commandCount_one": "{{count}} Befehl",
+    "commandCount_other": "{{count}} Befehle",
+    "protocol": "Protokoll",
+    "caseSensitive": "Groß-/Kleinschreibung",
+    "stripPrefix": "Entferntes Präfix",
+    "maxLength": "Maximale Länge",
+    "wrappers": "Wrapper",
+    "separators": "Trennzeichen",
+    "defaultPort": "RCON-Port",
+    "gamePorts": "Spielports",
+    "yes": "ja",
+    "no": "nein",
+    "none": "keine",
+    "catalogOf": "Befehle von {{name}}",
+    "noCommands": "Keine Befehle.",
+    "params": "Parameter",
+    "optional": "optional",
+    "min": "min. {{value}}",
+    "max": "max. {{value}}",
+    "values": "Werte",
+    "type": {
+      "player": "Spieler",
+      "text": "Text",
+      "choice": "Auswahl",
+      "number": "Zahl"
+    },
+    "from": "aus",
+    "effective": "Wirksames Profil eines Servers",
+    "pickServer": "Server",
+    "pickServerOption": "Server auswählen",
+    "order": "Profile, oberstes zuerst",
+    "effectiveCatalog": "Wirksame Befehle",
+    "effectiveMissing": "Für diesen Server gibt es kein wirksames Profil.",
+    "effectiveFailed": "Das wirksame Profil konnte nicht geladen werden."
+  },
+  "twofactor": {
+    "title": "Zwei-Faktor-Anmeldung",
+    "isOn": "An: Die Anmeldung braucht einen Code aus deiner Authenticator-App.",
+    "isOff": "Aus: Die Anmeldung braucht nur das Passwort.",
+    "setupExplain": "Mit deinem Passwort bestätigen. Dann den QR-Code mit einer Authenticator-App scannen und den ersten Code eingeben.",
+    "password": "Dein Passwort",
+    "start": "Einrichten",
+    "scan": "Diesen QR-Code mit deiner Authenticator-App scannen oder den geheimen Schlüssel eintippen.",
+    "qr": "QR-Code für die Authenticator-App",
+    "secret": "Geheimer Schlüssel",
+    "copySecret": "Geheimen Schlüssel kopieren",
+    "uri": "Adresse für die App",
+    "copyUri": "Adresse kopieren",
+    "code": "Code aus der App",
+    "confirm": "Einschalten",
+    "nowOn": "Die Zwei-Faktor-Anmeldung ist an.",
+    "off": "Die Zwei-Faktor-Anmeldung ist aus.",
+    "switchOff": "Ausschalten",
+    "requiredOn": "Die Zwei-Faktor-Anmeldung ist für alle Pflicht; sie lässt sich nicht ausschalten.",
+    "requiredTitle": "Zwei-Faktor-Anmeldung einrichten",
+    "requiredExplain": "Die Zwei-Faktor-Anmeldung ist Pflicht. Bitte einrichten, um fortzufahren.",
+    "wrong": "Passwort oder Code falsch.",
+    "locked": "Zu viele Versuche. Bitte warten und erneut versuchen.",
+    "alreadyOn": "Die Zwei-Faktor-Anmeldung ist bereits an.",
+    "itemOn": "Zwei-Faktor-Anmeldung einschalten",
+    "itemOff": "Zwei-Faktor-Anmeldung ausschalten"
+  },
+  "recover": {
+    "title": "Zwei-Faktor-Anmeldung zurücksetzen",
+    "explain": "Benutzernamen eingeben. Ist die Zwei-Faktor-Anmeldung an und eine Adresse hinterlegt, geht ein Link an diese Adresse.",
+    "send": "Link senden",
+    "sent": "Falls ein Konto passt, ist ein Link unterwegs. Er ist nur kurze Zeit gültig.",
+    "redeemExplain": "Gib dein Passwort ein, um die Zwei-Faktor-Anmeldung zurückzusetzen. Danach meldest du dich mit deinem Passwort an.",
+    "reset": "Zurücksetzen",
+    "done": "Die Zwei-Faktor-Anmeldung ist zurückgesetzt; alle Sitzungen wurden beendet. Melde dich mit deinem Passwort an.",
+    "failed": "Der Link ist ungültig oder das Passwort ist falsch.",
+    "toLogin": "Zur Anmeldung"
+  },
+  "messages": {
+    "explain": "Deine Nachrichten mit den Panel-Benutzern auf deinen Servern.",
+    "list": "Nachrichten",
+    "none": "Noch keine Nachrichten.",
+    "noneSelected": "Keine Nachricht ausgewählt.",
+    "pick": "Zum Lesen links eine Nachricht auswählen.",
+    "message": "Nachricht",
+    "back": "Zurück zu den Nachrichten",
+    "close": "Schließen",
+    "more": "Mehr laden",
+    "new": "Neue Nachricht",
+    "to": "An",
+    "audience": {
+      "all": "Alle Benutzer",
+      "server_admins": "Server admins",
+      "moderators": "Moderatoren",
+      "users": "Ausgewählte Benutzer",
+      "scope": "Alle auf meinen Servern",
+      "scope_moderators": "Moderatoren auf meinen Servern"
+    },
+    "users": "Empfänger",
+    "noUsers": "Keine Benutzer zur Auswahl.",
+    "text": "Text",
+    "send": "Senden",
+    "sent": "Gesendet.",
+    "sentTo_one": "An {{count}} Empfänger gesendet.",
+    "sentTo_other": "An {{count}} Empfänger gesendet.",
+    "failed": "Fehlgeschlagen.",
+    "failedWith": "Fehlgeschlagen: {{reason}}",
+    "unreadMark": "neu",
+    "unread_one": "{{count}} ungelesene Nachricht",
+    "unread_other": "{{count}} ungelesene Nachrichten",
+    "mine": "von dir gesendet",
+    "comments_one": "{{count}} Kommentar",
+    "comments_other": "{{count}} Kommentare",
+    "recipients_one": "{{count}} Empfänger",
+    "recipients_other": "{{count}} Empfänger",
+    "delete": "Nachricht löschen",
+    "deleteTitle": "Diese Nachricht löschen?",
+    "deleteText": "Die Nachricht und ihre Kommentare verschwinden für alle Empfänger.",
+    "commentsLabel": "Kommentare",
+    "noComments": "Noch keine Kommentare.",
+    "moreComments": "Weitere Kommentare",
+    "comment": "Deine Antwort",
+    "sendComment": "Antworten",
+    "deleteComment": "Löschen"
+  },
+  "systemLog": {
+    "explain": "Ereignisse des Panels, älteste zuerst und automatisch aktualisiert, sowie auf Wunsch das Log eines Agents.",
+    "notice": "Kann Chatnachrichten von Spielern enthalten.",
+    "source": "Quelle",
+    "panel": "Panel",
+    "level": "Stufe",
+    "levels": {
+      "info": "Info und höher",
+      "warn": "Warnungen und Fehler",
+      "error": "Nur Fehler"
+    },
+    "levelName": {
+      "info": "Info",
+      "warn": "Warnung",
+      "error": "Fehler"
+    },
+    "period": "Zeitraum",
+    "periods": {
+      "hour": "Letzte Stunde",
+      "day": "Letzte 24 Stunden",
+      "week": "Letzte 7 Tage"
+    },
+    "periodAgent": "Das Log eines Agents zeigt die letzten Zeilen; der Zeitraum gilt für den Export.",
+    "entries": "Einträge",
+    "none": "Keine Einträge.",
+    "truncated": "Auf die Grenzwerte gekürzt; nicht alle Einträge werden angezeigt.",
+    "offline": "Der Agent ist offline.",
+    "unsupported": "Dieser Agent kann sein Log nicht senden.",
+    "agentFailed": "Der Agent konnte sein Log nicht lesen.",
+    "failed": "Fehlgeschlagen.",
+    "failedWith": "Fehlgeschlagen: {{reason}}",
+    "export": "Diagnosepaket herunterladen",
+    "exporting": "Paket wird vorbereitet …"
+  },
+  "zones": {
+    "title": "Zonen",
+    "description": "Server admins je Server und Zonen mit Servern je Bereich. Personen werden unter Benutzer bearbeitet.",
+    "invite": "Einladen",
+    "tabAdmins": "Server admins",
+    "tabAreas": "Zonen nach Bereich",
+    "area": "Bereich",
+    "noAreas": "Noch kein Bereich. Ein Bereich entsteht aus den Server admins seiner Server.",
+    "noAdmin": "Kein Admin",
+    "servers_one": "{{count}} Server",
+    "servers_other": "{{count}} Server",
+    "adminsHint": "Eine Serverkarte auf einen Admin ziehen, um ihre Admins zu ersetzen; mit gedrückter Strg-Taste zusätzlich zuweisen. Per Tastatur: Kartenmenü „Verschieben zu …“ oder „Zusätzlich zuweisen an …“. Vor der Vorschau wird nichts gespeichert.",
+    "adminsHintPhone": "Auf dem Smartphone „Verschieben zu …“ im Kartenmenü verwenden. Vor der Vorschau wird nichts gespeichert.",
+    "areaHint": "Server zwischen den Zonen dieses Bereichs ziehen. Personen sind hier nur lesbar.",
+    "areaHintPhone": "Auf dem Smartphone „Verschieben zu …“ im Kartenmenü verwenden.",
+    "actionsFor": "Aktionen für {{name}}",
+    "moveTo": "Verschieben zu …",
+    "alsoAssign": "Zusätzlich zuweisen an …",
+    "removeAdmin": "Admin {{name}} entfernen",
+    "save": "Änderungen speichern",
+    "conflict": "Das wurde inzwischen von jemand anderem geändert. Der aktuelle Stand ist geladen; bitte prüfen und erneut versuchen.",
+    "unassigned": "Nicht zugewiesen",
+    "newZone": "Neue Zone",
+    "zoneSettings": "Einstellungen der Zone {{name}}",
+    "edit": "Name und say-Präfix ändern",
+    "inviteHere": "In diese Zone einladen",
+    "delete": "Zone löschen",
+    "deleteTitle": "Zone {{name}} löschen?",
+    "deleteText": "Nur eine leere Zone kann gelöscht werden: ohne Server, Zuweisungen und Einladungen.",
+    "prefix": "say-Präfix {{prefix}}",
+    "noPrefix": "kein say-Präfix",
+    "awaitingApproval": "wartet auf Freigabe",
+    "noServersYet": "Noch keine Server: Die Personen hier haben keine Rechte.",
+    "moveTitle": "In Zone {{zone}} verschieben?",
+    "moveConfirm": "Verschieben",
+    "zoneExplain": "Eine Zone fasst Server eines Bereichs zusammen; Rechte auf ihren Servern entstehen durch Zuweisungen.",
+    "name": "Name",
+    "sayPrefix": "say-Präfix",
+    "preview": {
+      "title": "Vorschau der Änderungen",
+      "explain": "Bis zur Bestätigung wird nichts gespeichert.",
+      "nothing": "Diese Änderung wirkt sich nicht auf Zonen aus. Bis zur Bestätigung wird nichts gespeichert.",
+      "general": "Server admins",
+      "zone": "Zone {{name}}",
+      "back": "Zurück",
+      "askPartial": "Nur ein Teil der Zone {{zone}} ändert sich. Was geschieht mit den geänderten Servern?",
+      "askLast": "Zone {{zone}} verliert ihren letzten Admin. Behalten oder auflösen?"
+    },
+    "choice": {
+      "copy": "Als neue Zone kopieren",
+      "copyHint": "Die geänderten Server werden eine neue Zone im neuen Bereich; die Personen behalten ihren Zugriff.",
+      "unassigned": "In „Nicht zugewiesen“ legen",
+      "unassignedHint": "Die geänderten Server kommen in „Nicht zugewiesen“; die Personen der Zone verlieren den Zugriff darauf.",
+      "assign_all": "Allen Servern zuweisen",
+      "assign_allHint": "Die Änderung gilt für alle Server der Zone; die Zone zieht als Ganzes um.",
+      "keep": "Bei mir behalten",
+      "keepHint": "Die Zone bleibt ohne Server admin; Moderatoren und Supporter arbeiten weiter.",
+      "dissolve": "Auflösen",
+      "dissolveHint": "Die Server kommen in „Nicht zugewiesen“, und die Zuweisungen der Zone enden."
+    }
+  },
+  "invite14": {
+    "title": "Einladen oder zuweisen",
+    "explainLink": "Der Link funktioniert für neue und für vorhandene Konten. Wer schon ein Konto hat, meldet sich an und sieht „Einladung offen“ unter Dein Profil › Zuweisungen.",
+    "explainUser": "Das Konto bekommt eine Zuweisung in jeder gewählten Zone.",
+    "mode": {
+      "user": "Vorhandenes Konto",
+      "link": "Einladungslink"
+    },
+    "user": "Benutzer",
+    "member": "Konto ohne Rolle",
+    "memberHint": "Ein Konto ohne Rolle hat keine Rechte, bis es Server admin wird oder eine Zuweisung bekommt.",
+    "zonesOf": "Zonen des Bereichs {{area}}",
+    "noZones": "Noch keine Zone.",
+    "list": "Befehlsliste",
+    "chooseList": "Befehlsliste auswählen",
+    "passableOnly": "Listen für Supporter dürfen nur weitergebbare Befehle enthalten.",
+    "mayManage": "Darf Supporter verwalten",
+    "assign": "Zuweisen",
+    "assigned": "Zugewiesen.",
+    "invite": "Einladen",
+    "sent": "Einladung an {{name}} gesendet",
+    "duplicate": "Das Konto hat in einer dieser Zonen bereits eine Zuweisung.",
+    "alreadyAssigned": "bereits zugewiesen",
+    "serverAdminOfArea": "Das Konto ist Server admin dieses Bereichs und kann hier nicht Moderator oder Supporter sein.",
+    "zones": "Zonen"
+  },
+  "userCombobox": {
+    "placeholder": "Mindestens 2 Zeichen des Benutzernamens eingeben",
+    "results": "Passende Benutzer",
+    "searching": "Suche läuft …",
+    "none": "Keine passenden Benutzer",
+    "failed": "Die Suche ist fehlgeschlagen"
+  },
+  "assignments": {
+    "description": "Deine Zuweisungen, Rollen als Server admin und offenen Einladungen.",
+    "approveSupporters": "Von Moderatoren hinzugefügte Supporter warten auf meine Freigabe",
+    "approveSupportersHint": "Gilt für Zuweisungen und Einladungen von Supportern in deinen Bereichen; freigegeben wird unter Benutzer.",
+    "tab": {
+      "profile": "Profil",
+      "assignments": "Zuweisungen"
+    },
+    "none": "Du hast keine Zuweisungen.",
+    "role": "Rolle",
+    "where": "Wo",
+    "servers": "Server",
+    "actions": "Aktionen",
+    "area": "Bereich",
+    "zone": "Zone {{zone}}",
+    "zones_one": "{{count}} Zone",
+    "zones_other": "{{count}} Zonen",
+    "leave": "Verlassen",
+    "leaveZone": "Zone {{zone}} verlassen",
+    "leaveZoneTitle": "Zone {{zone}} verlassen?",
+    "leaveZoneText": "Du verlierst den Zugriff auf die Server dieser Zone. Wer die Zone verwaltet, bekommt eine Nachricht.",
+    "leaveAdmin": "Rolle als Server admin abgeben: {{servers}}",
+    "leaveAdminTitle": "Rolle als Server admin abgeben?",
+    "leaveAdminText": "Du bist dann nicht mehr Server admin von {{servers}}. Andere Admins dieser Server übernehmen; gibt es keine, bekommt der RCON admin eine Nachricht.",
+    "lastOne": "Das ist deine letzte Zuweisung. Ohne eine neue wird dein Konto nach der Wartezeit gelöscht.",
+    "invitationOpen": "Einladung offen",
+    "accept": "Einladung annehmen",
+    "decline": "Einladung ablehnen",
+    "banner": "Du hast derzeit keine Rechte. Dein Konto wird am {{date}} gelöscht, wenn du bis dahin keine Zuweisung annimmst."
+  },
+  "userZones": {
+    "title": "Zuweisungen",
+    "none": "Keine Zuweisung in deinen Bereichen.",
+    "row": "{{role}} · Zone {{zone}}",
+    "remove": "Entfernen",
+    "approve": "Freigeben",
+    "assign": "+ Zone zuweisen",
+    "accountRcon": "Sperren, Löschen und Zurücksetzen von Passwort, Zwei-Faktor und Sitzungen: nur RCON admin.",
+    "currentList": "Aktuelle Liste",
+    "unassigned": "Nicht zugewiesen",
+    "deletedOn": "Löschung am {{date}}"
+  },
+  "landing": {
+    "serversSub": "läuft: {{running}} · gestoppt: {{stopped}} · Fehler: {{error}}",
+    "agents": "Agents online",
+    "waiting": "Wartet auf dich",
+    "waitingSub": "Freigaben",
+    "unread": "Ungelesene Nachrichten",
+    "attention": "Braucht Aufmerksamkeit",
+    "nothing": "Gerade braucht nichts deine Aufmerksamkeit.",
+    "assignmentWaits": "Zuweisung als {{role}} wartet auf Freigabe",
+    "invite": "Einladung",
+    "inviteWaits": "als {{role}} wartet auf Freigabe",
+    "emailWaits": "wartet auf Bestätigung",
+    "latest": "Neueste Nachrichten",
+    "noMessages": "Keine Nachrichten.",
+    "allMessages": "Alle Nachrichten",
+    "yours": "Deine Server",
+    "allServers": "Alle Konsolen"
+  },
+  "layout": {
+    "required": "Pflichtfeld",
+    "unsaved_one": "{{count}} ungespeicherte Änderung",
+    "unsaved_other": "{{count}} ungespeicherte Änderungen",
+    "discard": "Verwerfen",
+    "save": "Änderungen speichern"
+  },
+  "error": {
+    "agent": {
+      "busy": "Der Agent nimmt gerade keine weiteren Aufträge an.",
+      "log_failed": "Der Agent konnte sein Log nicht lesen.",
+      "name_control": "Ein Anzeigename darf keine Steuerzeichen enthalten.",
+      "name_length": "Ein Anzeigename hat höchstens {{max}} Zeichen.",
+      "name_required": "Bitte einen Anzeigenamen eingeben.",
+      "no_own_log": "Der Agent sendet sein eigenes Log nicht.",
+      "unavailable": "Der Agent ist nicht verbunden.",
+      "unsupported": "Der Agent unterstützt das nicht. Bitte den Agent aktualisieren."
+    },
+    "assignment": {
+      "already_assigned": "In dieser Zone bereits zugewiesen.",
+      "manage_supporters": "Nur Moderatoren dürfen Supporter verwalten.",
+      "rcon_admin": "Der RCON admin braucht keine Zuweisung.",
+      "role": "Die Rolle muss Moderator oder Supporter sein.",
+      "server_admin_of_area": "Ist Server admin dieses Bereichs.",
+      "unassigned": "Zur Zone „Nicht zugewiesen“ gibt es keine Zuweisung."
+    },
+    "auth": {
+      "code_used": "Dieser Code wurde bereits verwendet. Bitte auf den nächsten warten.",
+      "code_wrong": "Der Code ist falsch.",
+      "credentials": "Benutzername oder Passwort ist falsch.",
+      "fields_required": "Bitte Benutzernamen und Passwort eingeben.",
+      "locked": "Zu viele Versuche. Bitte warten und erneut versuchen.",
+      "no_pending": "Die Anmeldung ist abgelaufen. Bitte erneut anmelden.",
+      "password_wrong": "Das Passwort ist falsch.",
+      "recovery_invalid": "Der Link oder das Passwort ist ungültig."
+    },
+    "avatar": {
+      "colors": "Ein Profilbild muss in RGB oder Graustufen vorliegen.",
+      "format": "Ein Profilbild muss ein PNG- oder JPEG-Bild sein.",
+      "pixels": "Ein Profilbild hat höchstens {{max}} × {{max}} Pixel.",
+      "too_large": "Das Profilbild ist zu groß; höchstens {{max}} MiB.",
+      "unreadable": "Das Bild lässt sich nicht lesen."
+    },
+    "candidate": {
+      "query_length": "Bitte {{min}} bis {{max}} Zeichen eingeben.",
+      "rate_limited": "Zu viele Suchen, bitte später erneut versuchen.",
+      "zone_count": "Bitte höchstens {{max}} Zonen auswählen."
+    },
+    "command": {
+      "extra_argument": "Der Befehl hat ein unerwartetes Argument.",
+      "length": "Der Befehl ist leer oder zu lang.",
+      "message_form": "Das Spielprofil hat keine bekannte Nachrichtenform.",
+      "param_choice": "{{name}}: keiner der Werte {{values}}.",
+      "param_missing": "{{name}}: fehlt.",
+      "param_number": "{{name}}: keine ganze Zahl.",
+      "param_player": "{{name}}: kein Spielername.",
+      "param_range": "{{name}}: außerhalb des gültigen Bereichs.",
+      "required": "Bitte einen Befehl eingeben.",
+      "server_count": "Höchstens {{max}} Server auf einmal.",
+      "server_required": "Bitte mindestens einen Server auswählen.",
+      "timeout": "Der Spielserver hat nicht rechtzeitig geantwortet.",
+      "too_long": "Die Nachricht ist zu lang für den Server."
+    },
+    "diagnostics": {
+      "after": "Die Position im Log muss mindestens 1 sein.",
+      "busy": "Zu viele Diagnosepakete gleichzeitig.",
+      "level": "Die Stufe muss Info, Warnung oder Fehler sein.",
+      "period": "Der Zeitraum muss nach seinem Beginn enden und umfasst höchstens {{days}} Tage.",
+      "source": "Die Quelle muss das Panel oder ein Agent sein."
+    },
+    "email": {
+      "mail_failed": "Die Bestätigungsmail konnte nicht gesendet werden. Bitte später erneut versuchen.",
+      "mail_setup": "Die Bestätigungsmail konnte nicht gesendet werden. Die E-Mail-Konfiguration des Panels muss geprüft werden.",
+      "no_pending": "Keine Adresse wartet auf ihren Link."
+    },
+    "favorite": {
+      "count": "Höchstens {{max}} Favoriten.",
+      "unknown_server": "Unbekannter Server {{id}}."
+    },
+    "invite": {
+      "invalid": "Die Einladung ist ungültig oder abgelaufen.",
+      "one_area": "Die Zonen einer Einladung müssen zu einem Bereich gehören.",
+      "role": "Die Rolle muss Mitglied, Moderator oder Supporter sein.",
+      "target_gone": "Eine Zone oder die Liste der Einladung gibt es nicht mehr.",
+      "unassigned": "In die Zone „Nicht zugewiesen“ gibt es keine Einladung.",
+      "used": "Die Einladung wurde bereits verwendet.",
+      "zone_count": "Eine Einladung nennt 1 bis {{max}} Zonen."
+    },
+    "list": {
+      "area_required": "Bitte einen Bereich auswählen.",
+      "command_twice": "Der Befehl „{{command}}“ steht doppelt in der Liste.",
+      "in_use": "Zuweisungen oder Einladungen verwenden die Liste.",
+      "name_length": "Ein Name hat 1 bis {{max}} Zeichen.",
+      "name_taken": "Du hast bereits eine Liste mit diesem Namen.",
+      "name_taken_owner": "Unter demselben Besitzer gibt es bereits eine Liste mit diesem Namen.",
+      "not_passable": "Eine Liste für Supporter enthält nur weitergebbare Befehle.",
+      "other_area": "Die Liste muss zum Bereich der Zone gehören.",
+      "path_control": "Ein Befehlspfad darf keine Steuerzeichen enthalten.",
+      "path_length": "Ein Befehlspfad hat 1 bis {{max}} Zeichen.",
+      "supporter_uses": "Die Liste wird für Supporter verwendet, daher bleiben alle ihre Befehle weitergebbar."
+    },
+    "log_mask": {
+      "budget_ms": "Die Zeit pro Zeilenblock muss {{min}} bis {{max}} ms betragen.",
+      "max_text_chars": "Die Länge eines Textes muss {{min}} bis {{max}} Zeichen betragen.",
+      "max_texts": "Die Anzahl der Texte muss {{min}} bis {{max}} betragen.",
+      "text": "Text {{position}} muss {{min}} bis {{max}} Zeichen in einer Zeile haben.",
+      "text_count": "Höchstens {{max}} Texte."
+    },
+    "message": {
+      "no_recipient": "Niemand würde diese Nachricht erhalten.",
+      "rate_limited": "Zu viele Nachrichten in der letzten Stunde.",
+      "text_length": "Der Text ist zu lang.",
+      "text_required": "Bitte einen Text eingeben.",
+      "too_many_recipients": "Zu viele Benutzer würden diese Nachricht erhalten.",
+      "user_count": "Es sind zu viele Benutzer ausgewählt.",
+      "user_twice": "Ein Konto ist doppelt ausgewählt.",
+      "user_unknown": "Ein ausgewähltes Konto existiert nicht.",
+      "users_not_allowed": "Einzelne Benutzer lassen sich nur bei einer Nachricht an ausgewählte Benutzer auswählen.",
+      "users_required": "Bitte mindestens ein Konto auswählen."
+    },
+    "panel": {
+      "busy": "Das Panel ist ausgelastet, bitte erneut versuchen.",
+      "no_ui": "Die Weboberfläche ist nicht gebaut."
+    },
+    "password": {
+      "current_wrong": "Das aktuelle Passwort ist falsch.",
+      "length": "Das Passwort muss {{min}} bis {{max}} Zeichen haben.",
+      "same": "Das neue Passwort muss sich vom aktuellen unterscheiden."
+    },
+    "request": {
+      "body_required": "Die Anfrage hat keinen Inhalt.",
+      "changed": "Von jemand anderem geändert – bitte neu laden.",
+      "cursor": "Die Liste hat sich geändert – bitte neu laden.",
+      "forbidden": "Für dieses Konto nicht erlaubt.",
+      "header_missing": "Der Browser hat einen erforderlichen Header nicht gesendet.",
+      "invalid": "Die Anfrage ist ungültig.",
+      "limit": "Die Anzahl der Einträge muss {{min}} bis {{max}} betragen.",
+      "not_implemented": "{{operation}} ist noch nicht umgesetzt.",
+      "origin": "Die Adresse der Seite ist nicht erlaubt.",
+      "precondition": "Die zuvor gelesene Version fehlt – bitte neu laden.",
+      "too_large": "Die Anfrage ist zu groß.",
+      "unreadable": "Die Anfrage konnte nicht gelesen werden.",
+      "value": "Der Wert ist ungültig."
+    },
+    "server": {
+      "action": "Die Aktion muss Starten, Stoppen oder Neu starten sein.",
+      "action_refused": "Der Agent oder Docker hat die Aktion abgelehnt.",
+      "action_timeout": "Die Aktion wurde nicht rechtzeitig fertig.",
+      "agent": "Der Agent ist unbekannt oder nicht aktiv.",
+      "agent_and_container": "Agent und Container müssen zusammen gesetzt werden.",
+      "certificate_untrusted": "Bitte zuerst die Verbindung testen und dem Zertifikat des Servers vertrauen.",
+      "container_bound": "Dieser Container gehört bereits zu einem anderen Server.",
+      "container_name": "Ein Containername besteht aus Buchstaben, Ziffern, _ . - (höchstens 255).",
+      "fingerprint": "Der Fingerabdruck muss der SHA-256-Wert des Zertifikats in Hexadezimalziffern sein.",
+      "game_port": "Ein Spielport braucht einen Port von 1 bis 65535, TCP oder UDP und einen Namen.",
+      "host": "Der Host muss eine IP-Adresse oder ein Hostname sein.",
+      "host_length": "Der Host hat 1 bis {{max}} Zeichen.",
+      "log_lines": "Die Anzahl der Zeilen muss {{min}} bis {{max}} betragen.",
+      "name_control": "Ein Name darf keine Steuerzeichen enthalten.",
+      "name_length": "Ein Name hat 1 bis {{max}} Zeichen.",
+      "name_taken": "Es gibt bereits einen Server mit diesem Namen.",
+      "other_protocol": "Die Profile brauchen das Protokoll des Servers ({{protocol}}); das Protokoll nur zusammen mit neuen Zugangsdaten ändern.",
+      "password_length": "Das Passwort hat 1 bis {{max}} Zeichen.",
+      "port": "Der Port muss zwischen {{min}} und {{max}} liegen.",
+      "profile_count": "Bitte höchstens {{max}} Profile auswählen.",
+      "profile_dialects": "Alle Profile eines Servers brauchen denselben HTTP-API-Dialekt.",
+      "profile_protocols": "Alle Profile eines Servers brauchen dasselbe Protokoll.",
+      "profile_required": "Bitte mindestens ein Profil auswählen.",
+      "profile_twice": "Ein Profil ist doppelt ausgewählt.",
+      "profile_unknown": "Unbekanntes Profil.",
+      "protocol": "Das Protokoll des Profils wird nicht unterstützt.",
+      "required": "Name, Profil, Host und Passwort sind erforderlich.",
+      "test_password": "Bitte das RCON-Passwort eingeben.",
+      "test_required": "Profil und Host sind erforderlich."
+    },
+    "session": {
+      "password_change_required": "Bitte zuerst dein Passwort ändern.",
+      "totp_setup_required": "Bitte zuerst die Zwei-Faktor-Anmeldung einrichten."
+    },
+    "setting": {
+      "duration": "{{setting}}: bitte eine Dauer von {{min}} bis {{max}} eingeben.",
+      "duration_form": "{{setting}}: bitte eine Dauer wie 24h eingeben.",
+      "number": "{{setting}}: bitte eine ganze Zahl von {{min}} bis {{max}} eingeben.",
+      "switch": "{{setting}}: nur an oder aus ist möglich.",
+      "unknown": "Unbekannte Einstellung {{setting}}.",
+      "value": "{{setting}}: Der Wert ist ungültig."
+    },
+    "smtp": {
+      "ca_fetch": "Die URL konnte nicht gelesen werden.",
+      "ca_http_status": "Die URL hat mit HTTP {{status}} geantwortet.",
+      "ca_in_use": "Die CA wird verwendet; bitte zuerst eine andere Art des Vertrauens wählen.",
+      "ca_missing": "Bitte zuerst eine Root-CA hochladen.",
+      "ca_not_ca": "Das Zertifikat ist kein CA-Zertifikat.",
+      "ca_not_confirmed": "Das Zertifikat ist nicht das bestätigte.",
+      "ca_not_pem": "Das ist kein PEM-Zertifikat.",
+      "ca_one": "Bitte genau ein Zertifikat angeben.",
+      "ca_redirect": "Die URL leitet auf einen anderen Host um.",
+      "ca_timeout": "Die URL hat nicht rechtzeitig geantwortet.",
+      "ca_too_large": "Das Zertifikat ist größer als {{max}} KiB.",
+      "ca_unreadable": "Das Zertifikat lässt sich nicht lesen.",
+      "ca_untrusted": "Dem Zertifikat der Website dieser URL wird nicht vertraut.",
+      "ca_url": "Bitte eine https-URL ohne Benutzer und Passwort angeben.",
+      "ca_url_https": "Bitte eine https-URL angeben.",
+      "encryption": "Als Verschlüsselung sind nur keine, STARTTLS oder SSL möglich.",
+      "fingerprint_digits": "Ein SHA-256-Fingerabdruck besteht nur aus Hexadezimalziffern.",
+      "fingerprint_length": "Ein SHA-256-Fingerabdruck hat {{digits}} Hexadezimalziffern.",
+      "host": "Der Host muss ein Hostname oder eine IP-Adresse sein.",
+      "not_set_up": "Bitte zuerst Host und Absenderadresse eintragen.",
+      "password_length": "Das Passwort hat höchstens {{max}} Zeichen.",
+      "port": "Der Port muss zwischen {{min}} und {{max}} liegen.",
+      "recipient": "Als Empfängeradresse ist nur eine einfache E-Mail-Adresse möglich.",
+      "sender": "Als Absenderadresse ist nur eine einfache E-Mail-Adresse möglich.",
+      "trust": "Vertraut werden kann nur per öffentlicher CA, eigener CA oder Fingerabdruck.",
+      "user": "Der Benutzer ist zu lang oder enthält Steuerzeichen.",
+      "user_needs_tls": "Benutzer und Passwort brauchen STARTTLS oder SSL."
+    },
+    "template": {
+      "count": "Ein Server hat höchstens {{max}} Vorlagen.",
+      "first_word": "Das erste Wort einer Vorlage ist fester Text.",
+      "length": "Eine Vorlage ist ein Befehl mit 1 bis {{max}} Zeichen.",
+      "name_length": "Ein Name hat 1 bis {{max}} Zeichen.",
+      "name_taken": "Dieser Server hat bereits eine Vorlage mit diesem Namen.",
+      "placeholder_count": "Eine Vorlage hat höchstens {{max}} Platzhalter."
+    },
+    "totp": {
+      "active": "Die Zwei-Faktor-Anmeldung ist bereits an.",
+      "own_required": "Richte die Zwei-Faktor-Anmeldung zuerst unter Dein Profil für dich selbst ein, bevor du sie für alle vorschreibst.",
+      "required": "Die Zwei-Faktor-Anmeldung ist für alle Pflicht."
+    },
+    "user": {
+      "contact_control": "Ein Kontakt darf keine Steuerzeichen enthalten.",
+      "contact_count": "Höchstens {{max}} Kontakte.",
+      "contact_length": "Ein Kontakt hat höchstens {{max}} Zeichen.",
+      "contact_name": "Ein Kontaktname hat 1 bis 32 Zeichen aus a-z, 0-9 und _.",
+      "email": "Als E-Mail ist nur eine einzelne, einfache Adresse möglich.",
+      "emergency_pseudonym": "Der Benutzername des Notfall-Admins bleibt unverändert.",
+      "first_name_control": "Der Vorname darf keine Steuerzeichen enthalten.",
+      "first_name_length": "Der Vorname hat höchstens {{max}} Zeichen.",
+      "language": "Unbekannte Sprache.",
+      "last_name_control": "Der Nachname darf keine Steuerzeichen enthalten.",
+      "last_name_length": "Der Nachname hat höchstens {{max}} Zeichen.",
+      "pseudonym_characters": "Ein Benutzername besteht nur aus Buchstaben, Ziffern, Leerzeichen und . _ -",
+      "pseudonym_length": "Ein Benutzername hat {{min}} bis {{max}} Zeichen.",
+      "pseudonym_locked": "Der Benutzername wurde erst kürzlich geändert; eine neue Änderung ist später möglich.",
+      "pseudonym_reserved": "Dieser Benutzername ist reserviert.",
+      "pseudonym_taken": "Dieser Benutzername ist vergeben.",
+      "role": "Die Rolle muss Mitglied sein.",
+      "supporter_release": "Ob ein Moderator Supporter verwalten darf, wird bei der Zuweisung festgelegt."
+    },
+    "zone": {
+      "admin_not_possible": "Dieses Konto kann nicht Server admin sein: {{id}}",
+      "conflict": "Von jemand anderem geändert, Name vergeben oder in Verwendung.",
+      "decision_required": "Für eine Zone fehlt noch eine Entscheidung.",
+      "name": "Der Name muss 1 bis {{max}} druckbare Zeichen haben.",
+      "say_prefix": "Das Präfix hat höchstens {{max}} druckbare Zeichen ohne §.",
+      "server_other_area": "Dieser Server gehört zu einem anderen Bereich: {{id}}",
+      "server_twice": "Dieser Server ist doppelt aufgeführt: {{id}}",
+      "unassigned_rename": "Die Zone „Nicht zugewiesen“ kann nicht umbenannt werden."
+    }
+  },
+  "notice": {
+    "zone_moved": "Die Zone {{zone}} gehört jetzt zu anderen Server admins.",
+    "moderator_left": "{{name}} hat die Zone {{zone}} als Moderator verlassen.",
+    "supporter_left": "{{name}} hat die Zone {{zone}} als Supporter verlassen.",
+    "admin_left_one": "{{name}} ist nicht mehr Server admin von {{count}} Server.",
+    "admin_left_other": "{{name}} ist nicht mehr Server admin von {{count}} Servern.",
+    "last_admin_left_one": "{{name}} war letzter Server admin von {{count}} Server und hat die Rolle abgegeben; der Server hat jetzt keinen Server admin.",
+    "last_admin_left_other": "{{name}} war letzter Server admin von {{count}} Servern und hat die Rolle abgegeben; die Server haben jetzt keinen Server admin."
+  },
+  "effect": {
+    "zone_moves": "Die Zone {{zone}} geht als Ganzes an ihre neuen Admins über.",
+    "new_unassigned_one": "{{count}} Server kommt in die Zone „Nicht zugewiesen“ seiner neuen Admins.",
+    "new_unassigned_other": "{{count}} Server kommen in die Zone „Nicht zugewiesen“ ihrer neuen Admins.",
+    "zone_split_one": "Die Zone {{zone}} wird auf {{count}} Admin-Gruppe aufgeteilt.",
+    "zone_split_other": "Die Zone {{zone}} wird auf {{count}} Admin-Gruppen aufgeteilt.",
+    "last_admin": "Die Zone {{zone}} verliert ihren letzten Admin.",
+    "promotion_one": "{{count}} Person der Zone {{zone}} wird Admin der Zone; ihre Zuweisung endet.",
+    "promotion_other": "{{count}} Personen der Zone {{zone}} werden Admins der Zone; ihre Zuweisungen enden.",
+    "admin_gains_one": "Ein Admin bekommt {{count}} Server dazu.",
+    "admin_gains_other": "Ein Admin bekommt {{count}} Server dazu.",
+    "admin_loses_one": "Ein Admin verliert {{count}} Server.",
+    "admin_loses_other": "Ein Admin verliert {{count}} Server.",
+    "people_lose_one": "{{count}} Person der alten Zone verliert den Zugriff, Server: {{servers}}.",
+    "people_lose_other": "{{count}} Personen der alten Zone verlieren den Zugriff, Server: {{servers}}.",
+    "people_gain_one": "{{count}} Person der Zone {{zone}} erhält Zugriff, Server: {{servers}}.",
+    "people_gain_other": "{{count}} Personen der Zone {{zone}} erhalten Zugriff, Server: {{servers}}."
+  }
+}

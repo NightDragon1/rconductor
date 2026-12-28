@@ -1,0 +1,36 @@
+{
+  "RCON": ["RCON"],
+  "Moderator": ["moderator"],
+  "Supporter": ["supporter"],
+  "Agent": ["agent"],
+  "Zone": ["zone"],
+  "Audit": ["audit"],
+  "Host": ["host"],
+  "Server admin": ["server admin"],
+  "RCON admin": ["RCON admin"],
+  "Console": ["konzol"],
+  "Command list": [
+    "zoznam príkazov",
+    "zoznamu príkazov",
+    "zoznamy príkazov",
+    "zoznamov príkazov",
+    "zozname príkazov",
+    "zoznamoch príkazov"
+  ],
+  "Command": ["príkaz"],
+  "Settings": ["nastaven"],
+  "Game profile": [
+    "herný profil",
+    "herného profilu",
+    "hernom profile",
+    "herné profily",
+    "herných profilov"
+  ],
+  "Template": ["šablón"],
+  "Invitation": ["pozvánk", "pozvánok"],
+  "Assignment": ["priraden"],
+  "Backup": ["záloh"],
+  "Fingerprint": ["odtlač"],
+  "Session": ["relác"],
+  "Two-factor": ["dvojfaktor"]
+}
