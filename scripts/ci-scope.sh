@@ -34,9 +34,10 @@ SQLC='^(migrations/|internal/store/queries/|internal/store/sqlitedb/|sqlc\.yaml$
 # read stay code (README.md: Go and release script tests; the user guide
 # pages checked against the code; the logo templates, from which the web
 # test of scripts/logo.sh checks the generated files; the Docker Hub texts,
-# which the release test compares with scripts/dockerhub-overview.sh).
+# which the release test compares with scripts/dockerhub-overview.sh;
+# everything below a folder fixtures/ or testdata/).
 DOCS='(\.md$|^docs/|^assets/|^LICENSE|^\.github/ISSUE_TEMPLATE/)'
-DOCTESTED='^(README\.md|docs/user/configuration\.md|docs/user/technical\.md|assets/logo/.*|deploy/dockerhub/overview-.*\.md)$'
+DOCTESTED='^(README\.md|docs/user/configuration\.md|docs/user/technical\.md|assets/logo/.*|deploy/dockerhub/overview-.*\.md)$|(^|/)(fixtures|testdata)/'
 # Paths that need none of these stages.
 NONE='^(acceptance/|\.claude/|\.github/|\.githooks/|deploy/|docs/|scripts/|tools/|\.dockerignore$|\.editorconfig$|\.gitattributes$|\.gitignore$|\.golangci\.yml$|CHANGELOG\.md$|CLAUDE\.md$|CONTRIBUTING\.md$|Dockerfile$|LICENSE$|README\.md$|SECURITY\.md$|THIRD_PARTY_NOTICES\.md$|renovate\.json$)'
 

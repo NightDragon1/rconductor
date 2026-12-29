@@ -77,7 +77,7 @@ def world():
     W["new"] = {r.put({"cfg": "release running"})}
     W["repo"] = r
     W["rel"] = [
-        {"id": i, "tag_name": t, "draft": bool(dr)}
+        {"id": i, "tag_name": t, "draft": bool(dr), "assets": [{"name": "SHA256SUMS"}, {"name": "SHA256SUMS.sigstore.json"}]}
         for i, (t, dr) in enumerate(
             [
                 ("v1.0", 0),
@@ -229,7 +229,7 @@ PORT = S.server_port
 threading.Thread(target=S.serve_forever, daemon=True).start()
 
 
-def run(mode, kind, fail=None, fresh=True, deny=None, gone=None, **ex):
+def run(mode, kind, fail=None, fresh=True, deny=None, gone=None, none=False, **ex):
     global W, ALL
     if fresh:
         W = world()
@@ -257,7 +257,10 @@ def run(mode, kind, fail=None, fresh=True, deny=None, gone=None, **ex):
         }[kind]
     )
     e.update(ex)
-    p = subprocess.run(["bash", SCRIPT, mode], env=e, capture_output=True, text=True, cwd=tempfile.mkdtemp())
+    d = tempfile.mkdtemp()
+    if none:
+        open(d + "/.image", "w").write("none\n")
+    p = subprocess.run(["bash", SCRIPT, mode], env=e, capture_output=True, text=True, cwd=d)
     return p.returncode, p.stdout + p.stderr
 
 
@@ -332,5 +335,16 @@ c, o = run("delete", "reg", fail="/releases")
 assert c == 1 and not W["log"], o
 c, o = run("delete", "reg", IMAGES="")
 assert c == 0
+# A final release without its files (its run goes on, or broke off) is not final yet.
+for none, files in ((True, []), (True, [{"name": "SHA256SUMS"}]), (False, [])):
+    W = world()
+    ALL = set(W["repo"].m)
+    for x in W["rel"]:
+        if x["tag_name"] == "v1.0":
+            x["assets"] = files
+    c, o = run("delete", "reg", fresh=False, none=none)
+    left = {x["tag_name"] for x in W["rel"] if "-rc" in x["tag_name"]}
+    assert c == 0 and {"v1.0-rc1", "v1.0-rc2"} <= left and "v1.1-rc1" not in left, ("final release without files", none, files, o)
+    assert none or "1.0-rc1" in norm(), ("final release without files", o)
 print("rc-cleanup.sh: all cases ok")
 PY

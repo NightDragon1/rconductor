@@ -73,6 +73,14 @@ EOF
   expect "a doc that tests read ($f): code" true "$(field code)"
 done
 
+for d in fixtures testdata; do
+  change "document below $d" <<EOF
+mkdir -p docs/$d
+echo x >docs/$d/a.md
+EOF
+  expect "a document below $d/: code" true "$(field code)"
+done
+
 change "go.mod" <<'EOF'
 echo "module x" >go.mod
 EOF
