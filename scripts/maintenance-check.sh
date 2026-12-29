@@ -25,6 +25,7 @@
 # A new critical vulnerability and due updates on Friday bring a comment that names the
 # owner of the repository. CHECKS ("name=result ...", from the workflow) adds weekly jobs
 # that failed; they are no reason for a release, but keep the issue open.
+# A release that could not be scanned: exit 1 after the issue is written, no all-clear.
 # The last CI and nightly run are reported, not due. Major updates of open pull requests
 # and of pinned tools are not due either: a release may leave one out on purpose.
 # Nor are digest updates (same version, only a new or first pinned digest) of
@@ -40,14 +41,16 @@
 # Needs curl, jq, git with the release tags, and for the scans grype and docker.
 # TOKEN (the job token; needed to write) is read from the environment. Server
 # and repository come from GITHUB_SERVER_URL and GITHUB_REPOSITORY, by hand
-# from the remote origin.
+# and without TOKEN also from the remote origin.
 set -euo pipefail
 title="Maintenance: updates due"
 ns=nightdragon1
 images="rconductor-panel rconductor-agent"
 die() { echo "::error::$*" >&2; exit 1; }
 incomplete=0
+unscanned=0 # 1: a release was not scanned; the run ends red
 missed() { echo "::warning::maintenance check: $*"; incomplete=1; }
+no_scan() { missed "$@"; unscanned=1; }
 
 update_days=30 # the monthly net for ordinary updates
 mode=${1:-report}
@@ -58,8 +61,9 @@ case $mode in
 esac
 server=${GITHUB_SERVER_URL:-} repo=${GITHUB_REPOSITORY:-}
 if [ -z "$server" ] || [ -z "$repo" ]; then
+  [ -z "${TOKEN:-}" ] || die "TOKEN is set: name its server in GITHUB_SERVER_URL and the repository in GITHUB_REPOSITORY"
   url=$(git remote get-url origin | sed -E 's#^(ssh://)?git@([^:/]+)[:/]#https://\2/#; s#\.git$##')
-  [[ "$url" =~ ^(https?://[^/]+)/(.+)$ ]] || die "cannot read server and repository from origin: $url"
+  [[ "$url" =~ ^(https?://[^/]+)/(.+)$ ]] || die "cannot read server and repository from origin"
   server=${BASH_REMATCH[1]} repo=${BASH_REMATCH[2]}
 fi
 if [ "$server" = https://github.com ]; then forge=github api=https://api.github.com/repos/$repo
@@ -181,9 +185,9 @@ is_held() { # package, version
 # Only a finding in the sources can be a development package: what the image
 # holds is shipped.
 scan() {
-  if ! command -v grype >/dev/null; then missed "grype is not installed, $1 not scanned"; return; fi
+  if ! command -v grype >/dev/null; then no_scan "grype is not installed, $1 not scanned"; return; fi
   # No stderr: a public log gets nothing from the scanner itself.
-  if ! grype -q -o json "$1" >"$tmp/scan.json" 2>/dev/null; then missed "grype failed on the release $2"; return; fi
+  if ! grype -q -o json "$1" >"$tmp/scan.json" 2>/dev/null; then no_scan "grype failed on the release $2"; return; fi
   jq -r --arg target "$1" --arg v "${2#v}" --argjson all "$([ "$2" = "$tag" ] && echo true || echo false)" \
     --rawfile dev "$dev" '($dev | split("\n")) as $dev |
     .matches[] | select(.vulnerability.fix.state == "fixed") |
@@ -206,7 +210,7 @@ scan_release() {
     dev_names "$src"
     scan "dir:$src" "$1"
   else
-    missed "tag $1 is not in this clone (git fetch --tags)"
+    no_scan "tag $1 is not in this clone (git fetch --tags)"
   fi
   for name in $images; do
     pulled='' denied=1
@@ -413,6 +417,7 @@ KINDS
 weekly=$text
 
 if [ -n "$daily_due$weekly_due" ]; then echo "due"
+elif [ "$unscanned" = 1 ]; then echo "::error::maintenance check: a release was not scanned (warning above)"
 elif [ "$mode" = --daily ]; then echo "no vulnerability due for $tag${older:+ and $older}"
 else echo "nothing due for $tag"; fi
 printf '\n%s%s' "$daily" "$weekly"
@@ -422,7 +427,7 @@ if [ "$mode" = report ] && [ -z "${CI:-}${GITHUB_ACTIONS:-}" ] && [ -s "$unfixed
   sort -u "$unfixed"
 fi
 
-[ "$mode" != report ] || exit 0
+[ "$mode" != report ] || exit "$unscanned"
 [ -n "${TOKEN:-}" ] || die "TOKEN is not set"
 issue=$(find_issue "$title") || die "cannot read the issues"
 old=
@@ -466,3 +471,4 @@ elif [ -n "$issue" ] && [ "$incomplete" = 0 ]; then
   close_issue "$issue" "Nothing due for $tag${older:+ and $older}."
   echo "issue $issue closed"
 fi
+exit "$unscanned"

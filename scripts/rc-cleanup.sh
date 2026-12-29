@@ -6,7 +6,8 @@
 # the orphans, parts that no tagged image needs:
 #   rc-cleanup.sh list|delete        (list changes nothing)
 # Called by the workflow rc-cleanup.yml on GitHub and Forgejo.
-# Rule: X.Y-rcN goes only if the release vX.Y exists, and an image X.Y-rcN only if the
+# Rule: X.Y-rcN goes only if the release vX.Y exists with its files (a release without
+# them is still running or broke off; without an image the signature, uploaded last), and an image X.Y-rcN only if the
 # image X.Y exists in the same repository too. 1.5-rc1 stays while there is no 1.5.
 # Deleted are the release vX.Y-rcN with its files and the image tags X.Y-rcN; with an
 # image its signature tags (sha256-<digest>) and on ghcr.io its untagged parts, only if
@@ -161,7 +162,7 @@ scan() { # target base repo: adds what goes; 1 if anything is unreadable
   if [ -n "$open" ]; then kept+=("$target $repo: $open (no image of the final version)"); fi
   : >"$work/rc"
   while read -r t; do
-    if grep -qxF "v${t%-rc*}" "$work/final"; then echo "$t" >>"$work/rc"; else kept+=("$target $repo: $t (no release v${t%-rc*})"); fi
+    if grep -qxF "v${t%-rc*}" "$work/final"; then echo "$t" >>"$work/rc"; else kept+=("$target $repo: $t (no release v${t%-rc*} with files)"); fi
   done < <(rcs "done" <"$work/tags")
   [ -s "$work/rc" ] || [ "$target" = ghcr ] || return 0
 
@@ -288,11 +289,17 @@ remove() { # target repository id: sets code; 0 if deleted or already gone
 
 # --- Read ---
 
-forge_list "/repos/$GITHUB_REPOSITORY/releases" '.[] | select(.draft | not) | [.tag_name, .id] | @tsv' >"$work/rel" ||
+if [ -f .image ] && [ "$(cat .image)" = none ]; then
+  IMAGES=
+  finished='any(.assets[]?; .name == "SHA256SUMS.sigstore.json")'
+else
+  finished='(.assets // []) != []'
+fi
+forge_list "/repos/$GITHUB_REPOSITORY/releases" ".[] | select(.draft | not) |
+  select((.tag_name | test(\"-rc[0-9]+\$\")) or ($finished)) | [.tag_name, .id] | @tsv" >"$work/rel" ||
   { echo "::error::releases of $GITHUB_REPOSITORY: HTTP $code; nothing changed"; exit 1; }
 cut -f1 "$work/rel" >"$work/names"
 { grep -vE -- '-rc[0-9]+$' "$work/names" || true; } >"$work/final"
-if [ -f .image ] && [ "$(cat .image)" = none ]; then IMAGES=; fi
 for image in ${IMAGES:-}; do
   image=${image,,}
   if [ "${GHCR:-}" = true ]; then scan_repo ghcr "${GHCR_URL:-https://ghcr.io}" "${owner,,}/$image"; fi
@@ -305,7 +312,7 @@ for image in ${IMAGES:-}; do
 done
 # Releases last: they go after their images.
 open=$(rcs open <"$work/names" | paste -sd ' ')
-if [ -n "$open" ]; then kept+=("release $GITHUB_REPOSITORY: $open (no final release)"); fi
+if [ -n "$open" ]; then kept+=("release $GITHUB_REPOSITORY: $open (no final release with files)"); fi
 while read -r t; do
   add release "$GITHUB_REPOSITORY" "$t" "$(awk -F'\t' -v t="$t" '$1 == t && !n++ { print $2 }' "$work/rel")"
 done < <(rcs "done" <"$work/names")

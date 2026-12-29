@@ -10,6 +10,8 @@
 # Manual only, from main, never while a release runs. Without "delete" it only lists.
 # Who may delete: on GitHub the reviewer of the environment release approves the job;
 # Forgejo has no approval, there only the owner and claude-mcp, as for final tags.
+# The first step of the job list checks that, on the runner: Forgejo decides the if of a job
+# with needs on the server, where github.actor is empty, and skipped the job delete for everybody.
 # Logins: the token of the job and DOCKERHUB_TOKEN (Read, Write, Delete).
 name: RC cleanup
 run-name: "[RC cleanup, manual] - ${{ inputs.delete && 'Deleting' || 'Listing' }} old release candidates and orphans"
@@ -39,7 +41,19 @@ jobs:
     permissions:
       contents: read
       packages: read
+    outputs:
+      delete: ${{ steps.may.outputs.delete }}
     steps:
+      - id: may
+        env:
+          DELETE: ${{ inputs.delete }}
+          MAY: ${{ github.server_url == 'https://github.com' || github.actor == github.repository_owner || github.actor == 'claude-mcp' }}
+        run: |
+          if [ "$DELETE" = true ] && [ "$MAY" != true ]; then
+            echo "::error::only the owner and claude-mcp may delete; nothing changed"
+            exit 1
+          fi
+          echo "delete=$DELETE" >>"$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -48,9 +62,7 @@ jobs:
         run: bash scripts/rc-cleanup.sh list
 
   delete:
-    if: >-
-      github.ref == 'refs/heads/main' && (inputs.delete == true || inputs.delete == 'true') &&
-      (github.server_url == 'https://github.com' || github.actor == github.repository_owner || github.actor == 'claude-mcp')
+    if: needs.list.outputs.delete == 'true'
     needs: list
     runs-on: ubuntu-26.04
     timeout-minutes: 30
