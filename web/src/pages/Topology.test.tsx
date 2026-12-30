@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { agentsKey, serversKey, type Server } from '@/api/servers';
 import { sessionKey } from '@/api/session';
 import { formatDateTime } from '@/lib/datetime';
@@ -119,6 +119,8 @@ const agentLink = (id: string) =>
   hosts().querySelector(`a[href="/admin/agents#${id}"]`) as HTMLElement;
 
 describe('topology (UI-010)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it('shows the tree panel → hosts → servers, one branch per host', async () => {
     setLanguage('en');
     await renderPage(TopologyPage, data('rcon_admin'));
@@ -482,6 +484,29 @@ describe('topology (UI-010)', () => {
       ['display_mem', 'RAM'],
     ] as const)
       if (flag in ui) expect(document.body.textContent).not.toContain(name);
+  });
+
+  it('zooms on a phone, a server leads to its console, a host nowhere (UI-012)', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    setLanguage('en');
+    await renderPage(TopologyPage, data('rcon_admin'));
+    const zoom = () => Number(screen.getByTestId('picture').style.zoom);
+    expect(zoom()).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
+    const small = zoom();
+    expect(small).toBeLessThan(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    expect(zoom()).toBeGreaterThan(1);
+    const alpha = within(hosts()).getByRole('link', { name: 'alpha' });
+    expect(alpha.getAttribute('href')).toBe('/consoles/s1');
+    // The page of the agents is on the desktop only.
+    expect(agentLink('a1')).toBeNull();
+    expect(hosts().textContent).toContain('Agent 1.2.3');
   });
 
   it('has no text outside the language files (NFR-007)', async () => {

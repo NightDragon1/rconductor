@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext } from '@playwright/test';
 import { expect, test, rcd } from './fixtures';
 import { enter, fits, measure } from './phone';
 
 // The phone view (UI-012, Design 6.6): at 390 px no page scrolls sideways,
-// every control is a tap target of 44 px, and the administration reads.
+// every control is a tap target of 44 px, and the administration works by touch.
 
 test('the check finds text that is cut off', async ({ page }) => {
   await page.goto('login');
@@ -98,37 +98,36 @@ test('server actions sit in the menu and ask first (AGT-008)', async ({ page, st
   await expect(page.getByRole('button', { name: 'Server actions' })).toHaveCount(0);
 });
 
-// What the administration may show on a phone; everything else that can be
-// used would be a change.
-const reading = /^(Close the details)$/;
-
-async function readsOnly(page: Page, extra: RegExp = /^$/, note = true) {
-  await page.waitForLoadState('networkidle');
-  const hint = page.getByText('Read-only on a phone');
-  if (note) await expect(hint).toBeVisible();
-  else await expect(hint).toHaveCount(0);
-  const main = page.getByRole('main');
-  await expect(main.getByRole('table')).toHaveCount(0);
-  for (const e of await main.getByRole('button').all()) {
-    if (!(await e.isEnabled())) continue;
-    const name = (await e.getAttribute('aria-label')) ?? (await e.textContent()) ?? '';
-    const opens = (await e.locator('xpath=ancestor::li').count()) > 0;
-    expect(opens || reading.test(name) || extra.test(name), `button "${name}"`).toBe(true);
-  }
-  await expect(main.getByRole('checkbox', { disabled: false })).toHaveCount(0);
-  await expect(main.locator('input:not([type=search]):not(:disabled)')).toHaveCount(0);
-  await fits(page);
-}
-
-test('the administration reads on a phone (UI-012)', async ({ page, state }) => {
+test('zones are created, renamed and deleted on a phone (UI-012)', async ({ page, state }) => {
   await enter(page, state, 'admin');
-
-  // Zones read on a phone; only a server card moves with "Move to …"
-  // (D-128), so there is no note that the page only reads (FB-26). No
-  // zone settings, no deleting.
   await page.goto('admin/zones');
-  await readsOnly(page, /^Actions for /, false);
-  await expect(page.getByRole('button', { name: /settings$/ })).toHaveCount(0);
+  await expect(page.getByText('Read-only on a phone')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Invite', exact: true }).tap();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await fits(page);
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Zones by area' }).tap();
+  await fits(page);
+
+  await page.getByRole('button', { name: 'New zone' }).tap();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('phone-zone');
+  await fits(page);
+  await dialog.getByRole('button', { name: 'Save' }).tap();
+  await expect(dialog).toBeHidden();
+
+  await page.getByRole('button', { name: 'Zone phone-zone settings' }).tap();
+  await page.getByRole('menuitem', { name: 'Rename and say prefix' }).tap();
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('phone-zone-2');
+  await dialog.getByRole('button', { name: 'Save' }).tap();
+  await expect(dialog).toBeHidden();
+
+  await page.getByRole('button', { name: 'Zone phone-zone-2 settings' }).tap();
+  await page.getByRole('menuitem', { name: 'Delete zone' }).tap();
+  await expect(dialog).toContainText('phone-zone-2');
+  await fits(page);
+  await dialog.getByRole('button', { name: 'Delete' }).tap();
+  await expect(page.getByRole('button', { name: 'Zone phone-zone-2 settings' })).toHaveCount(0);
 });
 
 test('the menu leaves out the pages for the desktop, a direct call says so (UI-012)', async ({
@@ -207,14 +206,17 @@ async function userId(request: APIRequestContext, base: string, name: string) {
   return id;
 }
 
-test('users: search and details read; lock and end sessions ask (candidate 26)', async ({
+test('users: the actions of the desktop on cards; lock and end sessions ask (UI-012)', async ({
   page,
   state,
 }) => {
   await enter(page, state, 'admin');
   await page.goto('admin/users');
   await expect(page.getByRole('heading', { name: 'Users', level: 1 })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Create invitation link' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Invite or assign' }).tap();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await fits(page);
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('main').getByRole('table')).toHaveCount(0);
   const cards = page.getByRole('list', { name: 'Users' });
   await expect(cards.getByRole('listitem').first()).toContainText('Role');
@@ -226,8 +228,8 @@ test('users: search and details read; lock and end sessions ask (candidate 26)',
   await page.getByRole('button', { name: 'sup', exact: true }).tap();
   const panel = page.getByRole('complementary');
   await expect(panel).toBeInViewport();
-  for (const name of ['Reset password', 'Remove', 'Use as template']) {
-    await expect(panel.getByRole('button', { name })).toHaveCount(0);
+  for (const name of ['Reset password', 'Remove …']) {
+    await expect(panel.getByRole('button', { name })).toBeVisible();
   }
   await fits(page);
 

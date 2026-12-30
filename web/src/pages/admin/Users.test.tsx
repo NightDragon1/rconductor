@@ -96,15 +96,32 @@ describe('users page on a phone (UI-012, candidate 26)', () => {
   };
   const names = () => screen.getAllByRole('button').map((b) => b.textContent);
 
-  it('reads, and only locks and ends sessions behind a dialog', async () => {
+  it('offers cards with the actions of the desktop, without mass actions', async () => {
     await open('nyx');
+    expect(screen.queryAllByRole('table')).toHaveLength(0);
     expect(screen.queryAllByRole('checkbox', { name: /Select/ })).toHaveLength(0);
-    expect(names().filter(Boolean)).toEqual(['nyx', 'kiwi', 'End sessions']);
+    expect(screen.queryByText('Read-only on a phone')).toBeNull();
+    for (const name of ['Invite or assign', 'Reset password', 'Remove …', 'End sessions'])
+      expect(names()).toContain(name);
     fireEvent.click(screen.getByRole('button', { name: 'End sessions' }));
     expect(screen.getByRole('dialog').textContent).toContain('End the sessions of nyx?');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('switch', { name: 'Locked' }));
     expect(screen.getByRole('dialog').textContent).toContain('Lock nyx?');
+  });
+
+  it('withdraws an invitation on its card after asking', async () => {
+    await open('nyx');
+    const del = vi
+      .spyOn(api, 'DELETE')
+      .mockResolvedValue({ data: {}, response: new Response(null, { status: 200 }) } as never);
+    fireEvent.click(screen.getByRole('button', { name: 'Withdraw' }));
+    expect(del).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Withdraw' }));
+    await waitFor(() =>
+      expect(del).toHaveBeenCalledWith('/invites/{id}', { params: { path: { id: 'i1' } } }),
+    );
+    del.mockRestore();
   });
 
   it('unlocks behind a dialog', async () => {
