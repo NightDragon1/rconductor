@@ -470,7 +470,11 @@
     "moreLines_one": "⋯ {{count}} altra riga",
     "moreLines_many": "⋯ {{count}} altre righe",
     "moreLines_other": "⋯ {{count}} altre righe",
-    "showLess": "Mostra meno"
+    "showLess": "Mostra meno",
+    "messages": "Messaggi del server",
+    "messagesOmitted_one": "⋯ {{count}} messaggio omesso",
+    "messagesOmitted_many": "⋯ {{count}} messaggi omessi",
+    "messagesOmitted_other": "⋯ {{count}} messaggi omessi"
   },
   "palette": {
     "open": "Tavolozza comandi",

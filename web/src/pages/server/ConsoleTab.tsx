@@ -2,6 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Link } from '@tanstack/react-router';
 import { useVirtualizer } from '@tanstack/react-virtual';
+import {
+  AlignLeft,
+  FileText,
+  MessageSquare,
+  Server,
+  Terminal,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useServer } from '@/api/live-servers';
@@ -9,14 +18,16 @@ import {
   useAllowedCommands,
   useFavorites,
   usePlayers,
+  useProfiles,
   useRoleHere,
   useServers,
 } from '@/api/servers';
 import { useSession } from '@/api/session';
 import { CommandPalette } from '@/components/CommandPalette';
+import { ToolButton } from '@/components/ToolButton';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { MAX_COMMANDS, ownCommands, tone, visible, type Tracks } from '@/lib/console';
+import { marksOf, MAX_COMMANDS, ownCommands, visible, type Tracks } from '@/lib/console';
 import { playerRule } from '@/lib/commandform';
 import { isAdmin } from '@/lib/serverpage';
 import { usePhone } from '@/lib/phone';
@@ -24,18 +35,13 @@ import { playersOf } from '@/lib/players';
 import { cn } from '@/lib/utils';
 import { CommandInput } from './CommandInput';
 import { MemberConsole } from './CommandsTab';
-import { CommandLine, LogLines } from './ConsoleLines';
+import { CommandLine, ServerLines } from './ConsoleLines';
+import { ConsoleMarks } from './ConsoleMarks';
 import { MultiCommand } from './MultiCommand';
 import { TemplatesPanel } from './TemplatesPanel';
 import { useConsoleFeed } from './useConsoleFeed';
 import { useFillHeight } from './useFillHeight';
 
-const markerClass = {
-  own: 'bg-console-own',
-  others: 'bg-console-others',
-  log: 'bg-muted',
-  error: 'bg-danger',
-};
 // FavoritesBar switches between the favorite servers without a reload
 // (CMD-001); each keeps its console in memory.
 function FavoritesBar({ current }: { current: string }) {
@@ -89,6 +95,11 @@ function AdminConsole() {
   const server = useServer();
   const id = server?.id ?? '';
   const hasAgent = !!server?.agent_id;
+  // The messages of the game server come with some protocols only.
+  const profiles = useProfiles();
+  const hasMessages = !!server?.profile_ids?.some(
+    (p) => profiles.data?.find((x) => x.id === p)?.server_messages,
+  );
   // Styles only with a scheme from the profiles (CMD-017).
   const formatting = server?.formatting;
   const allowed = useAllowedCommands(id, !!id);
@@ -100,7 +111,7 @@ function AdminConsole() {
     return () => clearInterval(i);
   }, []);
   const [allTracks, setAllTracks] = useState<Record<string, Tracks>>({});
-  const tracks = allTracks[id] ?? { own: true, others: true, logs: true };
+  const tracks = allTracks[id] ?? { own: true, others: true, logs: true, messages: true };
   const [filters, setFilters] = useState<Record<string, string>>({});
   const filter = filters[id] ?? '';
   const setFilter = (text: string) => setFilters((f) => ({ ...f, [id]: text }));
@@ -119,9 +130,19 @@ function AdminConsole() {
   // Only the lines scroll; on a phone the page does too.
   const frame = useFillHeight<HTMLElement>(!phone, 320);
   // Logs flow only while their track is shown (G2, UI-009).
-  const { buf, send, loadOlder, history } = useConsoleFeed(id, hasAgent && tracks.logs);
+  const { buf, send, loadOlder, history } = useConsoleFeed(
+    id,
+    hasAgent && tracks.logs,
+    false,
+    hasMessages,
+  );
 
-  const items = visible(buf, { ...tracks, logs: tracks.logs && hasAgent }, filter, me);
+  const items = visible(
+    buf,
+    { ...tracks, logs: tracks.logs && hasAgent, messages: tracks.messages && hasMessages },
+    filter,
+    me,
+  );
   // TanStack Virtual keeps its own state, so the React Compiler skips this
   // component; it renders as plain React (rule off in eslint.config.js).
   const rows = useVirtualizer({
@@ -129,7 +150,7 @@ function AdminConsole() {
     getScrollElement: () => scroller.current,
     estimateSize: (i) => {
       const b = items[i];
-      return b?.kind === 'log' ? 16 * Math.max(b.lines.length, 1) : 16;
+      return !b || b.kind === 'cmd' ? 16 : 16 * Math.max(b.lines.length, 1);
     },
     overscan: 20,
     initialRect: { width: 800, height: 600 },
@@ -143,6 +164,14 @@ function AdminConsole() {
     if (atEnd.current && items.length > 0) rows.scrollToIndex(items.length - 1, { align: 'end' });
   }, [items.length, total, rows]);
 
+  const marks = marksOf(
+    items,
+    (i) => rows.measurementsCache[i]?.start ?? 0,
+    total,
+    rows.scrollRect?.height ?? 0,
+    now,
+  );
+
   const own = ownCommands(buf, me);
   const onSend = (command: string) => {
     atEnd.current = true;
@@ -155,9 +184,8 @@ function AdminConsole() {
   if (!server) return null;
   const flip = (key: keyof Tracks) =>
     setAllTracks((a) => ({ ...a, [id]: { ...tracks, [key]: !tracks[key] } }));
-  // On a phone the tracks are toggle buttons in one group, not pills
-  // (FB-24, FB-26).
-  const track = (key: keyof Tracks, label: string, dot: string) =>
+  // On a phone the tracks are toggle buttons in one group (FB-24, FB-26).
+  const track = (key: keyof Tracks, label: string, Icon: LucideIcon, color: string) =>
     phone ? (
       <Button
         variant="secondary"
@@ -177,24 +205,27 @@ function AdminConsole() {
         aria-pressed={tracks[key]}
         onClick={() => flip(key)}
         className={cn(
-          'flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-body max-md:min-h-11',
-          tracks[key] ? 'border-accent text-text' : 'border-control text-muted',
+          'flex min-h-9 items-center gap-1.5 rounded-md px-2.5 text-body',
+          tracks[key] ? 'bg-surface-raised text-text ring-1 ring-border ring-inset' : 'text-muted',
         )}
       >
-        <span className={cn('size-2 rounded-full', dot)} aria-hidden />
+        <Icon aria-hidden size={15} className={cn('shrink-0', color)} />
         {label}
       </button>
     );
   const trackList = (
     <>
-      {track('own', t('console.own'), markerClass.own)}
-      {track('others', t('console.others'), markerClass.others)}
-      {hasAgent && track('logs', t('console.logs'), markerClass.log)}
+      {track('own', t('console.own'), Terminal, 'text-console-own')}
+      {track('others', t('console.others'), Users, 'text-console-others')}
+      {hasAgent && track('logs', t('console.logs'), AlignLeft, 'text-muted')}
+      {hasMessages &&
+        track('messages', t('console.messages'), MessageSquare, 'text-console-message')}
     </>
   );
   const palette = (
     <CommandPalette
       serverId={id}
+      icon={!phone}
       onUse={(command) => {
         setInput(command);
         setWalk(-1);
@@ -214,7 +245,7 @@ function AdminConsole() {
   const filterField = (
     <Input
       type="search"
-      className="w-full sm:w-56"
+      className="md:ml-auto md:h-9 md:w-55 md:text-body"
       placeholder={t('console.filter')}
       aria-label={t('console.filterLabel')}
       value={filter}
@@ -245,48 +276,22 @@ function AdminConsole() {
             {filterField}
           </div>
         ) : (
-          <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
-            <div className="flex max-w-full flex-wrap items-center gap-2">
-              <span className="text-body text-muted max-md:hidden">{t('console.tracks')}</span>
+          <div className="flex flex-wrap items-center gap-1 border-b border-border px-3 py-2">
+            <div role="group" aria-label={t('console.tracks')} className="flex flex-wrap gap-1">
               {trackList}
             </div>
-            <div className="ml-auto flex flex-wrap gap-2">
-              {palette}
-              {templates}
-            </div>
-            {several}
             {filterField}
           </div>
         )}
-        <div className="flex min-h-0 flex-1">
-          {/* The timeline is hidden on a phone (Design 6.1). */}
-          <nav
-            aria-label={t('console.timeline')}
-            className="hidden w-8 shrink-0 flex-col items-center gap-1.5 overflow-y-auto border-r border-border py-3 md:flex"
-          >
-            {items.map((b, i) => {
-              const k = tone(b, me, now);
-              return (
-                <button
-                  key={b.id}
-                  type="button"
-                  data-tone={k}
-                  aria-label={t('console.jump', {
-                    what: b.kind === 'log' ? t('console.logLines') : b.command,
-                  })}
-                  title={b.kind === 'log' ? t('console.logLines') : b.command}
-                  className={cn('size-3 shrink-0 rounded-full', markerClass[k])}
-                  onClick={() => {
-                    atEnd.current = false;
-                    rows.scrollToIndex(i, { align: 'start' });
-                  }}
-                />
-              );
-            })}
-          </nav>
+        <div className="relative flex min-h-0 flex-1">
+          {/* The ground of the scroll bar, also where the system hides it. */}
+          <div
+            aria-hidden
+            className="absolute inset-y-0 right-0 w-3 border-l border-border bg-surface-raised"
+          />
           <div
             ref={scroller}
-            className="flex-1 overflow-y-auto pt-1.5 pb-2.5 max-md:h-[60vh] max-md:min-h-72 max-md:scroll-mb-20"
+            className="relative flex-1 [scrollbar-color:var(--control-border)_transparent] [scrollbar-width:thin] overflow-y-auto pt-1.5 pb-2.5 max-md:h-[60vh] max-md:min-h-72 max-md:scroll-mb-20"
             onScroll={(e) => {
               const el = e.currentTarget;
               atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
@@ -338,13 +343,20 @@ function AdminConsole() {
                     {b.kind === 'cmd' ? (
                       <CommandLine b={b} own={b.userId === me} now={now} formatting={formatting} />
                     ) : (
-                      <LogLines b={b} />
+                      <ServerLines b={b} />
                     )}
                   </div>
                 );
               })}
             </div>
           </div>
+          <ConsoleMarks
+            marks={marks}
+            onJump={(i) => {
+              atEnd.current = false;
+              rows.scrollToIndex(i, { align: 'start' });
+            }}
+          />
         </div>
         <CommandInput
           value={input}
@@ -357,6 +369,23 @@ function AdminConsole() {
           busy={send.isPending}
           onSend={onSend}
           offline={server.status !== 'connected'}
+          tools={
+            !phone && (
+              <>
+                {palette}
+                <ToolButton
+                  icon={FileText}
+                  label={t('templates.title')}
+                  onClick={() => setTemplatesOpen(true)}
+                />
+                <ToolButton
+                  icon={Server}
+                  label={t('multi.open')}
+                  onClick={() => setMultiOpen(true)}
+                />
+              </>
+            )
+          }
         />
       </section>
       {multiOpen && <MultiCommand current={id} open onClose={() => setMultiOpen(false)} />}

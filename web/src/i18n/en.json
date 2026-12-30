@@ -460,7 +460,10 @@
     "commandOf": "Command of {{name}}",
     "moreLines_one": "⋯ {{count}} more line",
     "moreLines_other": "⋯ {{count}} more lines",
-    "showLess": "Show less"
+    "showLess": "Show less",
+    "messages": "Server messages",
+    "messagesOmitted_one": "⋯ {{count}} message omitted",
+    "messagesOmitted_other": "⋯ {{count}} messages omitted"
   },
   "palette": {
     "open": "Command palette",

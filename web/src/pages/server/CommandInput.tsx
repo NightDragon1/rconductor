@@ -7,6 +7,7 @@ import {
   useState,
   type FormEvent,
   type KeyboardEvent,
+  type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ForeignText } from '@/components/ForeignText';
@@ -48,6 +49,7 @@ export function CommandInput({
   busy,
   onSend,
   offline = false,
+  tools,
 }: {
   value: string;
   onChange: (text: string) => void;
@@ -61,6 +63,7 @@ export function CommandInput({
   // offline says above the input on a phone that RCON is not connected
   // (FB-26).
   offline?: boolean;
+  tools?: ReactNode;
 }) {
   const { t } = useTranslation();
   const phone = usePhone();
@@ -130,19 +133,23 @@ export function CommandInput({
   return (
     <form
       onSubmit={submit}
-      className="border-t border-border bg-surface p-3 max-md:sticky max-md:bottom-0 max-md:z-10"
+      className="border-t border-border bg-surface p-3 max-md:sticky max-md:p-2 max-md:bottom-0 max-md:z-10"
     >
       {phone && offline && (
         <p role="status" className="mb-2 text-body text-danger">
           {t('console.notConnected')}
         </p>
       )}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 max-md:gap-1.5">
         <div className="relative min-w-0 flex-1">
           {list.length > 0 && <Suggestions list={list} marked={marked} onTake={accept} />}
           <Input
             ref={field}
-            className="bg-background font-mono text-console-input md:h-10 md:text-[15px]"
+            className={cn(
+              'bg-background font-mono text-console-input max-md:px-2 md:h-10 md:text-[15px]',
+              // The placeholder needs the narrower font beside the palette.
+              !value && 'max-md:font-sans',
+            )}
             aria-label={t('console.input')}
             aria-describedby={hint ? hintId : undefined}
             placeholder={t('console.placeholder')}
@@ -163,7 +170,7 @@ export function CommandInput({
               room it wraps below the line, where it is cut off. */}
           <span
             aria-hidden
-            className="pointer-events-none absolute inset-y-px right-2 left-[13px] flex flex-wrap overflow-hidden font-mono whitespace-pre text-muted max-md:text-base max-md:leading-[42px] md:text-[15px] md:leading-[38px]"
+            className="pointer-events-none absolute inset-y-px right-2 left-[9px] flex md:left-[13px] flex-wrap overflow-hidden font-mono whitespace-pre text-muted max-md:text-base max-md:leading-[42px] md:text-[15px] md:leading-[38px]"
           >
             <span className="invisible flex-none">{value}</span>
             <span id={hintId} className="flex-none">
@@ -171,7 +178,12 @@ export function CommandInput({
             </span>
           </span>
         </div>
-        <Button type="submit" className="md:h-10 md:min-h-10" disabled={!value.trim() || busy}>
+        {tools}
+        <Button
+          type="submit"
+          className="max-md:px-2.5 md:h-10 md:min-h-10"
+          disabled={!value.trim() || busy}
+        >
           {t('console.send')}
         </Button>
       </div>
