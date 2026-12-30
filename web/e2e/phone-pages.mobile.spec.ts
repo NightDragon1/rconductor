@@ -207,7 +207,7 @@ test('a message with long names shows its whole title on a phone (FB-26)', async
   const { id } = (await made.json()) as { id: string };
   try {
     await page.goto('messages');
-    await expect(page.getByTestId('message').filter({ hasText: 'as moderator.' })).toBeVisible();
+    await expect(page.getByTestId('message').filter({ hasText: text })).toBeVisible();
     await check(page, 'messages');
   } finally {
     await page.request.delete(`api/v1/messages/${id}`, { headers });
