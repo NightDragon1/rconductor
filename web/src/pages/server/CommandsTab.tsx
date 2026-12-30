@@ -34,6 +34,7 @@ import { fillTemplate, matchesTemplate, templateParams, type Template } from '@/
 import { playerCount, playersOf, type Player } from '@/lib/players';
 import { cn } from '@/lib/utils';
 import { CommandInput } from './CommandInput';
+import { PlayerName } from './PlayerName';
 import { CommandLine } from './ConsoleLines';
 import { useConsoleFeed } from './useConsoleFeed';
 import { plainText } from '@/lib/foreign';
@@ -52,20 +53,6 @@ export function PlayerOptions({ players }: { players: Player[] }) {
           label={p.value === p.name ? undefined : plainText(p.name)}
         />
       ))
-  );
-}
-
-// PlayerName shows a player with his ID, if the game tells one (SRV-010).
-export function PlayerName({ p }: { p: Player }) {
-  return (
-    <>
-      <ForeignText text={p.name} />
-      {p.id && (
-        <span className="ml-1.5 text-hint text-muted">
-          <ForeignText text={p.id} />
-        </span>
-      )}
-    </>
   );
 }
 
@@ -468,6 +455,7 @@ export function MemberConsole() {
             busy={send.isPending}
             onSend={send.mutate}
             offline={server.status !== 'connected'}
+            user={me}
             tools={
               <CommandPalette
                 serverId={id}

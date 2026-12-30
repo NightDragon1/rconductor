@@ -15,7 +15,7 @@ import { useServer } from '@/api/live-servers';
 import { PortChips } from '@/components/PortChips';
 import { portsOf } from '@/lib/ports';
 import { ForeignText } from '@/components/ForeignText';
-import { PlayerName } from './CommandsTab';
+import { PlayerName } from './PlayerName';
 import { formatDateTime } from '@/lib/datetime';
 
 interface Metrics {

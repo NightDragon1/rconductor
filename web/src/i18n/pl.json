@@ -497,7 +497,13 @@
     "messagesOmitted_one": "⋯ pominięto {{count}} komunikat",
     "messagesOmitted_few": "⋯ pominięto {{count}} komunikaty",
     "messagesOmitted_many": "⋯ pominięto {{count}} komunikatów",
-    "messagesOmitted_other": "⋯ pominięto {{count}} komunikatu"
+    "messagesOmitted_other": "⋯ pominięto {{count}} komunikatu",
+    "inputMode": "Rodzaj wprowadzania",
+    "text": "Tekst",
+    "blocks": "Bloki",
+    "command": "Polecenie",
+    "typeOrChoose": "Wpisz lub wybierz …",
+    "clearInput": "Wyczyść pole"
   },
   "palette": {
     "open": "Paleta poleceń",

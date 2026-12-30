@@ -486,7 +486,13 @@
     "messages": "Mensajes del servidor",
     "messagesOmitted_one": "⋯ {{count}} mensaje omitido",
     "messagesOmitted_many": "⋯ {{count}} de mensajes omitidos",
-    "messagesOmitted_other": "⋯ {{count}} mensajes omitidos"
+    "messagesOmitted_other": "⋯ {{count}} mensajes omitidos",
+    "inputMode": "Tipo de entrada",
+    "text": "Texto",
+    "blocks": "Bloques",
+    "command": "Comando",
+    "typeOrChoose": "Escribir o elegir …",
+    "clearInput": "Vaciar la entrada"
   },
   "palette": {
     "open": "Paleta de comandos",

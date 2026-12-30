@@ -486,7 +486,13 @@
     "messages": "Messages du serveur",
     "messagesOmitted_one": "⋯ {{count}} message omis",
     "messagesOmitted_many": "⋯ {{count}} de messages omis",
-    "messagesOmitted_other": "⋯ {{count}} messages omis"
+    "messagesOmitted_other": "⋯ {{count}} messages omis",
+    "inputMode": "Type de saisie",
+    "text": "Texte",
+    "blocks": "Blocs",
+    "command": "Commande",
+    "typeOrChoose": "Saisir ou choisir …",
+    "clearInput": "Vider la saisie"
   },
   "palette": {
     "open": "Palette de commandes",

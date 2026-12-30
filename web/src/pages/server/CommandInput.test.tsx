@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api/client';
 import { resetBuffers } from '@/lib/console';
@@ -150,5 +150,51 @@ describe.each(['rcon_admin', 'member'])('text input of %s (CMD-015)', (role) => 
     expect(field.value).toBe('kick');
     fireEvent.submit(field);
     await vi.waitFor(() => expect(sent).toEqual(['kick']));
+  });
+});
+
+describe.each(['rcon_admin', 'member'])('blocks of %s (CMD-015)', (role) => {
+  beforeEach(() => {
+    session.user.role = role;
+    localStorage.clear();
+  });
+  afterEach(() => {
+    session.user.id = 'me';
+  });
+  const pressed = (name: string) =>
+    screen.getByRole('button', { name }).getAttribute('aria-pressed');
+  const block = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
+
+  it('goes from block to block and sends the value of the player', async () => {
+    await open();
+    expect(pressed('Text')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Blocks' }));
+    fireEvent.focus(block('Command'));
+    type(block('Command'), 'kick');
+    fireEvent.keyDown(block('Command'), { key: ' ' });
+    expect(document.activeElement).toBe(block('player'));
+    expect(shown()).toEqual(['Jonas7Tab', 'Joker23']);
+    // A required value is missing: neither key nor button sends.
+    fireEvent.keyDown(block('player'), { key: 'Enter' });
+    expect(screen.getByRole('button', { name: 'Send' })).toHaveProperty('disabled', true);
+    fireEvent.keyDown(block('player'), { key: 'ArrowDown' });
+    fireEvent.keyDown(block('player'), { key: 'Enter' });
+    expect(sent).toEqual([]);
+    expect(screen.getByRole('button', { name: /^player\s*Jonas\s*7$/ })).toBeTruthy();
+    fireEvent.keyDown(block('reason'), { key: 'Enter' });
+    await vi.waitFor(() => expect(sent).toEqual(['kick 7']));
+    expect(block('Command').value).toBe('');
+  });
+
+  it('keeps the last kind for this user only', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Blocks' }));
+    cleanup();
+    await open();
+    expect(pressed('Blocks')).toBe('true');
+    cleanup();
+    session.user.id = 'other';
+    await open();
+    expect(pressed('Blocks')).toBe('false');
   });
 });
