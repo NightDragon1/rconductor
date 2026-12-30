@@ -369,6 +369,7 @@ function AdminConsole() {
           busy={send.isPending}
           onSend={onSend}
           offline={server.status !== 'connected'}
+          user={me}
           tools={
             !phone && (
               <>

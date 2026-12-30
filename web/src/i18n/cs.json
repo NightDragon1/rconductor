@@ -1,6 +1,5 @@
 {
   "app": {
-    "name": "RCONductor",
     "nameStart": "RCON",
     "nameEnd": "ductor",
     "loading": "Načítání…",
@@ -94,8 +93,19 @@
     "backups": "Zálohy",
     "profile": "Můj profil",
     "messages": "Zprávy",
+    "messagesUnread": "Zprávy, nepřečtené: {{number}}",
+    "desktopOnly": {
+      "all": "Nastavení, agenti, správa serverů, herní profily, seznamy příkazů a zálohy jsou na počítači.",
+      "servers": "Správa serverů, herní profily a seznamy příkazů jsou na počítači.",
+      "profiles": "Herní profily jsou na počítači."
+    },
     "systemLog": "Systémový log",
     "zones": "Zones"
+  },
+  "desktopOnly": {
+    "title": "Tato stránka je určena pro počítač",
+    "text": "Otevři RCONductor na větší obrazovce, abys ji mohl použít.",
+    "back": "Zpět na přehled"
   },
   "home": {
     "explain": "Co teď vyžaduje pozornost. Úplný seznam serverů je v části Konzole.",
@@ -335,7 +345,9 @@
       "connected": "připojeno",
       "disconnected": "odpojeno",
       "unknown": "stav neznámý"
-    }
+    },
+    "zoomIn": "Přiblížit",
+    "zoomOut": "Oddálit"
   },
   "ports": {
     "label": "Porty",
@@ -485,7 +497,13 @@
     "messagesOmitted_one": "⋯ {{count}} zpráva vynechána",
     "messagesOmitted_few": "⋯ {{count}} zprávy vynechány",
     "messagesOmitted_many": "⋯ {{count}} zprávy vynecháno",
-    "messagesOmitted_other": "⋯ {{count}} zpráv vynecháno"
+    "messagesOmitted_other": "⋯ {{count}} zpráv vynecháno",
+    "inputMode": "Způsob zadávání",
+    "text": "Text",
+    "blocks": "Bloky",
+    "command": "Příkaz",
+    "typeOrChoose": "Napište nebo vyberte …",
+    "clearInput": "Vymazat zadání"
   },
   "palette": {
     "open": "Paleta příkazů",
@@ -589,7 +607,6 @@
     "explain": "Uživatelé s právy na tvých serverech, např. moderatoři a supporteři, a otevřené pozvánky. Nové pozveš odkazem s pozvánkou.",
     "save": "Uložit",
     "phoneReadOnly": "Na telefonu jen pro čtení. Změny jsou možné na větší obrazovce.",
-    "phoneReadOnlyUsers": "Na telefonu jen pro čtení, kromě zamykání, odemykání a ukončování relací. Ostatní změny jsou možné na větší obrazovce.",
     "locked": "Zamčeno",
     "lockTitle": "Zamknout účet {{name}}?",
     "lockManyTitle_one": "Zamknout {{count}} uživatele?",
@@ -1222,7 +1239,7 @@
     "passwordHint": "Po změně hesla skončí tvoje ostatní relace.",
     "passwordChanged": "Heslo změněno.",
     "details": "Údaje účtu",
-    "whoSees": "Ostatní vidí tvoje uživatelské jméno a obrázek. Jméno, e-mail a kontakty jen ti, kdo tě spravují.",
+    "whoSees": "Ostatní vidí tvoje uživatelské jméno. Tvůj obrázek vidí také RCON admin, ti, kdo tě spravují, a server admini při výběru uživatele. Jméno, e-mail a kontakty jen ti, kdo tě spravují.",
     "changePicture": "Změnit obrázek",
     "choosePicture": "Vyber obrázek (PNG nebo JPEG)",
     "username": "Uživatelské jméno",
@@ -1509,7 +1526,7 @@
     "servers_many": "{{count}} serveru",
     "servers_other": "{{count}} serverů",
     "adminsHint": "Přetažením karty serveru na admina nahradíš dosavadní adminy serveru, s podržením Ctrl ho k nim přidáš. Klávesnicí: v nabídce karty „Přesunout…“ nebo „Přiřadit také…“. Před náhledem se nic neuloží.",
-    "adminsHintPhone": "Na telefonu použij v nabídce karty „Přesunout…“. Před náhledem se nic neuloží.",
+    "adminsHintPhone": "V nabídce karty lze server přesunout, přiřadit dalšího admina nebo ho odebrat. Před náhledem se nic neuloží.",
     "areaHint": "Servery lze přetahovat mezi zones této oblasti. Lidé se zobrazují jen pro čtení.",
     "areaHintPhone": "Na telefonu použij v nabídce karty „Přesunout…“.",
     "actionsFor": "Akce: {{name}}",
@@ -1652,6 +1669,12 @@
     "allMessages": "Všechny zprávy",
     "yours": "Moje servery",
     "allServers": "Všechny konzole"
+  },
+  "phoneStart": {
+    "players_one": "{{count}} hráč",
+    "players_few": "{{count}} hráči",
+    "players_many": "{{count}} hráče",
+    "players_other": "{{count}} hráčů"
   },
   "layout": {
     "required": "povinné",

@@ -6,8 +6,8 @@ import { pagesOf } from './pages';
 
 // Every page of the screenshot overview at 390 px (FB-26): nothing is cut
 // off or stands out of the window, the page does not scroll sideways,
-// the buttons of a group line up row by row, and there is no topology.
-// Only a row of tabs may scroll sideways (FB-14).
+// and the buttons of a group line up row by row. Only a row of tabs
+// (FB-14) and the picture of the topology (UI-012) may scroll sideways.
 
 type Report = {
   scroll: number;
@@ -24,7 +24,7 @@ type Report = {
 // inspect measures the page in the browser.
 const inspect = (page: Page): Promise<Report> =>
   page.evaluate(() => {
-    const tabs = '[role=tablist][data-scrolls]';
+    const tabs = '[role=tablist][data-scrolls], [data-scrolls]:has(> [data-testid=picture])';
     const label = (e: Element) =>
       `${e.tagName} "${(e.getAttribute('aria-label') ?? e.textContent ?? '').trim().slice(0, 40)}"`;
     const shown = (e: Element) => {
@@ -153,12 +153,6 @@ async function check(page: Page, path: string) {
   expect.soft(r.narrow, `${path}: fields narrower than the page`).toEqual([]);
   expect.soft(r.broken, `${path}: words split over lines`).toEqual([]);
   expect.soft(r.empty, `${path}: empty values`).toEqual([]);
-  await expect
-    .soft(page.getByRole('tab', { name: 'Topology' }), `${path}: topology tab`)
-    .toHaveCount(0);
-  await expect
-    .soft(page.getByRole('link', { name: 'Topology' }), `${path}: topology link`)
-    .toHaveCount(0);
 }
 
 test('the check finds groups whose buttons do not line up', async ({ page }) => {
@@ -193,11 +187,31 @@ for (const user of ['admin', 'sadmin', 'mod', 'sup']) {
   });
 }
 
-test('the topology leads to the cards on a phone (FB-26)', async ({ page, state }) => {
+test('the topology moves and zooms on a phone, the page does not (UI-012)', async ({
+  page,
+  state,
+}) => {
   await login(page, 'admin', secret(state, 'admin'));
-  await page.goto('consoles/topology');
-  await expect(page).toHaveURL(/\/consoles$/);
-  await check(page, 'consoles/topology');
+  await page.goto('consoles');
+  await page.getByRole('tab', { name: 'Topology' }).tap();
+  await expect(page).toHaveURL(/\/consoles\/topology$/);
+  const picture = page.getByTestId('picture');
+  await expect(picture).toBeVisible();
+  const width = async () => (await picture.boundingBox())?.width ?? 0;
+  const before = await width();
+  await page.getByRole('button', { name: 'Zoom in' }).tap();
+  await expect.poll(width).toBeGreaterThan(before);
+  await page.getByRole('button', { name: 'Zoom in' }).tap();
+  // Larger than the window: it moves inside its frame, the page stands.
+  const moved = await picture.evaluate((e) => {
+    const frame = e.parentElement as HTMLElement;
+    frame.scrollLeft = 50;
+    const d = document.documentElement;
+    return { frame: frame.scrollLeft, page: d.scrollWidth - d.clientWidth };
+  });
+  expect(moved).toEqual({ frame: 50, page: 0 });
+  await page.getByRole('link', { name: 'survival' }).tap();
+  await expect(page).toHaveURL(new RegExp(`/consoles/${state.servers.survival}`));
 });
 
 test('the tracks of the console stand in one row on a phone (FB-26)', async ({ page, state }) => {

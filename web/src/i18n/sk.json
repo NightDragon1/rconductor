@@ -1,6 +1,5 @@
 {
   "app": {
-    "name": "RCONductor",
     "nameStart": "RCON",
     "nameEnd": "ductor",
     "loading": "Načítava sa…",
@@ -94,8 +93,19 @@
     "backups": "Zálohy",
     "profile": "Tvoj profil",
     "messages": "Správy",
+    "messagesUnread": "Správy, neprečítané: {{number}}",
+    "desktopOnly": {
+      "all": "Nastavenia, agenti, správa serverov, herné profily, zoznamy príkazov a zálohy sú na počítači.",
+      "servers": "Správa serverov, herné profily a zoznamy príkazov sú na počítači.",
+      "profiles": "Herné profily sú na počítači."
+    },
     "systemLog": "Systémový log",
     "zones": "Zones"
+  },
+  "desktopOnly": {
+    "title": "Táto stránka je určená pre počítač",
+    "text": "Ak ju chceš použiť, otvor RCONductor na väčšej obrazovke.",
+    "back": "Späť na prehľad"
   },
   "home": {
     "explain": "Čo teraz vyžaduje tvoju pozornosť. Úplný zoznam serverov je v časti Konzoly.",
@@ -335,7 +345,9 @@
       "connected": "pripojený",
       "disconnected": "odpojený",
       "unknown": "stav neznámy"
-    }
+    },
+    "zoomIn": "Priblížiť",
+    "zoomOut": "Oddialiť"
   },
   "ports": {
     "label": "Porty",
@@ -485,7 +497,13 @@
     "messagesOmitted_one": "⋯ {{count}} správa vynechaná",
     "messagesOmitted_few": "⋯ {{count}} správy vynechané",
     "messagesOmitted_many": "⋯ {{count}} správy vynechanej",
-    "messagesOmitted_other": "⋯ {{count}} správ vynechaných"
+    "messagesOmitted_other": "⋯ {{count}} správ vynechaných",
+    "inputMode": "Spôsob zadávania",
+    "text": "Text",
+    "blocks": "Bloky",
+    "command": "Príkaz",
+    "typeOrChoose": "Napíšte alebo vyberte …",
+    "clearInput": "Vymazať zadanie"
   },
   "palette": {
     "open": "Paleta príkazov",
@@ -589,7 +607,6 @@
     "explain": "Používatelia s právami na tvojich serveroch, napr. moderatori a supporteri, a tvoje otvorené pozvánky. Nových pozveš odkazom s pozvánkou.",
     "save": "Uložiť",
     "phoneReadOnly": "Na telefóne iba na čítanie. Na zmeny použi väčšiu obrazovku.",
-    "phoneReadOnlyUsers": "Na telefóne iba na čítanie, okrem blokovania, odblokovania a ukončenia relácií. Na ostatné zmeny použi väčšiu obrazovku.",
     "locked": "Zablokované",
     "lockTitle": "Zablokovať {{name}}?",
     "lockManyTitle_one": "Zablokovať {{count}} používateľa?",
@@ -1222,7 +1239,7 @@
     "passwordHint": "Pri zmene hesla sa ukončia tvoje ostatné relácie.",
     "passwordChanged": "Heslo bolo zmenené.",
     "details": "Údaje účtu",
-    "whoSees": "Ostatní vidia tvoje používateľské meno a obrázok. Meno, e-mail a kontakty vidia iba tí, čo ťa spravujú.",
+    "whoSees": "Ostatní vidia tvoje používateľské meno. Tvoj obrázok vidia aj RCON admin, tí, čo ťa spravujú, a server admini pri výbere používateľa. Meno, e-mail a kontakty vidia iba tí, čo ťa spravujú.",
     "changePicture": "Zmeniť obrázok",
     "choosePicture": "Vybrať obrázok (PNG alebo JPEG)",
     "username": "Používateľské meno",
@@ -1509,7 +1526,7 @@
     "servers_many": "{{count}} servera",
     "servers_other": "{{count}} serverov",
     "adminsHint": "Potiahnutím karty servera na admina nahradíš adminov servera, s podržaným Ctrl server priradíš aj ďalšiemu. Klávesnicou: ponuka karty „Presunúť do …“ alebo „Priradiť aj k …“. Pred náhľadom sa nič neuloží.",
-    "adminsHintPhone": "Na telefóne použi „Presunúť do …“ v ponuke karty. Pred náhľadom sa nič neuloží.",
+    "adminsHintPhone": "V ponuke karty možno server presunúť, priradiť ďalšieho admina alebo ho odobrať. Pred náhľadom sa nič neuloží.",
     "areaHint": "Presúvaj servery medzi zones tejto oblasti potiahnutím. Ľudia sa zobrazujú iba na čítanie.",
     "areaHintPhone": "Na telefóne použi „Presunúť do …“ v ponuke karty.",
     "actionsFor": "Akcie: {{name}}",
@@ -1652,6 +1669,12 @@
     "allMessages": "Všetky správy",
     "yours": "Tvoje servery",
     "allServers": "Všetky konzoly"
+  },
+  "phoneStart": {
+    "players_one": "{{count}} hráč",
+    "players_few": "{{count}} hráči",
+    "players_many": "{{count}} hráča",
+    "players_other": "{{count}} hráčov"
   },
   "layout": {
     "required": "povinné",

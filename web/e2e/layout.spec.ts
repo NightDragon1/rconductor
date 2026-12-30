@@ -132,16 +132,17 @@ for (const [view, size] of Object.entries(views)) {
       const button = (name: string | RegExp) => page.getByRole('button', { name }).first();
       const dialog = () => expect(page.getByRole('dialog').last()).toBeVisible();
 
-      await open(page, 'admin/settings');
+      // The settings are on the desktop only (UI-012).
+      if (view === 'desktop') await open(page, 'admin/settings');
       const details = () =>
         page.evaluate(() => {
           for (const d of Array.from(document.querySelectorAll('details'))) d.open = true;
         });
       const groups = page.getByRole('navigation', { name: 'Settings groups' }).getByRole('button');
-      const count = view === 'desktop' ? await groups.count() : 1;
-      expect(count).toBeGreaterThan(0);
+      const count = await groups.count();
+      expect(count > 0).toBe(view === 'desktop');
       for (let i = 0; i < count; i++) {
-        if (view === 'desktop') await groups.nth(i).click();
+        await groups.nth(i).click();
         await details();
         await run.look(page, `settings group ${i}`);
       }
@@ -188,21 +189,16 @@ for (const [view, size] of Object.entries(views)) {
           await run.look(page, `${path}: ${String(name)}`);
         }
       }
-      // On a phone the users are read-only.
-      if (view === 'desktop') {
-        await open(page, 'admin/users');
-        await button(/^Invite/).click();
-        await dialog();
-        await run.look(page, 'invite dialog');
-      }
-      if (view === 'desktop') {
-        await open(page, 'admin/zones');
-        await page.getByRole('tab', { name: 'Zones by area' }).click();
-        await run.look(page, 'zones by area');
-        await button('New zone').click();
-        await dialog();
-        await run.look(page, 'new zone');
-      }
+      await open(page, 'admin/users');
+      await button(/^Invite/).click();
+      await dialog();
+      await run.look(page, 'invite dialog');
+      await open(page, 'admin/zones');
+      await page.getByRole('tab', { name: 'Zones by area' }).click();
+      await run.look(page, 'zones by area');
+      await button('New zone').click();
+      await dialog();
+      await run.look(page, 'new zone');
       await page.goto('no-such-page');
       await run.look(page, 'not found');
       run.end('dialogs');

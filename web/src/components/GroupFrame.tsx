@@ -9,11 +9,14 @@ import type { ReactNode } from 'react';
 export function GroupFrame({
   name,
   summary,
+  level: Heading = 'h2',
   children,
 }: {
   // name labels the region and stands in its head.
   name: string;
   summary?: ReactNode;
+  // level is the heading level the frame has on its page.
+  level?: 'h2' | 'h3';
   children: ReactNode;
 }) {
   return (
@@ -27,9 +30,9 @@ export function GroupFrame({
         className="pointer-events-none absolute bottom-0 left-0 size-6 rounded-bl-xl border-b-2 border-l-2 border-frame"
       />
       <div className="mb-stack flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 className="font-mono text-body font-semibold text-frame uppercase">
+        <Heading className="font-mono text-body font-semibold text-frame uppercase">
           <bdi>{name}</bdi>
-        </h2>
+        </Heading>
         {summary !== undefined && <span className="text-body text-muted">{summary}</span>}
       </div>
       {children}

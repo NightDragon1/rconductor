@@ -19,7 +19,9 @@ import { Section } from '@/components/layout/Section';
 import { ago, useNow } from '@/lib/format';
 import { cardStatus, summaryOf, toneOf, type CardStatus } from '@/lib/status';
 import { cn } from '@/lib/utils';
+import { usePhone } from '@/lib/phone';
 import { roleOf } from '@/nav';
+import { PhoneStart } from '@/pages/PhoneStart';
 import { formatDateTime } from '@/lib/datetime';
 
 // The pages the overview leads to; the router builds them from the navigation.
@@ -62,7 +64,7 @@ const row = 'border-t border-border py-2.5 text-body';
 
 // A notice is one row of "Needs attention"; the whole row is the link to
 // its object (FB-24).
-interface Notice {
+export interface Notice {
   key: string;
   tone: 'warn' | 'danger' | 'muted';
   name: ReactNode;
@@ -94,6 +96,7 @@ export function HomePage() {
   const { t, i18n } = useTranslation();
   const now = useNow();
   const { data: session } = useSession();
+  const phone = usePhone();
   const rconAdmin = session?.user.role === 'rcon_admin';
   const approver = !!session && (rconAdmin || roleOf(session) === 'server_admin');
   const servers = useLiveServers();
@@ -105,7 +108,7 @@ export function HomePage() {
     queryKey: [...messagesKey, 'latest'],
     queryFn: async () =>
       must(await api.GET('/messages', { params: { query: { limit: latestMax } } })),
-    enabled: !!session,
+    enabled: !!session && !phone,
   });
   const me = useMe();
   const myId = session?.user.id;
@@ -184,6 +187,17 @@ export function HomePage() {
         ]
       : []),
   ];
+
+  // A phone starts with what needs the user and all his servers (UI-031).
+  if (phone)
+    return (
+      <PhoneStart
+        notices={notices}
+        servers={all}
+        pending={servers.isPending}
+        failed={servers.isError}
+      />
+    );
 
   const latest = (messages.data?.items ?? []).slice(0, latestMax);
 

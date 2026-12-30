@@ -19,11 +19,14 @@ import (
 
 // Request bodies are bounded (T-025): JSON takes far more memory than its
 // bytes when decoded, so its limit is small, and smaller still for the
-// operations open to anyone. Only a profile picture of 1 MiB needs more.
+// operations open to anyone. Only a profile picture of 1 MiB needs more, and
+// a change of the server admins: the contract allows 1000 servers with 64
+// admins each, about 2.6 MB.
 const (
 	MaxBody        = 256 << 10
 	MaxPublicBody  = 16 << 10
 	MaxPictureBody = 2 << 20
+	MaxAdminsBody  = 3 << 20
 )
 
 // A body under its limit can still take many times its size when decoded,
@@ -54,6 +57,11 @@ func publicBody(path string) bool {
 	return false
 }
 
+// adminsChange reports whether path takes a change of the server admins.
+func adminsChange(path string) bool {
+	return path == APIBase+"/server-admins/preview" || path == APIBase+"/server-admins/apply"
+}
+
 // APIPolicy is the Content-Security-Policy of every answer that is not the
 // interface: nothing may load or frame it (SEC-009).
 const APIPolicy = "default-src 'none'; frame-ancestors 'none'"
@@ -68,6 +76,8 @@ func withBodyLimit(next http.Handler) http.Handler {
 			limit = MaxPublicBody
 		case strings.HasSuffix(r.URL.Path, "/me/avatar"):
 			limit = MaxPictureBody
+		case adminsChange(r.URL.Path):
+			limit = MaxAdminsBody // for the RCON admin alone, see requireSession
 		}
 		if r.ContentLength > limit {
 			WriteProblemCode(w, http.StatusRequestEntityTooLarge, api.ReasonCodeInvalid, "request.too_large", "the request is too large", nil)
@@ -132,7 +142,7 @@ func (s *apiServer) limitBodies(next http.Handler) http.Handler {
 			}
 			return
 		}
-		size := r.ContentLength
+		size := min(r.ContentLength, MaxBody)
 		if size < 0 {
 			size = MaxBody
 		}
@@ -147,7 +157,8 @@ func (s *apiServer) limitBodies(next http.Handler) http.Handler {
 			}
 			return
 		}
-		n := int64(body.Len())
+		// A body over the whole budget is in work alone.
+		n := min(int64(body.Len()), decodeBudget)
 		if !take(w, r, s.decode, n) {
 			return
 		}

@@ -35,7 +35,7 @@ function conflictText(t: (k: string) => string, p?: { reason?: string }): string
 }
 type Mode = 'user' | 'link';
 
-const select = 'h-11 rounded-md border border-control bg-surface px-3';
+const select = 'h-11 rounded-md border border-control bg-surface px-3 text-body text-text';
 
 // InviteAssignDialog is the one dialog for inviting and assigning (UI-028,
 // D-127): an existing user gets assignments in the chosen zones, or a link

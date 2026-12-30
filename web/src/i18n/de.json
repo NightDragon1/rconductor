@@ -1,6 +1,5 @@
 {
   "app": {
-    "name": "RCONductor",
     "nameStart": "RCON",
     "nameEnd": "ductor",
     "loading": "Wird geladen …",
@@ -94,8 +93,19 @@
     "backups": "Sicherungen",
     "profile": "Dein Profil",
     "messages": "Nachrichten",
+    "messagesUnread": "Nachrichten, {{number}} ungelesen",
+    "desktopOnly": {
+      "all": "Einstellungen, Agents, Server verwalten, Spielprofile, Befehlslisten und Sicherungen gibt es am Desktop.",
+      "servers": "Server verwalten, Spielprofile und Befehlslisten gibt es am Desktop.",
+      "profiles": "Spielprofile gibt es am Desktop."
+    },
     "systemLog": "Systemlog",
     "zones": "Zonen"
+  },
+  "desktopOnly": {
+    "title": "Diese Seite ist für den Desktop gemacht",
+    "text": "Öffne RCONductor auf einem größeren Bildschirm, um sie zu verwenden.",
+    "back": "Zurück zur Übersicht"
   },
   "home": {
     "explain": "Was gerade deine Aufmerksamkeit braucht. Die vollständige Serverliste steht unter Konsolen.",
@@ -325,7 +335,9 @@
       "connected": "verbunden",
       "disconnected": "getrennt",
       "unknown": "Zustand unbekannt"
-    }
+    },
+    "zoomIn": "Vergrößern",
+    "zoomOut": "Verkleinern"
   },
   "ports": {
     "label": "Ports",
@@ -463,7 +475,13 @@
     "showLess": "Weniger anzeigen",
     "messages": "Servermeldungen",
     "messagesOmitted_one": "⋯ {{count}} Meldung ausgelassen",
-    "messagesOmitted_other": "⋯ {{count}} Meldungen ausgelassen"
+    "messagesOmitted_other": "⋯ {{count}} Meldungen ausgelassen",
+    "inputMode": "Art der Eingabe",
+    "text": "Text",
+    "blocks": "Bausteine",
+    "command": "Befehl",
+    "typeOrChoose": "Tippen oder wählen …",
+    "clearInput": "Eingabe leeren"
   },
   "palette": {
     "open": "Befehlspalette",
@@ -567,7 +585,6 @@
     "explain": "Benutzer mit Rechten auf deinen Servern, etwa Moderatoren und Supporter, und deine offenen Einladungen. Neue per Einladungslink einladen.",
     "save": "Speichern",
     "phoneReadOnly": "Auf dem Smartphone nur lesbar. Für Änderungen einen größeren Bildschirm verwenden.",
-    "phoneReadOnlyUsers": "Auf dem Smartphone nur lesbar, außer Sperren, Entsperren und Beenden von Sitzungen. Für andere Änderungen einen größeren Bildschirm verwenden.",
     "locked": "Gesperrt",
     "lockTitle": "{{name}} sperren?",
     "lockManyTitle_one": "{{count}} Benutzer sperren?",
@@ -1180,7 +1197,7 @@
     "passwordHint": "Beim Ändern des Passworts enden deine anderen Sitzungen.",
     "passwordChanged": "Passwort geändert.",
     "details": "Kontodaten",
-    "whoSees": "Andere sehen deinen Benutzernamen und dein Bild. Name, E-Mail und Kontakte sieht nur, wer dich verwaltet.",
+    "whoSees": "Andere sehen deinen Benutzernamen. Dein Bild sehen auch der RCON admin, wer dich verwaltet und Server admins bei der Auswahl eines Benutzers. Name, E-Mail und Kontakte sieht nur, wer dich verwaltet.",
     "changePicture": "Bild ändern",
     "choosePicture": "Bild auswählen (PNG oder JPEG)",
     "username": "Benutzername",
@@ -1447,7 +1464,7 @@
     "servers_one": "{{count}} Server",
     "servers_other": "{{count}} Server",
     "adminsHint": "Eine Serverkarte auf einen Admin ziehen, um ihre Admins zu ersetzen; mit gedrückter Strg-Taste zusätzlich zuweisen. Per Tastatur: Kartenmenü „Verschieben zu …“ oder „Zusätzlich zuweisen an …“. Vor der Vorschau wird nichts gespeichert.",
-    "adminsHintPhone": "Auf dem Smartphone „Verschieben zu …“ im Kartenmenü verwenden. Vor der Vorschau wird nichts gespeichert.",
+    "adminsHintPhone": "Über das Kartenmenü einen Server verschieben, einen Admin zusätzlich zuweisen oder entfernen. Vor der Vorschau wird nichts gespeichert.",
     "areaHint": "Server zwischen den Zonen dieses Bereichs ziehen. Personen sind hier nur lesbar.",
     "areaHintPhone": "Auf dem Smartphone „Verschieben zu …“ im Kartenmenü verwenden.",
     "actionsFor": "Aktionen für {{name}}",
@@ -1588,6 +1605,10 @@
     "allMessages": "Alle Nachrichten",
     "yours": "Deine Server",
     "allServers": "Alle Konsolen"
+  },
+  "phoneStart": {
+    "players_one": "{{count}} Spieler",
+    "players_other": "{{count}} Spieler"
   },
   "layout": {
     "required": "Pflichtfeld",

@@ -162,9 +162,20 @@ func TestSettings(t *testing.T) {
 		"bidi in the sender":  {From: ptr("panel\u202e@example.org")},
 		"control in the host": {Host: ptr("mail\x00.example.org")},
 	} {
+		refused := func() int {
+			return f.count(t, `SELECT count(*) FROM audit_log WHERE action = 'settings.smtp.update' AND result = 'denied' AND reason_code = 'invalid' AND payload LIKE '%smtp.%'`)
+		}
+		before := refused()
 		if _, err := f.svc.Update(ctx, f.admin, in, &v3.Version); !errors.As(err, &inv) {
 			t.Errorf("%s: %v", name, err)
 		}
+		if n := refused() - before; n != 1 {
+			t.Errorf("%s: %d audit entries of the refusal, want 1", name, n)
+		}
+	}
+	// What was typed is not in the audit.
+	if n := f.count(t, `SELECT count(*) FROM audit_log WHERE payload LIKE '%Bcc%' OR payload LIKE '%ppppp%'`); n != 0 {
+		t.Errorf("refused input in %d audit entries", n)
 	}
 	// Without user and password, none is fine.
 	if _, err := f.svc.Update(ctx, f.admin, Input{Encryption: ptr(EncryptionNone), Username: ptr(""), Password: ptr(logging.Secret(""))}, &v3.Version); err != nil {
@@ -173,7 +184,7 @@ func TestSettings(t *testing.T) {
 	if n := f.count(t, `SELECT count(*) FROM audit_log WHERE action = 'settings.smtp.update' AND result = 'ok'`); n != 3 {
 		t.Errorf("audited changes = %d, want 3", n)
 	}
-	if n := f.count(t, `SELECT count(*) FROM audit_log WHERE action IN ('settings.smtp.read', 'settings.smtp.update') AND result = 'denied'`); n != 2 {
+	if n := f.count(t, `SELECT count(*) FROM audit_log WHERE action IN ('settings.smtp.read', 'settings.smtp.update') AND result = 'denied' AND reason_code = 'forbidden'`); n != 2 {
 		t.Errorf("audited refusals = %d, want 2", n)
 	}
 	if n := f.count(t, `SELECT count(*) FROM audit_log WHERE payload LIKE ?`, "%"+string(pw)+"%"); n != 0 {

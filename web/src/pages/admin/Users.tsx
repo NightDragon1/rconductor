@@ -37,7 +37,6 @@ import { BulkResults } from './BulkResults';
 import { Card, Cards } from './Cards';
 import { InviteAssignDialog } from './InviteAssign';
 import { UnassignedUsers } from './UnassignedUsers';
-import { PhoneNote } from './PhoneNote';
 import { UserPanel } from './UserPanel';
 import { PageHeader } from '@/components/PageHeader';
 import type { Say } from '@/lib/message';
@@ -53,9 +52,8 @@ const initials = (p: string) =>
 // UsersPage is the user administration (UI-007, UI-008, AUTH-009): the
 // managed users and open invitations with search, filters, multiple
 // selection with mass actions and a side panel. The backend limits all to
-// the caller's area (Design 3.6); the page only hides. A phone reads;
-// locking, unlocking and ending sessions stay in the panel (UI-012, revision 2.4
-// candidate 26).
+// the caller's area (Design 3.6); the page only hides. A phone shows
+// cards with the same actions, without selection and mass actions (UI-012).
 export function UsersPage() {
   const { t, i18n } = useTranslation();
   const phone = usePhone();
@@ -88,7 +86,7 @@ export function UsersPage() {
 
   useShortcuts({
     '/': () => search.current?.focus(),
-    i: () => !phone && setInvite({ key: Date.now() }),
+    i: () => setInvite({ key: Date.now() }),
     Escape: () => guard(() => setOpen(null)),
     z: undoLast,
   });
@@ -420,9 +418,7 @@ export function UsersPage() {
                 : 'admin.explain',
           )}
           actions={
-            !phone && (
-              <Button onClick={() => setInvite({ key: Date.now() })}>{t('invite14.title')}</Button>
-            )
+            <Button onClick={() => setInvite({ key: Date.now() })}>{t('invite14.title')}</Button>
           }
         >
           <p className="text-body text-muted">
@@ -432,8 +428,7 @@ export function UsersPage() {
             ].join(' · ')}
           </p>
         </PageHeader>
-        <PhoneNote users />
-        <UnassignedUsers rconAdmin={role === 'rcon_admin'} readOnly={phone} />
+        <UnassignedUsers rconAdmin={role === 'rcon_admin'} />
 
         <div className="flex flex-wrap gap-2">
           <Input
@@ -551,6 +546,22 @@ export function UsersPage() {
                       ? [{ label: t('admin.invitedBy'), value: <bdi>{inviter(i)}</bdi> }]
                       : []),
                   ]}
+                  actions={
+                    (mayApprove(i) && !gone) || mayWithdraw(i) ? (
+                      <>
+                        {mayApprove(i) && !gone && (
+                          <Button variant="secondary" onClick={() => void approve(i)}>
+                            {t('admin.approveInvite')}
+                          </Button>
+                        )}
+                        {mayWithdraw(i) && (
+                          <Button variant="danger" onClick={() => setWithdrawing(i)}>
+                            {t('admin.withdraw')}
+                          </Button>
+                        )}
+                      </>
+                    ) : undefined
+                  }
                 />
               );
             })}
@@ -581,7 +592,6 @@ export function UsersPage() {
           key={panelUser.id}
           user={panelUser}
           callerRole={role}
-          readOnly={phone}
           onClose={() => guard(() => setOpen(null))}
         />
       )}

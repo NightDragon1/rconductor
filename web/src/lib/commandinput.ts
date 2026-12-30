@@ -9,6 +9,8 @@ import type { Player } from '@/lib/players';
 // what to suggest at the end of it and what is still missing. All of it is
 // help only; the backend decides on every command.
 
+export const MAX_SUGGESTIONS = 8;
+
 export interface Reading {
   command?: Command;
   args: string[]; // as typed, in the order of the parameters

@@ -43,8 +43,8 @@ type Move = { zone: Zone; servers: string[]; effects: PreviewEffect[] };
 // AreaZones shows the zones of one area as columns (UI-026): the
 // Unassigned zone first, then the others with their servers and, read
 // only, the people assigned (D-127: people are edited under Users).
-// Moving servers between zones shows the effects first (M-5); on a phone
-// only "Move to …" is offered (D-128).
+// Moving servers between zones shows the effects first (M-5); a phone
+// moves them with the menu only (UI-012).
 export function AreaZones({
   area,
   zones,
@@ -139,7 +139,7 @@ export function AreaZones({
         <p className="flex-1 text-body text-muted">
           {t(phone ? 'zones.areaHintPhone' : 'zones.areaHint')}
         </p>
-        {!phone && <Button onClick={() => setEdit('new')}>{t('zones.newZone')}</Button>}
+        <Button onClick={() => setEdit('new')}>{t('zones.newZone')}</Button>
       </div>
       {error && (
         <p role="alert" className="text-body text-danger">
@@ -167,7 +167,7 @@ export function AreaZones({
                 <h2 className="text-body font-semibold">
                   {z.is_unassigned ? label : <bdi>{label}</bdi>}
                 </h2>
-                {!z.is_unassigned && !phone && (
+                {!z.is_unassigned && (
                   <RowMenu
                     label={t('zones.zoneSettings', { name: z.name })}
                     items={[
@@ -193,7 +193,9 @@ export function AreaZones({
                   onDragStart={(e) => e.dataTransfer.setData('text/x-rcd-server', id)}
                   className="flex min-h-11 items-center gap-2 rounded-md border border-border bg-surface-raised px-3 py-1"
                 >
-                  <span className="flex-1 truncate font-mono text-body">{serverName(id)}</span>
+                  <span className="min-w-0 flex-1 wrap-anywhere font-mono text-body md:truncate">
+                    {serverName(id)}
+                  </span>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
