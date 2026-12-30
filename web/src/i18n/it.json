@@ -1,6 +1,5 @@
 {
   "app": {
-    "name": "RCONductor",
     "nameStart": "RCON",
     "nameEnd": "ductor",
     "loading": "Caricamento…",
@@ -94,8 +93,19 @@
     "backups": "Backup",
     "profile": "Il tuo profilo",
     "messages": "Messaggi",
+    "messagesUnread": "Messaggi, {{number}} non letti",
+    "desktopOnly": {
+      "all": "Impostazioni, agent, gestione server, profili di gioco, liste comandi e backup sono disponibili sul desktop.",
+      "servers": "Gestione server, profili di gioco e liste comandi sono disponibili sul desktop.",
+      "profiles": "I profili di gioco sono disponibili sul desktop."
+    },
     "systemLog": "Log di sistema",
     "zones": "Zone"
+  },
+  "desktopOnly": {
+    "title": "Questa pagina è pensata per il desktop",
+    "text": "Apri RCONductor su uno schermo più grande per usarla.",
+    "back": "Torna alla panoramica"
   },
   "home": {
     "explain": "Ciò che richiede la tua attenzione ora. L'elenco completo dei server è in Console.",
@@ -1620,6 +1630,11 @@
     "allMessages": "Tutti i messaggi",
     "yours": "I tuoi server",
     "allServers": "Tutte le console"
+  },
+  "phoneStart": {
+    "players_one": "{{count}} giocatore",
+    "players_many": "{{count}} di giocatori",
+    "players_other": "{{count}} giocatori"
   },
   "layout": {
     "required": "obbligatorio",

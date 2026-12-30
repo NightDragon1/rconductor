@@ -25,6 +25,7 @@ import { ServerLayout } from '@/pages/server/ServerLayout';
 import { ServersManagePage, ServersPage, ServersTopologyPage } from '@/pages/Servers';
 import { AgentsPage } from '@/pages/admin/Agents';
 import { BackupsPage } from '@/pages/admin/Backups';
+import { DesktopOnly } from '@/pages/DesktopOnly';
 import { SettingsPage } from '@/pages/admin/Settings';
 import { SystemLogPage } from '@/pages/admin/SystemLog';
 import { AuditPage } from '@/pages/Audit';
@@ -122,6 +123,7 @@ const homeRoute = createRoute({ getParentRoute: () => appRoute, path: '/', compo
 // The guard needs only the session: no other request goes out for a page
 // the role may not see. The backend checks every request anyway.
 function guarded(path: string, key: string, component?: () => React.JSX.Element | null) {
+  const Page = component ?? placeholder(key);
   return createRoute({
     getParentRoute: () => appRoute,
     path,
@@ -131,7 +133,13 @@ function guarded(path: string, key: string, component?: () => React.JSX.Element 
       if (!entry || !s) throw notFound();
       if (!shown(entry, roleOf(s), navContext(s.ui))) throw notFound();
     },
-    component: component ?? placeholder(key),
+    component: entryFor(path)?.desktop
+      ? () => (
+          <DesktopOnly page={key}>
+            <Page />
+          </DesktopOnly>
+        )
+      : Page,
   });
 }
 

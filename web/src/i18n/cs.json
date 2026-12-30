@@ -1,6 +1,5 @@
 {
   "app": {
-    "name": "RCONductor",
     "nameStart": "RCON",
     "nameEnd": "ductor",
     "loading": "Načítání…",
@@ -94,8 +93,19 @@
     "backups": "Zálohy",
     "profile": "Můj profil",
     "messages": "Zprávy",
+    "messagesUnread": "Zprávy, nepřečtené: {{number}}",
+    "desktopOnly": {
+      "all": "Nastavení, agenti, správa serverů, herní profily, seznamy příkazů a zálohy jsou na počítači.",
+      "servers": "Správa serverů, herní profily a seznamy příkazů jsou na počítači.",
+      "profiles": "Herní profily jsou na počítači."
+    },
     "systemLog": "Systémový log",
     "zones": "Zones"
+  },
+  "desktopOnly": {
+    "title": "Tato stránka je určena pro počítač",
+    "text": "Otevři RCONductor na větší obrazovce, abys ji mohl použít.",
+    "back": "Zpět na přehled"
   },
   "home": {
     "explain": "Co teď vyžaduje pozornost. Úplný seznam serverů je v části Konzole.",
@@ -1652,6 +1662,12 @@
     "allMessages": "Všechny zprávy",
     "yours": "Moje servery",
     "allServers": "Všechny konzole"
+  },
+  "phoneStart": {
+    "players_one": "{{count}} hráč",
+    "players_few": "{{count}} hráči",
+    "players_many": "{{count}} hráče",
+    "players_other": "{{count}} hráčů"
   },
   "layout": {
     "required": "povinné",

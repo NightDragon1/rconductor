@@ -8,6 +8,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   LogOut,
+  Mail,
   Menu,
   Monitor,
   Moon,
@@ -26,9 +27,10 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/s
 import { bufferOwner } from '@/lib/console';
 import { cn } from '@/lib/utils';
 import { applyTheme, storedTheme, themes, type Theme } from '@/lib/theme';
-import { adminNav, mainNav, navContext, roleOf, shown, type NavEntry } from '@/nav';
+import { adminNav, desktopNote, mainNav, navContext, roleOf, shown, type NavEntry } from '@/nav';
 import { DeletionBanner } from '@/components/DeletionBanner';
 
+const messagesPage: string = '/messages';
 const collapsedKey = 'rcd.nav.collapsed';
 
 // themeIcon shows the chosen design on its switch (UI-001).
@@ -98,13 +100,14 @@ export function Shell() {
             <SheetContent aria-describedby={undefined}>
               <SheetTitle className="sr-only">{t('nav.menu')}</SheetTitle>
               <Brand collapsed={false} />
-              <Navigation collapsed={false} onNavigate={() => setMenuOpen(false)} />
+              <Navigation collapsed={false} phone onNavigate={() => setMenuOpen(false)} />
               <UserBlock collapsed={false} />
               <PanelVersion collapsed={false} />
               <AboutButton collapsed={false} />
             </SheetContent>
           </Sheet>
-          <span className="font-semibold">{t('app.name')}</span>
+          <WordMark small />
+          <MessagesLink />
           <ProfileLink />
         </header>
         <main className="min-w-0 flex-1 p-4 md:p-8">
@@ -128,13 +131,22 @@ function Brand({ collapsed }: { collapsed: boolean }) {
   );
 }
 
-function Navigation({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
+function Navigation({
+  collapsed,
+  phone = false,
+  onNavigate,
+}: {
+  collapsed: boolean;
+  phone?: boolean;
+  onNavigate?: () => void;
+}) {
   const { t } = useTranslation();
   const { data: session } = useSession();
   const unread = useUnreadMessages(!!session).data ?? 0;
   if (!session) return null;
   const ctx = navContext(session.ui);
-  const visible = (list: NavEntry[]) => list.filter((e) => shown(e, roleOf(session), ctx));
+  const visible = (list: NavEntry[]) =>
+    list.filter((e) => shown(e, roleOf(session), ctx) && !(phone && e.desktop));
   const admin = visible(adminNav);
   const item = (e: NavEntry) => (
     <li key={e.to}>
@@ -178,6 +190,7 @@ function Navigation({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?
           <ul className="space-y-1">{admin.map(item)}</ul>
         </>
       )}
+      {phone && <p className="px-3 py-4 text-body text-muted">{t(desktopNote(roleOf(session)))}</p>}
     </nav>
   );
 }
@@ -197,6 +210,32 @@ function UnreadBadge({ count }: { count: number }) {
   );
 }
 
+// MessagesLink is the letter in the head of a phone with the number of
+// unread messages (UI-031).
+function MessagesLink() {
+  const { t } = useTranslation();
+  const { data: session } = useSession();
+  const unread = useUnreadMessages(!!session).data ?? 0;
+  if (!session) return null;
+  return (
+    <Link
+      to={messagesPage}
+      aria-label={unread > 0 ? t('nav.messagesUnread', { number: unread }) : t('nav.messages')}
+      className="relative ml-auto flex size-11 items-center justify-center"
+    >
+      <Mail aria-hidden className="size-5" />
+      {unread > 0 && (
+        <span
+          aria-hidden
+          className="absolute top-1 right-0.5 min-w-[18px] rounded-full bg-accent px-1 text-center text-xs font-semibold text-accent-text"
+        >
+          {unread}
+        </span>
+      )}
+    </Link>
+  );
+}
+
 // ProfileLink is the avatar in the head of a phone; signing out stays in
 // the menu.
 function ProfileLink() {
@@ -207,7 +246,7 @@ function ProfileLink() {
     <Link
       to="/profile"
       aria-label={t('nav.profile')}
-      className="ml-auto flex size-11 items-center justify-center"
+      className="flex size-11 items-center justify-center"
     >
       <Initials name={session.user.pseudonym} />
     </Link>

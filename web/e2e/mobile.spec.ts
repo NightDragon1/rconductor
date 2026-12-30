@@ -129,33 +129,74 @@ test('the administration reads on a phone (UI-012)', async ({ page, state }) => 
   await page.goto('admin/zones');
   await readsOnly(page, /^Actions for /, false);
   await expect(page.getByRole('button', { name: /settings$/ })).toHaveCount(0);
+});
 
-  await page.goto('admin/command-lists');
-  await readsOnly(page);
-  await page.getByRole('button', { name: 'moderation', exact: true }).tap();
-  await readsOnly(page);
-
-  await page.goto('servers/manage');
-  await expect(page.getByRole('button', { name: 'New server' })).toHaveCount(0);
-  await readsOnly(page);
-  const server = page.getByRole('list', { name: 'Servers' }).getByRole('listitem');
-  await expect(server.filter({ hasText: 'survival' })).toContainText('Minecraft');
-  await expect(server.filter({ hasText: 'survival' })).toContainText('Status');
-  await page.getByRole('button', { name: 'survival', exact: true }).tap();
-  await readsOnly(page);
-  await expect(page.getByRole('complementary').getByLabel('Name')).toBeDisabled();
-
-  await page.goto('admin/agents');
-  await expect(page.getByRole('button', { name: 'Pair an agent' })).toHaveCount(0);
-  await page.getByRole('searchbox', { name: 'Search agents' }).fill('host-1');
-  await expect(page.getByRole('list', { name: 'Agents' }).getByRole('listitem')).toHaveCount(1);
-  await page.getByRole('searchbox', { name: 'Search agents' }).fill('');
-  await readsOnly(page);
-  await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
-
+test('the menu leaves out the pages for the desktop, a direct call says so (UI-012)', async ({
+  page,
+  state,
+}) => {
+  await enter(page, state, 'admin');
+  await page.getByRole('button', { name: 'Menu' }).tap();
+  const menu = page.getByRole('dialog', { name: 'Menu' });
+  await expect(menu.getByRole('navigation').getByRole('link')).toHaveText([
+    'Overview',
+    'Consoles',
+    'Audit',
+    /^Messages/,
+    'Users',
+    'Zones',
+    'System log',
+  ]);
+  await expect(menu).toContainText(
+    'Settings, agents, manage servers, game profiles, command lists and backups are on the desktop.',
+  );
+  await fits(page);
+  for (const path of ['settings', 'agents', 'servers', 'command-lists', 'backups']) {
+    await page.goto(`admin/${path}`);
+    await expect(page.getByText('This page is made for the desktop')).toBeVisible();
+    await fits(page);
+  }
+  await page.goto('profiles');
+  await expect(page.getByText('This page is made for the desktop')).toBeVisible();
+  await page.getByRole('link', { name: 'Back to Overview' }).tap();
+  await expect(page.getByRole('heading', { name: 'Needs attention' })).toBeVisible();
+  // Hiding is no right: another role gets no hint and still 403.
+  await page.context().clearCookies();
+  await enter(page, state, 'mod');
   await page.goto('admin/settings');
-  await readsOnly(page);
-  await expect(page.getByRole('button', { name: /^Save/ })).toHaveCount(0);
+  await expect(page.getByText('This page is made for the desktop')).toHaveCount(0);
+  const refused = await page.request.get(`${state.base_url}api/v1/settings`, { headers: rcd });
+  expect(refused.status()).toBe(403);
+});
+
+test('the start lists what needs me and all my servers, a tap opens the console (UI-031)', async ({
+  page,
+  state,
+}) => {
+  await enter(page, state, 'admin');
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText([
+    /^Needs attention/,
+    'Your servers',
+  ]);
+  const yours = page.getByRole('region', { name: 'Your servers' });
+  const { items } = (await (
+    await page.request.get(`${state.base_url}api/v1/servers`, { headers: rcd })
+  ).json()) as { items: { name: string }[] };
+  const rows = yours.getByRole('link');
+  await expect(rows).toHaveCount(items.length);
+  const survival = rows.filter({ hasText: 'survival' }).first();
+  await expect(survival).toContainText('CPU');
+  await expect(survival).toContainText('RAM');
+  await fits(page);
+  await survival.tap();
+  await expect(page).toHaveURL(new RegExp(`/consoles/${state.servers.survival}/console$`));
+
+  // A moderator: only his servers, without load (UI-006).
+  await page.context().clearCookies();
+  await enter(page, state, 'mod');
+  await expect(rows.first()).toBeVisible();
+  await expect(yours).not.toContainText('CPU');
+  await fits(page);
 });
 
 async function userId(request: APIRequestContext, base: string, name: string) {
