@@ -88,7 +88,7 @@ func New(ctx context.Context, mask Masking, bus Bus) *Feed {
 func (f *Feed) Message(serverID, text string) {
 	// The masking sees more than what is sent, so that the cut does not
 	// hide the end of a secret from it.
-	text, _ = foreign.Text(text, agentproto.MaxLogLine)
+	text, _ = foreign.LogText(text, agentproto.MaxLogLine)
 	if foreign.Blank(text) || f.ctx.Err() != nil {
 		return
 	}

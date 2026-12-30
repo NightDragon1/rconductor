@@ -12,6 +12,7 @@ package logmask
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -76,7 +77,9 @@ var builtin = []*regexp.Regexp{
 // admin is replaced as a whole. Every source
 // searches the line as it came, into one cover, and each run of covered
 // bytes becomes one Replacement, so no source misses what another one
-// changed. The result is cut to the line bound of the protocol.
+// changed. A line with color sequences is searched a second time without
+// them; they stay in the result outside of a value. The result is cut to
+// the line bound of the protocol.
 func (m *Masker) Line(s string) string {
 	out, _ := m.line(s, nil)
 	return out
@@ -87,15 +90,13 @@ func (m *Masker) Line(s string) string {
 // the line must not leave.
 func (m *Masker) line(s string, over func() bool) (out string, stopped bool) {
 	s = osc.ReplaceAllString(cut(s, agentproto.MaxLogLine), "")
+	atBound := len(s) > agentproto.MaxLogLine-utf8.UTFMax
 	cover := make([]int32, len(s)+1)
-	found, stopped := markPatterns(builtin, s, cover, over)
-	if m != nil && !stopped {
+	found, stopped := m.mark(s, cover, atBound, over)
+	if seqs := colors.FindAllStringIndex(s, -1); colored(s, seqs) && !stopped {
 		var more bool
-		more, stopped = markPatterns(m.patterns, s, cover, over)
+		more, stopped = m.markPlain(s, seqs, cover, atBound, over)
 		found = more || found
-		if !stopped {
-			found = m.markTexts(s, cover) || found
-		}
 	}
 	if stopped {
 		return "", true
@@ -117,6 +118,88 @@ func (m *Masker) line(s string, over func() bool) (out string, stopped bool) {
 		}
 	}
 	return cut(b.String(), agentproto.MaxLogLine), false
+}
+
+// mark counts what every source finds in s in cover.
+func (m *Masker) mark(s string, cover []int32, atBound bool, over func() bool) (found, stopped bool) {
+	found, stopped = markPatterns(builtin, s, cover, over)
+	if m == nil || stopped {
+		return found, stopped
+	}
+	more, stopped := markPatterns(m.patterns, s, cover, over)
+	// A pattern of a profile is written for one line, with ^ and $ at its
+	// ends, so it searches each line of a longer text too.
+	for from := 0; !stopped && strings.Contains(s, "\n") && from <= len(s); {
+		l, _, _ := strings.Cut(s[from:], "\n")
+		var again bool
+		again, stopped = markPatterns(m.patterns, strings.TrimSuffix(l, "\r"), cover[from:], over)
+		more = again || more
+		from += len(l) + 1
+	}
+	if stopped {
+		return true, true
+	}
+	return m.markTexts(s, cover, atBound) || more || found, false
+}
+
+// colors are the parts of a line that only set its look: terminal
+// sequences, the same written out by a logger (\x1b[), what is left of them
+// without the escape character, as agents up to 1.5 send it, and the color
+// codes of Minecraft. The search without them only adds to what is masked,
+// so ordinary text that looks like such a rest does no harm.
+var colors = regexp.MustCompile(`(?:\x1b|\x{9b}|\\(?:x1[bB]|u001[bB]|033|e))?\[(?:[0-9;:]+[mA-HJKSTsu]|[mHJK]|\?[0-9;]*[hl]|[0-9;:?]*$)` +
+	`|\x1b\[[0-?]*[ -/]*[@-~]?|\x{9b}[0-?]*[ -/]*[@-~]?|\x1b?[()][AB0]|\x1b[78=>]?` +
+	`|\x{a7}[0-9A-FK-ORXa-fk-orx]`)
+
+// colored reports whether a line needs the search without the parts seqs. A
+// single [m, [H, [J or [K before a letter is ordinary text such as [main],
+// as most lines of a Minecraft log have it; it counts only next to others.
+func colored(s string, seqs [][]int) bool {
+	return slices.ContainsFunc(seqs, func(q []int) bool {
+		if q[1]-q[0] > 2 || s[q[0]] != '[' || q[1] == len(s) {
+			return true
+		}
+		next := s[q[1]] | 0x20 // lower case
+		return next < 'a' || next > 'z'
+	})
+}
+
+// markPlain searches the line without the parts seqs and counts each run it
+// finds in cover, at its place in s.
+func (m *Masker) markPlain(s string, seqs [][]int, cover []int32, atBound bool, over func() bool) (found, stopped bool) {
+	var b strings.Builder
+	at := make([]int, 0, len(s)) // the place in s of each byte
+	keep := func(from, to int) {
+		b.WriteString(s[from:to])
+		for i := from; i < to; i++ {
+			at = append(at, i)
+		}
+	}
+	last := 0
+	for _, q := range seqs {
+		keep(last, q[0])
+		last = q[1]
+	}
+	keep(last, len(s))
+	plain := make([]int32, len(at)+1)
+	if found, stopped = m.mark(b.String(), plain, atBound, over); !found || stopped {
+		return found, stopped
+	}
+	depth := int32(0)
+	for i := range at {
+		before := depth
+		depth += plain[i]
+		if before == 0 && depth > 0 {
+			cover[at[i]]++
+		}
+		if before > 0 && depth == 0 {
+			cover[at[i-1]+1]--
+		}
+	}
+	if depth > 0 {
+		cover[at[len(at)-1]+1]--
+	}
+	return true, false
 }
 
 // osc is an operating system command, such as a window title or a
