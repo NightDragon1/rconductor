@@ -90,7 +90,8 @@ var playerSamples = map[string]struct {
 	"palworld-rest": {"id", "steam_76561198000000001  32 ms  Alice  B\n", "No players online\n",
 		[]samplePlayer{{"Alice  B", "steam_76561198000000001", "32"}}},
 	// Tristan-dvr/ValheimRcon, PlayerUtils.cs and ShowPlayers.cs.
-	"valheim": {"name", "Online 1\nJane Doe Steam ID:76561198000000001 Position: (1 2 3) Zone: (0 0) Player ID:42 HP:25/25 Public position: False Platform name: x Steam ID:1 Position: y\n",
+	// kick takes "two words" without quotes as two, so the id goes in.
+	"valheim": {"id", "Online 1\nJane Doe Steam ID:76561198000000001 Position: (1 2 3) Zone: (0 0) Player ID:42 HP:25/25 Public position: False Platform name: x Steam ID:1 Position: y\n",
 		"Online 0\n", []samplePlayer{{"Jane Doe", "76561198000000001", ""}}},
 }
 
@@ -207,5 +208,30 @@ func TestPROT004ShippedProfiles(t *testing.T) {
 		if log.MatchString(line) != want {
 			t.Errorf("log line %q = %v, want %v", line, !want, want)
 		}
+	}
+}
+
+// TestPROT005ZomboidCatalog: the commands and levels as a real server
+// (42.23.0) lists them in help and in its answer to an unknown level.
+func TestPROT005ZomboidCatalog(t *testing.T) {
+	commands := map[string]Command{}
+	for _, c := range shipped(t, "project-zomboid.yaml").Catalog {
+		commands[c.Path] = c
+	}
+	// Unknown to the server, or without a player to act on: godmode,
+	// invisible and noclip change the caller only.
+	for _, path := range []string{"addusertowhitelist", "removeadmin", "godmode", "invisible", "noclip"} {
+		if _, ok := commands[path]; ok {
+			t.Errorf("%s is in the catalog, the server does not take it", path)
+		}
+	}
+	for _, path := range []string{"godmodplayer", "invisibleplayer", "noclipplayer"} {
+		if _, ok := commands[path]; !ok {
+			t.Errorf("%s is not in the catalog", path)
+		}
+	}
+	levels := []string{"admin", "moderator", "gm", "observer", "priority", "user"}
+	if p := commands["setaccesslevel"].Params; len(p) != 2 || !slices.Equal(p[1].Values, levels) {
+		t.Errorf("setaccesslevel: %+v, want the levels %q", p, levels)
 	}
 }
