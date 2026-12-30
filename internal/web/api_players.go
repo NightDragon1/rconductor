@@ -29,7 +29,15 @@ func (s *apiServer) GetPlayers(ctx context.Context, req api.GetPlayersRequestObj
 	}
 	// count always; max only if the game tells it (PROT-003).
 	count := p.Count
-	out := api.PlayerList{Available: true, Players: p.Names, Stale: p.Stale, Count: &count}
+	entries := make([]api.PlayerEntry, 0, len(p.Entries))
+	for _, e := range p.Entries {
+		entry := api.PlayerEntry{Name: e.Name, Ping: e.Ping, Value: e.Value}
+		if e.ID != "" {
+			entry.Id = &e.ID
+		}
+		entries = append(entries, entry)
+	}
+	out := api.PlayerList{Available: true, Players: p.Names, Entries: &entries, Stale: p.Stale, Count: &count}
 	if p.Max > 0 {
 		limit := p.Max
 		out.Max = &limit
