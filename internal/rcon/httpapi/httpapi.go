@@ -11,7 +11,8 @@
 //
 // The token leaves the panel only to a server whose certificate matches
 // the pinned fingerprint: without a pin nothing is sent, on a mismatch the
-// handshake fails before any request.
+// handshake fails before any request. The one exception is a PlainDialect,
+// whose game offers nothing but HTTP with Basic Auth (PROT-006, D-399).
 package httpapi
 
 import (
@@ -46,10 +47,13 @@ const MaxResponse = 64 << 10
 const DefaultParallel = 4
 
 // Request is one request a dialect builds: a path below the server's
-// address and a JSON body.
+// address and a JSON body, nil for none. Method is POST if empty,
+// MaxResponse the package's if 0.
 type Request struct {
-	Path string
-	Body []byte
+	Method      string
+	Path        string
+	Body        []byte
+	MaxResponse int
 }
 
 // Response is the answer as the base read it, at most MaxResponse bytes.
@@ -88,7 +92,10 @@ var dialects = map[string]Dialect{}
 
 func register(d Dialect) { dialects[d.Name()] = d }
 
-func init() { register(Satisfactory{}) }
+func init() {
+	register(Satisfactory{})
+	register(Palworld{})
+}
 
 // Known reports whether a dialect exists, for the profile check.
 func Known(name string) bool { _, ok := dialects[name]; return ok }
@@ -194,13 +201,14 @@ func (Adapter) Certificate(ctx context.Context, addr string) (rcon.Certificate, 
 }
 
 // DialEndpoint connects with the pinned certificate and checks the token
-// with the dialect's health check.
+// with the dialect's health check; a PlainDialect needs no certificate.
 func (Adapter) DialEndpoint(ctx context.Context, e rcon.Endpoint) (rcon.Conn, error) {
 	d, ok := dialects[e.Dialect]
 	if !ok {
 		return nil, fmt.Errorf("no http-api dialect %q", e.Dialect)
 	}
-	if e.Fingerprint == "" {
+	_, plain := d.(PlainDialect)
+	if e.Fingerprint == "" && !plain {
 		return nil, rcon.ErrUnpinned
 	}
 	parallel := e.Parallel
@@ -211,15 +219,19 @@ func (Adapter) DialEndpoint(ctx context.Context, e rcon.Endpoint) (rcon.Conn, er
 	tr := &http.Transport{
 		Proxy:               nil,
 		DialContext:         (&net.Dialer{Timeout: 5 * time.Second}).DialContext,
-		TLSClientConfig:     tlsConfig(e.Fingerprint, c.seen),
 		TLSHandshakeTimeout: 5 * time.Second,
 		MaxConnsPerHost:     parallel,
 		MaxIdleConnsPerHost: parallel,
 		IdleConnTimeout:     90 * time.Second,
 		ForceAttemptHTTP2:   false,
 	}
+	scheme := "http://"
+	if !plain {
+		scheme, tr.TLSClientConfig = "https://", tlsConfig(e.Fingerprint, c.seen)
+	}
 	c.client = &client{
-		base:  "https://" + e.Addr,
+		base:  scheme + e.Addr,
+		plain: plain,
 		token: e.Secret,
 		http: &http.Client{
 			Transport: tr,
@@ -235,23 +247,41 @@ func (Adapter) DialEndpoint(ctx context.Context, e rcon.Endpoint) (rcon.Conn, er
 	return c, nil
 }
 
+// plainUser is the user name of Basic Auth; the password is the secret.
+const plainUser = "admin"
+
 var errRedirect = errors.New("the game server answered with a redirect")
 
 // client is the base side of a Client.
 type client struct {
-	base  string
+	base string
+	// plain signs in with Basic Auth instead of a bearer token.
+	plain bool
 	token logging.Secret
 	http  *http.Client
 }
 
 func (c *client) Do(ctx context.Context, r Request) (Response, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+r.Path, bytes.NewReader(r.Body))
+	method, limit := r.Method, r.MaxResponse
+	if method == "" {
+		method = http.MethodPost
+	}
+	if limit == 0 {
+		limit = MaxResponse
+	}
+	req, err := http.NewRequestWithContext(ctx, method, c.base+r.Path, bytes.NewReader(r.Body))
 	if err != nil {
 		return Response{}, err
 	}
-	req.Header.Set("Content-Type", "application/json")
+	if r.Body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("Authorization", "Bearer "+string(c.token))
+	if c.plain {
+		req.SetBasicAuth(plainUser, string(c.token))
+	} else {
+		req.Header.Set("Authorization", "Bearer "+string(c.token))
+	}
 	resp, err := c.http.Do(req)
 	if err != nil {
 		if errors.Is(err, rcon.ErrCertMismatch) {
@@ -266,14 +296,14 @@ func (c *client) Do(ctx context.Context, r Request) (Response, error) {
 	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
 		return Response{}, errRedirect
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxResponse+1))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, int64(limit)+1))
 	if err != nil {
 		return Response{}, err
 	}
-	if len(body) > MaxResponse {
+	if len(body) > limit {
 		return Response{}, rcon.ErrTooLarge
 	}
-	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+	if resp.StatusCode == http.StatusUnauthorized || (resp.StatusCode == http.StatusForbidden && !c.plain) {
 		return Response{}, rcon.ErrAuth
 	}
 	return Response{Status: resp.StatusCode, Body: body}, nil

@@ -172,7 +172,7 @@ func (s *Service) TestConnection(ctx context.Context, req users.Request, in Conn
 		password = *in.Password
 	}
 	var res ConnectionResult
-	if f.protocol == httpapi.Protocol {
+	if f.protocol == httpapi.Protocol && !f.plain {
 		pin := base.fingerprint
 		if in.TLSFingerprint != nil {
 			pin = ""
@@ -256,7 +256,7 @@ func (s *Service) tryPinned(ctx context.Context, req users.Request, id string, f
 		return res
 	}
 	err = s.conns.Try(ctx, connmgr.Target{Protocol: f.protocol, Addr: addr, Password: token, Fingerprint: pin,
-		Dialect: s.dialect(f.profileID), Parallel: 1})
+		Dialect: profileDialect(ctx, s.st.Queries, f.profileID), Parallel: 1})
 	res.Result = connectionResult(err)
 	if errors.Is(err, rcon.ErrCertMismatch) {
 		res.Result = ConnectionCertMismatch
@@ -275,7 +275,11 @@ func connectionResult(err error) string {
 }
 
 func (s *Service) tryConnection(ctx context.Context, f fields, password logging.Secret) string {
-	err := s.conns.Try(ctx, connmgr.Target{Protocol: f.protocol, Addr: net.JoinHostPort(f.host, strconv.Itoa(f.port)), Password: password})
+	t := connmgr.Target{Protocol: f.protocol, Addr: net.JoinHostPort(f.host, strconv.Itoa(f.port)), Password: password}
+	if f.plain {
+		t.Dialect, t.Parallel = profileDialect(ctx, s.st.Queries, f.profileID), 1
+	}
+	err := s.conns.Try(ctx, t)
 	switch {
 	case err == nil:
 		return ConnectionOK

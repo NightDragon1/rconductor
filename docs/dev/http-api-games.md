@@ -30,14 +30,15 @@ type Dialect interface {
 }
 ```
 
-`Client.Do` sends one request (path and JSON body); the base adds scheme,
-address, `Authorization` and `Content-Type`. Look at `satisfactory.go` as the
-example.
+`Client.Do` sends one request (method, `POST` if empty, path and JSON body); the
+base adds scheme, address, `Authorization` and `Content-Type`. Look at
+`satisfactory.go` as the example.
 
 Rules for a dialect:
 
 - Standard library only (D-071).
-- Authenticate with the token the game's console makes; no password login.
+- Authenticate with the token the game's console makes; no password login. The
+  one exception is described under [Games without TLS](#games-without-tls).
 - Treat every answer as foreign data (SEC-006): decode only the fields you
   need, put no answer text into errors except a short quoted code.
 - Map a refused token to `rcon.ErrAuth` (the base does this for HTTP 401
@@ -49,6 +50,28 @@ Rules for a dialect:
 - `Players` returns `Names` only if the game gives names; otherwise the
   interface shows the count, and a `{player}` field in a template stays a
   free text field.
+
+## Games without TLS
+
+Some games offer nothing but HTTP with Basic Auth, such as Palworld
+(`palworld.go`). Such a dialect also implements `PlainDialect`:
+
+```go
+func (Palworld) Unencrypted() {}
+```
+
+Only then the base uses `http://`, signs in as `admin` with the password and
+asks for no fingerprint; the connection test and saving a server need no
+certificate either, and the server form warns that the connection is not
+encrypted. Redirects, limits and parallel requests stay as above. Never mark a
+dialect this way when the game has HTTPS.
+
+If the API has no console, the dialect maps the first word of a command to a
+fixed list of functions and refuses anything else before it sends something:
+return the list of commands with `rcon.ErrCommandFailed`.
+
+The common test suite covers dialects with a certificate and a token; a dialect
+without TLS has tests of its own (`palworld_test.go`).
 
 ## Steps
 
