@@ -466,7 +466,6 @@
     "send": "Odoslať",
     "suggestions": "Návrhy",
     "tab": "Tab",
-    "hint": "Tab doplní prvý návrh · šípky prechádzajú tvoje vlastné príkazy",
     "ownOnly": "Odpovede na tvoje vlastné príkazy",
     "slashHint": "Príkazy na tomto serveri sa začínajú znakom /. Bez neho môže hra považovať vstup za chat (Factorio to tak robí).",
     "favorites": "Obľúbené",

@@ -458,7 +458,6 @@
     "send": "Enviar",
     "suggestions": "Sugerencias",
     "tab": "Tab",
-    "hint": "Tab acepta la primera sugerencia · las flechas recorren tus propios comandos",
     "ownOnly": "Respuestas a tus propios comandos",
     "slashHint": "Los comandos de este servidor empiezan por /. Sin la barra, el juego puede tomar la entrada como chat (Factorio lo hace).",
     "favorites": "Favoritos",

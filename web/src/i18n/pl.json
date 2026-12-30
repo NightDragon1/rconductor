@@ -466,7 +466,6 @@
     "send": "Wyślij",
     "suggestions": "Podpowiedzi",
     "tab": "Tab",
-    "hint": "Tab przyjmuje pierwszą podpowiedź · strzałki przeglądają własne polecenia",
     "ownOnly": "Odpowiedzi na własne polecenia",
     "slashHint": "Polecenia na tym serwerze zaczynają się od /. Bez tego znaku gra może potraktować tekst jako czat (tak robi Factorio).",
     "favorites": "Ulubione",

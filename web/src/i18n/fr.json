@@ -458,7 +458,6 @@
     "send": "Envoyer",
     "suggestions": "Suggestions",
     "tab": "Tab",
-    "hint": "Tab reprend la première suggestion · les flèches parcourent tes propres commandes",
     "ownOnly": "Réponses à tes propres commandes",
     "slashHint": "Sur ce serveur, les commandes commencent par /. Sans cela, le jeu peut prendre la saisie pour du chat (c’est le cas de Factorio).",
     "favorites": "Favoris",

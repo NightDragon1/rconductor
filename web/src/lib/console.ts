@@ -218,14 +218,6 @@ export function visible(
   return [...cmds, ...logs].sort(byTime);
 }
 
-// suggest completes command names from the catalog (CMD-015): paths that
-// start with the input, without arguments.
-export function suggest(paths: string[], input: string, max = 8): string[] {
-  const q = input.trimStart().toLowerCase();
-  if (!q) return [];
-  return paths.filter((p) => p.toLowerCase().startsWith(q) && p.toLowerCase() !== q).slice(0, max);
-}
-
 // missingSlash reports whether the input lacks the leading "/" that every
 // command of the server carries, as in games that take input without it
 // as chat (CAT-005). The command text stays as typed; the console only

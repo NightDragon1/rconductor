@@ -14,11 +14,9 @@ import { Field } from '@/components/layout/Field';
 import { RequiredLegend } from '@/components/layout/RequiredLegend';
 import { reasonText } from '@/lib/admin';
 import type { Values } from '@/lib/commandform';
-import { stripCodes } from '@/lib/serverpage';
 import { matchesTemplate, type Template } from '@/lib/templates';
-import { TemplateCard } from './CommandsTab';
-import { suggestable } from '@/lib/players';
-import { plainText } from '@/lib/foreign';
+import { PlayerOptions, TemplateCard } from './CommandsTab';
+import { playersOf, suggestable } from '@/lib/players';
 
 function refusal(t: TFunction, e: unknown): string {
   return reasonText(t, e instanceof ApiError ? e.problem : undefined);
@@ -113,8 +111,7 @@ export function TemplatesPanel({
   const [editing, setEditing] = useState<Template | 'new' | null>(null);
   const [deleting, setDeleting] = useState<Template | null>(null);
   const [search, setSearch] = useState('');
-  // Color codes are no part of a name (SEC-006).
-  const names = (players.data?.players ?? []).map(stripCodes);
+  const online = playersOf(players.data).filter((p) => suggestable(p.value));
   const shown = (templates.data ?? []).filter((x) => matchesTemplate(x, search));
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -122,12 +119,7 @@ export function TemplatesPanel({
         <DialogTitle>{t('templates.title')}</DialogTitle>
         <DialogDescription>{t('templates.explain')}</DialogDescription>
         <datalist id={listId}>
-          {names
-            // Offered only as they are: a cleaned name would hit another player.
-            .filter((n) => plainText(n) === n && suggestable(n))
-            .map((n) => (
-              <option key={n} value={plainText(n)} />
-            ))}
+          <PlayerOptions players={online} />
         </datalist>
         <div className="flex flex-wrap gap-2">
           <Input
@@ -165,7 +157,7 @@ export function TemplatesPanel({
               key={x.id}
               tmpl={x}
               values={values[x.id] ?? {}}
-              players={names}
+              players={online.map((p) => p.value)}
               listId={listId}
               busy={false}
               isPlayer={isPlayer}
