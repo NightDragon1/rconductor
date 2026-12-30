@@ -13,7 +13,7 @@ import { compileFilter, LOG_OPS, MAX_FILTER_LENGTH, type LogOp } from '@/lib/log
 import { bufferWriter, MAX_LOG_LINES, prependTail, updateBuffer, useBuffer } from '@/lib/console';
 import { stripCodes } from '@/lib/serverpage';
 import { cn } from '@/lib/utils';
-import { GapMark } from './ConsoleTab';
+import { GapMark } from './ConsoleLines';
 import { useLogsFeed } from './useConsoleFeed';
 import { useText } from '@/lib/message';
 

@@ -402,8 +402,10 @@ func validPorts(ports []profiles.GamePort) error {
 type fields struct {
 	name, profileID, protocol, host string
 	// profileIDs is the profile list, top first; profileID its top.
-	profileIDs         []string
-	fingerprint        string
+	profileIDs  []string
+	fingerprint string
+	// plain is a server whose API speaks HTTP without a certificate (D-399).
+	plain              bool
 	port               int
 	gamePorts          sql.NullString
 	agentID, container sql.NullString
@@ -508,16 +510,17 @@ func (s *Service) check(ctx context.Context, q *sqlitedb.Queries, f fields, in I
 			f.fingerprint = fp
 		}
 	}
-	if f.protocol != httpapi.Protocol {
+	f.plain = f.protocol == httpapi.Protocol && httpapi.Unencrypted(profileDialect(ctx, q, f.profileID))
+	if f.protocol != httpapi.Protocol || f.plain {
 		f.fingerprint = "" // only servers with an HTTPS API pin a certificate
 	}
 	return f, nil
 }
 
 // requirePin refuses to store a server with an HTTPS API without a
-// trusted certificate (PROT-003, D-071).
+// trusted certificate (PROT-003, D-071); an API without TLS has none.
 func requirePin(f fields) error {
-	if f.protocol == httpapi.Protocol && f.fingerprint == "" {
+	if f.protocol == httpapi.Protocol && !f.plain && f.fingerprint == "" {
 		return &users.InvalidError{Code: "server.certificate_untrusted", Detail: "test the connection and trust the certificate of the server first"}
 	}
 	return nil

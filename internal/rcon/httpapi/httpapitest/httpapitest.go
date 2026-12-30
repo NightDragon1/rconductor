@@ -3,7 +3,8 @@
 
 // Package httpapitest has a fake game server per http-api dialect for the
 // common test suite (D-071). A new dialect adds its Fixture to Fixtures;
-// the suite then runs for it as for every other.
+// the suite then runs for it as for every other. A dialect without TLS has
+// tests of its own.
 package httpapitest
 
 import (
@@ -18,6 +19,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -36,6 +38,12 @@ type Fixture interface {
 // Fixtures holds one fake server per dialect, by dialect name.
 var Fixtures = map[string]Fixture{
 	"satisfactory": Satisfactory{},
+}
+
+// Names lists the dialects the suite runs for: all with a certificate and
+// a token.
+func Names() []string {
+	return slices.DeleteFunc(httpapi.Names(), httpapi.Unencrypted)
 }
 
 // failedMark starts an answer of run that the game reports as failed.

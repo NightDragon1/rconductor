@@ -91,3 +91,18 @@ func TestO8FactorioProfile(t *testing.T) {
 		t.Errorf("factorio end marker %+v, want none", p.SourceRCON)
 	}
 }
+
+// TestPROT005SquadProfile: Squad gets the end marker its server answers.
+func TestPROT005SquadProfile(t *testing.T) {
+	data, err := os.ReadFile("../../profiles/squad.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.SourceRCON == nil || p.SourceRCON.EndMarker != "empty_command" {
+		t.Errorf("squad end marker %+v, want empty_command", p.SourceRCON)
+	}
+}

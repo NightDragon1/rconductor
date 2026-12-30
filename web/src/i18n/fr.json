@@ -454,8 +454,6 @@
     "logLines": "Lignes de log",
     "older": "Charger les commandes plus anciennes",
     "empty": "Aucune commande pour l’instant.",
-    "collapse": "Réduire",
-    "expand": "Déplier",
     "copy": "Copier le bloc",
     "input": "Commande",
     "send": "Envoyer",
@@ -467,7 +465,13 @@
     "favorites": "Favoris",
     "omitted_one": "⋯ {{count}} ligne omise",
     "omitted_many": "⋯ {{count}} de lignes omises",
-    "omitted_other": "⋯ {{count}} lignes omises"
+    "omitted_other": "⋯ {{count}} lignes omises",
+    "ownCommand": "Ma commande",
+    "commandOf": "Commande de {{name}}",
+    "moreLines_one": "⋯ {{count}} ligne de plus",
+    "moreLines_many": "⋯ {{count}} de lignes de plus",
+    "moreLines_other": "⋯ {{count}} lignes de plus",
+    "showLess": "Afficher moins"
   },
   "palette": {
     "open": "Palette de commandes",

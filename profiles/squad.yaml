@@ -8,12 +8,17 @@ kind: generic
 sources:
   - "https://xgamingserver.com/docs/squad/admin-console-commands"
   - "https://low.ms/knowledgebase/squad-server-configuration"
+  - "https://github.com/Team-Silver-Sphere/SquadJS/blob/master/core/rcon.js"
 status: untested
 # Rcon.cfg example port 21114; hosters often use game port + 1.
 # No players block: ListPlayers prints one line per player.
 protocol:
   type: source-rcon
   default_port: 21114
+# Squad does not answer an empty packet of type 0; an empty command marks the
+# end of an answer, as SquadJS does it (core/rcon.js).
+source_rcon:
+  end_marker: empty_command
 syntax:
   case_sensitive: false
   strip_prefix: "/"

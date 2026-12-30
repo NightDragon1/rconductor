@@ -462,8 +462,6 @@
     "logLines": "Riadky logu",
     "older": "Načítať staršie príkazy",
     "empty": "Zatiaľ žiadne príkazy.",
-    "collapse": "Zbaliť",
-    "expand": "Rozbaliť",
     "copy": "Kopírovať blok",
     "input": "Príkaz",
     "send": "Odoslať",
@@ -476,7 +474,14 @@
     "omitted_one": "⋯ {{count}} riadok vynechaný",
     "omitted_few": "⋯ {{count}} riadky vynechané",
     "omitted_many": "⋯ {{count}} riadka vynechaného",
-    "omitted_other": "⋯ {{count}} riadkov vynechaných"
+    "omitted_other": "⋯ {{count}} riadkov vynechaných",
+    "ownCommand": "Vlastný príkaz",
+    "commandOf": "Príkaz: {{name}}",
+    "moreLines_one": "⋯ ešte {{count}} riadok",
+    "moreLines_few": "⋯ ešte {{count}} riadky",
+    "moreLines_many": "⋯ ešte {{count}} riadka",
+    "moreLines_other": "⋯ ešte {{count}} riadkov",
+    "showLess": "Zobraziť menej"
   },
   "palette": {
     "open": "Paleta príkazov",

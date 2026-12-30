@@ -196,7 +196,7 @@ func TestHTTPAPIDialect(t *testing.T) {
 		t.Fatalf("known dialect: %+v %v", p, err)
 	}
 	for name, tc := range map[string]struct{ text, want string }{
-		"unknown dialect": {strings.Replace(ok, "satisfactory", "doom", 1), "http_api.dialect must be one of satisfactory"},
+		"unknown dialect": {strings.Replace(ok, "satisfactory", "doom", 1), "http_api.dialect must be one of palworld, satisfactory"},
 		"no dialect":      {strings.Replace(ok, "http_api: { dialect: satisfactory }\n", "", 1), "http_api.dialect must be one of"},
 		"rcon with it":    {strings.Replace(ok, "http-api", "source-rcon", 1), "http_api is only for protocol.type http-api"},
 		"own request":     {strings.Replace(ok, "dialect: satisfactory }", "dialect: satisfactory, path: /x }", 1), "path"},

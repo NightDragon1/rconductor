@@ -26,6 +26,7 @@ import (
 	"github.com/NightDragon1/rconductor/internal/profiles"
 	"github.com/NightDragon1/rconductor/internal/rcon"
 	"github.com/NightDragon1/rconductor/internal/rcon/httpapi"
+	"github.com/NightDragon1/rconductor/internal/rcon/httpapi/httpapitest"
 	"github.com/NightDragon1/rconductor/internal/rcon/rcontest"
 	"github.com/NightDragon1/rconductor/internal/rcon/source"
 	"github.com/NightDragon1/rconductor/internal/servers"
@@ -90,7 +91,7 @@ func newWorld(t *testing.T) *world {
 	}
 	// A test profile per http-api dialect, for the common suite (D-071).
 	custom := t.TempDir()
-	for _, d := range httpapi.Names() {
+	for _, d := range httpapitest.Names() {
 		y := "schema: 1\nid: test-" + d + "\nname: Test " + d + "\nprotocol: { type: http-api, default_port: 7777 }\nhttp_api: { dialect: " + d + " }\nsyntax: { wrappers: [execute] }\n"
 		if err := os.WriteFile(filepath.Join(custom, "test-"+d+".yaml"), []byte(y), 0o600); err != nil {
 			t.Fatal(err)

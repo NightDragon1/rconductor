@@ -22,6 +22,9 @@ import (
 
 	"github.com/NightDragon1/rconductor/internal/logging"
 	"github.com/NightDragon1/rconductor/internal/rcon"
+	"github.com/NightDragon1/rconductor/internal/rcon/battleye"
+	"github.com/NightDragon1/rconductor/internal/rcon/telnet"
+	"github.com/NightDragon1/rconductor/internal/rcon/webrcon"
 )
 
 // Status is the reachability of a game server (SRV-004).
@@ -99,12 +102,21 @@ type Options struct {
 	QueueSize int
 	// DialTimeout bounds connecting and authenticating.
 	DialTimeout time.Duration
+	// AuthPause is the wait after refused credentials for the protocols
+	// WebRCON, BattlEye and Telnet, whose games lock out an address after a
+	// few tries (D-414); other credentials are tried at once.
+	AuthPause time.Duration
 	// OnStatus is called on every status change, for the event bus.
 	OnStatus func(serverID string, s Status)
 	// OnCertificate is called after each connection with a pinned
 	// certificate, with the certificate the server showed; it matched the
 	// pin (D-073).
 	OnCertificate func(serverID string, c rcon.Certificate)
+	// OnMessage is called with each message a game server sends unasked
+	// (WebRCON, BattlEye; PROT-004, D-390), as the server sent it (foreign
+	// data, SEC-006); for one server by one goroutine at a time. It must
+	// not block.
+	OnMessage func(serverID, text string)
 }
 
 func (o *Options) defaults() {
@@ -125,6 +137,9 @@ func (o *Options) defaults() {
 	}
 	if o.DialTimeout <= 0 {
 		o.DialTimeout = 5 * time.Second
+	}
+	if o.AuthPause <= 0 {
+		o.AuthPause = time.Minute
 	}
 }
 
@@ -461,6 +476,27 @@ func (w *worker) wait(ctx context.Context, d time.Duration) bool {
 	}
 }
 
+// pausesAfterAuth reports whether refused credentials of a protocol wait
+// for Options.AuthPause (D-414).
+func pausesAfterAuth(protocol string) bool {
+	return protocol == webrcon.Protocol || protocol == battleye.Protocol || protocol == telnet.Protocol
+}
+
+// waitAuth waits after refused credentials until the pause is over or the
+// server has other ones; any other change of the server does not end it.
+func (w *worker) waitAuth(ctx context.Context, refused Target) bool {
+	end := time.Now().Add(w.m.opts.AuthPause)
+	for {
+		if !w.wait(ctx, time.Until(end)) {
+			return false
+		}
+		t := w.current()
+		if !time.Now().Before(end) || !t.Usable || t.Protocol != refused.Protocol || t.Addr != refused.Addr || t.Password != refused.Password {
+			return true
+		}
+	}
+}
+
 // backoff: start 1 s, factor 1.6, jitter ±20 %, at most MaxBackoff
 // (Design 1.1, capped for SRV-004).
 func (w *worker) backoff(attempt int) time.Duration {
@@ -519,6 +555,12 @@ func (w *worker) run(ctx context.Context) {
 					append(w.attrs(t), logging.Event(logging.RCONAuthFailed), slog.String(logging.KeyReason, "auth_failed"))...)
 			}
 			w.setStatus(AuthFailed)
+			if pausesAfterAuth(t.Protocol) {
+				if !w.waitAuth(ctx, t) {
+					return
+				}
+				continue
+			}
 		case err != nil:
 			if s, _ := w.state(); s == Connected {
 				lost = true
@@ -528,6 +570,9 @@ func (w *worker) run(ctx context.Context) {
 		default:
 			attempt = 0
 			lost = false
+			if ms, ok := conn.(rcon.MessageSource); ok && w.m.opts.OnMessage != nil {
+				ms.OnMessage(func(text string) { w.m.opts.OnMessage(t.ID, text) })
+			}
 			log.Info("connected to the game server", append(w.attrs(t), logging.Event(logging.RCONConnected))...)
 			w.setStatus(Connected)
 			if pc, ok := conn.(rcon.PinnedConn); ok && w.m.opts.OnCertificate != nil {
@@ -671,12 +716,17 @@ func (w *worker) serve(ctx context.Context, conn rcon.Conn) (reason string) {
 			if err != nil && (j.ctx.Err() != nil || (errors.As(err, &ne) && ne.Timeout())) {
 				// The socket deadline is the command deadline and may
 				// fire a moment before the context does. A late answer
-				// is dropped by its packet ID; the connection stays.
+				// is dropped by its packet ID and the connection stays,
+				// unless the adapter closed it because the protocol has
+				// no safe way to tell a late answer.
 				cause := j.ctx.Err()
 				if cause == nil {
 					cause = context.DeadlineExceeded
 				}
 				j.reply <- result{err: cause}
+				if errors.Is(err, rcon.ErrBroken) {
+					return "no_answer"
+				}
 				continue
 			}
 			j.reply <- result{answer: answer, err: err}

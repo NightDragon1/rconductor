@@ -27,15 +27,18 @@ for (const width of [390, 320]) {
     const block = page.getByRole('article', { name: said, exact: true });
     // The toolbar wraps to more rows; the console still brings the whole
     // new block into view by itself, above the input (C367, C427, CMD-012).
-    await expect(block.getByRole('button', { name: 'Copy the block' })).toBeInViewport({
-      ratio: 1,
-    });
     await expect(block).toBeInViewport({ ratio: 1 });
     await expect(async () => {
       const b = await block.boundingBox();
       const f = await page.locator('form').filter({ has: input }).boundingBox();
       expect(b && f && b.y + b.height <= f.y + 1, 'block above the input').toBe(true);
     }).toPass();
+    // A tap on the line brings the copy button, the time, user and role.
+    const copy = block.getByRole('button', { name: 'Copy the block' });
+    await expect(copy).toHaveCount(0);
+    await block.getByText(said, { exact: true }).first().tap();
+    await expect(copy).toBeVisible();
+    await expect(block).toContainText(/, \d{2}:\d{2} · admin · RCON admin/);
     await fits(page);
 
     await page.goto(`${base}/logs`);
