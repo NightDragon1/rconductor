@@ -25,7 +25,7 @@ func (f *fixture) apply(choices map[string]string, sets ...AdminSet) Preview {
 	f.t.Helper()
 	ctx := context.Background()
 	root := f.actor("root")
-	p, err := f.svc.PreviewAdmins(ctx, root, sets)
+	p, err := f.svc.PreviewAdmins(ctx, root, sets, nil)
 	if err != nil {
 		f.t.Fatalf("preview: %v", err)
 	}
@@ -138,7 +138,7 @@ func TestAdminsM3Partial(t *testing.T) {
 			f.exec(`UPDATE servers SET zone_id = 'z1' WHERE id = 's2'`)
 			ctx := context.Background()
 			change := f.set("s1", "a")
-			p, err := f.svc.PreviewAdmins(ctx, f.actor("root"), []AdminSet{change})
+			p, err := f.svc.PreviewAdmins(ctx, f.actor("root"), []AdminSet{change}, nil)
 			if err != nil || len(p.Decisions) != 1 || p.Decisions[0].ZoneID != "z1" || p.Decisions[0].Kind != KindPartial || p.Decisions[0].Default != ChoiceCopy {
 				t.Fatalf("preview %+v %v", p, err)
 			}
@@ -193,7 +193,7 @@ func TestAdminsM6LastAdmin(t *testing.T) {
 			f := newFixture(t)
 			f.exec(`INSERT INTO assignments (id, user_id, zone_id, role, command_list_id, assigned_by, created_at) VALUES ('as3', ?, 'z2', 'moderator', 'l1', ?, 't')`,
 				f.id["n"], f.id["a"])
-			p, err := f.svc.PreviewAdmins(context.Background(), f.actor("root"), []AdminSet{f.set("s3")})
+			p, err := f.svc.PreviewAdmins(context.Background(), f.actor("root"), []AdminSet{f.set("s3")}, nil)
 			if err != nil || len(p.Decisions) != 1 || p.Decisions[0].Kind != KindLastAdmin || p.Decisions[0].Default != ChoiceKeep {
 				t.Fatalf("preview %+v %v", p, err)
 			}
@@ -219,7 +219,7 @@ func TestAdminsRefusals(t *testing.T) {
 	ctx := context.Background()
 	root := f.actor("root")
 	for _, who := range []string{"a", "m"} {
-		if _, err := f.svc.PreviewAdmins(ctx, f.actor(who), []AdminSet{f.set("s3", "a")}); !errors.Is(err, ErrForbidden) {
+		if _, err := f.svc.PreviewAdmins(ctx, f.actor(who), []AdminSet{f.set("s3", "a")}, nil); !errors.Is(err, ErrForbidden) {
 			t.Errorf("preview as %s: %v", who, err)
 		}
 		if _, _, err := f.svc.ApplyAdmins(ctx, f.actor(who), []AdminSet{f.set("s3", "a")}, nil, v(1)); !errors.Is(err, ErrForbidden) {
@@ -230,17 +230,17 @@ func TestAdminsRefusals(t *testing.T) {
 		}
 	}
 	var inv *InvalidError
-	if _, err := f.svc.PreviewAdmins(ctx, root, []AdminSet{f.set("s3", "root")}); !errors.As(err, &inv) {
+	if _, err := f.svc.PreviewAdmins(ctx, root, []AdminSet{f.set("s3", "root")}, nil); !errors.As(err, &inv) {
 		t.Errorf("RCON admin as server admin: %v", err)
 	}
-	if _, err := f.svc.PreviewAdmins(ctx, root, []AdminSet{{ServerID: "s3", AdminIDs: []string{"nobody"}}}); !errors.As(err, &inv) {
+	if _, err := f.svc.PreviewAdmins(ctx, root, []AdminSet{{ServerID: "s3", AdminIDs: []string{"nobody"}}}, nil); !errors.As(err, &inv) {
 		t.Errorf("unknown admin: %v", err)
 	}
-	if _, err := f.svc.PreviewAdmins(ctx, root, []AdminSet{f.set("s3", "a"), f.set("s3", "b")}); !errors.As(err, &inv) {
+	if _, err := f.svc.PreviewAdmins(ctx, root, []AdminSet{f.set("s3", "a"), f.set("s3", "b")}, nil); !errors.As(err, &inv) {
 		t.Errorf("server twice: %v", err)
 	}
 	for _, s := range []string{"s5", "nope"} {
-		if _, err := f.svc.PreviewAdmins(ctx, root, []AdminSet{f.set(s, "a")}); !errors.Is(err, ErrNotFound) {
+		if _, err := f.svc.PreviewAdmins(ctx, root, []AdminSet{f.set(s, "a")}, nil); !errors.Is(err, ErrNotFound) {
 			t.Errorf("server %s: %v", s, err)
 		}
 	}

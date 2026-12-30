@@ -109,22 +109,50 @@ func currentAdmins(ctx context.Context, q *sqlitedb.Queries) (map[string][]strin
 }
 
 // PreviewAdmins computes the effects of a change and the decisions it
-// needs, without writing (M-4); RCON admin only.
-func (s *Service) PreviewAdmins(ctx context.Context, a Actor, changes []AdminSet) (Preview, error) {
+// needs, without writing (M-4); a decision given counts, the others take
+// their default. RCON admin only.
+func (s *Service) PreviewAdmins(ctx context.Context, a Actor, changes []AdminSet, decisions []Decision) (Preview, error) {
 	if !a.RCONAdmin {
 		s.denied(ctx, a, "server_admins.preview", "", "forbidden")
 		return Preview{}, ErrForbidden
 	}
-	q := s.st.Queries
+	// Written like apply and never committed: which invitations end is
+	// the answer of the same query on the same state.
+	tx, err := s.st.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return Preview{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := sqlitedb.New(tx)
 	v, err := q.ServerAdminsVersion(ctx)
 	if err != nil {
 		return Preview{}, err
 	}
-	p, err := newPlan(ctx, q, changes, nil, true)
+	p, err := newPlan(ctx, q, changes, choices(decisions), true)
 	if err != nil {
 		return Preview{}, err
 	}
+	if err := p.write(ctx, q, a); err != nil {
+		return Preview{}, err
+	}
+	stranded, err := q.ListStrandedInvites(ctx)
+	if err != nil {
+		return Preview{}, err
+	}
+	if n := len(stranded); n > 0 {
+		p.effects = append(p.effects, Effect{Kind: "invites_withdrawn", Params: map[string]any{"count": n},
+			Text: strconv.Itoa(n) + " open invitations are withdrawn"})
+	}
 	return Preview{BaseVersion: v, Effects: p.effects, Decisions: p.decisions}, nil
+}
+
+// choices maps the zones of decisions to their choice.
+func choices(decisions []Decision) map[string]string {
+	chosen := map[string]string{}
+	for _, d := range decisions {
+		chosen[d.ZoneID] = d.Choice
+	}
+	return chosen
 }
 
 // ApplyAdmins writes a change with all decisions, only on the version of
@@ -179,11 +207,7 @@ func (s *Service) LeaveServerAdmin(ctx context.Context, tx *sql.Tx, a Actor, ser
 // apply plans and writes a change in tx; with defaults every open decision
 // takes its default.
 func (s *Service) apply(ctx context.Context, q *sqlitedb.Queries, tx *sql.Tx, a Actor, changes []AdminSet, decisions []Decision, defaults bool) error {
-	chosen := map[string]string{}
-	for _, d := range decisions {
-		chosen[d.ZoneID] = d.Choice
-	}
-	p, err := newPlan(ctx, q, changes, chosen, defaults)
+	p, err := newPlan(ctx, q, changes, choices(decisions), defaults)
 	if err != nil {
 		return err
 	}
@@ -233,9 +257,9 @@ type zoneCopy struct {
 	id               string
 }
 
-// newPlan resolves changes against the current state. With chosen nil it
-// collects the decisions (preview); otherwise each needs a valid choice,
-// or its default when defaults is set.
+// newPlan resolves changes against the current state and collects the
+// decisions; each needs a valid choice, or takes its default when defaults
+// is set.
 func newPlan(ctx context.Context, q *sqlitedb.Queries, changes []AdminSet, chosen map[string]string, defaults bool) (*plan, error) {
 	cur, err := currentAdmins(ctx, q)
 	if err != nil {
@@ -332,10 +356,7 @@ func (p *plan) zone(ctx context.Context, q *sqlitedb.Queries, z sqlitedb.Zone, s
 		return nil
 	}
 	choice := func(kind string, options []string, def string) (string, error) {
-		if chosen == nil {
-			p.decisions = append(p.decisions, PendingDecision{ZoneID: z.ID, Kind: kind, Options: options, Default: def})
-			return def, nil
-		}
+		p.decisions = append(p.decisions, PendingDecision{ZoneID: z.ID, Kind: kind, Options: options, Default: def})
 		c, ok := chosen[z.ID]
 		if !ok && defaults {
 			return def, nil

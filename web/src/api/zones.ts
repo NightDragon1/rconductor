@@ -63,9 +63,13 @@ export function useOwnAssignments() {
 }
 
 // previewAdmins asks the panel for the effects of a change of the server
-// admins and the decisions it needs (M-4); nothing is written.
-export async function previewAdmins(servers: ServerAdminSet[]): Promise<Preview> {
-  return must(await api.POST('/server-admins/preview', { body: { servers } }));
+// admins and the decisions it needs (M-4); nothing is written. A decision
+// left out counts with its default.
+export async function previewAdmins(
+  servers: ServerAdminSet[],
+  decisions?: ZoneDecision[],
+): Promise<Preview> {
+  return must(await api.POST('/server-admins/preview', { body: { servers, decisions } }));
 }
 
 // applyAdmins writes the change with every decision, on the base the

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useQueryClient } from '@tanstack/react-query';
 import { MoreHorizontal } from 'lucide-react';
-import { useState, type DragEvent } from 'react';
+import { useRef, useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import type { Server } from '@/api/servers';
@@ -91,15 +91,19 @@ export function AdminColumns({
       void qc.invalidateQueries({ queryKey: serverAdminsKey });
     }
   };
-  const ask = async () => {
+  // Only the answer to the last question counts, and none after Back.
+  const asked = useRef(0);
+  const ask = async (decisions?: ZoneDecision[]) => {
+    const n = ++asked.current;
     setError();
     setBusy(true);
     try {
-      setPreview(await previewAdmins(changes));
+      const p = await previewAdmins(changes, decisions);
+      if (n === asked.current) setPreview(p);
     } catch (e) {
-      fail(e);
+      if (n === asked.current) fail(e);
     } finally {
-      setBusy(false);
+      if (n === asked.current) setBusy(false);
     }
   };
   const save = async (decisions: ZoneDecision[]) => {
@@ -256,9 +260,12 @@ export function AdminColumns({
           busy={busy}
           error={error}
           onBack={() => {
+            asked.current++;
+            setBusy(false);
             setPreview(null);
             setError();
           }}
+          onChoose={(d) => void ask(d)}
           onSave={(d) => void save(d)}
         />
       )}

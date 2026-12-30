@@ -1898,6 +1898,8 @@
     "last_admin": "„{{zone}}” zone: elveszíti az utolsó adminját.",
     "promotion_one": "„{{zone}}” zone: {{count}} személy az adminja lesz; a hozzárendelése megszűnik.",
     "promotion_other": "„{{zone}}” zone: {{count}} személy az adminja lesz; a hozzárendelésük megszűnik.",
+    "invites_withdrawn_one": "{{count}} nyitott meghívót visszavonunk: a zone-ja megszűnik, vagy a zone-jai különböző adminokhoz kerülnek.",
+    "invites_withdrawn_other": "{{count}} nyitott meghívót visszavonunk: a zone-juk megszűnik, vagy a zone-jaik különböző adminokhoz kerülnek.",
     "admin_gains_one": "Egy admin {{count}} szervert kap.",
     "admin_gains_other": "Egy admin {{count}} szervert kap.",
     "admin_loses_one": "Egy admin {{count}} szervert elveszít.",

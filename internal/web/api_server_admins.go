@@ -69,8 +69,8 @@ func (s *apiServer) PreviewServerAdmins(ctx context.Context, req api.PreviewServ
 	if req.Body == nil {
 		return nil, bodyRequired()
 	}
-	sets, _ := fromAPIChange(req.Body)
-	p, err := s.zones.PreviewAdmins(ctx, zonesActor(ctx), sets)
+	sets, dec := fromAPIChange(req.Body)
+	p, err := s.zones.PreviewAdmins(ctx, zonesActor(ctx), sets, dec)
 	if err != nil {
 		return nil, adminsError(err)
 	}

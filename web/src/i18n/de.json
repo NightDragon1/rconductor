@@ -1898,6 +1898,8 @@
     "last_admin": "Die Zone {{zone}} verliert ihren letzten Admin.",
     "promotion_one": "{{count}} Person der Zone {{zone}} wird Admin der Zone; ihre Zuweisung endet.",
     "promotion_other": "{{count}} Personen der Zone {{zone}} werden Admins der Zone; ihre Zuweisungen enden.",
+    "invites_withdrawn_one": "{{count}} offene Einladung wird zurückgezogen: Ihre Zone wird aufgelöst, oder ihre Zonen bekommen verschiedene Admins.",
+    "invites_withdrawn_other": "{{count}} offene Einladungen werden zurückgezogen: Ihre Zone wird aufgelöst, oder ihre Zonen bekommen verschiedene Admins.",
     "admin_gains_one": "Ein Admin bekommt {{count}} Server dazu.",
     "admin_gains_other": "Ein Admin bekommt {{count}} Server dazu.",
     "admin_loses_one": "Ein Admin verliert {{count}} Server.",
