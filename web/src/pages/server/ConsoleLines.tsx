@@ -17,9 +17,10 @@ import { cn } from '@/lib/utils';
 
 // The lines of the console (CMD-012, Design 11.1), shared by the console
 // of the admins and that of moderator and supporter: time, symbol, text,
-// 13 px on 16 px without a gap, as in a log.
+// 13 px on 16 px without a gap, as in a log. The time takes the width of its
+// characters: browsers may round each of them to a full pixel.
 const grid =
-  'relative grid grid-cols-[62px_16px_minmax(0,1fr)] gap-x-2.5 pr-6 pl-3 font-mono text-[13px] leading-4 max-md:grid-cols-[38px_16px_minmax(0,1fr)] max-md:gap-x-2 max-md:pl-2.5';
+  'relative grid grid-cols-[8ch_16px_minmax(0,1fr)] gap-x-2.5 pr-6 pl-3 font-mono text-[13px] leading-4 max-md:grid-cols-[5ch_16px_minmax(0,1fr)] max-md:gap-x-2 max-md:pl-2.5';
 
 // Reason codes with their own text (Design 3.5).
 const reasons = [
