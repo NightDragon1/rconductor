@@ -156,6 +156,18 @@ for (const [view, size] of Object.entries(views)) {
         await button('Menu').click();
         await dialog();
         await run.look(page, 'menu');
+        const lines = server.replace('overview', 'console');
+        await open(page, lines);
+        await button('Filter').click();
+        await expect(page.getByRole('group', { name: 'Tracks' })).toBeVisible();
+        await run.look(page, 'console filter');
+        for (const name of ['Several servers', 'Templates']) {
+          await open(page, lines);
+          await button(/^More: /).click();
+          await page.getByRole('menuitem', { name }).click();
+          await dialog();
+          await run.look(page, `console: ${name}`);
+        }
       } else {
         const outpost = `consoles/${state.servers.outpost}/overview`; // without agent
         for (const [path, name] of [

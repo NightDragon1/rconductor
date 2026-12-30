@@ -200,13 +200,33 @@ test('the topology leads to the cards on a phone (FB-26)', async ({ page, state 
   await check(page, 'consoles/topology');
 });
 
-test('the tracks of the console stand in one row on a phone (FB-26)', async ({ page, state }) => {
+test('the tracks of the console stand in two columns behind the filter button on a phone (FB-26)', async ({
+  page,
+  state,
+}) => {
   await login(page, 'admin', secret(state, 'admin'));
   await page.goto(`consoles/${state.servers.survival}/console`);
-  const group = page.getByRole('group', { name: 'Tracks' });
-  const tops = await group
-    .getByRole('button')
-    .evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().top)));
-  expect(tops.length).toBe(3);
-  expect(new Set(tops).size).toBe(1);
+  await page.getByRole('button', { name: 'Filter', exact: true }).tap();
+  const tracks = page.getByRole('group', { name: 'Tracks' }).getByRole('button');
+  // The protocol of this server has no server messages.
+  await expect(tracks).toHaveText(['Own commands', "Others' commands", 'Logs']);
+  const boxes = await tracks.evaluateAll((bs) =>
+    bs.map((b) => {
+      const { left, right, top } = b.getBoundingClientRect();
+      return { left: Math.round(left), right: Math.round(right), top: Math.round(top) };
+    }),
+  );
+  const [own, others, logs] = boxes;
+  if (!own || !others || !logs) throw new Error('three tracks');
+  // Row by row: two on the first line, the third below the first one.
+  expect(new Set(boxes.map((b) => b.left)).size).toBe(2);
+  expect(others.top).toBe(own.top);
+  expect(others.left).toBeGreaterThanOrEqual(own.right);
+  expect(logs.left).toBe(own.left);
+  expect(logs.top).toBeGreaterThan(own.top);
+  const width = await page.evaluate(() => window.innerWidth);
+  for (const b of boxes) {
+    expect(b.left).toBeGreaterThanOrEqual(0);
+    expect(b.right).toBeLessThanOrEqual(width);
+  }
 });
