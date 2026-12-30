@@ -42,14 +42,14 @@ function tone(b: Block, me: string | undefined, now: number): 'own' | 'others' |
   return b.userId === me ? 'own' : 'others';
 }
 const markerClass = {
-  own: 'bg-group-4',
-  others: 'bg-group-1',
+  own: 'bg-console-own',
+  others: 'bg-console-others',
   log: 'bg-muted',
   error: 'bg-danger',
 };
 const edgeClass = {
-  own: 'border-l-group-4',
-  others: 'border-l-group-1',
+  own: 'border-l-console-own',
+  others: 'border-l-console-others',
   log: 'border-l-border',
   error: 'border-l-danger',
 };

@@ -37,7 +37,7 @@ const parts: Record<string, string[]> = {
   'focus ring': ['focus'],
   'status dots': ['ok', 'warn', 'danger', 'text-muted'],
   'group frames': ['frame'],
-  bars: ['group-1', 'group-4'],
+  'console symbols': ['console-own', 'console-others', 'console-message'],
 };
 
 describe.each([
@@ -95,6 +95,44 @@ describe.each([
       expect(fg, name).not.toBe('');
       expect(contrast(fg, bg), `${name} on ${surface}`).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+// CMD-012, UI-029: the colours of the console as the design sets them
+// (Design 11.12, D-406, D-408); all of them are text on the surface and
+// reach 5.4:1 there, rounded as the design gives it.
+describe.each([
+  [
+    'dark',
+    tokens(dark),
+    {
+      'console-own': '#7dcfb4',
+      'console-others': '#8aafc4',
+      'console-message': '#e879f9',
+      'console-text': '#adb4c0',
+      'console-input': '#d6dae2',
+      'text-muted': '#9aa1ae',
+      danger: '#f87171',
+    },
+  ],
+  [
+    'light',
+    tokens(light),
+    {
+      'console-own': '#17694f',
+      'console-others': '#4a6f86',
+      'console-message': '#86198f',
+      'console-text': '#3b4250',
+      'console-input': '#15181e',
+      'text-muted': '#4d5563',
+      danger: '#b91c1c',
+    },
+  ],
+])('console colours in the %s design', (_, colors, want) => {
+  it.each(Object.entries(want))('%s is %s and readable', (name, hex) => {
+    expect(colors[name]).toBe(hex);
+    const ratio = Math.round(contrast(hex, colors.surface ?? '') * 10) / 10;
+    expect(ratio).toBeGreaterThanOrEqual(5.4);
   });
 });
 
