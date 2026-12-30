@@ -211,6 +211,9 @@ func TestPairingByToken(t *testing.T) {
 	if !strings.Contains(tok.Compose, "image: docker.io/nightdragon1/rconductor-agent:") {
 		t.Errorf("registry in compose = %s", tok.Compose)
 	}
+	if !strings.Contains(tok.Compose, `test: ["CMD", "/usr/local/bin/rconductor-agent", "health"]`) {
+		t.Errorf("no health check in compose (NFR-020): %s", tok.Compose)
+	}
 	if !strings.Contains(tok.Compose, "RCD_PAIRING_TOKEN: \""+tok.Token+"\"") || !strings.Contains(tok.Compose, "group_add") {
 		t.Errorf("compose = %s", tok.Compose)
 	}

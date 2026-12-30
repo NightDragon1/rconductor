@@ -1,0 +1,70 @@
+# SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+schema: 1
+id: dayz
+name: DayZ
+kind: generic
+researched_version: "as of 2026-12"
+sources:
+  - "https://www.battleye.com/downloads/BERConProtocol.txt"
+  - "https://www.battleye.com/support/documentation/"
+  - "https://zap-hosting.com/guides/docs/dayz-rcon"
+  - "https://github.com/WoozyMasta/bercon"
+status: untested
+# RConPort and RConPassword stand in BEServer_x64.cfg. The game has no default
+# port; 2306 is the usual example and must differ from the ports of the game.
+# The game has no command to save: the server saves by itself.
+protocol:
+  type: battleye
+  default_port: 2306
+ports:
+  game:
+    - { port: 2302, proto: udp, name: game }
+syntax:
+  case_sensitive: false
+  strip_prefix: ""
+  max_length: 1000
+  # The number of the player in the list, not the name.
+  player_pattern: '^\d+$'
+  wrappers: []
+# One line per player: number, address, ping, GUID, name. The address is not
+# taken over.
+players:
+  command: players
+  mode: lines
+  pattern: '^(?P<id>\d+)\s+\S+:\d+\s+(?P<ping>-?\d+)\s+\S+\s+(?P<name>.+?)(?: \(Lobby\))?$'
+  empty_pattern: '^\(0 players in total\)'
+  insert: id
+stop:
+  command: "#shutdown"
+catalog:
+  # --- Players ---
+  - path: players
+    description: List players (number, address, ping, GUID, name)
+  - path: kick
+    description: Kick a player by number, with a reason
+    params:
+      - { name: player, type: player }
+      - { name: reason, type: text, optional: true }
+  - path: ban
+    description: Ban a player by number for minutes (0 = permanent), with a reason
+    params:
+      - { name: player, type: player }
+      - { name: minutes, type: number, min: 0, optional: true }
+      - { name: reason, type: text, optional: true }
+  - path: bans
+    description: List bans with their numbers
+  - path: removeBan
+    description: Remove a ban by its number in the list of bans
+    params:
+      - { name: ban, type: number, min: 0 }
+  # --- Messaging ---
+  - path: say
+    description: Message to a player by number, -1 for all players
+    params:
+      - { name: player, type: number, min: -1 }
+      - { name: message, type: text }
+  # --- Server ---
+  - path: "#shutdown"
+    description: Shut down the server

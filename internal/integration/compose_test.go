@@ -204,6 +204,19 @@ func waitConnected(t *testing.T, admin *apiUser) {
 	})
 }
 
+// health waits for the result of the health check of a service (NFR-020).
+func (p *project) health(service, want string) {
+	p.t.Helper()
+	id, err := p.command("ps", "--quiet", service).Output()
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	waitUntil(p.t, 150*time.Second, service+" being "+want, func() bool {
+		out, err := exec.Command("docker", "inspect", "--format", "{{.State.Health.Status}}", strings.TrimSpace(string(id))).Output()
+		return err == nil && strings.TrimSpace(string(out)) == want
+	})
+}
+
 func socketGroup(t *testing.T) string {
 	t.Helper()
 	out, err := exec.Command("stat", "-L", "-c", "%g", "/var/run/docker.sock").Output()
@@ -236,6 +249,8 @@ func TestComposeAllInOne(t *testing.T) {
 	p.env = append(p.env, "RCD_PAIRING_TOKEN="+pairingToken(admin))
 	p.up("agent")
 	waitConnected(t, admin)
+	p.health("panel", "healthy")
+	p.health("agent", "healthy")
 	p.noPorts("agent")
 	p.hardened("panel")
 	p.hardened("agent")

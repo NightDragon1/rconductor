@@ -6,6 +6,12 @@ services:
   panel:
     image: ${RCD_IMAGE_REPO:-docker.io/nightdragon1}/rconductor-panel:${RCD_VERSION:-1}
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/rconductor-panel", "health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

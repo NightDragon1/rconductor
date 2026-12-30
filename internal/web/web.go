@@ -47,9 +47,9 @@ const shutdownTimeout = 10 * time.Second
 // connection back (T-025); WebSockets clear this deadline.
 var writeTimeout = 60 * time.Second
 
-// reservedPaths are never served by the UI: the API (any version) and the
-// health and metrics endpoints planned with NFR-006.
-var reservedPaths = []string{"/api", "/api/", "/healthz", "/healthz/", "/metrics", "/metrics/"}
+// reservedPaths are never served by the UI: the API (any version), the
+// metrics endpoint planned with NFR-006 and what is below /healthz.
+var reservedPaths = []string{"/api", "/api/", "/healthz/", "/metrics", "/metrics/"}
 
 // Options configure the HTTP handler.
 type Options struct {
@@ -105,6 +105,7 @@ func NewHandler(opts Options) http.Handler {
 	notFound := func(w http.ResponseWriter, _ *http.Request) {
 		WriteProblem(w, http.StatusNotFound, api.ReasonCodeNotFound, "")
 	}
+	mux.HandleFunc("/healthz", healthz(opts.Store, notFound))
 	for _, p := range reservedPaths {
 		mux.HandleFunc(p, notFound)
 	}

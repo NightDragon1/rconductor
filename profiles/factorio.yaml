@@ -10,12 +10,12 @@ sources:
   - "https://wiki.factorio.com/Console"
   - "https://wiki.factorio.com/Command_line_parameters"
   - "https://github.com/factoriotools/factorio-docker/blob/master/README.md"
+  - "https://github.com/nekomeowww/factorio-rcon-api"
 status: untested
 match:
   images: ["factoriotools/factorio*"]
 # Factorio has no default RCON port (--rcon-port is required); 27015 is
-# the port of the factoriotools image. No players block: "/players online"
-# prints one name per line.
+# the port of the factoriotools image.
 protocol:
   type: source-rcon
   default_port: 27015
@@ -34,6 +34,12 @@ syntax:
   max_length: 1000
   # Lua console: /c, /command, /sc, /silent-command, /mc, /measured-command.
   wrappers: ["/c", "/command", "/sc", "/silent-command", "/mc", "/measured-command"]
+players:
+  command: /players online
+  mode: lines
+  pattern: '^\s+(?P<name>\S.*) \(online\)\s*$'
+  empty_pattern: '^Online players \(0\)'
+  insert: name
 stop:
   command: /quit
 catalog:

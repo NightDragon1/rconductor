@@ -89,6 +89,25 @@ const draftOf = (s?: Server): Draft => ({
   tls_fingerprint: s?.tls_fingerprint ?? '',
 });
 
+// The texts of the secret: what the game calls it.
+const secretText = {
+  rcon: {
+    first: 'servers.password',
+    change: 'servers.newPassword',
+    again: 'servers.saveAsNewPassword',
+  },
+  token: {
+    first: 'servers.apiToken',
+    change: 'servers.newApiToken',
+    again: 'servers.saveAsNewToken',
+  },
+  admin: {
+    first: 'servers.adminPassword',
+    change: 'servers.newAdminPassword',
+    again: 'servers.saveAsNewAdminPassword',
+  },
+} as const;
+
 // ServerPanel creates or changes a server (SRV-001, SRV-005): only the
 // RCON admin; a server admin may change only the profile list of a server
 // in his scope (SRV-008), the backend checks it; a phone sees it read-only.
@@ -152,8 +171,12 @@ function ServerPanel({
   });
   const body = () => fullBody(d);
   // The protocol of the top profile decides the form (D-074).
-  const httpApi =
-    (profiles.data ?? []).find((p) => p.id === d.profile_ids[0])?.protocol === 'http-api';
+  const top = (profiles.data ?? []).find((p) => p.id === d.profile_ids[0]);
+  const httpApi = top?.protocol === 'http-api';
+  // Without TLS an API takes a password and has no certificate (D-415).
+  const plainApi = httpApi && !!top?.unencrypted;
+  const tokenApi = httpApi && !plainApi;
+  const secret = tokenApi ? 'token' : plainApi ? 'admin' : 'rcon';
 
   // Tests what is in the form without saving it (SRV-007).
   const testConnection = async () => {
@@ -174,7 +197,7 @@ function ServerPanel({
     setTesting(false);
     // A server with an HTTPS API checks a token, not a password.
     const key =
-      httpApi && (result === 'ok' || result === 'auth_failed') ? `${result}_token` : result;
+      tokenApi && (result === 'ok' || result === 'auth_failed') ? `${result}_token` : result;
     setMessage(
       r.ok
         ? { ok: result === 'ok', text: (t) => t(`servers.testResult.${key}`) }
@@ -221,7 +244,7 @@ function ServerPanel({
     if (!d.password) {
       setMessage({
         ok: false,
-        text: (t) => t(httpApi ? 'servers.saveAsNewToken' : 'servers.saveAsNewPassword'),
+        text: (t) => t(secretText[secret].again),
       });
       return;
     }
@@ -349,16 +372,8 @@ function ServerPanel({
         {canEdit && (
           <Field
             required={!server}
-            hint={httpApi && t('servers.apiTokenHint')}
-            label={
-              httpApi
-                ? server
-                  ? t('servers.newApiToken')
-                  : t('servers.apiToken')
-                : server
-                  ? t('servers.newPassword')
-                  : t('servers.password')
-            }
+            hint={tokenApi && t('servers.apiTokenHint')}
+            label={t(server ? secretText[secret].change : secretText[secret].first)}
           >
             {(c) => (
               <Input
@@ -374,7 +389,12 @@ function ServerPanel({
             )}
           </Field>
         )}
-        {httpApi && (
+        {canEdit && top?.unencrypted && (
+          <p className="text-hint text-warn" data-testid="unencrypted">
+            {t('servers.unencrypted')}
+          </p>
+        )}
+        {tokenApi && (
           <CertificateBlock
             trusted={d.tls_fingerprint}
             stored={base?.tls_fingerprint}

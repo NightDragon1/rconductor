@@ -10,10 +10,10 @@ sources:
   - "https://xgamingserver.com/docs/ark-survival-evolved/rcon-setup"
   - "https://github.com/arkmanager/ark-server-tools/blob/master/tools/arkmanager"
   - "https://github.com/arkmanager/ark-server-tools/blob/master/tools/instance.cfg.example"
+  - "https://github.com/DemmyDemon/ark_rcon"
 status: untested
-# No players block: ListPlayers prints one line per player
-# ("0. Name, SteamID"); the panel reads only a single-line list.
-# Kick/ban take the Steam id, not the name, so no player params.
+# ListPlayers prints one line per player ("0. Name, SteamID"); kick and ban
+# take the Steam id, not the name.
 protocol:
   type: source-rcon
   default_port: 27020
@@ -29,6 +29,12 @@ syntax:
   # admincheat/cheat run the following console command; ScriptCommand
   # passes arbitrary input to mods. In doubt, marked.
   wrappers: [admincheat, cheat, scriptcommand]
+players:
+  command: ListPlayers
+  mode: lines
+  pattern: '^\d+\. (?P<name>.+), (?P<id>[0-9A-Za-z]+)\s*$'
+  empty_pattern: '^No Players Connected'
+  insert: id
 stop:
   command: DoExit
 catalog:
@@ -37,11 +43,11 @@ catalog:
   - path: KickPlayer
     description: Kick a player by Steam id
     params:
-      - { name: steam_id, type: text }
+      - { name: steam_id, type: player }
   - path: BanPlayer
     description: Ban a player by Steam id
     params:
-      - { name: steam_id, type: text }
+      - { name: steam_id, type: player }
   - path: UnbanPlayer
     description: Unban a player by Steam id
     params:

@@ -1,0 +1,65 @@
+# SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+schema: 1
+id: rust
+name: Rust
+kind: generic
+researched_version: "as of 2026-12"
+sources:
+  - "https://wiki.facepunch.com/rust/useful_commands"
+  - "https://xgamingserver.com/blog/rust-rcon-server-console-commands/"
+  - "https://www.corrosionhour.com/rust-player-list-command/"
+  - "https://github.com/gorcon/websocket"
+status: untested
+# WebRCON needs rcon.web 1 (the default); rcon.port 28016 is the usual game
+# port + 1.
+protocol:
+  type: webrcon
+  default_port: 28016
+ports:
+  game:
+    - { port: 28015, proto: udp, name: game }
+syntax:
+  case_sensitive: false
+  strip_prefix: "/"
+  max_length: 1000
+  player_pattern: '^\d{17}$'
+  wrappers: []
+# One line per player below the header: Steam id, "name", ping, time.
+players:
+  command: status
+  mode: lines
+  pattern: '^\s*(?P<id>\d{17})\s+"(?P<name>.*)"\s+(?P<ping>\d+)\s+[\d.]+s\s'
+  empty_pattern: '^players\s*: 0 \('
+  insert: id
+stop:
+  command: quit
+catalog:
+  # --- Players ---
+  - path: status
+    description: Show the server status and the players with their Steam ids
+  - path: kick
+    description: 'Kick a player by Steam id, with a reason in quotes'
+    params:
+      - { name: player, type: player }
+      - { name: reason, type: text, optional: true }
+  - path: banid
+    description: 'Ban a Steam id, also offline; then "name" and "reason" in quotes'
+    params:
+      - { name: player, type: player }
+      - { name: name_and_reason, type: text, optional: true }
+  - path: unban
+    description: Unban a Steam id
+    params:
+      - { name: steam_id, type: text }
+  # --- Messaging ---
+  - path: say
+    description: Message to all players
+    params:
+      - { name: message, type: text }
+  # --- Server ---
+  - path: server.save
+    description: Save the world
+  - path: quit
+    description: Stop the server
