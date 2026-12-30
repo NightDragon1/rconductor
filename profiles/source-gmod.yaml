@@ -22,6 +22,7 @@ protocol:
 syntax:
   # Lua on the server; lua_run_cl and lua_openscript_cl reach clients.
   wrappers: [lua_run, lua_openscript, lua_run_cl, lua_openscript_cl]
+  separators: [";"] # as in source-engine, for a server without that layer
 players:
   command: status
   mode: lines

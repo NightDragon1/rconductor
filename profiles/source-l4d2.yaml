@@ -17,6 +17,8 @@ status: untested
 protocol:
   type: source-rcon
   default_port: 27015
+syntax:
+  separators: [";"] # as in source-engine, for a server without that layer
 players:
   command: status
   mode: lines

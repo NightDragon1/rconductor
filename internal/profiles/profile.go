@@ -270,6 +270,9 @@ type Players struct {
 	// Insert is what selecting a player puts into a command: InsertName, the
 	// default, or InsertID (D-412).
 	Insert string `yaml:"insert" json:"insert,omitempty"`
+	// NoSpaces says that the game reads a name in a command up to its first
+	// space: a name with one is shown, but nothing is put into a command.
+	NoSpaces bool `yaml:"no_spaces" json:"no_spaces,omitempty"`
 }
 
 // PlayersLines is the value of players.mode for one player per line.
@@ -291,6 +294,9 @@ func checkPlayers(pl *Players, bad func(format string, args ...any)) {
 	}
 	if pl.Insert != "" && pl.Insert != InsertName && pl.Insert != InsertID {
 		bad("players.insert must be %s or %s", InsertName, InsertID)
+	}
+	if pl.NoSpaces && pl.Insert == InsertID {
+		bad("players.no_spaces is only for players.insert %s", InsertName)
 	}
 	if pl.EmptyPattern != "" {
 		if pl.Mode != PlayersLines {
@@ -808,7 +814,10 @@ func hasControl(s string) bool { return strings.ContainsFunc(s, unicode.IsContro
 
 // Formattings are the known values of the field formatting (CMD-017): how
 // the console shows the formatting codes of answers.
-var Formattings = []string{"minecraft"}
+var Formattings = []string{FormattingMinecraft}
+
+// FormattingMinecraft are color and format codes such as \u00a7a.
+const FormattingMinecraft = "minecraft"
 
 // MessageCommand is the command whose text the panel sends to the players
 // with sender and prefix, in the fixed form of Render (CMD-020, D-081).

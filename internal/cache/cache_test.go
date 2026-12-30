@@ -256,19 +256,19 @@ func TestRefreshOnlyWhileWatched(t *testing.T) {
 
 // TestPlayerNamesAreForeignData covers the cache part of SEC-006.
 func TestPlayerNamesAreForeignData(t *testing.T) {
-	cfg := &profiles.Players{Command: "list", Pattern: "online: (.*)$", Separator: ", "}
+	rules := &profiles.Profile{Players: &profiles.Players{Command: "list", Pattern: "online: (.*)$", Separator: ", "}}
 	long := strings.Repeat("x", 100)
-	names, err := parsePlayers(context.Background(), "online: <script>a</script>, Bob\x1b[31m, "+long+", , \u202eevil", cfg)
+	players, err := parsePlayers(context.Background(), "online: <script>a</script>, Bob\x1b[31m, "+long+", , \u202eevil", rules)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"<script>a</script>", "Bob[31m", strings.Repeat("x", MaxPlayerName), "evil"}
-	if !slices.Equal(names, want) {
+	if names := namesOf(players); !slices.Equal(names, want) {
 		t.Errorf("names = %q", names)
 	}
 	many := "online: " + strings.Repeat("p, ", MaxPlayers+50)
-	if names, _ := parsePlayers(context.Background(), many, cfg); len(names) != MaxPlayers {
-		t.Errorf("count = %d, want %d", len(names), MaxPlayers)
+	if players, _ := parsePlayers(context.Background(), many, rules); len(players) != MaxPlayers {
+		t.Errorf("count = %d, want %d", len(players), MaxPlayers)
 	}
 }
 
@@ -315,7 +315,7 @@ func TestPlayersFromTheGameAPI(t *testing.T) {
 		"no limit":  {rcon.Players{Count: 2}, 2, 0},
 		"with name": {rcon.Players{Count: 1, Max: 4, Names: []string{"\x1b[31mAda\x00", strings.Repeat("x", 500)}}, 1, 4},
 	} {
-		got := fromGame(tc.in)
+		got := fromGame(tc.in, &profiles.Profile{})
 		if got.Count != tc.count || got.Max != tc.max {
 			t.Errorf("%s: %+v, want count %d max %d", name, got, tc.count, tc.max)
 		}
