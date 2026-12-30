@@ -21,13 +21,10 @@ import { Input } from '@/components/ui/input';
 import { reasonText } from '@/lib/admin';
 import { topProfile } from '@/lib/profiles';
 import { stripCodes } from '@/lib/serverpage';
-import { cardStatus } from '@/lib/status';
-import { usePhone, useReveal } from '@/lib/phone';
+import { useReveal } from '@/lib/phone';
 import { useShortcuts } from '@/lib/shortcuts';
 import { useUndo, useUnsaved } from '@/lib/undo';
 import { cn } from '@/lib/utils';
-import { Card, Cards } from './Cards';
-import { PhoneNote } from './PhoneNote';
 import { ProfileList } from './ProfileList';
 import { PageHeader } from '@/components/PageHeader';
 import { roleOf } from '@/nav';
@@ -110,7 +107,7 @@ const secretText = {
 
 // ServerPanel creates or changes a server (SRV-001, SRV-005): only the
 // RCON admin; a server admin may change only the profile list of a server
-// in his scope (SRV-008), the backend checks it; a phone sees it read-only.
+// in his scope (SRV-008), the backend checks it.
 // The password is only set, never shown. Agent and container come from the agent's list
 // (revision 2.4 candidate 22). The panel stays open after creating: Save changes the server just created,
 // Save as New creates another one from the form (UI-017).
@@ -624,17 +621,16 @@ function ServerPanel({
 
 // ServersAdminPage lists the servers with their zone (SRV-001, Design
 // 9.6): the RCON admin creates and changes them, a server admin reads those
-// in his scope (Design 6.2); a phone only reads (UI-012).
+// in his scope (Design 6.2). Not on a phone (UI-012).
 export function ServersAdminPage({ tabs }: { tabs?: ReactNode } = {}) {
   const { t } = useTranslation();
   const { data: session } = useSession();
-  const phone = usePhone();
   // Agents, host and RCON port: the RCON admin only (D-056).
   const canSeeAgents = session?.user.role === 'rcon_admin';
-  const canEdit = canSeeAgents && !phone;
+  const canEdit = canSeeAgents;
   // A server admin changes the profile list of the servers in his scope;
   // the list shows only those (SRV-008, Design 6.2).
-  const canEditProfiles = !!session && roleOf(session) === 'server_admin' && !phone;
+  const canEditProfiles = !!session && roleOf(session) === 'server_admin';
   const servers = useServers();
   const zones = useZones();
   const profiles = useProfiles();
@@ -672,8 +668,6 @@ export function ServersAdminPage({ tabs }: { tabs?: ReactNode } = {}) {
           tabs={tabs}
         />
 
-        <PhoneNote />
-
         {/* Title, tabs, then the filter and the buttons (D-216). */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Input
@@ -698,87 +692,69 @@ export function ServersAdminPage({ tabs }: { tabs?: ReactNode } = {}) {
           )}
         </div>
 
-        {phone ? (
-          <Cards label={t('nav.servers')}>
-            {shown.map((s) => (
-              <Card
-                key={s.id}
-                mono
-                title={<bdi>{s.name}</bdi>}
-                selected={open?.id === s.id}
-                onOpen={() => guard(() => setOpen({ kind: 'server', id: s.id }))}
-                facts={[
-                  { label: t('admin.statusLabel'), value: t(`status.${cardStatus(s)}`) },
-                  { label: t('servers.profile'), value: profileName(s.profile_ids) },
-                ]}
-              />
-            ))}
-          </Cards>
-        ) : (
-          <DataTable
-            label={t('nav.servers')}
-            rows={shown}
-            rowKey={(s) => s.id}
-            rowProps={(s) => ({ className: cn(open?.id === s.id && 'bg-surface-raised') })}
-            columns={[
-              {
-                key: 'id',
-                header: t('servers.id'),
-                className: 'font-mono text-muted',
-                cell: (s) => s.number,
-              },
-              {
-                key: 'name',
-                header: t('servers.name'),
-                cell: (s) => (
-                  <>
-                    <bdi className="font-mono">{s.name}</bdi>
-                    {s.credentials && s.credentials !== 'ok' && (
-                      <span className="ml-2 text-hint text-warn">
-                        {t(`servers.credentialsShort.${s.credentials}`)}
-                      </span>
-                    )}
-                  </>
-                ),
-              },
-              {
-                key: 'profile',
-                header: t('servers.profile'),
-                cell: (s) => <bdi>{profileName(s.profile_ids)}</bdi>,
-              },
-              ...(canSeeAgents
-                ? [
-                    {
-                      key: 'address',
-                      header: t('servers.address'),
-                      className: 'font-mono',
-                      cell: (s: (typeof shown)[number]) => (
-                        <bdi>{s.host ? `${s.host}:${s.port ?? ''}` : ''}</bdi>
-                      ),
-                    },
-                  ]
-                : []),
-              {
-                key: 'container',
-                header: t('servers.container'),
-                className: 'font-mono',
-                cell: (s) => <bdi>{s.container_name ?? ''}</bdi>,
-              },
-              { key: 'zone', header: t('servers.zone'), cell: (s) => <bdi>{zoneName(s)}</bdi> },
-              // The name is text; Edit opens the details (FB-24, D-300).
-              actionsColumn<Server>('', (s) => (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className={rowButton}
-                  onClick={() => guard(() => setOpen({ kind: 'server', id: s.id }))}
-                >
-                  {t(canEdit || canEditProfiles ? 'servers.edit' : 'servers.view')}
-                </Button>
-              )),
-            ]}
-          />
-        )}
+        <DataTable
+          label={t('nav.servers')}
+          rows={shown}
+          rowKey={(s) => s.id}
+          rowProps={(s) => ({ className: cn(open?.id === s.id && 'bg-surface-raised') })}
+          columns={[
+            {
+              key: 'id',
+              header: t('servers.id'),
+              className: 'font-mono text-muted',
+              cell: (s) => s.number,
+            },
+            {
+              key: 'name',
+              header: t('servers.name'),
+              cell: (s) => (
+                <>
+                  <bdi className="font-mono">{s.name}</bdi>
+                  {s.credentials && s.credentials !== 'ok' && (
+                    <span className="ml-2 text-hint text-warn">
+                      {t(`servers.credentialsShort.${s.credentials}`)}
+                    </span>
+                  )}
+                </>
+              ),
+            },
+            {
+              key: 'profile',
+              header: t('servers.profile'),
+              cell: (s) => <bdi>{profileName(s.profile_ids)}</bdi>,
+            },
+            ...(canSeeAgents
+              ? [
+                  {
+                    key: 'address',
+                    header: t('servers.address'),
+                    className: 'font-mono',
+                    cell: (s: (typeof shown)[number]) => (
+                      <bdi>{s.host ? `${s.host}:${s.port ?? ''}` : ''}</bdi>
+                    ),
+                  },
+                ]
+              : []),
+            {
+              key: 'container',
+              header: t('servers.container'),
+              className: 'font-mono',
+              cell: (s) => <bdi>{s.container_name ?? ''}</bdi>,
+            },
+            { key: 'zone', header: t('servers.zone'), cell: (s) => <bdi>{zoneName(s)}</bdi> },
+            // The name is text; Edit opens the details (FB-24, D-300).
+            actionsColumn<Server>('', (s) => (
+              <Button
+                variant="secondary"
+                size="sm"
+                className={rowButton}
+                onClick={() => guard(() => setOpen({ kind: 'server', id: s.id }))}
+              >
+                {t(canEdit || canEditProfiles ? 'servers.edit' : 'servers.view')}
+              </Button>
+            )),
+          ]}
+        />
       </div>
       {open?.kind === 'server' && (open.id === 'new' || current) && (
         <ServerPanel

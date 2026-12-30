@@ -25,11 +25,8 @@ import {
 import { reasonText } from '@/lib/admin';
 import { copyText } from '@/lib/clipboard';
 import { ago, useNow } from '@/lib/format';
-import { usePhone } from '@/lib/phone';
-import { Card, Cards } from './Cards';
-import { PhoneNote } from './PhoneNote';
 import { ForeignText } from '@/components/ForeignText';
-import { DockerHost, dockerHostParts } from '@/components/DockerHost';
+import { DockerHost } from '@/components/DockerHost';
 import { PageHeader } from '@/components/PageHeader';
 import { useNote, useText, type Say } from '@/lib/message';
 
@@ -151,12 +148,10 @@ function NameDialog({ agent, onClose }: { agent: Agent; onClose: () => void }) {
 
 // AgentsPage lists the paired agents (AGT-005): pairing by token, approval
 // of a waiting pairing by fingerprint, revocation. Only the RCON admin
-// reaches it (Design 6.2); the backend decides. A phone only reads
-// (UI-012).
+// reaches it (Design 6.2); the backend decides. Not on a phone (UI-012).
 export function AgentsPage() {
   const { t } = useTranslation();
   const [naming, setNaming] = useState<Agent | null>(null);
-  const phone = usePhone();
   const qc = useQueryClient();
   const now = useNow(10_000);
   const agents = useAgents(true);
@@ -310,7 +305,7 @@ export function AgentsPage() {
       <PageHeader
         title={t('nav.agents')}
         description={t('agents.explain')}
-        actions={!phone && <Button onClick={() => setPairing(true)}>{t('agents.pair')}</Button>}
+        actions={<Button onClick={() => setPairing(true)}>{t('agents.pair')}</Button>}
       >
         <p className="text-body text-muted">
           {t('agents.summary', {
@@ -319,7 +314,6 @@ export function AgentsPage() {
           })}
         </p>
       </PageHeader>
-      <PhoneNote />
       <Input
         type="search"
         className="w-full sm:w-72"
@@ -337,7 +331,7 @@ export function AgentsPage() {
           type="checkbox"
           className="size-5"
           checked={fingerprintOn}
-          disabled={phone || !settings.data}
+          disabled={!settings.data}
           onChange={() => void toggleFingerprint()}
         />
       </label>
@@ -349,55 +343,14 @@ export function AgentsPage() {
           {message.text}
         </p>
       )}
-      {phone ? (
-        <Cards
-          label={t('nav.agents')}
-          empty={all.length === 0 ? t(agents.isPending ? 'app.loading' : 'agents.none') : undefined}
-        >
-          {shown.map((a) => (
-            <Card
-              key={a.id}
-              mono
-              title={<ForeignText text={a.name} />}
-              facts={[
-                {
-                  label: t('admin.statusLabel'),
-                  value:
-                    a.status === 'active'
-                      ? t(a.connected ? 'agents.connected' : 'agents.disconnected')
-                      : t(`agents.status.${a.status}`),
-                },
-                { label: t('agents.version'), value: <bdi className="font-mono">{a.version}</bdi> },
-                {
-                  label: t('agents.dockerHost'),
-                  value: dockerHostParts(a).any ? <DockerHost agent={a} /> : '',
-                },
-                {
-                  label: t('agents.displayName'),
-                  value: a.display_name ? <ForeignText text={a.display_name} /> : '',
-                },
-                {
-                  label: t('agents.fingerprint'),
-                  value: <span className="font-mono text-hint">{a.fingerprint}</span>,
-                },
-                {
-                  label: t('agents.lastSeen'),
-                  value: a.last_seen_at ? ago(t, a.last_seen_at, now) : '',
-                },
-              ]}
-            />
-          ))}
-        </Cards>
-      ) : (
-        <DataTable
-          label={t('nav.agents')}
-          columns={columns}
-          rows={shown}
-          rowKey={(a) => a.id}
-          rowProps={(a) => ({ id: a.id })}
-          empty={all.length === 0 ? t(agents.isPending ? 'app.loading' : 'agents.none') : undefined}
-        />
-      )}
+      <DataTable
+        label={t('nav.agents')}
+        columns={columns}
+        rows={shown}
+        rowKey={(a) => a.id}
+        rowProps={(a) => ({ id: a.id })}
+        empty={all.length === 0 ? t(agents.isPending ? 'app.loading' : 'agents.none') : undefined}
+      />
       {pairing && <PairDialog onClose={() => setPairing(false)} />}
       {naming && <NameDialog agent={naming} onClose={() => setNaming(null)} />}
       <ConfirmDialog

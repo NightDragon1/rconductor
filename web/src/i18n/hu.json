@@ -589,7 +589,6 @@
     "explainModerator": "A supportereid és a nyitott meghívóid. Új supporterek meghívólinkkel hívhatók meg.",
     "explain": "A szervereiden jogosult felhasználók, pl. moderatorok és supporterek, meg a nyitott meghívóid. Új felhasználó meghívólinkkel hívható meg.",
     "save": "Mentés",
-    "phoneReadOnly": "Telefonon csak olvasható. A módosításhoz használj nagyobb képernyőt.",
     "locked": "Zárolva",
     "lockTitle": "{{name}} zárolása?",
     "lockManyTitle_one": "{{count}} felhasználó zárolása?",

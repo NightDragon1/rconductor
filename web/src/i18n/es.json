@@ -601,7 +601,6 @@
     "explainModerator": "Tus Supporters y tus invitaciones abiertas. Invita a nuevos Supporters con un enlace de invitación.",
     "explain": "Usuarios con permisos en tus servidores, p. ej. Moderators y Supporters, y tus invitaciones abiertas. Invita a otros con un enlace.",
     "save": "Guardar",
-    "phoneReadOnly": "Solo lectura en el móvil. Usa una pantalla más grande para hacer cambios.",
     "locked": "Bloqueado",
     "lockTitle": "¿Bloquear a {{name}}?",
     "lockManyTitle_one": "¿Bloquear a {{count}} usuario?",

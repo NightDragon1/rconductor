@@ -589,7 +589,6 @@
     "explainModerator": "Your supporters and your open invitations. Invite new supporters with an invitation link.",
     "explain": "Users with rights on your servers, such as moderators and supporters, and your open invitations. Invite new users with an invitation link.",
     "save": "Save",
-    "phoneReadOnly": "Read-only on a phone. Use a larger screen to make changes.",
     "locked": "Locked",
     "lockTitle": "Lock {{name}}?",
     "lockManyTitle_one": "Lock {{count}} user?",

@@ -589,7 +589,6 @@
     "explainModerator": "Deine Supporter und deine offenen Einladungen. Neue Supporter mit einem Einladungslink einladen.",
     "explain": "Benutzer mit Rechten auf deinen Servern, etwa Moderatoren und Supporter, und deine offenen Einladungen. Neue per Einladungslink einladen.",
     "save": "Speichern",
-    "phoneReadOnly": "Auf dem Smartphone nur lesbar. Für Änderungen einen größeren Bildschirm verwenden.",
     "locked": "Gesperrt",
     "lockTitle": "{{name}} sperren?",
     "lockManyTitle_one": "{{count}} Benutzer sperren?",

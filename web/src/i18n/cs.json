@@ -613,7 +613,6 @@
     "explainModerator": "Tvoji supporteři a tvoje otevřené pozvánky. Nové supportery pozveš odkazem s pozvánkou.",
     "explain": "Uživatelé s právy na tvých serverech, např. moderatoři a supporteři, a otevřené pozvánky. Nové pozveš odkazem s pozvánkou.",
     "save": "Uložit",
-    "phoneReadOnly": "Na telefonu jen pro čtení. Změny jsou možné na větší obrazovce.",
     "locked": "Zamčeno",
     "lockTitle": "Zamknout účet {{name}}?",
     "lockManyTitle_one": "Zamknout {{count}} uživatele?",
