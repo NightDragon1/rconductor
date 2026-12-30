@@ -105,7 +105,7 @@
   "desktopOnly": {
     "title": "Ta strona jest przeznaczona na komputer",
     "text": "Aby z niej skorzystać, otwórz RCONductor na większym ekranie.",
-    "back": "Powrót do przeglądu"
+    "back": "Wróć do przeglądu"
   },
   "home": {
     "explain": "To, co wymaga teraz uwagi. Pełna lista serwerów jest w sekcji Konsole.",
@@ -487,7 +487,7 @@
     "omitted_many": "⋯ pominięto {{count}} wierszy",
     "omitted_other": "⋯ pominięto {{count}} wiersza",
     "ownCommand": "Własne polecenie",
-    "commandOf": "Polecenie: {{name}}",
+    "commandOf": "Polecenie użytkownika {{name}}",
     "moreLines_one": "⋯ jeszcze {{count}} wiersz",
     "moreLines_few": "⋯ jeszcze {{count}} wiersze",
     "moreLines_many": "⋯ jeszcze {{count}} wierszy",
@@ -505,10 +505,10 @@
     "typeOrChoose": "Wpisz lub wybierz …",
     "clearInput": "Wyczyść pole",
     "filterButton": "Filtr",
-    "filterHidden_one": "Filtr · {{count}} ukryta",
+    "filterHidden_one": "Filtr · {{count}} ukryte",
     "filterHidden_few": "Filtr · {{count}} ukryte",
     "filterHidden_many": "Filtr · {{count}} ukrytych",
-    "filterHidden_other": "Filtr · {{count}} ukrytej",
+    "filterHidden_other": "Filtr · {{count}} ukrytego",
     "moreTools": "Więcej: szablony, kilka serwerów",
     "ping": "{{ms}} ms"
   },
@@ -1246,7 +1246,7 @@
     "passwordHint": "Zmiana hasła kończy twoje pozostałe sesje.",
     "passwordChanged": "Hasło zmienione.",
     "details": "Dane konta",
-    "whoSees": "Inni widzą twoją nazwę użytkownika. Twoje zdjęcie widzą też RCON admin, osoby, które tobą zarządzają, i server admini przy wyborze użytkownika. Imię i nazwisko, e-mail i kontakty widzą tylko osoby, które tobą zarządzają.",
+    "whoSees": "Inni widzą twoją nazwę użytkownika. Twoje zdjęcie widzą też RCON admin, osoby, które tobą zarządzają, i Server admini przy wyborze użytkownika. Imię i nazwisko, e-mail i kontakty widzą tylko osoby, które tobą zarządzają.",
     "changePicture": "Zmień zdjęcie",
     "choosePicture": "Wybierz zdjęcie (PNG lub JPEG)",
     "username": "Nazwa użytkownika",
@@ -1496,7 +1496,7 @@
     "time": "Czas",
     "kind": "Rodzaj",
     "size": "Rozmiar",
-    "actions": "Akcje",
+    "actions": "Działania",
     "kindOf": {
       "auto": "Automatyczna",
       "manual": "Ręczna",
@@ -1512,7 +1512,7 @@
     "deleted": "Usunięto kopię zapasową.",
     "none": "Nie ma jeszcze kopii zapasowych.",
     "every": "co {{span}}",
-    "everyHours_one": "co {{count}} godzinę",
+    "everyHours_one": "co godzinę",
     "everyHours_few": "co {{count}} godziny",
     "everyHours_many": "co {{count}} godzin",
     "everyHours_other": "co {{count}} godziny",
@@ -1533,7 +1533,7 @@
     "servers_many": "{{count}} serwerów",
     "servers_other": "{{count}} serwera",
     "adminsHint": "Przeciągnij kartę serwera na admina, aby zastąpić dotychczasowych adminów serwera; przytrzymaj Ctrl, aby przypisać go dodatkowo. Z klawiatury: menu karty „Przenieś do …” lub „Przypisz także do …”. Przed podglądem nic nie jest zapisywane.",
-    "adminsHintPhone": "W menu karty można przenieść serwer, przypisać kolejnego admina albo go usunąć. Przed podglądem nic nie jest zapisywane.",
+    "adminsHintPhone": "W menu karty można przenieść serwer, przypisać kolejnego admina albo usunąć admina. Przed podglądem nic nie jest zapisywane.",
     "areaHint": "Przeciągaj serwery między Zones tego obszaru. Osoby są pokazane tylko do odczytu.",
     "areaHintPhone": "Na telefonie użyj „Przenieś do …” w menu karty.",
     "actionsFor": "Działania: {{name}}",
@@ -1679,7 +1679,7 @@
   },
   "phoneStart": {
     "players_one": "{{count}} gracz",
-    "players_few": "{{count}} gracze",
+    "players_few": "{{count}} graczy",
     "players_many": "{{count}} graczy",
     "players_other": "{{count}} gracza"
   },

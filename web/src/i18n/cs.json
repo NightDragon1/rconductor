@@ -104,7 +104,7 @@
   },
   "desktopOnly": {
     "title": "Tato stránka je určena pro počítač",
-    "text": "Otevři RCONductor na větší obrazovce, abys ji mohl použít.",
+    "text": "Chceš-li ji použít, otevři RCONductor na větší obrazovce.",
     "back": "Zpět na přehled"
   },
   "home": {
@@ -487,7 +487,7 @@
     "omitted_many": "⋯ {{count}} řádku vynecháno",
     "omitted_other": "⋯ {{count}} řádků vynecháno",
     "ownCommand": "Vlastní příkaz",
-    "commandOf": "Příkaz: {{name}}",
+    "commandOf": "Příkaz uživatele {{name}}",
     "moreLines_one": "⋯ ještě {{count}} řádek",
     "moreLines_few": "⋯ ještě {{count}} řádky",
     "moreLines_many": "⋯ ještě {{count}} řádku",
@@ -502,7 +502,7 @@
     "text": "Text",
     "blocks": "Bloky",
     "command": "Příkaz",
-    "typeOrChoose": "Napište nebo vyberte …",
+    "typeOrChoose": "Napiš nebo vyber…",
     "clearInput": "Vymazat zadání",
     "filterButton": "Filtr",
     "filterHidden_one": "Filtr · {{count}} skrytá",
@@ -1512,11 +1512,11 @@
     "deleted": "Záloha smazána.",
     "none": "Zatím žádné zálohy.",
     "every": "každých {{span}}",
-    "everyHours_one": "každou {{count}} hodinu",
+    "everyHours_one": "každou hodinu",
     "everyHours_few": "každé {{count}} hodiny",
     "everyHours_many": "každých {{count}} hodiny",
     "everyHours_other": "každých {{count}} hodin",
-    "schedule": "Automatické zálohy běží {{interval}}, uchovává se posledních {{keep}}.",
+    "schedule": "Automatické zálohy běží {{interval}}, počet uchovávaných záloh: {{keep}}.",
     "hint": "Ruční zálohy zůstávají, dokud je nesmažeš. Stažený soubor obsahuje všechna data panelu včetně hashů hesel."
   },
   "zones": {
@@ -1533,7 +1533,7 @@
     "servers_many": "{{count}} serveru",
     "servers_other": "{{count}} serverů",
     "adminsHint": "Přetažením karty serveru na admina nahradíš dosavadní adminy serveru, s podržením Ctrl ho k nim přidáš. Klávesnicí: v nabídce karty „Přesunout…“ nebo „Přiřadit také…“. Před náhledem se nic neuloží.",
-    "adminsHintPhone": "V nabídce karty lze server přesunout, přiřadit dalšího admina nebo ho odebrat. Před náhledem se nic neuloží.",
+    "adminsHintPhone": "V nabídce karty lze server přesunout, přiřadit mu dalšího admina nebo admina odebrat. Před náhledem se nic neuloží.",
     "areaHint": "Servery lze přetahovat mezi zones této oblasti. Lidé se zobrazují jen pro čtení.",
     "areaHintPhone": "Na telefonu použij v nabídce karty „Přesunout…“.",
     "actionsFor": "Akce: {{name}}",
