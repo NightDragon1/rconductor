@@ -49,7 +49,7 @@ describe('account details card (FB-12, FB-14; D-212, D-213)', () => {
     const c = card();
     expect(
       within(c).getByText(
-        'Others see your username and picture. Name, email and contacts only those who manage you.',
+        'Others see your username. Your picture is also shown to the RCON admin, to those who manage you and to server admins choosing a user. Name, email and contacts only to those who manage you.',
       ),
     ).toBeTruthy();
     expect(within(c).getByRole('button', { name: 'Change picture' })).toBeTruthy();
