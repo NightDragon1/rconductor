@@ -123,6 +123,7 @@ func runPanel(ctx context.Context, cfg config.Panel, logs *logging.Factory, sink
 	defer func() { _ = st.Close() }()
 
 	backups := backup.New(st.DB, cfg.BackupDir, logs.Module("backup"))
+	backups.RemovePartial()
 	if _, err := st.Migrate(ctx, dbLog, store.MigrateOptions{
 		BeforeMigrate: backup.BeforeMigrate(st, backups),
 	}); err != nil {
@@ -368,7 +369,7 @@ func runPanel(ctx context.Context, cfg config.Panel, logs *logging.Factory, sink
 	}
 	handler := web.NewHandler(web.Options{Features: features.Default(), Log: webLog, UI: opts.UI, Proxies: proxies, Store: st, Servers: serverSvc, Commands: cmdSvc, Cache: runtime, Hub: hub, Auth: authSvc, Perm: checker, Users: userSvc, Mail: mailSvc, Masking: maskSettings,
 		Invites: users.NewInvites(userSvc, hasher), Profiles: users.NewProfiles(userSvc, hasher, authSvc.RevokeOtherSessions),
-		Agents: agentSvc, Runtime: views, Diag: diagSvc, Zones: zoneSvc,
+		Agents: agentSvc, Runtime: views, Diag: diagSvc, Zones: zoneSvc, Backups: backups,
 	})
 	return web.Serve(ctx, cfg.HTTPAddr, netlimit.Options{Max: cfg.MaxConnections, PerClient: cfg.MaxClientConnections, MaxAge: cfg.MaxAnonymousAge, Exempt: proxies.Trust}, handler, webLog,
 		func(addr net.Addr) {

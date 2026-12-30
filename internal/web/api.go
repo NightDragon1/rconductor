@@ -23,6 +23,7 @@ import (
 	"github.com/NightDragon1/rconductor/internal/logmask"
 	"github.com/NightDragon1/rconductor/internal/mail"
 	"github.com/NightDragon1/rconductor/internal/messages"
+	"github.com/NightDragon1/rconductor/internal/ops/backup"
 	"github.com/NightDragon1/rconductor/internal/perm"
 	"github.com/NightDragon1/rconductor/internal/servers"
 	"github.com/NightDragon1/rconductor/internal/store"
@@ -66,6 +67,7 @@ type apiServer struct {
 	pictures *semaphore.Weighted
 	features *features.Set
 	zones    *zones.Service
+	backups  *backup.Backuper
 }
 
 var _ api.StrictServerInterface = (*apiServer)(nil)

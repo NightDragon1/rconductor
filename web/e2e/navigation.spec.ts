@@ -18,6 +18,7 @@ const design62: Record<string, { main: string[]; admin: string[] }> = {
       'Command lists',
       'Agents',
       'Settings',
+      'Backups',
       'System log',
     ],
   },
