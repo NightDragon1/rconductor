@@ -98,3 +98,42 @@ func (p *Pattern) FirstMatchNext(ctx context.Context, text string) ([]string, st
 	}
 	return found, "", found != nil, nil
 }
+
+// EachMatch calls f with the capture groups of every matching line of text
+// in order, by name, until f returns false. The limits are those of
+// FirstMatch; after an error what f got is not used.
+func (p *Pattern) EachMatch(ctx context.Context, text string, f func(groups map[string]string) bool) error {
+	deadline := time.Now().Add(p.timeout)
+	names := p.re.SubexpNames()
+	lines := 0
+	for line := range strings.Lines(text) {
+		if lines == MaxLines {
+			break
+		}
+		lines++
+		line = strings.TrimRight(line, "\r\n")
+		if len(line) > MaxLineLen {
+			line = line[:MaxLineLen]
+		}
+		if time.Now().After(deadline) {
+			return ErrTimeout
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		m := p.re.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		groups := map[string]string{}
+		for i, name := range names {
+			if name != "" && m[i] != "" {
+				groups[name] = m[i]
+			}
+		}
+		if !f(groups) {
+			break
+		}
+	}
+	return nil
+}

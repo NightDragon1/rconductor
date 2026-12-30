@@ -11,9 +11,12 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/NightDragon1/rconductor/internal/connmgr"
 	"github.com/NightDragon1/rconductor/internal/foreign"
@@ -36,6 +39,9 @@ const (
 const (
 	MaxPlayers    = 500
 	MaxPlayerName = 64
+	// The same with one player per line (SRV-010), names and IDs.
+	MaxLinePlayers = 1000
+	MaxLineField   = 128
 	// maxCount bounds a count or limit a game reports.
 	maxCount = 1_000_000
 )
@@ -57,9 +63,22 @@ type PlayerReader interface {
 	Players(ctx context.Context, serverID string) (rcon.Players, error)
 }
 
+// Player is one player of a list (SRV-010).
+type Player struct {
+	Name string
+	// ID is empty and Ping nil when the game does not tell them.
+	ID   string
+	Ping *int
+	// Value is what selecting the player puts into a command (D-412); empty
+	// when the profile wants an ID and the game told none.
+	Value string
+}
+
 // Players is a cached player list.
 type Players struct {
-	Names     []string
+	Names []string
+	// Entries are the players of Names with what the game tells of each.
+	Entries   []Player
 	UpdatedAt time.Time
 	// Stale is set when the value is older than PlayersStale or the RCON
 	// connection was lost since (Overview 4.6).
@@ -180,6 +199,7 @@ func (c *Cache) Players(ctx context.Context, serverID string) (Players, error) {
 func (c *Cache) view(e *entry) Players {
 	p := e.players
 	p.Names = append([]string(nil), p.Names...)
+	p.Entries = slices.Clone(p.Entries)
 	p.Stale = e.invalidated || (!p.UpdatedAt.IsZero() && c.now().Sub(p.UpdatedAt) > c.stale)
 	return p
 }
@@ -234,12 +254,20 @@ func (c *Cache) fetch(ctx context.Context, serverID string) error {
 		if err != nil {
 			return err
 		}
-		names, err := parsePlayers(fctx, answer, cfg)
+		var names []string
+		var entries []Player
+		if cfg.Mode == profiles.PlayersLines {
+			entries, err = parsePlayerLines(fctx, answer, cfg)
+			names = namesOf(entries)
+		} else {
+			names, err = parsePlayers(fctx, answer, cfg)
+			entries = named(names)
+		}
 		unknown := errors.Is(err, errNoMatch)
 		if err != nil && !unknown {
 			return err
 		}
-		p = Players{Names: names, Unknown: unknown, Count: len(names)}
+		p = Players{Names: names, Entries: entries, Unknown: unknown, Count: len(names)}
 	}
 	unknown := p.Unknown
 	p.UpdatedAt = c.now()
@@ -287,7 +315,25 @@ func fromGame(g rcon.Players) Players {
 			}
 		}
 	}
+	p.Entries = named(p.Names)
 	return p
+}
+
+// named are players of whom the game tells only the names.
+func named(names []string) []Player {
+	out := make([]Player, 0, len(names))
+	for _, n := range names {
+		out = append(out, Player{Name: n, Value: n})
+	}
+	return out
+}
+
+func namesOf(players []Player) []string {
+	out := make([]string, 0, len(players))
+	for _, p := range players {
+		out = append(out, p.Name)
+	}
+	return out
 }
 
 // parsePlayers takes the first capture group of the profile's pattern and
@@ -330,6 +376,55 @@ func parsePlayers(ctx context.Context, answer string, cfg *profiles.Players) ([]
 		}
 	}
 	return names, nil
+}
+
+// parsePlayerLines takes one player from each line that fits the profile's
+// pattern (SRV-010), cleaned and bounded like parsePlayers (SEC-006). No
+// such line is an empty server only if the empty pattern fits the answer;
+// otherwise the number is unknown, not 0.
+func parsePlayerLines(ctx context.Context, answer string, cfg *profiles.Players) ([]Player, error) {
+	p, err := pattern.Compile(cfg.Pattern, 1)
+	if err != nil {
+		return nil, err
+	}
+	entries := []Player{}
+	err = p.EachMatch(ctx, answer, func(groups map[string]string) bool {
+		name := foreign.Name(groups["name"], MaxLineField)
+		if name == "" {
+			return true
+		}
+		pl := Player{Name: name, Value: name}
+		// A cut ID could be that of someone else.
+		if id := foreign.Name(groups["id"], len(groups["id"])); utf8.RuneCountInString(id) <= MaxLineField {
+			pl.ID = id
+		}
+		if n, err := strconv.Atoi(groups["ping"]); err == nil && n >= 0 && n <= maxCount {
+			pl.Ping = &n
+		}
+		if cfg.Insert == profiles.InsertID {
+			pl.Value = pl.ID
+		}
+		entries = append(entries, pl)
+		return len(entries) < MaxLinePlayers
+	})
+	if err != nil || len(entries) > 0 {
+		return entries, err
+	}
+	if cfg.EmptyPattern == "" {
+		return nil, errNoMatch
+	}
+	empty, err := pattern.Compile(cfg.EmptyPattern, 0)
+	if err != nil {
+		return nil, err
+	}
+	_, ok, err := empty.FirstMatch(ctx, answer)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, errNoMatch
+	}
+	return entries, nil
 }
 
 // Watch tells the cache that someone views a server; while anyone does,
