@@ -96,7 +96,7 @@ func (s *Telnet) Serve(c net.Conn) {
 		if !ok {
 			return
 		}
-		s.Send(TelnetLog + "Executing command '" + cmd + "' by Telnet from 192.0.2.7:51234\r\n")
+		s.Send(TelnetLog + "Executing command '" + cmd + "' by Telnet from " + c.RemoteAddr().String() + "\r\n")
 		answer, known := strings.CutPrefix(cmd, "echo ")
 		if s.Handler != nil {
 			answer, known = s.Handler(cmd)
