@@ -495,7 +495,13 @@
     "messagesOmitted_one": "⋯ {{count}} zpráva vynechána",
     "messagesOmitted_few": "⋯ {{count}} zprávy vynechány",
     "messagesOmitted_many": "⋯ {{count}} zprávy vynecháno",
-    "messagesOmitted_other": "⋯ {{count}} zpráv vynecháno"
+    "messagesOmitted_other": "⋯ {{count}} zpráv vynecháno",
+    "inputMode": "Způsob zadávání",
+    "text": "Text",
+    "blocks": "Bloky",
+    "command": "Příkaz",
+    "typeOrChoose": "Napište nebo vyberte …",
+    "clearInput": "Vymazat zadání"
   },
   "palette": {
     "open": "Paleta příkazů",

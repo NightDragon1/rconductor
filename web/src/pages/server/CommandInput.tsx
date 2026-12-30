@@ -10,15 +10,17 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ForeignText } from '@/components/ForeignText';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { blocksText, close, readBlocks, ready, type Blocks } from '@/lib/blocks';
 import type { Command } from '@/lib/commandform';
-import { missing, suggest, take, type Suggestion } from '@/lib/commandinput';
+import { MAX_SUGGESTIONS, missing, suggest, take, type Suggestion } from '@/lib/commandinput';
 import { missingSlash } from '@/lib/console';
 import { usePhone } from '@/lib/phone';
 import type { Player } from '@/lib/players';
 import { cn } from '@/lib/utils';
+import { BlocksInput } from './BlocksInput';
+import { Suggestions } from './Suggestions';
 
 // SlashHint warns before sending when every command of the server starts
 // with "/" and the input does not (CAT-005); it never changes the input.
@@ -32,7 +34,30 @@ export function SlashHint({ paths, input }: { paths: string[]; input: string }) 
   );
 }
 
-const MAX_SUGGESTIONS = 8;
+type Mode = 'text' | 'blocks';
+
+// useMode keeps the last kind of input per user in this browser (CMD-015).
+function useMode(user?: string): [Mode, (m: Mode) => void] {
+  const key = `console-input:${user ?? ''}`;
+  const [mode, setMode] = useState<Mode>(() => {
+    try {
+      return localStorage.getItem(key) === 'blocks' ? 'blocks' : 'text';
+    } catch {
+      return 'text';
+    }
+  });
+  return [
+    mode,
+    (m) => {
+      setMode(m);
+      try {
+        localStorage.setItem(key, m);
+      } catch {
+        // Without storage it holds until the page is left.
+      }
+    },
+  ];
+}
 
 // CommandInput is the input line of the consoles (CMD-002, CMD-015): free
 // input with suggestions for command, player and fixed values, a grey hint
@@ -50,6 +75,7 @@ export function CommandInput({
   onSend,
   offline = false,
   tools,
+  user,
 }: {
   value: string;
   onChange: (text: string) => void;
@@ -64,11 +90,25 @@ export function CommandInput({
   // (FB-26).
   offline?: boolean;
   tools?: ReactNode;
+  user?: string; // whose choice between text and blocks counts
 }) {
   const { t } = useTranslation();
   const phone = usePhone();
   const hintId = useId();
   const field = useRef<HTMLInputElement>(null);
+  const [mode, setMode] = useMode(user);
+  const asBlocks = mode === 'blocks' && !phone;
+  // The text is the draft; the blocks are read from it again whenever it
+  // changes from outside (palette, templates, another server).
+  const read = () => ({ text: value, commands, blocks: readBlocks(value, commands, players) });
+  const [chain, setChain] = useState(read);
+  if (asBlocks && (chain.text !== value || chain.commands !== commands)) setChain(read());
+  const setBlocks = (blocks: Blocks) => {
+    const text = blocksText(blocks);
+    setChain({ text, commands, blocks });
+    onChange(text);
+    onWalk(-1);
+  };
   const [open, setOpen] = useState(false);
   // Chosen with the arrow keys; only then Enter takes it instead of sending.
   const [chosen, setChosen] = useState(-1);
@@ -122,10 +162,14 @@ export function CommandInput({
       recall(walk - 1);
     }
   };
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
+  // A command typed in the first block counts as chosen: its required
+  // values have to be there too.
+  const done = close(chain.blocks, chain.blocks.draft, commands);
+  const canSend = asBlocks ? ready(done) : !!value.trim();
+  const submit = (e?: FormEvent) => {
+    e?.preventDefault();
+    if (!canSend || busy) return;
     const command = value.trim();
-    if (!command || busy) return;
     set('');
     onWalk(-1);
     onSend(command);
@@ -141,102 +185,85 @@ export function CommandInput({
         </p>
       )}
       <div className="flex items-center gap-2 max-md:gap-1.5">
-        <div className="relative min-w-0 flex-1">
-          {list.length > 0 && <Suggestions list={list} marked={marked} onTake={accept} />}
-          <Input
-            ref={field}
-            className={cn(
-              'bg-background font-mono text-console-input max-md:px-2 md:h-10 md:text-[15px]',
-              // The placeholder needs the narrower font beside the palette.
-              !value && 'max-md:font-sans',
-            )}
-            aria-label={t('console.input')}
-            aria-describedby={hint ? hintId : undefined}
-            placeholder={t('console.placeholder')}
-            autoComplete="off"
-            spellCheck={false}
-            value={value}
-            onChange={(e) => {
-              setOpen(true);
-              set(e.target.value, e.target.selectionStart ?? undefined);
-              onWalk(-1);
-            }}
-            onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? undefined)}
-            onKeyDown={onKey}
-            onFocus={() => setOpen(true)}
-            onBlur={() => setOpen(false)}
-          />
-          {/* The hint stands behind the text and is no part of it. Without
-              room it wraps below the line, where it is cut off. */}
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-y-px right-2 left-[9px] flex md:left-[13px] flex-wrap overflow-hidden font-mono whitespace-pre text-muted max-md:text-base max-md:leading-[42px] md:text-[15px] md:leading-[38px]"
+        {!phone && (
+          <div
+            role="group"
+            aria-label={t('console.inputMode')}
+            className="flex h-10 shrink-0 rounded-md border border-control p-0.5"
           >
-            <span className="invisible flex-none">{value}</span>
-            <span id={hintId} className="flex-none">
-              {hint}
+            {(['text', 'blocks'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={mode === m}
+                onClick={() => setMode(m)}
+                className={cn(
+                  'rounded px-3 text-body',
+                  mode === m ? 'bg-surface-raised font-semibold text-text' : 'text-muted',
+                )}
+              >
+                {t(`console.${m}`)}
+              </button>
+            ))}
+          </div>
+        )}
+        {asBlocks ? (
+          <BlocksInput
+            blocks={chain.blocks}
+            onChange={setBlocks}
+            onSend={() => (canSend ? submit() : setBlocks(done))}
+            commands={commands}
+            players={players}
+          />
+        ) : (
+          <div className="relative min-w-0 flex-1">
+            {list.length > 0 && <Suggestions list={list} marked={marked} onTake={accept} />}
+            <Input
+              ref={field}
+              className={cn(
+                'bg-background font-mono text-console-input max-md:px-2 md:h-10 md:text-[15px]',
+                // The placeholder needs the narrower font beside the palette.
+                !value && 'max-md:font-sans',
+              )}
+              aria-label={t('console.input')}
+              aria-describedby={hint ? hintId : undefined}
+              placeholder={t('console.placeholder')}
+              autoComplete="off"
+              spellCheck={false}
+              value={value}
+              onChange={(e) => {
+                setOpen(true);
+                set(e.target.value, e.target.selectionStart ?? undefined);
+                onWalk(-1);
+              }}
+              onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? undefined)}
+              onKeyDown={onKey}
+              onFocus={() => setOpen(true)}
+              onBlur={() => setOpen(false)}
+            />
+            {/* The hint stands behind the text and is no part of it. Without
+              room it wraps below the line, where it is cut off. */}
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-y-px right-2 left-[9px] flex md:left-[13px] flex-wrap overflow-hidden font-mono whitespace-pre text-muted max-md:text-base max-md:leading-[42px] md:text-[15px] md:leading-[38px]"
+            >
+              <span className="invisible flex-none">{value}</span>
+              <span id={hintId} className="flex-none">
+                {hint}
+              </span>
             </span>
-          </span>
-        </div>
+          </div>
+        )}
         {tools}
         <Button
           type="submit"
           className="max-md:px-2.5 md:h-10 md:min-h-10"
-          disabled={!value.trim() || busy}
+          disabled={!canSend || busy}
         >
           {t('console.send')}
         </Button>
       </div>
       <SlashHint paths={commands.map((c) => c.path)} input={value} />
     </form>
-  );
-}
-
-function Suggestions({
-  list,
-  marked,
-  onTake,
-}: {
-  list: Suggestion[];
-  marked: number;
-  onTake: (s: Suggestion) => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <ul
-      aria-label={t('console.suggestions')}
-      data-scrolls
-      className="absolute bottom-full left-0 z-10 mb-2 w-75 max-w-full overflow-hidden rounded-lg border border-control bg-surface py-1 shadow-lg max-md:static max-md:flex max-md:w-full max-md:gap-2 max-md:overflow-x-auto max-md:border-0 max-md:py-0 max-md:shadow-none"
-    >
-      {list.map((s, i) => (
-        <li key={`${s.kind}:${s.value}:${s.label}`} className="max-md:shrink-0">
-          <button
-            type="button"
-            aria-current={i === marked || undefined}
-            className={cn(
-              'flex min-h-8 w-full items-center gap-3 px-3 text-left text-[13px] max-md:min-h-11 max-md:rounded-md max-md:border max-md:border-border max-md:whitespace-nowrap',
-              i === marked && 'bg-surface-raised',
-            )}
-            // The input keeps the focus.
-            onMouseDown={(e) => {
-              e.preventDefault();
-              onTake(s);
-            }}
-          >
-            <span className="min-w-0 flex-1 font-mono wrap-anywhere">
-              <ForeignText text={s.label} />
-              {s.id && (
-                <span className="ml-2 text-hint text-muted">
-                  <ForeignText text={s.id} />
-                </span>
-              )}
-            </span>
-            {i === marked && (
-              <span className="text-hint text-muted max-md:hidden">{t('console.tab')}</span>
-            )}
-          </button>
-        </li>
-      ))}
-    </ul>
   );
 }

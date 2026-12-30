@@ -247,7 +247,14 @@ test('tracks follow protocol and agent, tools stand beside the input (CMD-014)',
   const names = await form
     .getByRole('button')
     .evaluateAll((all) => all.map((e) => e.getAttribute('aria-label') ?? e.textContent));
-  expect(names).toEqual(['Command palette', 'Templates', 'Several servers', 'Send']);
+  expect(names).toEqual([
+    'Text',
+    'Blocks',
+    'Command palette',
+    'Templates',
+    'Several servers',
+    'Send',
+  ]);
   for (const name of ['Command palette', 'Templates', 'Several servers']) {
     const b = form.getByRole('button', { name });
     await expect(b).toHaveAttribute('title', name);
@@ -367,6 +374,87 @@ test('suggestions, hint and own commands on arrow up (CMD-015)', async ({ page, 
   await expect(input(page)).toHaveValue('say first');
   await input(page).press('ArrowDown');
   await expect(input(page)).toHaveValue('');
+});
+
+const mode = (page: Page, name: 'Text' | 'Blocks') =>
+  page.getByRole('group', { name: 'Kind of input' }).getByRole('button', { name });
+const chain = (page: Page) => page.getByRole('group', { name: 'Command', exact: true });
+
+test('the command as blocks, the same text as typed (CMD-015)', async ({ page, state }) => {
+  await openConsole(page, state, 'survival');
+  await expect(mode(page, 'Text')).toHaveAttribute('aria-pressed', 'true');
+  // Half typed, the text goes along: Steve is on the player list.
+  await input(page).fill('kick Ste');
+  await mode(page, 'Blocks').click();
+  const player = chain(page).getByRole('textbox', { name: 'player' });
+  await expect(player).toHaveValue('Ste');
+  const sendButton = page.getByRole('button', { name: 'Send', exact: true });
+  await player.click();
+  await player.press('Tab');
+  // The next block is open; a last text keeps its spaces.
+  const reason = chain(page).getByRole('textbox', { name: 'reason' });
+  await expect(reason).toBeFocused();
+  await reason.pressSequentially('spam in chat');
+  // One block is changed, the other one stays.
+  await chain(page).getByRole('button', { name: 'player Steve' }).click();
+  await expect(player).toBeFocused();
+  await player.pressSequentially('Alex ');
+  await expect(chain(page)).toContainText('kick');
+  await expect(chain(page).getByRole('button', { name: 'player Alex' })).toBeVisible();
+  await expect(chain(page).getByRole('button', { name: 'reason spam in chat' })).toBeVisible();
+  // To text and back; the kind stays after a reload.
+  await mode(page, 'Text').click();
+  await expect(input(page)).toHaveValue('kick Alex spam in chat');
+  await mode(page, 'Blocks').click();
+  const sent = page.waitForRequest((r) => r.method() === 'POST' && r.url().includes('/commands'));
+  await sendButton.click();
+  expect((await sent).postDataJSON()).toMatchObject({ command: 'kick Alex spam in chat' });
+  await expect(block(page, 'kick Alex spam in chat').last()).toBeVisible();
+  await page.reload();
+  await expect(mode(page, 'Blocks')).toHaveAttribute('aria-pressed', 'true');
+
+  // Without a required value nothing is sent, by key or button.
+  const first = chain(page).getByRole('textbox', { name: 'Command' });
+  await first.fill('kick');
+  await expect(sendButton).toBeDisabled();
+  await first.press('Enter');
+  await expect(player).toBeFocused();
+  await player.press('Enter');
+  await expect(player).toBeFocused();
+  await expect(sendButton).toBeDisabled();
+  await expect(block(page, 'kick')).toHaveCount(0);
+  // Back over the empty block, then a command without catalog entry.
+  await player.press('Backspace');
+  await first.press('Backspace');
+  await first.pressSequentially('nosuch thing at all');
+  await first.press('Enter');
+  await expect(block(page, 'nosuch thing at all').last()).toBeVisible();
+  await expect(first).toBeFocused();
+});
+
+test('blocks look like the reference: arrows, straight ends (CMD-015)', async ({ page, state }) => {
+  await openConsole(page, state, 'survival');
+  await input(page).fill('kick Steve ');
+  const group = page.getByRole('group', { name: 'Kind of input' });
+  // The switch is left of the input.
+  const x = async (l: Locator) => (await l.boundingBox())?.x ?? -1;
+  expect(await x(group)).toBeLessThan(await x(input(page)));
+  expect((await group.boundingBox())?.height).toBe(40);
+  await mode(page, 'Blocks').click();
+  const command = chain(page).getByRole('button', { name: 'kick', exact: true });
+  const shape = (l: Locator) =>
+    l
+      .locator('[aria-hidden]')
+      .first()
+      .evaluate((e) => getComputedStyle(e).clipPath.split(',').length);
+  // Straight start, then a notch; a point, then a straight end.
+  expect(await shape(command)).toBe(5);
+  expect(await shape(chain(page).getByRole('button', { name: 'player Steve' }))).toBe(6);
+  await chain(page).getByRole('textbox', { name: 'reason' }).press('Backspace');
+  // An optional one not set stands behind the chain.
+  await expect(chain(page).getByRole('button', { name: '+ reason' })).toBeVisible();
+  await chain(page).getByRole('button', { name: 'Clear the input' }).click();
+  await expect(chain(page).getByRole('textbox', { name: 'Command' })).toHaveValue('');
 });
 
 test('favorites switch servers without a reload (CMD-001)', async ({ page, state }) => {
