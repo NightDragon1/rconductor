@@ -91,6 +91,15 @@ export function isRunning(b: CmdBlock, now: number): boolean {
   return b.reason === 'not_answered' && now - Date.parse(b.ts) < RUNNING_MS;
 }
 
+export type Tone = 'own' | 'others' | 'log' | 'error';
+
+// tone tells whose a block is, or that its command failed (CMD-013).
+export function tone(b: Block, me: string | undefined, now: number): Tone {
+  if (b.kind === 'log') return 'log';
+  if (b.result !== 'ok' && !isRunning(b, now)) return 'error';
+  return b.userId === me ? 'own' : 'others';
+}
+
 let logSeq = 0;
 
 // newLines returns the lines of a delivery that follow what the buffer

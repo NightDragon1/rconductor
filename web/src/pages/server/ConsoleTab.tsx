@@ -8,169 +8,27 @@ import { useServer } from '@/api/live-servers';
 import { useAllowedCommands, useFavorites, useRoleHere, useServers } from '@/api/servers';
 import { useSession } from '@/api/session';
 import { CommandPalette } from '@/components/CommandPalette';
-import { CopyButton } from '@/components/CopyButton';
-import { ForeignText } from '@/components/ForeignText';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-  isRunning,
-  MAX_COMMANDS,
-  ownCommands,
-  visible,
-  type Block,
-  type CmdBlock,
-  type Tracks,
-} from '@/lib/console';
+import { MAX_COMMANDS, ownCommands, tone, visible, type Tracks } from '@/lib/console';
 import { playerRule } from '@/lib/commandform';
-import { isAdmin, stripCodes } from '@/lib/serverpage';
-import { type Formatting } from '@/lib/formatting';
+import { isAdmin } from '@/lib/serverpage';
 import { usePhone } from '@/lib/phone';
 import { cn } from '@/lib/utils';
 import { CommandInput } from './CommandInput';
 import { MemberConsole } from './CommandsTab';
+import { CommandLine, LogLines } from './ConsoleLines';
 import { MultiCommand } from './MultiCommand';
 import { TemplatesPanel } from './TemplatesPanel';
 import { useConsoleFeed } from './useConsoleFeed';
-import { formatClock } from '@/lib/datetime';
-import { detailText } from '@/lib/problem';
+import { useFillHeight } from './useFillHeight';
 
-// tone colors a block and its marker on the timeline (CMD-013): own
-// commands, those of others, logs; errors red.
-function tone(b: Block, me: string | undefined, now: number): 'own' | 'others' | 'log' | 'error' {
-  if (b.kind === 'log') return 'log';
-  if (b.result !== 'ok' && !isRunning(b, now)) return 'error';
-  return b.userId === me ? 'own' : 'others';
-}
 const markerClass = {
-  own: 'bg-group-4',
-  others: 'bg-group-1',
+  own: 'bg-console-own',
+  others: 'bg-console-others',
   log: 'bg-muted',
   error: 'bg-danger',
 };
-const edgeClass = {
-  own: 'border-l-group-4',
-  others: 'border-l-group-1',
-  log: 'border-l-border',
-  error: 'border-l-danger',
-};
-
-function CommandView({
-  b,
-  t0,
-  now,
-  collapsed,
-  onToggle,
-  formatting,
-}: {
-  b: CmdBlock;
-  formatting?: Formatting;
-  now: number;
-  t0: 'own' | 'others' | 'log' | 'error';
-  collapsed: boolean;
-  onToggle: () => void;
-}) {
-  const { t } = useTranslation();
-  const pre = useRef<HTMLPreElement>(null);
-  // Answers are foreign data: text only, color codes dropped (SEC-006),
-  // or shown as styles of the fixed list with formatting (CMD-017). The
-  // detail of a refusal comes from the panel, not the game server.
-  const answer = b.response ? stripCodes(b.response) : detailText(t, b);
-  const styled = !!b.response && !!formatting;
-  const copy = answer ? `${b.command}\n${answer}` : b.command;
-  return (
-    <article
-      aria-label={b.command}
-      data-tone={t0}
-      className={cn('rounded-md border border-l-4 border-border bg-surface', edgeClass[t0])}
-    >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-body">
-        <button
-          type="button"
-          className="tap justify-center text-muted"
-          aria-expanded={!collapsed}
-          aria-label={t(collapsed ? 'console.expand' : 'console.collapse')}
-          title={t(collapsed ? 'console.expand' : 'console.collapse')}
-          onClick={onToggle}
-        >
-          {collapsed ? '▸' : '▾'}
-        </button>
-        <time dateTime={b.ts} className="font-mono text-muted">
-          {formatClock(b.ts)}
-        </time>
-        {b.pseudonym && <bdi className="font-semibold">{b.pseudonym}</bdi>}
-        {b.role && (
-          <span className="rounded border border-border px-1.5 text-hint text-muted">
-            {t(`role.${b.role}`)}
-          </span>
-        )}
-        <code className="rounded bg-surface-raised px-1.5 py-0.5 font-mono">
-          <ForeignText text={b.command} />
-        </code>
-        {isRunning(b, now) ? (
-          <span className="ml-auto text-muted">{t('console.running')}</span>
-        ) : (
-          <span className={cn('ml-auto', b.result === 'ok' ? 'text-ok' : 'text-danger')}>
-            {t(`history.result.${b.result}`)}
-            {b.reason && <span className="ml-1 font-mono text-hint">({b.reason})</span>}
-          </span>
-        )}
-        <CopyButton text={copy} target={pre} label={t('console.copy')} />
-      </div>
-      {!collapsed && (answer || b.truncated) && (
-        <div className="border-t border-border px-3 py-2">
-          <pre
-            ref={pre}
-            className={cn(
-              'overflow-x-auto font-mono text-body wrap-anywhere whitespace-pre-wrap',
-              b.result !== 'ok' && 'text-danger',
-            )}
-          >
-            {styled ? (
-              <ForeignText text={b.response ?? ''} formatting={formatting} />
-            ) : (
-              <ForeignText text={answer} />
-            )}
-          </pre>
-          {b.truncated && <p className="mt-1 text-hint text-warn">{t('history.truncated')}</p>}
-        </div>
-      )}
-    </article>
-  );
-}
-
-function LogView({ b }: { b: Extract<Block, { kind: 'log' }> }) {
-  const { t } = useTranslation();
-  // The mark of the panel, apart from the foreign lines (UI-022).
-  if (b.gap !== undefined) return <GapMark omitted={b.gap} />;
-  return (
-    <section
-      aria-label={t('console.logLines')}
-      data-tone="log"
-      className="border-l-2 border-border py-1 pl-3"
-    >
-      <pre className="overflow-x-auto font-mono text-hint wrap-anywhere whitespace-pre-wrap text-muted">
-        <ForeignText text={b.lines.map((l) => stripCodes(l)).join('\n')} />
-      </pre>
-    </section>
-  );
-}
-
-// GapMark tells how many log lines passed meanwhile. It is set apart from
-// the lines (own element, no monospace, an icon-free note role), so that a
-// container line with the same text cannot pass for it.
-export function GapMark({ omitted }: { omitted: number }) {
-  const { t } = useTranslation();
-  return (
-    <span
-      role="note"
-      data-gap=""
-      className="my-1 block rounded bg-surface px-2 py-0.5 font-sans text-hint text-warn italic"
-    >
-      {t('console.omitted', { count: omitted })}
-    </span>
-  );
-}
-
 // FavoritesBar switches between the favorite servers without a reload
 // (CMD-001); each keeps its console in memory.
 function FavoritesBar({ current }: { current: string }) {
@@ -214,7 +72,7 @@ export function ConsoleTab() {
   return isAdmin(role) ? <AdminConsole /> : <MemberConsole key={server.id} />;
 }
 
-// AdminConsole is the admin console (CMD-001, CMD-012 to CMD-015): blocks
+// AdminConsole is the admin console (CMD-001, CMD-012 to CMD-015): a line
 // per command, a timeline, tracks with a filter and the input with
 // completion and the own commands on the arrow keys.
 function AdminConsole() {
@@ -245,12 +103,13 @@ function AdminConsole() {
   const [walks, setWalks] = useState<Record<string, number>>({});
   const walk = walks[id] ?? -1;
   const setWalk = (i: number) => setWalks((w) => ({ ...w, [id]: i }));
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [older, setOlder] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [multiOpen, setMultiOpen] = useState(false);
   const phone = usePhone();
   const scroller = useRef<HTMLDivElement>(null);
+  // Only the lines scroll; on a phone the page does too.
+  const frame = useFillHeight<HTMLElement>(!phone, 320);
   // Logs flow only while their track is shown (G2, UI-009).
   const { buf, send, loadOlder, history } = useConsoleFeed(id, hasAgent && tracks.logs);
 
@@ -260,16 +119,21 @@ function AdminConsole() {
   const rows = useVirtualizer({
     count: items.length,
     getScrollElement: () => scroller.current,
-    estimateSize: () => 72,
-    overscan: 8,
+    estimateSize: (i) => {
+      const b = items[i];
+      return b?.kind === 'log' ? 16 * Math.max(b.lines.length, 1) : 16;
+    },
+    overscan: 20,
     initialRect: { width: 800, height: 600 },
     getItemKey: (i) => items[i]?.id ?? i,
   });
-  // Follow new blocks while the view is at the end.
+  // Follow new lines while the view is at the end, also those of an answer
+  // to a command that stands there already.
   const atEnd = useRef(true);
+  const total = rows.getTotalSize();
   useEffect(() => {
     if (atEnd.current && items.length > 0) rows.scrollToIndex(items.length - 1, { align: 'end' });
-  }, [items.length, rows]);
+  }, [items.length, total, rows]);
 
   const paths = (allowed.data?.commands ?? []).map((c) => c.path);
   const own = ownCommands(buf, me);
@@ -281,14 +145,6 @@ function AdminConsole() {
     scroller.current?.scrollIntoView({ block: 'nearest' });
     send.mutate(command);
   };
-  const toggle = (bid: string) =>
-    setCollapsed((s) => {
-      const n = new Set(s);
-      if (n.has(bid)) n.delete(bid);
-      else n.add(bid);
-      return n;
-    });
-
   if (!server) return null;
   const flip = (key: keyof Tracks) =>
     setAllTracks((a) => ({ ...a, [id]: { ...tracks, [key]: !tracks[key] } }));
@@ -363,6 +219,7 @@ function AdminConsole() {
     <div className="flex flex-col gap-stack">
       <FavoritesBar current={id} />
       <section
+        ref={frame}
         aria-label={t('server.tab.console')}
         className="flex flex-col rounded-lg border border-border bg-surface"
       >
@@ -394,11 +251,11 @@ function AdminConsole() {
             {filterField}
           </div>
         )}
-        <div className="flex min-h-0">
+        <div className="flex min-h-0 flex-1">
           {/* The timeline is hidden on a phone (Design 6.1). */}
           <nav
             aria-label={t('console.timeline')}
-            className="hidden max-h-[60vh] w-8 shrink-0 flex-col items-center gap-1.5 overflow-y-auto border-r border-border py-3 md:flex"
+            className="hidden w-8 shrink-0 flex-col items-center gap-1.5 overflow-y-auto border-r border-border py-3 md:flex"
           >
             {items.map((b, i) => {
               const k = tone(b, me, now);
@@ -422,7 +279,7 @@ function AdminConsole() {
           </nav>
           <div
             ref={scroller}
-            className="h-[60vh] min-h-72 flex-1 overflow-y-auto max-md:scroll-mb-20 px-3 py-3"
+            className="flex-1 overflow-y-auto pt-1.5 pb-2.5 max-md:h-[60vh] max-md:min-h-72 max-md:scroll-mb-20"
             onScroll={(e) => {
               const el = e.currentTarget;
               atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
@@ -432,7 +289,7 @@ function AdminConsole() {
               <Button
                 variant="quiet"
                 size="sm"
-                className="mb-2"
+                className="mx-3 mb-2"
                 disabled={older}
                 onClick={() => {
                   setOlder(true);
@@ -446,10 +303,10 @@ function AdminConsole() {
               </Button>
             )}
             {buf.cursor && buf.cmds.length >= MAX_COMMANDS && (
-              <p className="mb-2 text-body text-muted">{t('console.olderInHistory')}</p>
+              <p className="mx-3 mb-2 text-body text-muted">{t('console.olderInHistory')}</p>
             )}
             {history.isError && (
-              <div role="alert" className="mb-2 flex items-center gap-2 text-body text-danger">
+              <div role="alert" className="mx-3 mb-2 flex items-center gap-2 text-body text-danger">
                 {t('console.historyFailed')}
                 <Button variant="quiet" size="sm" onClick={() => void history.refetch()}>
                   {t('console.retry')}
@@ -457,9 +314,9 @@ function AdminConsole() {
               </div>
             )}
             {buf.loaded && items.length === 0 && (
-              <p className="text-body text-muted">{t('console.empty')}</p>
+              <p className="mx-3 text-body text-muted">{t('console.empty')}</p>
             )}
-            <div className="relative w-full" style={{ height: rows.getTotalSize() }}>
+            <div className="relative w-full" style={{ height: total }}>
               {rows.getVirtualItems().map((v) => {
                 const b = items[v.index];
                 if (!b) return null;
@@ -468,20 +325,13 @@ function AdminConsole() {
                     key={v.key}
                     data-index={v.index}
                     ref={rows.measureElement}
-                    className="absolute top-0 left-0 w-full pb-2"
+                    className="absolute top-0 left-0 w-full"
                     style={{ transform: `translateY(${v.start}px)` }}
                   >
                     {b.kind === 'cmd' ? (
-                      <CommandView
-                        now={now}
-                        b={b}
-                        t0={tone(b, me, now)}
-                        collapsed={collapsed.has(b.id)}
-                        onToggle={() => toggle(b.id)}
-                        formatting={formatting}
-                      />
+                      <CommandLine b={b} own={b.userId === me} now={now} formatting={formatting} />
                     ) : (
-                      <LogView b={b} />
+                      <LogLines b={b} />
                     )}
                   </div>
                 );
