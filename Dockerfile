@@ -76,6 +76,9 @@ USER 65532:65532
 # Web port and agent port (D-032).
 EXPOSE 8080 8443
 VOLUME ["/data", "/secrets", "/backups"]
+# NFR-020; the Compose files name it too.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD ["/usr/local/bin/rconductor-panel", "health"]
 ENTRYPOINT ["/usr/local/bin/rconductor-panel"]
 
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS agent
@@ -95,4 +98,7 @@ COPY --from=build /out/agent /usr/local/bin/rconductor-agent
 # opens no port (AGT-011).
 USER 65532:65532
 VOLUME ["/secrets"]
+# NFR-020; the Compose files name it too.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD ["/usr/local/bin/rconductor-agent", "health"]
 ENTRYPOINT ["/usr/local/bin/rconductor-agent"]

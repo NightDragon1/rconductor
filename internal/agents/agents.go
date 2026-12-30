@@ -274,6 +274,12 @@ func compose(repo, token string) string {
   rconductor-agent:
     image: %s/rconductor-agent:%s
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/rconductor-agent", "health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
     # GID of /var/run/docker.sock on the host: stat -c %%g /var/run/docker.sock
     group_add: ["DOCKER_GID"]
     environment:

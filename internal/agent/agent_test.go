@@ -96,6 +96,12 @@ func newPanel(t *testing.T) *panel {
 // newPanelHello is newPanel with the hub's hello deadline; zero keeps it.
 func newPanelHello(t *testing.T, hello time.Duration) *panel {
 	t.Helper()
+	return newPanelOpts(t, agenthub.Options{HelloTimeout: hello})
+}
+
+// newPanelOpts is newPanel with options of the hub.
+func newPanelOpts(t *testing.T, opts agenthub.Options) *panel {
+	t.Helper()
 	st := storetest.New(t)
 	if err := users.EnsureAuditDefaults(context.Background(), st); err != nil {
 		t.Fatal(err)
@@ -108,7 +114,8 @@ func newPanelHello(t *testing.T, hello time.Duration) *panel {
 	}
 	p := &panel{t: t, st: st, logs: logs}
 	p.svc = agents.NewService(st, log, "")
-	p.hub = agenthub.New(key, log, agenthub.Options{Registry: p.svc, HelloTimeout: hello, Throttle: agenthub.ThrottleOptions{PerMinute: 1000, Burst: 1000}})
+	opts.Registry, opts.Throttle = p.svc, agenthub.ThrottleOptions{PerMinute: 1000, Burst: 1000}
+	p.hub = agenthub.New(key, log, opts)
 	p.svc.SetHub(p.hub)
 	ctx, cancel := context.WithCancel(context.Background())
 	ready := make(chan net.Addr, 1)
