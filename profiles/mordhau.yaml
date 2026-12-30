@@ -9,10 +9,12 @@ researched_version: "Release 26"
 sources:
   - "https://pingperfect.com/knowledgebase/782/Mordhau--RCON-Commands-and-How-to-Use-RCON.html"
   - "https://help.freakhosting.com/games/mordhau/using-rcon-for-mordhau.md"
+  - "https://github.com/UltimateForm/mordhau-rcon-suite"
 status: untested
 # Game.ini [/Script/Mordhau.MordhauGameSession] RconPort=0 means off and
 # there is no default; 7788 is the example of the source (open in INDEX).
-# No players block: playerlist prints one line per player.
+# playerlist prints one line per player ("PlayFab id, name, 32 ms, team 0");
+# what it prints without players is not known.
 protocol:
   type: source-rcon
   default_port: 7788
@@ -21,6 +23,11 @@ syntax:
   strip_prefix: "/"
   max_length: 1000
   wrappers: []
+players:
+  command: playerlist
+  mode: lines
+  pattern: '^(?P<id>\S+), (?P<name>.*), (?P<ping>\d+) ms, '
+  insert: id
 stop:
   command: shutdown
 catalog:
@@ -28,13 +35,15 @@ catalog:
   - path: playerlist
     description: List players with PlayFab id, name, ping and team
   - path: kick
-    description: Kick a player (name or PlayFab id), then reason
+    description: Kick a player (PlayFab id or name), then reason
     params:
-      - { name: target_and_reason, type: text }
+      - { name: target, type: player }
+      - { name: reason, type: text, optional: true }
   - path: ban
-    description: Ban a player (name or PlayFab id, reason, minutes)
+    description: Ban a player (PlayFab id or name), then minutes (0 = permanent) and reason
     params:
-      - { name: target_reason_minutes, type: text }
+      - { name: target, type: player }
+      - { name: minutes_and_reason, type: text, optional: true }
   - path: unban
     description: Unban a PlayFab id
     params:

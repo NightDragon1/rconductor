@@ -31,9 +31,12 @@ generated from `profiles/` by `scripts/wiki-supported-games.sh`.
 
 | Id | Name | Kind |
 | --- | --- | --- |
+| `7-days-to-die` | 7 Days to Die | generic |
 | `ark-sa` | ARK: Survival Ascended | generic |
 | `ark-se` | ARK: Survival Evolved | generic |
+| `arma3` | Arma 3 | generic |
 | `conan-exiles` | Conan Exiles | generic |
+| `dayz` | DayZ | generic |
 | `factorio` | Factorio | generic |
 | `insurgency-sandstorm` | Insurgency: Sandstorm | generic |
 | `minecraft-create` | Create | specific |
@@ -53,9 +56,10 @@ generated from `profiles/` by `scripts/wiki-supported-games.sh`.
 | `minecraft-pixelmon` | Pixelmon Reforged | specific |
 | `minecraft-spark` | spark (profiler) | specific |
 | `mordhau` | Mordhau | generic |
-| `palworld` | Palworld (RCON, deprecated) | generic |
 | `palworld-rest` | Palworld (REST API) | generic |
+| `palworld` | Palworld (RCON, deprecated) | generic |
 | `project-zomboid` | Project Zomboid | generic |
+| `rust` | Rust | generic |
 | `satisfactory` | Satisfactory | generic |
 | `source-cs2` | Counter-Strike 2 | specific |
 | `source-engine` | Source Engine (srcds) | generic |
@@ -64,6 +68,7 @@ generated from `profiles/` by `scripts/wiki-supported-games.sh`.
 | `squad` | Squad | generic |
 | `starbound` | Starbound | generic |
 | `v-rising` | V Rising | generic |
+| `valheim` | Valheim (mod ValheimRcon) | generic |
 
 ### Several profiles per server
 

@@ -1,0 +1,63 @@
+# SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+schema: 1
+id: valheim
+name: Valheim (mod ValheimRcon)
+kind: generic
+researched_version: "ValheimRcon 2.0.0"
+sources:
+  - "https://github.com/Tristan-dvr/ValheimRcon"
+  - "https://github.com/Tristan-dvr/ValheimRcon/blob/master/commands.md"
+  - "https://thunderstore.io/c/valheim/p/Tristan/ValheimRcon/"
+status: untested
+# The game itself has no RCON; the server needs the mod ValheimRcon. Its port
+# is the port of the game + 2 unless its configuration says otherwise.
+protocol:
+  type: source-rcon
+  default_port: 2458
+# The mod answers in one packet and closes the connection on the empty packet
+# of type 0 that marks the end of an answer.
+source_rcon:
+  end_marker: none
+ports:
+  game:
+    - { port: 2456, proto: udp, name: game }
+    - { port: 2457, proto: udp, name: query }
+syntax:
+  case_sensitive: false
+  strip_prefix: "/"
+  max_length: 4000
+  # Runs any command of the game's own console.
+  wrappers: [consoleCommand]
+# One line per player: "Name Steam ID:... Position: ...".
+players:
+  command: players
+  mode: lines
+  pattern: '^(?P<name>.+?) Steam ID:(?P<id>\S+) Position: '
+  empty_pattern: '^Online 0\s*$'
+  insert: name
+catalog:
+  # --- Players ---
+  - path: players
+    description: List players with Steam id, position and health
+  - path: kick
+    description: Kick a player by name or Steam id (a name with spaces in quotes)
+    params:
+      - { name: player, type: player }
+  - path: ban
+    description: Ban a player by name or Steam id (a name with spaces in quotes)
+    params:
+      - { name: player, type: player }
+  - path: unban
+    description: Unban a player by name or Steam id
+    params:
+      - { name: player, type: text }
+  # --- Messaging ---
+  - path: say
+    description: Shout a message in the chat
+    params:
+      - { name: message, type: text }
+  # --- Server ---
+  - path: save
+    description: Save the world
