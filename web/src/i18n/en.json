@@ -1196,7 +1196,7 @@
     "passwordHint": "Your other sessions end when the password changes.",
     "passwordChanged": "Password changed.",
     "details": "Account details",
-    "whoSees": "Others see your username and picture. Name, email and contacts only those who manage you.",
+    "whoSees": "Others see your username. Your picture is also shown to the RCON admin, to those who manage you and to server admins choosing a user. Name, email and contacts only to those who manage you.",
     "changePicture": "Change picture",
     "choosePicture": "Choose a picture (PNG or JPEG)",
     "username": "Username",

@@ -1196,7 +1196,7 @@
     "passwordHint": "A jelszó módosításakor a többi munkameneted befejeződik.",
     "passwordChanged": "Jelszó módosítva.",
     "details": "Fiókadatok",
-    "whoSees": "Mások a felhasználónevedet és a képedet látják. A nevedet, az e-mail-címedet és az elérhetőségeidet csak azok, akik kezelnek téged.",
+    "whoSees": "Mások a felhasználónevedet látják. A képedet az RCON admin, a téged kezelők és a felhasználót választó server adminok is látják. A nevedet, az e-mail-címedet és az elérhetőségeidet csak azok, akik kezelnek téged.",
     "changePicture": "Kép módosítása",
     "choosePicture": "Kép kiválasztása (PNG vagy JPEG)",
     "username": "Felhasználónév",

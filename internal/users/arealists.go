@@ -109,6 +109,8 @@ func normalizeEntries(in []Entry) ([]Entry, error) {
 	return out, nil
 }
 
+var errAreaRequired = &InvalidError{Code: "list.area_required", Detail: "area_key is required"}
+
 // createAreaList creates a list in an area the caller manages; an area
 // outside is ErrNotFound.
 func (s *Service) createAreaList(ctx context.Context, req Request, name, area string, entries []Entry) (CommandList, error) {
@@ -116,8 +118,9 @@ func (s *Service) createAreaList(ctx context.Context, req Request, name, area st
 	if err := s.mayUseLists(ctx, req, action, ""); err != nil {
 		return CommandList{}, err
 	}
-	if area == "" {
-		return CommandList{}, &InvalidError{Code: "list.area_required", Detail: "area_key is required"}
+	// The servers without a server admin are the RCON admin's.
+	if area == "" && req.Actor.Role != perm.RCONAdmin {
+		return CommandList{}, errAreaRequired
 	}
 	ok, err := s.listAccess(ctx, s.st.Queries, req, area, true)
 	if err != nil {

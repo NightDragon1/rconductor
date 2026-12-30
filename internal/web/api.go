@@ -107,9 +107,12 @@ func (s *apiServer) requireSession(next http.Handler) http.Handler {
 			return
 		}
 		if token := readSessionCookie(r); s.auth != nil && token != "" {
-			_, err := s.auth.Authenticate(r.Context(), token)
+			p, err := s.auth.Authenticate(r.Context(), token)
 			switch {
 			case err == nil:
+				if adminsChange(r.URL.Path) && p.Role != string(perm.RCONAdmin) {
+					r.Body = http.MaxBytesReader(w, r.Body, MaxBody)
+				}
 				next.ServeHTTP(w, r)
 				return
 			case errors.Is(err, auth.ErrUnauthenticated):

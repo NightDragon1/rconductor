@@ -1217,7 +1217,7 @@
     "passwordHint": "Tus demás sesiones se cierran al cambiar la contraseña.",
     "passwordChanged": "Contraseña cambiada.",
     "details": "Datos de la cuenta",
-    "whoSees": "Los demás ven tu nombre de usuario y tu foto. El nombre, el correo y los contactos, solo quienes te gestionan.",
+    "whoSees": "Los demás ven tu nombre de usuario. Tu foto la ven también el RCON admin, quienes te gestionan y los server admins al elegir un usuario. El nombre, el correo y los contactos, solo quienes te gestionan.",
     "changePicture": "Cambiar foto",
     "choosePicture": "Elegir una foto (PNG o JPEG)",
     "username": "Nombre de usuario",
