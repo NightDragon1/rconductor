@@ -465,8 +465,14 @@ func (h *Hub) subscribe(ctx context.Context, c *client, topic string) {
 	var current any
 	has := false
 	if agentKind(kind) {
+		// The rights may have changed again since the look above.
 		rights, err := h.perm.For(ctx, c.p.UserID)
-		current, has = h.agentViews.Current(ctx, server, kind, err == nil && rights.Role == perm.RCONAdmin)
+		if err != nil || !follows(rights, server, kind) {
+			h.unsubscribe(c, topic)
+			h.deny(c, topic, ReasonRevoked)
+			return
+		}
+		current, has = h.agentViews.Current(ctx, server, kind, rights.Role == perm.RCONAdmin)
 	}
 	h.mu.Lock()
 	if c.subs[topic] != s {
@@ -505,12 +511,16 @@ func (h *Hub) watch(ctx context.Context, ids []string) func() {
 	}
 }
 
-// mayFollow checks a topic of a server against the current rights.
+// mayFollow checks a topic of a server against the current rights; rights
+// that cannot be read are none. Unchanged rights come from memory, so this
+// is cheap enough for every event.
 func (h *Hub) mayFollow(ctx context.Context, c *client, server, kind string) bool {
 	rights, err := h.perm.For(ctx, c.p.UserID)
-	if err != nil {
-		return false
-	}
+	return err == nil && follows(rights, server, kind)
+}
+
+// follows reports whether rights cover a topic of a server.
+func follows(rights *perm.Rights, server, kind string) bool {
 	sr, ok := rights.Server(server)
 	return ok && (!adminKind(kind) || sr.Agent)
 }
@@ -533,10 +543,13 @@ func (h *Hub) PublishMessage(userIDs []string, e MessageEvent) {
 	})
 }
 
-// PublishAgentData sends metrics or log lines of a server to the
-// subscribers of server.<id>.metrics or .logs.
+// PublishAgentData sends log lines or messages of a server to the
+// subscribers of server.<id>.logs or .feed who may follow them now.
 func (h *Hub) PublishAgentData(serverID, kind string, data any) {
 	h.each(kind, serverID, func(c *client, s *subscription) {
+		if !h.mayFollow(context.Background(), c, serverID, kind) {
+			return
+		}
 		h.deliver(c, s, message{Type: "event", Topic: s.topic, Data: data})
 	})
 }
@@ -546,7 +559,7 @@ func (h *Hub) PublishAgentData(serverID, kind string, data any) {
 func (h *Hub) PublishMetrics(serverID string, rcon, admin any) {
 	h.each("metrics", serverID, func(c *client, s *subscription) {
 		rights, err := h.perm.For(context.Background(), c.p.UserID)
-		if err != nil {
+		if err != nil || !follows(rights, serverID, "metrics") {
 			return
 		}
 		data := admin
@@ -621,7 +634,7 @@ func (h *Hub) recheckClient(ctx context.Context, c *client) {
 			gone = append(gone, s)
 			continue
 		}
-		if sr, ok := rights.Server(s.server); !ok || (adminKind(s.kind) && !sr.Agent) {
+		if !follows(rights, s.server, s.kind) {
 			delete(c.subs, topic)
 			gone = append(gone, s)
 		}
@@ -731,6 +744,9 @@ type StatusEvent struct {
 func (h *Hub) PublishStatus(serverID string, status connmgr.Status, since time.Time) {
 	ev := StatusEvent{Kind: "status", ServerID: serverID, Status: string(status), Since: since}
 	h.each("status", serverID, func(c *client, s *subscription) {
+		if !h.mayFollow(context.Background(), c, serverID, "status") {
+			return
+		}
 		h.deliver(c, s, message{Type: "event", Topic: s.topic, Data: ev})
 	})
 	h.each("overview", "", func(c *client, s *subscription) {
