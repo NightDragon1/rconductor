@@ -52,6 +52,9 @@ func TestPROT005Palworld(t *testing.T) {
 				_, _ = c.Write(squadPacket(id, 2, ""))
 				continue
 			}
+			if body == "Save" {
+				time.Sleep(200 * time.Millisecond) // answers too late
+			}
 			_, _ = c.Write(squadPacket(0, 0, answers[body]))
 		}
 	}()
@@ -70,5 +73,14 @@ func TestPROT005Palworld(t *testing.T) {
 	}
 	if err := c.(*Conn).Ping(t.Context()); err != nil || errors.Is(c.(*Conn).Alive(), io.EOF) {
 		t.Errorf("idle check: %v", err)
+	}
+	// Without an id the late answer would become that of the next command.
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	if got, err := c.Execute(ctx, "Save"); got != "" || !errors.Is(err, rcon.ErrBroken) {
+		t.Errorf("late answer: %q, %v", got, err)
+	}
+	if got, err := c.Execute(t.Context(), "Info"); err == nil {
+		t.Errorf("command after the late answer = %q", got)
 	}
 }
