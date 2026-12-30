@@ -10,7 +10,9 @@ sources:
   - "https://github.com/Tristan-dvr/ValheimRcon"
   - "https://github.com/Tristan-dvr/ValheimRcon/blob/master/commands.md"
   - "https://thunderstore.io/c/valheim/p/Tristan/ValheimRcon/"
-status: untested
+status: tested
+# Tested with a dedicated server without players: sign-in, answers and every
+# command of the catalog. The lines of players come from the sources.
 # The game itself has no RCON; the server needs the mod ValheimRcon. Its port
 # is the port of the game + 2 unless its configuration says otherwise.
 protocol:
@@ -36,7 +38,8 @@ players:
   mode: lines
   pattern: '^(?P<name>.+?) Steam ID:(?P<id>\S+) Position: '
   empty_pattern: '^Online 0\s*$'
-  insert: name
+  # The id: a name with spaces needs quotes, and quotes cannot be escaped.
+  insert: id
 catalog:
   # --- Players ---
   - path: players
@@ -50,7 +53,7 @@ catalog:
     params:
       - { name: player, type: player }
   - path: unban
-    description: Unban a player by name or Steam id
+    description: Unban a player by name or Steam id (a name with spaces in quotes)
     params:
       - { name: player, type: text }
   # --- Messaging ---

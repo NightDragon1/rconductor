@@ -5,9 +5,12 @@ schema: 1
 id: project-zomboid
 name: Project Zomboid
 kind: generic
+researched_version: "42.23.0"
 sources:
   - "https://github.com/fpsacha/zomboid-control-panel"
-status: untested
+status: tested
+# Tested with a dedicated server without players: sign-in, answers and every
+# command of the catalog. The lines of players come from the sources.
 # players prints one name per line. Names with spaces must be quoted
 # ("user name"); no player_pattern for that reason.
 protocol:
@@ -57,10 +60,6 @@ catalog:
     description: Unban a Steam id
     params:
       - { name: steam_id, type: text }
-  - path: addusertowhitelist
-    description: Add a connected user to the whitelist
-    params:
-      - { name: player, type: player }
   - path: removeuserfromwhitelist
     description: Remove a user from the whitelist
     params:
@@ -71,16 +70,12 @@ catalog:
       - { name: player, type: player }
       - { name: password, type: text }
   - path: setaccesslevel
-    description: Set a player's access level (none removes it)
+    description: Set a player's access level (user is a normal player)
     params:
       - { name: player, type: player }
-      - { name: level, type: choice, values: [admin, moderator, overseer, gm, observer, none] }
+      - { name: level, type: choice, values: [admin, moderator, gm, observer, priority, user] }
   - path: grantadmin
     description: Grant admin rights
-    params:
-      - { name: player, type: player }
-  - path: removeadmin
-    description: Remove admin rights
     params:
       - { name: player, type: player }
   - path: voiceban
@@ -88,21 +83,21 @@ catalog:
     params:
       - { name: player, type: player }
       - { name: value, type: choice, values: [-true, -false] }
-  - path: godmode
-    description: Toggle invincibility for a player (-true / -false)
+  - path: godmodplayer
+    description: Switch invincibility of a player (-true / -false)
     params:
       - { name: player, type: player }
-      - { name: value, type: choice, values: [-true, -false], optional: true }
-  - path: invisible
-    description: Toggle invisibility for a player (-true / -false)
+      - { name: value, type: choice, values: [-true, -false] }
+  - path: invisibleplayer
+    description: Switch invisibility of a player (-true / -false)
     params:
       - { name: player, type: player }
-      - { name: value, type: choice, values: [-true, -false], optional: true }
-  - path: noclip
-    description: Toggle noclip for a player (-true / -false)
+      - { name: value, type: choice, values: [-true, -false] }
+  - path: noclipplayer
+    description: Switch noclip of a player (-true / -false)
     params:
       - { name: player, type: player }
-      - { name: value, type: choice, values: [-true, -false], optional: true }
+      - { name: value, type: choice, values: [-true, -false] }
   - path: teleport
     description: Teleport player 1 to player 2
     params:
