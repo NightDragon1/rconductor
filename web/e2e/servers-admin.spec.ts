@@ -217,6 +217,28 @@ test('test connection reports the state without saving (SRV-007)', async ({ page
   await expect(open.getByText('Connection works')).toBeVisible();
 });
 
+test('the form follows the profile: encrypted or not, token or password (PROT-004, PROT-006)', async ({
+  page,
+  state,
+}) => {
+  await as(page, state, 'admin', 'servers/manage', 'Manage servers');
+  await page.getByRole('button', { name: 'New server' }).click();
+  const panel = page.getByRole('complementary', { name: 'Details of New server' });
+  const hint = panel.getByText('This connection is not encrypted.');
+  await panel.getByLabel('Add a game profile').selectOption({ label: 'Rust' });
+  await expect(panel.getByLabel('RCON password')).toBeVisible();
+  await expect(hint).toBeVisible();
+  await panel.getByRole('button', { name: /^Remove Rust/ }).click();
+  await panel.getByLabel('Add a game profile').selectOption({ label: 'Palworld (REST API)' });
+  await expect(panel.getByLabel('Admin password')).toBeVisible();
+  await expect(hint).toBeVisible();
+  await expect(panel.getByText('Trusted certificate')).toHaveCount(0);
+  await panel.getByRole('button', { name: /^Remove Palworld/ }).click();
+  await panel.getByLabel('Add a game profile').selectOption({ label: 'Satisfactory' });
+  await expect(panel.getByLabel('API token')).toBeVisible();
+  await expect(hint).toHaveCount(0);
+});
+
 test('a refused input shows the reason of the backend (UI-016)', async ({ page, state }) => {
   await as(page, state, 'admin', 'servers/manage', 'Manage servers');
   const panel = page.getByRole('complementary', { name: 'Details of New server' });
