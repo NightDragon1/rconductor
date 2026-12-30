@@ -206,8 +206,9 @@ type HTTPAPI struct {
 }
 
 // SourceRCON chooses how the end of a Source RCON response is found
-// (PROT-001): empty_response, the default, or none for servers that refuse
-// the empty marker packet and answer every command in one packet.
+// (PROT-001): empty_response, the default, none for servers that refuse the
+// empty marker packet and answer every command in one packet, or
+// empty_command for servers that answer an empty command instead (PROT-005).
 type SourceRCON struct {
 	EndMarker string `yaml:"end_marker" json:"end_marker"`
 }

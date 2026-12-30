@@ -167,3 +167,35 @@ func TestPROT004PauseAfterAuthFailed(t *testing.T) {
 		}
 	})
 }
+
+// TestPROT004OnMessage: what a game server sends unasked reaches
+// Options.OnMessage with the server's id, also after a new connection and
+// without a command in between.
+func TestPROT004OnMessage(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var got []string
+		m, a, _ := startScript(t, "webrcon", "right", Options{OnMessage: func(id, text string) { got = append(got, id+": "+text) }})
+		send := func(i int, text string) {
+			t.Helper()
+			a.mu.Lock()
+			c := a.conns[i]
+			a.mu.Unlock()
+			c.mu.Lock()
+			f := c.onMessage
+			c.mu.Unlock()
+			if f == nil {
+				t.Fatalf("connection %d has no receiver of messages", i)
+			}
+			f(text)
+		}
+		send(0, "one joined")
+		if err := m.Reload(t.Context(), "s"); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		send(1, "two joined")
+		if len(got) != 2 || got[0] != "s: one joined" || got[1] != "s: two joined" {
+			t.Errorf("messages = %q", got)
+		}
+	})
+}
