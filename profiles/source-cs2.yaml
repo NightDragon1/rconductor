@@ -8,6 +8,8 @@ kind: specific
 researched_version: "as of 2026-11"
 sources:
   - "https://supercraft.host/wiki/counter-strike-2/rcon_commands/"
+  - "https://github.com/lan-dot-party/LANPilot/blob/main/src/lanpilot/games/counterstrike/source.py"
+  - "https://github.com/DocR3D/GG-Core/blob/main/agent/cmd/agent/kickall.go"
 status: untested
 # Layer on source-engine.
 protocol:
@@ -19,6 +21,13 @@ syntax:
   separators: [";", "|"]
   # Source 2 commands that run other commands; in doubt, marked.
   wrappers: [execute_command_every_frame, url_execute]
+# Bots and free places are no players.
+players:
+  command: status
+  mode: lines
+  pattern: '^\s*\d+\s+[\d:]+\s+(?P<ping>\d+)\s+\d+\s+\w+\s+\d+\s+\S+\s+''(?P<name>.*)''\s*$'
+  empty_pattern: '^players\s*: 0 humans'
+  insert: name
 catalog:
   - path: host_workshop_map
     description: Load a Workshop map by id

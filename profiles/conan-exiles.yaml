@@ -9,8 +9,10 @@ researched_version: "as of 2026-03"
 sources:
   - "https://www.conanexiles.com/?p=4957"
   - "https://pingperfect.com/index.php/knowledgebase/743/Conan-Exiles--RCON-Commands.html"
+  - "https://github.com/brandonrbridges/conan-exiles-server-manager/blob/main/docs/rcon-commands.md"
 status: untested
-# No players block: listplayers prints one line per player.
+# listplayers prints one line per player, columns divided by "|". The id is
+# the platform id, for "by" = platformid.
 protocol:
   type: source-rcon
   default_port: 25575
@@ -25,19 +27,27 @@ syntax:
   # con <player id> <command> runs a console command as that player;
   # sql <query> runs SQL on the game database.
   wrappers: [con, sql]
+players:
+  command: listplayers
+  mode: lines
+  pattern: '^\s*\d+\s*\|\s*(?P<name>[^|]*[^|\s])\s*\|[^|]*\|[^|]*\|\s*(?P<id>[^|\s]+)\s*\|[^|]*$'
+  empty_pattern: '^\s*Idx\s*\|'
+  insert: id
 catalog:
   - path: listplayers
     description: List players with index, names, user id and platform id
   - path: kickplayer
-    description: Kick a player (index|name|userid|platformid|player, then id and message)
+    description: Kick a player (index|name|userid|platformid|player, then id and message; the list gives the platform id)
     params:
-      - { name: by, type: choice, values: [index, name, userid, platformid, player] }
-      - { name: id_and_message, type: text }
+      - { name: by, type: choice, values: [platformid, index, name, userid, player] }
+      - { name: id, type: player }
+      - { name: message, type: text, optional: true }
   - path: banplayer
-    description: Ban a player (index|name|userid|platformid|player, then id and message)
+    description: Ban a player (index|name|userid|platformid|player, then id and message; the list gives the platform id)
     params:
-      - { name: by, type: choice, values: [index, name, userid, platformid, player] }
-      - { name: id_and_message, type: text }
+      - { name: by, type: choice, values: [platformid, index, name, userid, player] }
+      - { name: id, type: player }
+      - { name: message, type: text, optional: true }
   - path: unbanplayer
     description: Unban a user id or platform id
     params:

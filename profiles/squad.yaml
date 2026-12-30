@@ -9,9 +9,11 @@ sources:
   - "https://xgamingserver.com/docs/squad/admin-console-commands"
   - "https://low.ms/knowledgebase/squad-server-configuration"
   - "https://github.com/Team-Silver-Sphere/SquadJS/blob/master/core/rcon.js"
+  - "https://github.com/Team-Silver-Sphere/SquadJS/blob/master/squad-server/rcon.js"
 status: untested
 # Rcon.cfg example port 21114; hosters often use game port + 1.
-# No players block: ListPlayers prints one line per player.
+# ListPlayers prints one line per player; the id is the number of the player
+# for AdminKickById and AdminBanById. Those who left stand in a second list.
 protocol:
   type: source-rcon
   default_port: 21114
@@ -24,6 +26,12 @@ syntax:
   strip_prefix: "/"
   max_length: 1000
   wrappers: []
+players:
+  command: ListPlayers
+  mode: lines
+  pattern: '^ID: (?P<id>\d+) \| Online IDs:[^|]+\| Name: (?P<name>.+) \| Team ID: '
+  empty_pattern: '^-+ Active Players -+'
+  insert: id
 catalog:
   - path: ListPlayers
     description: List players with id, name and Steam id
@@ -34,7 +42,7 @@ catalog:
   - path: AdminKickById
     description: Kick by player id, with reason
     params:
-      - { name: id, type: number, min: 0 }
+      - { name: id, type: player }
       - { name: reason, type: text }
   - path: AdminBan
     description: Ban by name or Steam id (length 0 = permanent, 1d, 1M), with reason
@@ -43,7 +51,7 @@ catalog:
   - path: AdminBanById
     description: Ban by player id (length 0 = permanent, 1d, 1M), with reason
     params:
-      - { name: id, type: number, min: 0 }
+      - { name: id, type: player }
       - { name: length_and_reason, type: text }
   - path: AdminWarn
     description: Warn by name or Steam id, with message
@@ -52,7 +60,7 @@ catalog:
   - path: AdminWarnById
     description: Warn by player id, with message
     params:
-      - { name: id, type: number, min: 0 }
+      - { name: id, type: player }
       - { name: message, type: text }
   - path: AdminBroadcast
     description: Message to all players
@@ -65,7 +73,7 @@ catalog:
   - path: AdminForceTeamChangeById
     description: Force a team change by player id
     params:
-      - { name: id, type: number, min: 0 }
+      - { name: id, type: player }
   - path: AdminDisbandSquad
     description: Disband a squad (team 1|2, squad index)
     params:
@@ -78,7 +86,7 @@ catalog:
   - path: AdminRemovePlayerFromSquadById
     description: Remove a player from their squad by player id
     params:
-      - { name: id, type: number, min: 0 }
+      - { name: id, type: player }
   - path: AdminChangeLayer
     description: Change the layer now
     params:

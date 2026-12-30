@@ -6,8 +6,8 @@ id: source-engine
 name: Source Engine (srcds)
 kind: generic
 status: untested
-# No match.images and no players block: "status" lists one player per
-# line, the panel reads only a single-line list (see INDEX.md).
+# No match.images. The players block is in the specific profiles: "status"
+# differs between the games.
 # No player_pattern: Steam names are free text.
 protocol:
   type: source-rcon
@@ -44,7 +44,7 @@ catalog:
   - path: kick
     description: Kick a player by name
     params:
-      - { name: name, type: text }
+      - { name: name, type: player }
   - path: kickid
     description: Kick a player by user id or Steam id, optional message after it
     params:

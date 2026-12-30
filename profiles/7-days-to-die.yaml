@@ -1,0 +1,73 @@
+# SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+schema: 1
+id: 7-days-to-die
+name: 7 Days to Die
+kind: generic
+researched_version: "as of 2026-12"
+sources:
+  - "https://apexminecrafthosting.com/guides/7-days-to-die/7-days-to-die-console-commands/"
+  - "https://shockbyte.com/help/knowledgebase/articles/how-to-kick-or-ban-players-on-your-7-days-to-die-server"
+  - "https://github.com/gorcon/telnet"
+  - "https://github.com/LakeYS/Dishorde/blob/master/index.js"
+  - "https://github.com/MatthewDwyer/botman"
+status: untested
+# TelnetEnabled, TelnetPort and TelnetPassword stand in serverconfig.xml;
+# without a password the game listens on its own host only.
+protocol:
+  type: telnet
+  default_port: 8081
+# The lines of the server log between the answers: time, uptime, level.
+telnet:
+  log_pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2} \d+\.\d+ (?:INF|WRN|ERR|EXC) '
+ports:
+  game:
+    - { port: 26900, proto: tcp, name: game }
+    - { port: 26900, proto: udp, name: game }
+syntax:
+  case_sensitive: false
+  strip_prefix: "/"
+  max_length: 1000
+  # The entity id of the list, not the name.
+  player_pattern: '^\d+$'
+  wrappers: []
+# One line per player: "1. id=171, Name, pos=(...), ..., ping=40".
+players:
+  command: listplayers
+  mode: lines
+  pattern: '^\d+\. id=(?P<id>\d+), (?P<name>.*), pos=\((?:.*\bping=(?P<ping>\d+))?'
+  empty_pattern: '^Total of 0 in the game'
+  insert: id
+stop:
+  command: shutdown
+catalog:
+  # --- Players ---
+  - path: listplayers
+    description: List players with entity id, position and platform id
+  - path: kick
+    description: Kick a player by entity id, with a reason in quotes
+    params:
+      - { name: player, type: player }
+      - { name: reason, type: text, optional: true }
+  - path: ban add
+    description: Ban a player by entity id for a time, with a reason in quotes
+    params:
+      - { name: player, type: player }
+      - { name: duration, type: number, min: 1 }
+      - { name: unit, type: choice, values: [minutes, hours, days, weeks, months, years] }
+      - { name: reason, type: text, optional: true }
+  - path: ban remove
+    description: Unban a player by platform id
+    params:
+      - { name: id, type: text }
+  # --- Messaging ---
+  - path: say
+    description: Message to all players, in quotes
+    params:
+      - { name: message, type: text }
+  # --- Server ---
+  - path: saveworld
+    description: Save the world
+  - path: shutdown
+    description: Shut down the server
