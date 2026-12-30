@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, login, secret, test, type StackState } from './fixtures';
 
 const consoleOf = (page: Page) => page.getByRole('region', { name: 'Console' });
@@ -21,7 +21,18 @@ async function send(page: Page, command: string) {
   await expect(block(page, command).last()).toBeVisible();
 }
 
-test('blocks with time, user and role; collapse and copy (CMD-012)', async ({
+// CMD-012 with the measures and colours of Design 11.1 and 11.12, dark.
+const colours = {
+  own: 'rgb(125, 207, 180)',
+  others: 'rgb(138, 175, 196)',
+  answer: 'rgb(173, 180, 192)',
+  error: 'rgb(248, 113, 113)',
+  muted: 'rgb(154, 161, 174)',
+};
+const css = (el: Locator, name: string) =>
+  el.evaluate((e, n) => getComputedStyle(e).getPropertyValue(n), name);
+
+test('lines with symbol, answer behind the command, copy (CMD-012)', async ({
   page,
   state,
   context,
@@ -29,20 +40,92 @@ test('blocks with time, user and role; collapse and copy (CMD-012)', async ({
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await openConsole(page, state, 'survival');
   // The history comes first (G1).
-  await expect(block(page, 'say hi from mod')).toBeVisible();
+  const other = block(page, 'say hi from mod');
+  await expect(other).toBeVisible();
   await send(page, 'list');
   const b = block(page, 'list').last();
-  await expect(b).toContainText('admin');
-  await expect(b).toContainText('RCON admin');
-  await expect(b).toContainText('There are 2 of a max of 20 players online');
-  await expect(b.locator('time')).toHaveText(/\d{1,2}:\d{2}/);
-  await b.getByRole('button', { name: 'Collapse' }).click();
-  await expect(b).not.toContainText('players online');
-  await b.getByRole('button', { name: 'Expand' }).click();
+  await expect(b).toContainText('list → There are 2 of a max of 20 players online');
+  await expect(b.locator('time')).toHaveText(/^\d{2}:\d{2}:\d{2}$/);
+  // Time, user and role are at the symbol; only others are named in the line.
+  await expect(b.getByRole('img')).toHaveAttribute(
+    'title',
+    /^Own command · .+, \d{2}:\d{2} · admin · RCON admin$/,
+  );
+  await expect(b).not.toContainText('admin');
+  await expect(other).toContainText('mod say hi from mod');
+  await expect(other.getByRole('img')).toHaveAccessibleName(/^Command of mod · .+ · Moderator$/);
+
+  // Order and measures: time, symbol, text; 13 px on 16 px, no bold.
+  const code = b.locator('code');
+  expect(await css(code, 'font-family')).toMatch(/^"?IBM Plex Mono/);
+  expect(await css(code, 'font-size')).toBe('13px');
+  expect(await css(code, 'line-height')).toBe('16px');
+  expect(await css(code, 'font-weight')).toBe('400');
+  const x = async (l: Locator) => (await l.boundingBox())?.x ?? -1;
+  expect(await x(b.locator('time'))).toBeLessThan(await x(b.getByRole('img')));
+  expect(await x(b.getByRole('img'))).toBeLessThan(await x(code));
+  expect((await b.getByRole('img').locator('svg').boundingBox())?.width).toBe(15);
+  expect(await css(code, 'color')).toBe(colours.own);
+  expect(await css(b.locator('pre'), 'color')).toBe(colours.answer);
+  expect(await css(other.locator('code'), 'color')).toBe(colours.others);
+  expect(await css(b.locator('time'), 'color')).toBe(colours.muted);
+
   await b.getByRole('button', { name: 'Copy the block' }).click();
   await expect(b).toContainText('Copied');
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain('list\nThere are 2 of a max of 20 players online');
+});
+
+test('a long answer stands whole below its command, dense as a log (CMD-012)', async ({
+  page,
+  state,
+}) => {
+  const rows = Array.from({ length: 200 }, (_, i) => `#${i}   player ${i}`).join('\n');
+  const item = (id: string, command: string, response: string) => ({
+    request_id: id,
+    ts: `2026-12-15T10:00:0${id}Z`,
+    command,
+    response,
+    result: 'ok',
+  });
+  await page.route('**/history?*', (r) =>
+    r.fulfill({
+      json: {
+        items: [item('3', 'save', ''), item('2', 'seed', 'Seed: 1'), item('1', 'players', rows)],
+        next_cursor: '',
+      },
+    }),
+  );
+  await openConsole(page, state, 'outpost');
+  const save = block(page, 'save');
+  const seed = block(page, 'seed');
+  await expect(save).toBeVisible();
+  // One line each, without a gap between them.
+  const [s, e] = [await save.boundingBox(), await seed.boundingBox()];
+  expect(e?.height).toBe(16);
+  expect((s?.y ?? 0) - (e?.y ?? 0)).toBe(16);
+  const players = block(page, 'players');
+  await expect(players.locator('pre')).toHaveText(rows, { useInnerText: true });
+  // The command, then its 200 lines.
+  expect((await players.boundingBox())?.height).toBe(201 * 16);
+  await expect(players.getByRole('button', { name: /more lines/ })).toHaveCount(0);
+});
+
+test('the console fills the window, only its lines scroll (CMD-012)', async ({ page, state }) => {
+  await page.setViewportSize({ width: 1280, height: 940 });
+  await openConsole(page, state, 'survival');
+  for (let i = 0; i < 3; i++) await send(page, `say fill ${i}`);
+  const bottom = async () => {
+    const b = await consoleOf(page).boundingBox();
+    return (b?.y ?? 0) + (b?.height ?? 0);
+  };
+  // The padding of the page is all that is left below.
+  await expect.poll(bottom).toBe(940 - 32);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(940);
+  await expect(input(page)).toBeInViewport({ ratio: 1 });
+  // A low window: 320 px at least, then the page scrolls.
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await expect.poll(async () => (await consoleOf(page).boundingBox())?.height).toBe(320);
 });
 
 test('timeline markers jump to their block; errors are red (CMD-013)', async ({ page, state }) => {
@@ -52,6 +135,10 @@ test('timeline markers jump to their block; errors are red (CMD-013)', async ({ 
   await input(page).press('Enter');
   const failed = block(page, 'list').last();
   await expect(failed).toHaveAttribute('data-tone', 'error');
+  // The reason in red, behind the command in its own colour (CMD-012).
+  const why = failed.getByText('The server is not reachable');
+  expect(await css(why, 'color')).toBe(colours.error);
+  expect(await css(failed.locator('code'), 'color')).toBe(colours.own);
   const timeline = page.getByRole('navigation', { name: 'Timeline' });
   const markers = timeline.getByRole('button');
   // One marker per block: commands and log deliveries. Tick lines keep
@@ -111,10 +198,10 @@ test('tracks and filter; others live (CMD-014)', async ({ page, state, browser }
   await track('Logs').click();
   await expect(logs).toHaveCount(0);
   await track('Logs').click();
+  const own = consoleOf(page).locator('article[data-tone="own"]');
+  await expect(own.first()).toBeVisible();
   await track('Own commands').click();
-  await expect(consoleOf(page).getByRole('article').filter({ hasText: 'RCON admin' })).toHaveCount(
-    0,
-  );
+  await expect(own).toHaveCount(0);
   await track('Own commands').click();
 
   await page.getByRole('searchbox', { name: 'Filter the console' }).fill('live from');
