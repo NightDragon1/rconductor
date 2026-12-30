@@ -492,7 +492,13 @@
     "blocks": "Blocs",
     "command": "Commande",
     "typeOrChoose": "Saisir ou choisir …",
-    "clearInput": "Vider la saisie"
+    "clearInput": "Vider la saisie",
+    "filterButton": "Filtre",
+    "filterHidden_one": "Filtre · {{count}} masquée",
+    "filterHidden_many": "Filtre · {{count}} masquées",
+    "filterHidden_other": "Filtre · {{count}} masquées",
+    "moreTools": "Plus : modèles, plusieurs serveurs",
+    "ping": "{{ms}} ms"
   },
   "palette": {
     "open": "Palette de commandes",

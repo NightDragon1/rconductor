@@ -74,6 +74,7 @@ export function CommandInput({
   busy,
   onSend,
   offline = false,
+  palette,
   tools,
   user,
 }: {
@@ -89,6 +90,8 @@ export function CommandInput({
   // offline says above the input on a phone that RCON is not connected
   // (FB-26).
   offline?: boolean;
+  // palette stands left of the input on a phone, else right of it.
+  palette: ReactNode;
   tools?: ReactNode;
   user?: string; // whose choice between text and blocks counts
 }) {
@@ -123,7 +126,7 @@ export function CommandInput({
 
   const at = Math.min(caret ?? value.length, value.length);
   const before = value.slice(0, at);
-  const list = open ? suggest(before, commands, players).slice(0, MAX_SUGGESTIONS) : [];
+  const list = open ? suggest(before, commands, players).slice(0, phone ? 4 : MAX_SUGGESTIONS) : [];
   const marked = Math.max(chosen, 0);
   const hint = missing(value, commands, players);
 
@@ -184,7 +187,9 @@ export function CommandInput({
           {t('console.notConnected')}
         </p>
       )}
+      {phone && list.length > 0 && <Suggestions list={list} marked={-1} onTake={accept} />}
       <div className="flex items-center gap-2 max-md:gap-1.5">
+        {phone && palette}
         {!phone && (
           <div
             role="group"
@@ -217,7 +222,9 @@ export function CommandInput({
           />
         ) : (
           <div className="relative min-w-0 flex-1">
-            {list.length > 0 && <Suggestions list={list} marked={marked} onTake={accept} />}
+            {!phone && list.length > 0 && (
+              <Suggestions list={list} marked={marked} onTake={accept} />
+            )}
             <Input
               ref={field}
               className={cn(
@@ -254,6 +261,7 @@ export function CommandInput({
             </span>
           </div>
         )}
+        {!phone && palette}
         {tools}
         <Button
           type="submit"
