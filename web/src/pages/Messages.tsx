@@ -327,7 +327,7 @@ function MessageItem({
           !m.read && 'font-semibold',
         )}
       >
-        <span className="truncate">
+        <span className="wrap-anywhere md:truncate">
           <ForeignText text={messageTitle(noticeText(t, m))} />
         </span>
         <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-hint">
