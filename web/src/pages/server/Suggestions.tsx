@@ -3,6 +3,7 @@
 import { useTranslation } from 'react-i18next';
 import { ForeignText } from '@/components/ForeignText';
 import type { Suggestion } from '@/lib/commandinput';
+import { usePhone } from '@/lib/phone';
 import { cn } from '@/lib/utils';
 
 // Suggestions is the list above the input (CMD-015); with wide it also says
@@ -19,22 +20,22 @@ export function Suggestions({
   wide?: boolean;
 }) {
   const { t } = useTranslation();
+  const phone = usePhone();
   return (
     <ul
       aria-label={t('console.suggestions')}
-      data-scrolls
       className={cn(
         wide ? 'w-120' : 'w-75',
-        'absolute bottom-full left-0 z-10 mb-2 max-md:max-w-full overflow-hidden rounded-lg border border-control bg-surface py-1 shadow-lg max-md:static max-md:flex max-md:w-full max-md:gap-2 max-md:overflow-x-auto max-md:border-0 max-md:py-0 max-md:shadow-none',
+        'absolute bottom-full left-0 z-10 mb-2 max-md:max-w-full overflow-hidden rounded-lg border border-control bg-surface py-1 shadow-lg max-md:static max-md:w-full max-md:shadow-none',
       )}
     >
       {list.map((s, i) => (
-        <li key={`${s.kind}:${s.value}:${s.label}`} className="max-md:shrink-0">
+        <li key={`${s.kind}:${s.value}:${s.label}`}>
           <button
             type="button"
             aria-current={i === marked || undefined}
             className={cn(
-              'flex min-h-8 w-full items-center gap-3 px-3 text-left text-[13px] max-md:min-h-11 max-md:rounded-md max-md:border max-md:border-border max-md:whitespace-nowrap',
+              'flex min-h-8 w-full items-center gap-3 px-3 text-left text-[13px] max-md:min-h-11 max-md:text-body',
               i === marked && 'bg-surface-raised',
             )}
             // The input keeps the focus.
@@ -55,6 +56,9 @@ export function Suggestions({
               <span className="min-w-0 flex-1 truncate text-muted">
                 <ForeignText text={s.description ?? ''} />
               </span>
+            )}
+            {phone && s.ping !== undefined && (
+              <span className="text-hint text-muted">{t('console.ping', { ms: s.ping })}</span>
             )}
             {i === marked && (
               <span className="text-hint text-muted max-md:hidden">{t('console.tab')}</span>

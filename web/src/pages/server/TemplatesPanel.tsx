@@ -124,7 +124,7 @@ export function TemplatesPanel({
         <div className="flex flex-wrap gap-2">
           <Input
             type="search"
-            className="min-w-0 flex-1"
+            className="min-w-0 flex-1 max-md:basis-full"
             placeholder={t('templates.search')}
             aria-label={t('templates.search')}
             value={search}
