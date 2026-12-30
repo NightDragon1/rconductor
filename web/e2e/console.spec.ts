@@ -240,7 +240,7 @@ test('an answer stays with its server across a switch (CMD-001)', async ({ page,
   await input(page).fill('');
 });
 
-test('completion with Tab and own commands on arrow up (CMD-015)', async ({ page, state }) => {
+test('suggestions, hint and own commands on arrow up (CMD-015)', async ({ page, state }) => {
   await openConsole(page, state, 'survival');
   await send(page, 'say first');
   await input(page).fill('whi');
@@ -249,6 +249,28 @@ test('completion with Tab and own commands on arrow up (CMD-015)', async ({ page
   await input(page).press('Tab');
   await expect(input(page)).toHaveValue('whitelist add ');
   await expect(input(page)).toBeFocused();
+  // Then the players, the one chosen with the arrow keys on Enter.
+  await expect(list.getByRole('listitem')).toHaveText([/^Steve/, /^<b>Alex<\/b>/]);
+  await input(page).pressSequentially('ste');
+  await input(page).press('ArrowDown');
+  await input(page).press('Enter');
+  await expect(input(page)).toHaveValue('whitelist add Steve');
+  await expect(list).toHaveCount(0);
+  // Fixed values, and in grey what is missing.
+  await input(page).fill('time set');
+  const hint = page.getByText('time', { exact: true }).and(page.locator('[aria-hidden] span'));
+  await expect(hint).toBeVisible();
+  expect(await css(hint, 'color')).toBe(colours.muted);
+  expect(await css(input(page), 'color')).toBe('rgb(214, 218, 226)');
+  await input(page).fill('time set n');
+  await expect(list.getByRole('listitem')).toHaveText([/^noon/, /^night/]);
+  await list.getByRole('button', { name: 'night' }).click();
+  await expect(input(page)).toHaveValue('time set night');
+  // No room for the hint in a full line.
+  await input(page).fill(`kick ${'x'.repeat(200)}`);
+  const cut = page.getByText('[reason]');
+  const [h, f] = [await cut.boundingBox(), await input(page).boundingBox()];
+  expect(h && f && h.y >= f.y + f.height - 2, 'the hint is below the line').toBe(true);
   await input(page).fill('');
   await input(page).press('ArrowUp');
   await expect(input(page)).toHaveValue('say first');
