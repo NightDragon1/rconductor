@@ -4,6 +4,7 @@ import {
   BookOpen,
   Boxes,
   Bot,
+  DatabaseBackup,
   FileClock,
   LayoutGrid,
   ListChecks,
@@ -92,6 +93,8 @@ export const adminNav: NavEntry[] = [
   { to: '/admin/command-lists', key: 'commandLists', icon: ListChecks, allowed: admins },
   { to: '/admin/agents', key: 'agents', icon: Bot, allowed: rconAdmin },
   { to: '/admin/settings', key: 'settings', icon: Settings, allowed: rconAdmin },
+  // Backups of the database (NFR-022, D-392).
+  { to: '/admin/backups', key: 'backups', icon: DatabaseBackup, allowed: rconAdmin },
   // System log of the panel and of the agents (UI-025, D-091).
   { to: '/admin/system-log', key: 'systemLog', icon: ScrollText, allowed: rconAdmin },
 ];

@@ -91,6 +91,7 @@
     "manageServers": "Manage servers",
     "agents": "Agents",
     "settings": "Settings",
+    "backups": "Backups",
     "profile": "Your profile",
     "messages": "Messages",
     "systemLog": "System log",
@@ -1396,6 +1397,35 @@
     "export": "Download diagnostic package",
     "exporting": "Preparing package…"
   },
+  "backups": {
+    "explain": "Copies of the panel data. The master key is never part of a backup; keep it separately.",
+    "now": "Back up now",
+    "running": "Backing up …",
+    "done": "Backup written.",
+    "time": "Time",
+    "kind": "Kind",
+    "size": "Size",
+    "actions": "Actions",
+    "kindOf": {
+      "auto": "Automatic",
+      "manual": "Manual",
+      "pre_migrate": "Before update"
+    },
+    "megabytes": "{{size}} MB",
+    "download": "Download",
+    "downloadOf": "Download the backup of {{time}}",
+    "delete": "Delete",
+    "deleteOf": "Delete the backup of {{time}}",
+    "deleteTitle": "Delete backup",
+    "deleteText": "Delete this backup? This cannot be undone.",
+    "deleted": "Backup deleted.",
+    "none": "No backups yet.",
+    "every": "every {{span}}",
+    "everyHours_one": "every {{count}} hour",
+    "everyHours_other": "every {{count}} hours",
+    "schedule": "Automatic backups run {{interval}}, the last {{keep}} are kept.",
+    "hint": "Manual backups stay until you delete them. A downloaded file holds all panel data, including password hashes."
+  },
   "zones": {
     "title": "Zones",
     "description": "Server admins per server, and zones of servers per area. People are edited under Users.",
@@ -1585,6 +1615,11 @@
       "no_pending": "The sign-in timed out. Please sign in again.",
       "password_wrong": "The password is wrong.",
       "recovery_invalid": "The link or the password is not valid."
+    },
+    "backup": {
+      "failed": "The backup failed. The system log tells why.",
+      "no_space": "No space is left for the backup.",
+      "running": "A backup is running already."
     },
     "avatar": {
       "colors": "A profile picture must be in RGB or grayscale.",

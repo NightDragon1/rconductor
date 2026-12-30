@@ -91,6 +91,7 @@
     "manageServers": "Server verwalten",
     "agents": "Agents",
     "settings": "Einstellungen",
+    "backups": "Sicherungen",
     "profile": "Dein Profil",
     "messages": "Nachrichten",
     "systemLog": "Systemlog",
@@ -1396,6 +1397,35 @@
     "export": "Diagnosepaket herunterladen",
     "exporting": "Paket wird vorbereitet …"
   },
+  "backups": {
+    "explain": "Kopien der Daten des Panels. Der Master-Key ist nie Teil einer Sicherung; bewahre ihn getrennt auf.",
+    "now": "Jetzt sichern",
+    "running": "Sicherung läuft …",
+    "done": "Sicherung erstellt.",
+    "time": "Zeit",
+    "kind": "Art",
+    "size": "Größe",
+    "actions": "Aktionen",
+    "kindOf": {
+      "auto": "Automatisch",
+      "manual": "Manuell",
+      "pre_migrate": "Vor Update"
+    },
+    "megabytes": "{{size}} MB",
+    "download": "Herunterladen",
+    "downloadOf": "Sicherung vom {{time}} herunterladen",
+    "delete": "Löschen",
+    "deleteOf": "Sicherung vom {{time}} löschen",
+    "deleteTitle": "Sicherung löschen",
+    "deleteText": "Diese Sicherung löschen? Das lässt sich nicht rückgängig machen.",
+    "deleted": "Sicherung gelöscht.",
+    "none": "Noch keine Sicherungen.",
+    "every": "alle {{span}}",
+    "everyHours_one": "alle {{count}} Stunde",
+    "everyHours_other": "alle {{count}} Stunden",
+    "schedule": "Automatische Sicherungen laufen {{interval}}, die letzten {{keep}} bleiben erhalten.",
+    "hint": "Manuelle Sicherungen bleiben, bis du sie löschst. Eine heruntergeladene Datei enthält alle Daten des Panels, auch Passwort-Hashes."
+  },
   "zones": {
     "title": "Zonen",
     "description": "Server admins je Server und Zonen mit Servern je Bereich. Personen werden unter Benutzer bearbeitet.",
@@ -1585,6 +1615,11 @@
       "no_pending": "Die Anmeldung ist abgelaufen. Bitte erneut anmelden.",
       "password_wrong": "Das Passwort ist falsch.",
       "recovery_invalid": "Der Link oder das Passwort ist ungültig."
+    },
+    "backup": {
+      "failed": "Die Sicherung ist fehlgeschlagen. Der Grund steht im Systemlog.",
+      "no_space": "Für die Sicherung ist kein Speicherplatz mehr frei.",
+      "running": "Es läuft bereits eine Sicherung."
     },
     "avatar": {
       "colors": "Ein Profilbild muss in RGB oder Graustufen vorliegen.",

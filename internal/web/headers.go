@@ -37,6 +37,8 @@ const (
 	pictureRead   = 10 * time.Second
 	// actionWrite is above the 70 s an action may take.
 	actionWrite = 80 * time.Second
+	// backupWrite is what a backup or its download may take (NFR-022).
+	backupWrite = 10 * time.Minute
 )
 
 // publicBody reports whether path takes a body without a session: the
@@ -86,8 +88,17 @@ func withBodyLimit(next http.Handler) http.Handler {
 		if strings.HasSuffix(r.URL.Path, "/actions") {
 			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(actionWrite))
 		}
+		if longBackup(r) {
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(backupWrite))
+		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// longBackup reports whether r writes or downloads a backup.
+func longBackup(r *http.Request) bool {
+	rest, ok := strings.CutPrefix(r.URL.Path, APIBase+"/backups")
+	return ok && (r.Method == http.MethodPost && rest == "" || r.Method == http.MethodGet && strings.HasSuffix(rest, "/file"))
 }
 
 // limitBodies keeps the bodies in work within their budgets. It reads a JSON

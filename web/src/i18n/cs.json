@@ -91,6 +91,7 @@
     "manageServers": "Správa serverů",
     "agents": "Agenti",
     "settings": "Nastavení",
+    "backups": "Zálohy",
     "profile": "Můj profil",
     "messages": "Zprávy",
     "systemLog": "Systémový log",
@@ -1450,6 +1451,37 @@
     "export": "Stáhnout diagnostický balíček",
     "exporting": "Příprava balíčku…"
   },
+  "backups": {
+    "explain": "Kopie dat panelu. Hlavní klíč nikdy není součástí zálohy; uchovávej ho odděleně.",
+    "now": "Zálohovat nyní",
+    "running": "Zálohování…",
+    "done": "Záloha vytvořena.",
+    "time": "Čas",
+    "kind": "Druh",
+    "size": "Velikost",
+    "actions": "Akce",
+    "kindOf": {
+      "auto": "Automatická",
+      "manual": "Ruční",
+      "pre_migrate": "Před aktualizací"
+    },
+    "megabytes": "{{size}} MB",
+    "download": "Stáhnout",
+    "downloadOf": "Stáhnout zálohu z {{time}}",
+    "delete": "Smazat",
+    "deleteOf": "Smazat zálohu z {{time}}",
+    "deleteTitle": "Smazat zálohu",
+    "deleteText": "Smazat tuto zálohu? Tuto akci nelze vrátit zpět.",
+    "deleted": "Záloha smazána.",
+    "none": "Zatím žádné zálohy.",
+    "every": "každých {{span}}",
+    "everyHours_one": "každou {{count}} hodinu",
+    "everyHours_few": "každé {{count}} hodiny",
+    "everyHours_many": "každých {{count}} hodiny",
+    "everyHours_other": "každých {{count}} hodin",
+    "schedule": "Automatické zálohy běží {{interval}}, uchovává se posledních {{keep}}.",
+    "hint": "Ruční zálohy zůstávají, dokud je nesmažeš. Stažený soubor obsahuje všechna data panelu včetně hashů hesel."
+  },
   "zones": {
     "title": "Zones",
     "description": "Server admini jednotlivých serverů a zones serverů podle oblastí. Lidé se upravují v části Uživatelé.",
@@ -1645,6 +1677,11 @@
       "no_pending": "Čas na přihlášení vypršel. Přihlas se znovu.",
       "password_wrong": "Heslo není správné.",
       "recovery_invalid": "Odkaz nebo heslo není platné."
+    },
+    "backup": {
+      "failed": "Záloha se nezdařila. Důvod je v systémovém logu.",
+      "no_space": "Na zálohu nezbývá místo.",
+      "running": "Záloha už běží."
     },
     "avatar": {
       "colors": "Profilový obrázek musí být v RGB nebo ve stupních šedi.",

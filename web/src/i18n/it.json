@@ -91,6 +91,7 @@
     "manageServers": "Gestione server",
     "agents": "Agent",
     "settings": "Impostazioni",
+    "backups": "Backup",
     "profile": "Il tuo profilo",
     "messages": "Messaggi",
     "systemLog": "Log di sistema",
@@ -1423,6 +1424,36 @@
     "export": "Scarica pacchetto diagnostico",
     "exporting": "Preparazione del pacchetto…"
   },
+  "backups": {
+    "explain": "Copie dei dati del pannello. La chiave principale non fa mai parte di un backup; conservala a parte.",
+    "now": "Esegui backup ora",
+    "running": "Backup in corso…",
+    "done": "Backup creato.",
+    "time": "Data e ora",
+    "kind": "Tipo",
+    "size": "Dimensione",
+    "actions": "Azioni",
+    "kindOf": {
+      "auto": "Automatico",
+      "manual": "Manuale",
+      "pre_migrate": "Prima dell'aggiornamento"
+    },
+    "megabytes": "{{size}} MB",
+    "download": "Scarica",
+    "downloadOf": "Scarica il backup del {{time}}",
+    "delete": "Elimina",
+    "deleteOf": "Elimina il backup del {{time}}",
+    "deleteTitle": "Elimina backup",
+    "deleteText": "Eliminare questo backup? L'operazione non può essere annullata.",
+    "deleted": "Backup eliminato.",
+    "none": "Ancora nessun backup.",
+    "every": "ogni {{span}}",
+    "everyHours_one": "ogni {{count}} ora",
+    "everyHours_many": "ogni {{count}} ore",
+    "everyHours_other": "ogni {{count}} ore",
+    "schedule": "I backup automatici vengono eseguiti {{interval}}, gli ultimi {{keep}} vengono conservati.",
+    "hint": "I backup manuali restano finché non li elimini. Un file scaricato contiene tutti i dati del pannello, compresi gli hash delle password."
+  },
   "zones": {
     "title": "Zone",
     "description": "Server admin per server e Zone di server per area. Le persone si modificano in Utenti.",
@@ -1615,6 +1646,11 @@
       "no_pending": "Il tempo per l'accesso è scaduto. Accedi di nuovo.",
       "password_wrong": "La password è errata.",
       "recovery_invalid": "Il link o la password non sono validi."
+    },
+    "backup": {
+      "failed": "Il backup non è riuscito. Il motivo è nel log di sistema.",
+      "no_space": "Non c'è più spazio per il backup.",
+      "running": "Un backup è già in corso."
     },
     "avatar": {
       "colors": "Un'immagine del profilo deve essere in RGB o in scala di grigi.",
