@@ -727,8 +727,6 @@
     "name": "Név",
     "entries": "Parancsok",
     "passable": "Továbbadható",
-    "yes": "igen",
-    "no": "nem",
     "passableCount": "{{count}}",
     "passableFor": "{{path}}: továbbadható supportereknek",
     "path": "Parancsútvonal",

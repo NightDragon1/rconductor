@@ -767,8 +767,6 @@
     "name": "Název",
     "entries": "Příkazy",
     "passable": "Předatelné",
-    "yes": "ano",
-    "no": "ne",
     "passableCount": "{{count}}",
     "passableFor": "{{path}}: lze předat supporterům",
     "path": "Cesta příkazu",

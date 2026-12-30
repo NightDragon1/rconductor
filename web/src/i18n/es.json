@@ -747,8 +747,6 @@
     "name": "Nombre",
     "entries": "Comandos",
     "passable": "Delegable",
-    "yes": "sí",
-    "no": "no",
     "passableCount": "{{count}}",
     "passableFor": "{{path}} delegable a Supporters",
     "path": "Ruta del comando",

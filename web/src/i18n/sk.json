@@ -767,8 +767,6 @@
     "name": "Názov",
     "entries": "Príkazy",
     "passable": "Delegovateľné",
-    "yes": "áno",
-    "no": "nie",
     "passableCount": "{{count}}",
     "passableFor": "{{path}}: možno delegovať na supporterov",
     "path": "Cesta príkazu",

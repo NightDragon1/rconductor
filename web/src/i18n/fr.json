@@ -747,8 +747,6 @@
     "name": "Nom",
     "entries": "Commandes",
     "passable": "Transmissible",
-    "yes": "oui",
-    "no": "non",
     "passableCount": "{{count}}",
     "passableFor": "{{path}} transmissible aux supporters",
     "path": "Chemin de commande",

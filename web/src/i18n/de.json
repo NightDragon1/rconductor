@@ -727,8 +727,6 @@
     "name": "Name",
     "entries": "Befehle",
     "passable": "Weitergebbar",
-    "yes": "ja",
-    "no": "nein",
     "passableCount": "{{count}}",
     "passableFor": "{{path}} an Supporter weitergebbar",
     "path": "Befehlspfad",

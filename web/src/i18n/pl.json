@@ -767,8 +767,6 @@
     "name": "Nazwa",
     "entries": "Polecenia",
     "passable": "Przekazywalne",
-    "yes": "tak",
-    "no": "nie",
     "passableCount": "{{count}}",
     "passableFor": "{{path}}: przekazywalne supporterom",
     "path": "Ścieżka polecenia",
