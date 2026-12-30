@@ -12,7 +12,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { CopyButton } from '@/components/CopyButton';
 import { ActionBar } from '@/components/layout/ActionBar';
 import { Button } from '@/components/ui/button';
-import { useReveal } from '@/lib/phone';
+import { usePhone, useReveal } from '@/lib/phone';
 import { useUndo } from '@/lib/undo';
 import { reasonText } from '@/lib/admin';
 import { UserZones } from './UserZones';
@@ -22,17 +22,15 @@ import { useNote, type Say } from '@/lib/message';
 // UserPanel shows a managed user beside the list (Design 6.1, 9.6): the
 // assignments per zone and the actions on the account. Only what the
 // caller's role offers is shown; the backend decides (CLAUDE.md). On a
-// phone it reads; locking, unlocking and ending sessions stay, each behind
-// a dialog (revision 2.4 candidate 26).
+// phone unlocking and ending sessions ask as well, as a tap is easily
+// placed wrong (revision 2.4 candidate 26).
 export function UserPanel({
   user,
   callerRole,
-  readOnly = false,
   onClose,
 }: {
   user: User;
   callerRole?: string;
-  readOnly?: boolean;
   onClose: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -41,6 +39,7 @@ export function UserPanel({
   const [confirm, setConfirm] = useState<
     'reset' | 'remove' | 'lock' | 'unlock' | 'sessions' | 'factor' | null
   >(null);
+  const phone = usePhone();
   const panel = useReveal<HTMLElement>();
   const [message, setMessage] = useNote();
   const [temp, setTemp] = useState('');
@@ -143,7 +142,7 @@ export function UserPanel({
         </dl>
       )}
 
-      <UserZones user={user} rconAdmin={callerRole === 'rcon_admin'} readOnly={readOnly} />
+      <UserZones user={user} rconAdmin={callerRole === 'rcon_admin'} />
 
       {temp && (
         <div className="flex flex-col gap-1 rounded-md border border-warn p-3">
@@ -181,7 +180,7 @@ export function UserPanel({
           checked={user.disabled}
           onChange={() => {
             if (!user.disabled) setConfirm('lock');
-            else if (readOnly) setConfirm('unlock');
+            else if (phone) setConfirm('unlock');
             else void unlock();
           }}
         />
@@ -191,25 +190,23 @@ export function UserPanel({
         <Button
           variant="secondary"
           size="sm"
-          onClick={() => (readOnly ? setConfirm('sessions') : void endSessions())}
+          onClick={() => (phone ? setConfirm('sessions') : void endSessions())}
         >
           {t('admin.endSessions')}
         </Button>
-        {!readOnly && !user.is_emergency && user.totp_enabled && (
+        {!user.is_emergency && user.totp_enabled && (
           <Button variant="secondary" size="sm" onClick={() => setConfirm('factor')}>
             {t('admin.resetFactor')}
           </Button>
         )}
-        {!readOnly && !user.is_emergency && (
+        {!user.is_emergency && (
           <Button variant="secondary" size="sm" onClick={() => setConfirm('reset')}>
             {t('admin.resetPassword')}
           </Button>
         )}
-        {!readOnly && (
-          <Button variant="danger" size="sm" onClick={() => setConfirm('remove')}>
-            {t('admin.remove')}
-          </Button>
-        )}
+        <Button variant="danger" size="sm" onClick={() => setConfirm('remove')}>
+          {t('admin.remove')}
+        </Button>
       </ActionBar>
 
       <ConfirmDialog

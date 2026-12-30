@@ -1,11 +1,9 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { Navigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '@/api/session';
 import { ServerBoard } from '@/components/ServerBoard';
 import { TabBar } from '@/components/TabBar';
-import { usePhone } from '@/lib/phone';
 import { navContext, roleOf, serverViews, shown } from '@/nav';
 import { ServersAdminPage } from '@/pages/admin/ServersAdmin';
 import { TopologyPage } from '@/pages/Topology';
@@ -14,16 +12,12 @@ import { TopologyPage } from '@/pages/Topology';
 // FB-18),
 // below the title of each tab's page: a tab the role may not open is
 // hidden; the route and the backend check anyway. One tab alone needs no
-// bar. A phone has no topology, only the cards (FB-26).
+// bar.
 export function ServerTabs() {
   const { t } = useTranslation();
   const { data: session } = useSession();
-  const phone = usePhone();
   const tabs = session
-    ? serverViews.filter(
-        (e) =>
-          shown(e, roleOf(session), navContext(session.ui)) && !(phone && e.key === 'topology'),
-      )
+    ? serverViews.filter((e) => shown(e, roleOf(session), navContext(session.ui)))
     : [];
   if (tabs.length < 2) return null;
   return (
@@ -54,10 +48,7 @@ export function ServersManagePage() {
   return <ServersAdminPage />;
 }
 
-// ServersTopologyPage is the topology as a tab of Consoles (D-222); a
-// phone gets the cards instead (FB-26).
+// ServersTopologyPage is the topology as a tab of Consoles (D-222).
 export function ServersTopologyPage() {
-  const phone = usePhone();
-  if (phone) return <Navigate to="/consoles" replace />;
   return <TopologyPage tabs={<ServerTabs />} />;
 }

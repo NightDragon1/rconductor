@@ -340,7 +340,9 @@
       "connected": "connecté",
       "disconnected": "déconnecté",
       "unknown": "état inconnu"
-    }
+    },
+    "zoomIn": "Agrandir",
+    "zoomOut": "Réduire"
   },
   "ports": {
     "label": "Ports",
@@ -588,7 +590,6 @@
     "explain": "Utilisateurs avec des droits sur tes serveurs, dont moderators et supporters, et tes invitations ouvertes. Inviter par lien d’invitation.",
     "save": "Enregistrer",
     "phoneReadOnly": "Lecture seule sur téléphone. Utiliser un écran plus grand pour faire des modifications.",
-    "phoneReadOnlyUsers": "Lecture seule sur téléphone, sauf pour verrouiller, déverrouiller et terminer des sessions. Utiliser un écran plus grand pour les autres modifications.",
     "locked": "Verrouillé",
     "lockTitle": "Verrouiller {{name}} ?",
     "lockManyTitle_one": "Verrouiller {{count}} utilisateur ?",
@@ -1488,7 +1489,7 @@
     "servers_many": "{{count}} de serveurs",
     "servers_other": "{{count}} serveurs",
     "adminsHint": "Glisser une carte de serveur vers un admin pour remplacer ses admins ; maintenir Ctrl pour l’affecter en plus. Au clavier : « Déplacer vers… » ou « Affecter aussi à… » dans le menu de la carte. Rien n’est enregistré avant l’aperçu.",
-    "adminsHintPhone": "Sur téléphone, utiliser « Déplacer vers… » dans le menu de la carte. Rien n’est enregistré avant l’aperçu.",
+    "adminsHintPhone": "Le menu de la carte permet de déplacer un serveur, d’attribuer un admin de plus ou d’en retirer un. Rien n’est enregistré avant l’aperçu.",
     "areaHint": "Glisser des serveurs entre les zones de ce secteur. Les personnes sont affichées en lecture seule.",
     "areaHintPhone": "Sur téléphone, utiliser « Déplacer vers… » dans le menu de la carte.",
     "actionsFor": "Actions pour {{name}}",

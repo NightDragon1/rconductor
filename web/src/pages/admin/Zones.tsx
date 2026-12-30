@@ -6,6 +6,7 @@ import { useServers } from '@/api/servers';
 import { useSession } from '@/api/session';
 import { useManagedUsers } from '@/api/users';
 import { useAreas, useServerAdmins, useZoneAssignments, useZones } from '@/api/zones';
+import { Field } from '@/components/layout/Field';
 import { PageHeader } from '@/components/PageHeader';
 import { usePhone } from '@/lib/phone';
 import { tabLook } from '@/components/tabLook';
@@ -44,13 +45,9 @@ export function ZonesPage() {
         title={t('zones.title')}
         description={t('zones.description')}
         actions={
-          !phone && (
-            <Button onClick={() => setInvite({ key: Date.now() })}>{t('zones.invite')}</Button>
-          )
+          <Button onClick={() => setInvite({ key: Date.now() })}>{t('zones.invite')}</Button>
         }
       />
-      {/* A phone moves a server with "Move to …" (D-128); no note that it
-          only reads (FB-26). */}
       <div role="tablist" aria-label={t('zones.title')} {...tabRow(phone)}>
         {rcon && (
           <TabButton active={tab === 'admins'} onClick={() => setTab('admins')}>
@@ -71,8 +68,26 @@ export function ZonesPage() {
       )}
       {tab === 'areas' && (
         <>
-          {list.length > 1 && (
-            <div role="tablist" aria-label={t('zones.area')} {...tabRow(phone)}>
+          {list.length > 1 && phone && (
+            <Field label={t('zones.area')}>
+              {(c) => (
+                <select
+                  {...c}
+                  className="h-11 w-full rounded-md border border-control bg-surface px-3 text-body text-text"
+                  value={current?.key}
+                  onChange={(e) => setArea(e.target.value)}
+                >
+                  {list.map((a) => (
+                    <option key={a.key} value={a.key}>
+                      {ownAreaLabel(t, a, zones.data ?? [])} · {a.server_ids.length}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          )}
+          {list.length > 1 && !phone && (
+            <div role="tablist" aria-label={t('zones.area')} className="flex flex-wrap gap-1">
               {list.map((a) => (
                 <TabButton
                   key={a.key}

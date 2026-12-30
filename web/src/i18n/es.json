@@ -340,7 +340,9 @@
       "connected": "conectado",
       "disconnected": "desconectado",
       "unknown": "estado desconocido"
-    }
+    },
+    "zoomIn": "Ampliar",
+    "zoomOut": "Reducir"
   },
   "ports": {
     "label": "Puertos",
@@ -588,7 +590,6 @@
     "explain": "Usuarios con permisos en tus servidores, p. ej. Moderators y Supporters, y tus invitaciones abiertas. Invita a otros con un enlace.",
     "save": "Guardar",
     "phoneReadOnly": "Solo lectura en el móvil. Usa una pantalla más grande para hacer cambios.",
-    "phoneReadOnlyUsers": "Solo lectura en el móvil, salvo bloquear, desbloquear y cerrar sesiones. Usa una pantalla más grande para otros cambios.",
     "locked": "Bloqueado",
     "lockTitle": "¿Bloquear a {{name}}?",
     "lockManyTitle_one": "¿Bloquear a {{count}} usuario?",
@@ -1488,7 +1489,7 @@
     "servers_many": "{{count}} de servidores",
     "servers_other": "{{count}} servidores",
     "adminsHint": "Arrastra la tarjeta de un servidor a un admin para que sustituya a los admins actuales; mantén pulsado Ctrl para asignarlo también. Con el teclado: menú de la tarjeta, «Mover a…» o «Asignar también a…». No se guarda nada antes de la vista previa.",
-    "adminsHintPhone": "En el móvil, usa «Mover a…» en el menú de la tarjeta. No se guarda nada antes de la vista previa.",
+    "adminsHintPhone": "En el menú de la tarjeta puedes mover un servidor, asignar otro admin o quitar uno. No se guarda nada antes de la vista previa.",
     "areaHint": "Arrastra servidores entre las Zones de esta área. Las personas se muestran solo para lectura.",
     "areaHintPhone": "En el móvil, usa «Mover a…» en el menú de la tarjeta.",
     "actionsFor": "Acciones para {{name}}",

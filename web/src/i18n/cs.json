@@ -345,7 +345,9 @@
       "connected": "připojeno",
       "disconnected": "odpojeno",
       "unknown": "stav neznámý"
-    }
+    },
+    "zoomIn": "Přiblížit",
+    "zoomOut": "Oddálit"
   },
   "ports": {
     "label": "Porty",
@@ -599,7 +601,6 @@
     "explain": "Uživatelé s právy na tvých serverech, např. moderatoři a supporteři, a otevřené pozvánky. Nové pozveš odkazem s pozvánkou.",
     "save": "Uložit",
     "phoneReadOnly": "Na telefonu jen pro čtení. Změny jsou možné na větší obrazovce.",
-    "phoneReadOnlyUsers": "Na telefonu jen pro čtení, kromě zamykání, odemykání a ukončování relací. Ostatní změny jsou možné na větší obrazovce.",
     "locked": "Zamčeno",
     "lockTitle": "Zamknout účet {{name}}?",
     "lockManyTitle_one": "Zamknout {{count}} uživatele?",
@@ -1519,7 +1520,7 @@
     "servers_many": "{{count}} serveru",
     "servers_other": "{{count}} serverů",
     "adminsHint": "Přetažením karty serveru na admina nahradíš dosavadní adminy serveru, s podržením Ctrl ho k nim přidáš. Klávesnicí: v nabídce karty „Přesunout…“ nebo „Přiřadit také…“. Před náhledem se nic neuloží.",
-    "adminsHintPhone": "Na telefonu použij v nabídce karty „Přesunout…“. Před náhledem se nic neuloží.",
+    "adminsHintPhone": "V nabídce karty lze server přesunout, přiřadit dalšího admina nebo ho odebrat. Před náhledem se nic neuloží.",
     "areaHint": "Servery lze přetahovat mezi zones této oblasti. Lidé se zobrazují jen pro čtení.",
     "areaHintPhone": "Na telefonu použij v nabídce karty „Přesunout…“.",
     "actionsFor": "Akce: {{name}}",

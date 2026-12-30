@@ -345,7 +345,9 @@
       "connected": "połączony",
       "disconnected": "rozłączony",
       "unknown": "stan nieznany"
-    }
+    },
+    "zoomIn": "Powiększ",
+    "zoomOut": "Pomniejsz"
   },
   "ports": {
     "label": "Porty",
@@ -599,7 +601,6 @@
     "explain": "Osoby z uprawnieniami na twoich serwerach, np. moderatorzy i supporterzy, oraz twoje otwarte zaproszenia. Nowe osoby zaprosisz linkiem.",
     "save": "Zapisz",
     "phoneReadOnly": "Na telefonie tylko do odczytu. Aby wprowadzić zmiany, użyj większego ekranu.",
-    "phoneReadOnlyUsers": "Na telefonie tylko do odczytu, poza blokowaniem, odblokowywaniem i kończeniem sesji. Do innych zmian użyj większego ekranu.",
     "locked": "Zablokowane",
     "lockTitle": "Zablokować {{name}}?",
     "lockManyTitle_one": "Zablokować {{count}} użytkownika?",
@@ -1519,7 +1520,7 @@
     "servers_many": "{{count}} serwerów",
     "servers_other": "{{count}} serwera",
     "adminsHint": "Przeciągnij kartę serwera na admina, aby zastąpić dotychczasowych adminów serwera; przytrzymaj Ctrl, aby przypisać go dodatkowo. Z klawiatury: menu karty „Przenieś do …” lub „Przypisz także do …”. Przed podglądem nic nie jest zapisywane.",
-    "adminsHintPhone": "Na telefonie użyj „Przenieś do …” w menu karty. Przed podglądem nic nie jest zapisywane.",
+    "adminsHintPhone": "W menu karty można przenieść serwer, przypisać kolejnego admina albo go usunąć. Przed podglądem nic nie jest zapisywane.",
     "areaHint": "Przeciągaj serwery między Zones tego obszaru. Osoby są pokazane tylko do odczytu.",
     "areaHintPhone": "Na telefonie użyj „Przenieś do …” w menu karty.",
     "actionsFor": "Działania: {{name}}",

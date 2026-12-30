@@ -55,7 +55,7 @@ describe('assignments of a user in the side panel (UI-028, ROLE-019)', () => {
     const patch = vi.spyOn(api, 'PATCH').mockResolvedValue(ok() as never);
     const del = vi.spyOn(api, 'DELETE').mockResolvedValue(ok() as never);
     const post = vi.spyOn(api, 'POST').mockResolvedValue(ok() as never);
-    await renderPage(() => <UserZones user={user} rconAdmin={false} readOnly={false} />, data);
+    await renderPage(() => <UserZones user={user} rconAdmin={false} />, data);
     expect(screen.getByText('Moderator · zone Survival')).toBeTruthy();
     fireEvent.click(screen.getByRole('checkbox', { name: 'May manage supporters' }));
     await waitFor(() =>
@@ -76,13 +76,19 @@ describe('assignments of a user in the side panel (UI-028, ROLE-019)', () => {
     );
   });
 
-  it('offers no change when read only (phone)', async () => {
+  it('offers the same changes on a phone (UI-012)', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
     setLanguage('en');
-    await renderPage(() => <UserZones user={user} rconAdmin readOnly />, data);
-    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+    await renderPage(() => <UserZones user={user} rconAdmin={false} />, data);
+    vi.unstubAllGlobals();
+    expect(screen.getByRole('button', { name: 'Remove' })).toHaveProperty('disabled', false);
     expect(screen.getByRole('checkbox', { name: 'May manage supporters' })).toHaveProperty(
       'disabled',
-      true,
+      false,
     );
   });
 });
@@ -91,7 +97,7 @@ describe('unassigned users (D-125, ROLE-017)', () => {
   it('lists them with Assign, and hides an empty list', async () => {
     setLanguage('en');
     await renderPage(
-      () => <UnassignedUsers rconAdmin={false} readOnly={false} />,
+      () => <UnassignedUsers rconAdmin={false} />,
       [[unassignedKey, [{ ...user, deletion_at: '2027-03-05T10:00:00Z' }]]],
     );
     expect(screen.getByRole('region', { name: 'Unassigned' }).textContent).toContain('flo');
@@ -100,10 +106,7 @@ describe('unassigned users (D-125, ROLE-017)', () => {
 
   it('is absent without anyone', async () => {
     setLanguage('en');
-    await renderPage(
-      () => <UnassignedUsers rconAdmin={false} readOnly={false} />,
-      [[unassignedKey, []]],
-    );
+    await renderPage(() => <UnassignedUsers rconAdmin={false} />, [[unassignedKey, []]]);
     expect(screen.queryByRole('region', { name: 'Unassigned' })).toBeNull();
   });
 });

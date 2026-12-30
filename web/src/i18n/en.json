@@ -335,7 +335,9 @@
       "connected": "connected",
       "disconnected": "disconnected",
       "unknown": "state unknown"
-    }
+    },
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out"
   },
   "ports": {
     "label": "Ports",
@@ -577,7 +579,6 @@
     "explain": "Users with rights on your servers, such as moderators and supporters, and your open invitations. Invite new users with an invitation link.",
     "save": "Save",
     "phoneReadOnly": "Read-only on a phone. Use a larger screen to make changes.",
-    "phoneReadOnlyUsers": "Read-only on a phone, apart from locking, unlocking and ending sessions. Use a larger screen for other changes.",
     "locked": "Locked",
     "lockTitle": "Lock {{name}}?",
     "lockManyTitle_one": "Lock {{count}} user?",
@@ -1457,7 +1458,7 @@
     "servers_one": "{{count}} server",
     "servers_other": "{{count}} servers",
     "adminsHint": "Drag a server card to an admin to replace its admins, hold Ctrl to also assign. With the keyboard: card menu \"Move to …\" or \"Also assign to …\". Nothing is saved before the preview.",
-    "adminsHintPhone": "On a phone, use \"Move to …\" in the card menu. Nothing is saved before the preview.",
+    "adminsHintPhone": "Use the card menu to move a server, also assign an admin or remove one. Nothing is saved before the preview.",
     "areaHint": "Drag servers between the zones of this area. People are shown read only.",
     "areaHintPhone": "On a phone, use \"Move to …\" in the card menu.",
     "actionsFor": "Actions for {{name}}",
