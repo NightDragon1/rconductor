@@ -24,6 +24,7 @@ import { OverviewTab } from '@/pages/server/OverviewTab';
 import { ServerLayout } from '@/pages/server/ServerLayout';
 import { ServersManagePage, ServersPage, ServersTopologyPage } from '@/pages/Servers';
 import { AgentsPage } from '@/pages/admin/Agents';
+import { BackupsPage } from '@/pages/admin/Backups';
 import { SettingsPage } from '@/pages/admin/Settings';
 import { SystemLogPage } from '@/pages/admin/SystemLog';
 import { AuditPage } from '@/pages/Audit';
@@ -145,6 +146,7 @@ const pages = [
   guarded('/admin/command-lists', 'commandLists', CommandListsPage),
   guarded('/admin/agents', 'agents', AgentsPage),
   guarded('/admin/settings', 'settings', SettingsPage),
+  guarded('/admin/backups', 'backups', BackupsPage),
   guarded('/admin/system-log', 'systemLog', SystemLogPage),
   // Topology is the second tab of Consoles; the static segment ranks
   // before consoles/$serverId, and server IDs are UUIDs.

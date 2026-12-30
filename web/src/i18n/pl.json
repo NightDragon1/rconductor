@@ -91,6 +91,7 @@
     "manageServers": "Zarządzaj serwerami",
     "agents": "Agenty",
     "settings": "Ustawienia",
+    "backups": "Kopie zapasowe",
     "profile": "Twój profil",
     "messages": "Wiadomości",
     "systemLog": "Log systemowy",
@@ -1455,6 +1456,37 @@
     "export": "Pobierz pakiet diagnostyczny",
     "exporting": "Przygotowywanie pakietu…"
   },
+  "backups": {
+    "explain": "Kopie danych panelu. Klucz główny nigdy nie jest częścią kopii zapasowej; przechowuj go osobno.",
+    "now": "Utwórz kopię teraz",
+    "running": "Tworzenie kopii …",
+    "done": "Utworzono kopię zapasową.",
+    "time": "Czas",
+    "kind": "Rodzaj",
+    "size": "Rozmiar",
+    "actions": "Akcje",
+    "kindOf": {
+      "auto": "Automatyczna",
+      "manual": "Ręczna",
+      "pre_migrate": "Przed aktualizacją"
+    },
+    "megabytes": "{{size}} MB",
+    "download": "Pobierz",
+    "downloadOf": "Pobierz kopię zapasową z {{time}}",
+    "delete": "Usuń",
+    "deleteOf": "Usuń kopię zapasową z {{time}}",
+    "deleteTitle": "Usuń kopię zapasową",
+    "deleteText": "Usunąć tę kopię zapasową? Tego nie można cofnąć.",
+    "deleted": "Usunięto kopię zapasową.",
+    "none": "Nie ma jeszcze kopii zapasowych.",
+    "every": "co {{span}}",
+    "everyHours_one": "co {{count}} godzinę",
+    "everyHours_few": "co {{count}} godziny",
+    "everyHours_many": "co {{count}} godzin",
+    "everyHours_other": "co {{count}} godziny",
+    "schedule": "Automatyczne kopie zapasowe powstają {{interval}}, liczba zachowanych: {{keep}}.",
+    "hint": "Ręczne kopie zapasowe pozostają, dopóki ich nie usuniesz. Pobrany plik zawiera wszystkie dane panelu, także skróty haseł."
+  },
   "zones": {
     "title": "Zones",
     "description": "Server admini poszczególnych serwerów i Zones w obszarach. Osoby edytuje się w sekcji Użytkownicy.",
@@ -1650,6 +1682,11 @@
       "no_pending": "Czas na logowanie minął. Zaloguj się ponownie.",
       "password_wrong": "Nieprawidłowe hasło.",
       "recovery_invalid": "Link lub hasło jest nieprawidłowe."
+    },
+    "backup": {
+      "failed": "Tworzenie kopii zapasowej nie powiodło się. Przyczyna jest w logu systemowym.",
+      "no_space": "Brak miejsca na kopię zapasową.",
+      "running": "Kopia zapasowa jest już tworzona."
     },
     "avatar": {
       "colors": "Zdjęcie profilowe musi być w RGB lub skali szarości.",

@@ -16,7 +16,13 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strings"
+	"sync"
+	"syscall"
 	"time"
+
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 
 	"github.com/NightDragon1/rconductor/internal/logging"
 	"github.com/NightDragon1/rconductor/internal/store"
@@ -29,6 +35,15 @@ type Kind string
 const (
 	KindAuto       Kind = "auto"
 	KindPreMigrate Kind = "pre-migrate"
+	// KindManual is a backup of the RCON admin; it is never pruned (NFR-022).
+	KindManual Kind = "manual"
+)
+
+// Errors a caller tells apart (NFR-022).
+var (
+	ErrRunning  = errors.New("a backup is running already")
+	ErrNoSpace  = errors.New("no space left for the backup")
+	ErrNotFound = errors.New("no such backup")
 )
 
 // Settings keys and their defaults (decision for M0, stored in settings).
@@ -47,7 +62,7 @@ const (
 
 const tsLayout = "20060102T150405.000Z"
 
-var nameRE = regexp.MustCompile(`^rconductor-(\d{8}T\d{6}\.\d{3}Z)-(auto|pre-migrate)(-v\d+)?\.db$`)
+var nameRE = regexp.MustCompile(`^rconductor-(\d{8}T\d{6}\.\d{3}Z)-(auto|pre-migrate|manual)(-v\d+)?\.db$`)
 
 // Policy holds the backup settings in effect.
 type Policy struct {
@@ -117,18 +132,60 @@ type Backuper struct {
 	DB  *sql.DB
 	Dir string
 	Log *slog.Logger
-	now func() time.Time
+	// Snapshot writes the copy of the database to path; replaced by tests.
+	Snapshot func(ctx context.Context, path string) error
+	now      func() time.Time
+
+	// busy is held by the one run at a time: schedule, migration or admin.
+	busy chan struct{}
+	// writing is the name the running backup will have.
+	mu      sync.Mutex
+	writing string
 }
 
 // New returns a Backuper.
 func New(db *sql.DB, dir string, log *slog.Logger) *Backuper {
-	return &Backuper{DB: db, Dir: dir, Log: log, now: time.Now}
+	b := &Backuper{DB: db, Dir: dir, Log: log, now: time.Now, busy: make(chan struct{}, 1)}
+	// VACUUM INTO writes a consistent, compacted snapshot without blocking
+	// readers.
+	b.Snapshot = func(ctx context.Context, path string) error {
+		_, err := b.DB.ExecContext(ctx, "VACUUM INTO ?", path)
+		return err
+	}
+	return b
 }
 
 // Run writes one backup of the given kind and prunes old backups of that
 // kind down to the policy. fromVersion is only used in pre-migration names.
-// It logs backup.done or backup.failed.
+// It waits for a run in progress and logs backup.done or backup.failed.
 func (b *Backuper) Run(ctx context.Context, kind Kind, fromVersion int64, p Policy) (string, error) {
+	select {
+	case b.busy <- struct{}{}:
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+	defer func() { <-b.busy }()
+	return b.run(ctx, kind, fromVersion, p)
+}
+
+// Manual writes a backup for the RCON admin (NFR-022). It ends with
+// ErrRunning while another run is in progress, and goes on to its end when
+// the caller goes away.
+func (b *Backuper) Manual(ctx context.Context) (Entry, error) {
+	select {
+	case b.busy <- struct{}{}:
+	default:
+		return Entry{}, ErrRunning
+	}
+	defer func() { <-b.busy }()
+	path, err := b.run(context.WithoutCancel(ctx), KindManual, 0, Policy{})
+	if err != nil {
+		return Entry{}, err
+	}
+	return b.find(filepath.Base(path))
+}
+
+func (b *Backuper) run(ctx context.Context, kind Kind, fromVersion int64, p Policy) (string, error) {
 	start := b.now()
 	path, err := b.write(ctx, kind, fromVersion, start)
 	if err != nil {
@@ -136,9 +193,11 @@ func (b *Backuper) Run(ctx context.Context, kind Kind, fromVersion int64, p Poli
 			slog.String("kind", string(kind)), slog.Any("err", err))
 		return "", err
 	}
-	pruned, err := b.prune(kind, p.keep(kind))
-	if err != nil {
-		b.Log.Warn("pruning old backups failed", slog.String("kind", string(kind)), slog.Any("err", err))
+	pruned := 0
+	if kind != KindManual {
+		if pruned, err = b.prune(kind, p.keep(kind)); err != nil {
+			b.Log.Warn("pruning old backups failed", slog.String("kind", string(kind)), slog.Any("err", err))
+		}
 	}
 	var size int64
 	if fi, err := os.Stat(path); err == nil {
@@ -159,13 +218,17 @@ func (b *Backuper) write(ctx context.Context, kind Kind, fromVersion int64, at t
 		name += fmt.Sprintf("-v%d", fromVersion)
 	}
 	final := filepath.Join(b.Dir, name+".db")
-	partial := final + ".partial"
+	partial := final + partialSuffix
+	b.setWriting(name + ".db")
+	defer b.setWriting("")
 	_ = os.Remove(partial)
 
-	// VACUUM INTO writes a consistent, compacted snapshot without blocking
-	// readers; the rename makes the backup appear only when complete.
-	if _, err := b.DB.ExecContext(ctx, "VACUUM INTO ?", partial); err != nil {
+	// The rename makes the backup appear only when complete.
+	if err := b.Snapshot(ctx, partial); err != nil {
 		_ = os.Remove(partial)
+		if noSpace(err) {
+			err = fmt.Errorf("%w: %w", ErrNoSpace, err)
+		}
 		return "", fmt.Errorf("write snapshot: %w", err)
 	}
 	if err := os.Chmod(partial, 0o600); err != nil {
@@ -179,11 +242,93 @@ func (b *Backuper) write(ctx context.Context, kind Kind, fromVersion int64, at t
 	return final, nil
 }
 
+// partialSuffix marks a backup that is not complete.
+const partialSuffix = ".partial"
+
+func (b *Backuper) setWriting(name string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.writing = name
+}
+
+// noSpace reports whether a write failed because the disk is full.
+func noSpace(err error) bool {
+	var se *sqlite.Error
+	return errors.Is(err, syscall.ENOSPC) || errors.As(err, &se) && se.Code()&0xff == sqlite3.SQLITE_FULL
+}
+
+// RemovePartial deletes what a backup left behind that the end of the panel
+// cut off; only for the start, before any backup runs.
+func (b *Backuper) RemovePartial() {
+	des, err := os.ReadDir(b.Dir)
+	if err != nil {
+		return // no directory yet: nothing left behind
+	}
+	for _, de := range des {
+		name, ok := strings.CutSuffix(de.Name(), partialSuffix)
+		if !ok || !nameRE.MatchString(name) || !de.Type().IsRegular() {
+			continue
+		}
+		if err := os.Remove(filepath.Join(b.Dir, de.Name())); err != nil {
+			b.Log.Warn("incomplete backup not removed", slog.String("file", de.Name()), slog.Any("err", err))
+		}
+	}
+}
+
+// find returns a backup of the list; a name is only ever compared with the
+// list and never used as a path (NFR-022).
+func (b *Backuper) find(name string) (Entry, error) {
+	all, err := List(b.Dir)
+	if err != nil {
+		return Entry{}, err
+	}
+	for _, e := range all {
+		if e.Name == name {
+			return e, nil
+		}
+	}
+	return Entry{}, ErrNotFound
+}
+
+// Open opens a backup for reading; ErrNotFound if the list has no such name.
+func (b *Backuper) Open(name string) (*os.File, Entry, error) {
+	e, err := b.find(name)
+	if err != nil {
+		return nil, Entry{}, err
+	}
+	f, err := os.OpenInRoot(b.Dir, e.Name)
+	if errors.Is(err, os.ErrNotExist) {
+		err = ErrNotFound
+	}
+	return f, e, err
+}
+
+// Delete removes a backup; ErrRunning while it is being written,
+// ErrNotFound if the list has no such name.
+func (b *Backuper) Delete(name string) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if name != "" && name == b.writing {
+		return ErrRunning
+	}
+	e, err := b.find(name)
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(filepath.Join(b.Dir, e.Name)); errors.Is(err, os.ErrNotExist) {
+		return ErrNotFound
+	} else if err != nil {
+		return err
+	}
+	return nil
+}
+
 // Entry is one backup file.
 type Entry struct {
 	Name string
 	Kind Kind
 	At   time.Time
+	Size int64
 }
 
 // List returns the backups in dir, oldest first. Unknown files are ignored.
@@ -205,7 +350,11 @@ func List(dir string) ([]Entry, error) {
 		if err != nil {
 			continue
 		}
-		out = append(out, Entry{Name: de.Name(), Kind: Kind(m[2]), At: at})
+		fi, err := de.Info()
+		if err != nil {
+			continue // gone meanwhile
+		}
+		out = append(out, Entry{Name: de.Name(), Kind: Kind(m[2]), At: at, Size: fi.Size()})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].At.Before(out[j].At) })
 	return out, nil

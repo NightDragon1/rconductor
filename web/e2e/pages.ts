@@ -17,6 +17,7 @@ export const pages: Record<string, string[]> = {
     'admin/servers',
     'admin/agents',
     'admin/settings',
+    'admin/backups',
   ],
   sadmin: [
     '',
