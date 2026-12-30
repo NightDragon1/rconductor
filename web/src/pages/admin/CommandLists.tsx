@@ -381,7 +381,7 @@ export function CommandListsPage() {
               header: t('lists.entries'),
               cell: (l) => (
                 <bdi className="block max-w-80 font-mono wrap-anywhere md:truncate">
-                  {l.entries.map((e) => e.path).join(', ')}
+                  {l.entries.map((e) => e.path).join(', ') || '–'}
                 </bdi>
               ),
             },

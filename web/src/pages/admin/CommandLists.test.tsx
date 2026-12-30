@@ -80,6 +80,13 @@ describe('command lists and their area (FB-1)', () => {
     expect(screen.getByRole('columnheader', { name: 'Area' })).toBeTruthy();
   });
 
+  it('shows a dash for a list without commands', async () => {
+    setLanguage('en');
+    await page([annaBen, carl], 'user', [{ ...list, entries: [] }]);
+    const row = screen.getByRole('row', { name: /Mods/ });
+    expect(within(row).getAllByRole('cell')[2]?.textContent).toBe('–');
+  });
+
   it('lets choose among several areas and sends the chosen one', async () => {
     setLanguage('en');
     const post = created();
