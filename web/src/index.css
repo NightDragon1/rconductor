@@ -1,6 +1,10 @@
 /* SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET */
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 @import 'tailwindcss';
+/* The font of the console and of names (D-406, D-418), served by the panel;
+   its license is added to the third-party list in vite.config.ts. */
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/600.css';
 
 /* The dark tokens are the base, data-theme switches to light (Design 6.1, UI-001).
    Colours are tokens, so both designs share every component. */
@@ -25,9 +29,13 @@
   /* The corners of the group frames on the overview (UI-021): one colour,
      the groups differ by name. */
   --frame: #7fa89c;
-  /* Bars and markers in two tones. */
-  --group-1: #7fa89c;
-  --group-4: #38bdf8;
+  /* Console (CMD-012, D-408, D-417): who sent a command, messages of the
+     server, answers, and the text of the input. No pure white. */
+  --console-own: #7dcfb4;
+  --console-others: #8aafc4;
+  --console-message: #e879f9;
+  --console-text: #adb4c0;
+  --console-input: #d6dae2;
   /* Minecraft colors of answers (CMD-017), at least 4.5:1 on every surface. */
   --mc-0: #8b93a1;
   --mc-1: #818cf8;
@@ -64,8 +72,11 @@
   --danger-text: #ffffff;
   --focus: #365f55;
   --frame: #365f55;
-  --group-1: #365f55;
-  --group-4: #0369a1;
+  --console-own: #17694f;
+  --console-others: #4a6f86;
+  --console-message: #86198f;
+  --console-text: #3b4250;
+  --console-input: #15181e;
   /* Minecraft colors, light design: at least 4.5:1 on every surface. */
   --mc-0: #111827;
   --mc-1: #1d4ed8;
@@ -128,8 +139,11 @@
   --color-danger-text: var(--danger-text);
   --color-focus: var(--focus);
   --color-frame: var(--frame);
-  --color-group-1: var(--group-1);
-  --color-group-4: var(--group-4);
+  --color-console-own: var(--console-own);
+  --color-console-others: var(--console-others);
+  --color-console-message: var(--console-message);
+  --color-console-text: var(--console-text);
+  --color-console-input: var(--console-input);
   --color-mc-0: var(--mc-0);
   --color-mc-1: var(--mc-1);
   --color-mc-2: var(--mc-2);
@@ -147,7 +161,7 @@
   --color-mc-e: var(--mc-e);
   --color-mc-f: var(--mc-f);
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', Menlo, monospace;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', 'Cascadia Mono', Menlo, monospace;
 }
 
 /* Layout tokens (FB-14): the building blocks in components/layout and the
