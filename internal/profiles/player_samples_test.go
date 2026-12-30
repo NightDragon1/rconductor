@@ -40,7 +40,9 @@ var playerSamples = map[string]struct {
 		"Idx | Char name | Player name | User ID | Platform ID | Platform Name\n",
 		[]samplePlayer{{"Brennorr", "76561198000000001", ""}}},
 	// UltimateForm/mordhau-rcon-suite, tests/parsers_test.py.
-	"mordhau": {"id", "SA213123AKA872, John, Wayne (smartass), 32 ms, team 0\nASDDU1231215GR, Bob, 7 ms, team 1\n3 bots\n", "",
+	"mordhau": {"id", "SA213123AKA872, John, Wayne (smartass), 32 ms, team 0\nASDDU1231215GR, Bob, 7 ms, team 1\n3 bots\n",
+		// Recorded from a Mordhau server.
+		"There are currently no players present",
 		[]samplePlayer{{"John, Wayne (smartass)", "SA213123AKA872", "32"}, {"Bob", "ASDDU1231215GR", "7"}}},
 	// DocR3D/GG-Core, lan-dot-party/LANPilot; bots and free places do not count.
 	"source-cs2": {"name", "Server:  Test\nplayers  : 2 humans, 1 bots (0 max) (not hibernating)\n---------players--------\n" +
@@ -233,5 +235,40 @@ func TestPROT005ZomboidCatalog(t *testing.T) {
 	levels := []string{"admin", "moderator", "gm", "observer", "priority", "user"}
 	if p := commands["setaccesslevel"].Params; len(p) != 2 || !slices.Equal(p[1].Values, levels) {
 		t.Errorf("setaccesslevel: %+v, want the levels %q", p, levels)
+	}
+}
+
+// TestPROT005MordhauProfile: what a real server (Release 26) does. It
+// closes the connection on an end marker, and kick and ban without a reason
+// answer "Not enough arguments".
+func TestPROT005MordhauProfile(t *testing.T) {
+	p := shipped(t, "mordhau.yaml")
+	if p.SourceRCON == nil || p.SourceRCON.EndMarker != "none" {
+		t.Errorf("source_rcon = %+v, want end_marker none", p.SourceRCON)
+	}
+	for _, c := range p.Catalog {
+		if c.Path != "kick" && c.Path != "ban" {
+			continue
+		}
+		if len(c.Params) != 2 || c.Params[1].Optional {
+			t.Errorf("%s: %+v, want two arguments, both needed", c.Path, c.Params)
+		}
+	}
+	// The answer while only bots play.
+	if ok, err := regexp.MatchString(p.Players.EmptyPattern, "There are 3 bots."); err != nil || !ok || p.Players.EmptyPattern == "" {
+		t.Errorf("empty_pattern %q does not know a server with bots only (%v)", p.Players.EmptyPattern, err)
+	}
+}
+
+// TestPROT005ConanProfile: a real server answers no empty packet as an end
+// marker but reads it as a command, and its command exec runs console
+// commands as con does.
+func TestPROT005ConanProfile(t *testing.T) {
+	p := shipped(t, "conan-exiles.yaml")
+	if p.SourceRCON == nil || p.SourceRCON.EndMarker != "none" {
+		t.Errorf("source_rcon = %+v, want end_marker none", p.SourceRCON)
+	}
+	if !slices.Contains(p.Syntax.Wrappers, "exec") {
+		t.Errorf("wrappers %q without exec", p.Syntax.Wrappers)
 	}
 }
