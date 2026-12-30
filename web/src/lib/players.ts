@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { components } from '@/api/schema';
+import { plainText } from '@/lib/foreign';
 import { stripCodes } from '@/lib/serverpage';
 
 type PlayerList = components['schemas']['PlayerList'];
@@ -39,9 +40,14 @@ export function playersOf(p: PlayerList | undefined): Player[] {
   );
 }
 
-// suggestable tells whether a player name is offered in the template form:
-// a name with a space, a quote or a command separator would turn into more
-// than one argument or another command, so it is not offered (CMD-004).
-export function suggestable(name: string): boolean {
-  return name !== '' && !/[\s;|&"'`\\]/.test(name);
+// insertable tells whether a value of the player list may go into a command
+// (CMD-004): it is there, as it is, and one plain argument. A space is fine
+// (Design 11.2); a cleaned value would hit another player.
+export function insertable(value: string): boolean {
+  return value.trim() !== '' && plainText(value) === value && !/[;|&"'`\\]/.test(value);
+}
+
+// suggestable is the stricter rule of the template form: one word.
+export function suggestable(value: string): boolean {
+  return insertable(value) && !/\s/.test(value);
 }

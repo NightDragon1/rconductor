@@ -152,7 +152,7 @@ describe('player values (F-186)', () => {
     expect(options.map((o) => o.getAttribute('value'))).toEqual(['Mira Holt', '42']);
     const card = screen.getByRole('form', { name: 'kick' });
     fireEvent.focus(within(card).getByLabelText(/^player/));
-    const players = screen.getByRole('region', { name: 'Players' });
+    const players = screen.getByRole('region', { name: 'Players online' });
     const free = within(players)
       .getAllByRole<HTMLButtonElement>('button')
       .filter((b) => !b.disabled);
