@@ -26,6 +26,8 @@ the game server directly.
 the panel waits 60 seconds before it tries again. Changing the password, host, port or
 game profile's protocol ends the wait at once. A BattlEye server that does not answer at
 all shows as unreachable: BattlEye is then off or has no password.
+Rust itself refuses an address for 300 seconds after five wrong passwords, also with
+the right one.
 
 **Telnet (7 Days to Die).** The game marks no end of an answer and writes its log into
 the same connection. Therefore:
