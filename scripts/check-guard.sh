@@ -4,7 +4,10 @@
 #
 # Stops a change that weakens the checks (make guard, part of make check).
 # Compares the staged changes; in the CI on a pull request (GITHUB_BASE_REF)
-# the pull request against its merge base. Rules:
+# the pull request against its merge base. With --base REF (make guard BASE=REF)
+# it compares everything up to the staged changes with REF, such as the last
+# release; only the argument selects this, so hook and CI keep their own base.
+# Rules:
 #   test-deleted       a test file is gone or no longer counts as one (is_test
 #                      in expected-red.sh, the only list of test files)
 #   test-skipped       a test file skips a test it ran before
@@ -27,6 +30,12 @@ finish() {
   exit "$verdict"
 }
 trap finish EXIT
+ref=''
+case $# in
+  0) ;;
+  2) [ "$1" = --base ] && [ -n "$2" ] || exit 2; ref=$2 ;;
+  *) exit 2 ;;
+esac
 tmp=$(mktemp -d)
 cd "$(git rev-parse --show-toplevel)"
 # shellcheck source=scripts/expected-red.sh
@@ -142,11 +151,10 @@ findings() {
 reasons() { git interpret-trailers --parse | sed -n 's/^[Gg]uard-[Aa]llow:[ \t]*\(.*[^ \t].*\)$/\1/p' | paste -sd ';' -; }
 
 declare -A allow=() why=()
-if [ "${GITHUB_EVENT_NAME:-}" = pull_request ] && [ -z "${GUARD_MESSAGE:-}" ]; then
-  base=$(git merge-base "origin/${GITHUB_BASE_REF:?}" HEAD)
-  what="pull request against ${base:0:12}"
-  findings "$tmp/found" "$base" HEAD
-  git rev-list --no-merges "$base..HEAD" >"$tmp/commits"
+# exceptions BASE: what the commits since BASE allow with their trailers.
+exceptions() {
+  local c r rule file key k
+  git rev-list --no-merges "$1..HEAD" >"$tmp/commits"
   while IFS= read -r c; do
     git show -s --format=%B "$c" >"$tmp/message"
     r=$(reasons <"$tmp/message")
@@ -157,6 +165,18 @@ if [ "${GITHUB_EVENT_NAME:-}" = pull_request ] && [ -z "${GUARD_MESSAGE:-}" ]; t
       allow[$k]=$((${allow[$k]:-0} + 1)) why[$k]=$r
     done <"$tmp/part"
   done <"$tmp/commits"
+}
+
+if [ -n "$ref" ]; then
+  base=$(git rev-parse --verify --quiet --end-of-options "$ref^{commit}")
+  what="everything against ${base:0:12}"
+  findings "$tmp/found" --cached "$base"
+  exceptions "$base"
+elif [ "${GITHUB_EVENT_NAME:-}" = pull_request ] && [ -z "${GUARD_MESSAGE:-}" ]; then
+  base=$(git merge-base "origin/${GITHUB_BASE_REF:?}" HEAD)
+  what="pull request against ${base:0:12}"
+  findings "$tmp/found" "$base" HEAD
+  exceptions "$base"
 else
   what="staged changes"
   findings "$tmp/found" --cached

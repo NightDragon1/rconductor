@@ -26,9 +26,10 @@ git add -A
 git commit -qm "chore: start"
 
 fails=0
-guard() { # exit code, text the output must hold (- for none), name
+args=()
+guard() { # exit code, text the output must hold (- for none), name; args for the guard
   local rc=0
-  bash scripts/check-guard.sh >"$tmp/log" 2>&1 || rc=$?
+  bash scripts/check-guard.sh "${args[@]}" >"$tmp/log" 2>&1 || rc=$?
   if [ "$rc" = "$1" ] && { [ "$2" = - ] || grep -qF -- "$2" "$tmp/log"; } && ! grep -q secretvalue "$tmp/log"; then
     echo "ok   $3"
   else
@@ -109,6 +110,20 @@ guard 1 "red test-deleted web/b c.test.ts:1" "pull request, exception covers its
 GITHUB_BASE_REF=gone guard 2 "could not run" "exit 2: no base"
 GITHUB_BASE_REF=gone GUARD_MESSAGE=$tmp/m guard 0 "nothing compared" "commit inside a CI job: the staged changes"
 unset GITHUB_EVENT_NAME GITHUB_BASE_REF
+
+# A base of one's own: everything up to the staged changes.
+git tag start main
+args=(--base start)
+guard 1 "red test-deleted web/b c.test.ts:1" "base, test file deleted since"
+guard 1 "allowed test-deleted tests/a_test.go:1 - covered by b" "base, exception of a commit is listed"
+args=(--base HEAD); guard 0 "0 red, 0 allowed" "base is the present commit"
+printf 'x //%slint\n' "$no" >src/new.go; staged 1 "red linter-silenced src/new.go:1" "base, staged change counts"
+args=(--base gone); guard 2 "could not run" "exit 2: no such base"
+args=(--base ''); guard 2 "could not run" "exit 2: empty base"
+args=(--base); guard 2 "could not run" "exit 2: base missing"
+args=(start); guard 2 "could not run" "exit 2: unknown argument"
+args=()
+BASE=start GUARD_BASE=start guard 0 "nothing compared" "the environment selects no base"
 
 # Merge commit: only what neither side had.
 git checkout -q main
