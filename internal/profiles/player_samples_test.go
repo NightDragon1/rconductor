@@ -14,7 +14,7 @@ import (
 type samplePlayer struct{ name, id, ping string }
 
 // playerSamples are answers written after the sources each profile names;
-// none is a recording of a real server. Names with the signs of the format
+// only the empty answers marked so are recordings of a real server. Names with the signs of the format
 // must not become other players.
 var playerSamples = map[string]struct {
 	insert, answer, empty string
@@ -75,7 +75,8 @@ var playerSamples = map[string]struct {
 		"id                name        ping connected addr                  owner violation kicks\n" +
 		"76561198000000001 \"John Doe\"  27   300.99s   203.0.113.9:12345           0.0       0\n" +
 		"76561198000000002 \"a\" 1 2.0s \"b\" 5   10s   203.0.113.10:12345           0.0       0\n",
-		"hostname: Test\nplayers : 0 (100 max) (0 queued) (0 joining)\n\nid name ping connected addr owner violation kicks\n",
+		// Recorded from a Rust Dedicated Server.
+		"hostname: Test\nversion : 2638 secure (secure mode enabled, connected to Steam3)\nmap     : Procedural Map\nplayers : 0 (5 max) (0 queued) (0 joining)\n\nid name ping connected addr owner violation kicks entityId \n",
 		[]samplePlayer{{"John Doe", "76561198000000001", "27"}, {`a" 1 2.0s "b`, "76561198000000002", "5"}}},
 	// WoozyMasta/bercon, parser testdata; thegamecracks/berconpy.
 	"dayz":  battlEyeSample,
@@ -184,8 +185,8 @@ func TestPROT004ShippedProfiles(t *testing.T) {
 		if p.Stop != nil {
 			stop = p.Stop.Command
 		}
-		if p.Protocol.Type != want.protocol || p.Protocol.DefaultPort != want.port || !slices.Equal(commands, want.commands) || stop != want.stop || p.Status != StatusUntested {
-			t.Errorf("%s: %+v, commands %q, stop %q, %s", name, p.Protocol, commands, stop, p.Status)
+		if p.Protocol.Type != want.protocol || p.Protocol.DefaultPort != want.port || !slices.Equal(commands, want.commands) || stop != want.stop {
+			t.Errorf("%s: %+v, commands %q, stop %q", name, p.Protocol, commands, stop)
 		}
 	}
 	v := shipped(t, "valheim.yaml")

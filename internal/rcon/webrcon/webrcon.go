@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -39,6 +40,10 @@ const (
 	settle = time.Second
 	// defaultTimeout applies when the context has no deadline.
 	defaultTimeout = 10 * time.Second
+	// endCommand reads a variable every server has and answers without a line
+	// in its log. The server runs one command after the other, so the answer
+	// to it ends the answer of the command before it.
+	endCommand = "server.maxplayers"
 	// clientName is the name of the panel in the server's console.
 	clientName = "RCONductor"
 )
@@ -58,25 +63,32 @@ type Adapter struct {
 var _ rcon.Adapter = Adapter{}
 
 // firstByte remembers the first byte the server sent: on a wrong password
-// Rust writes a bare close frame (0x88) instead of an HTTP answer.
+// Rust closes the connection without one; older versions write a bare close
+// frame (0x88) instead of an HTTP answer.
 type firstByte struct {
 	net.Conn
-	first *atomic.Int32 // -1 before the first byte
+	first *atomic.Int32 // -1 before the first byte, noByte if none came
 }
 
 func (c firstByte) Read(p []byte) (int, error) {
 	n, err := c.Conn.Read(p)
 	if n > 0 {
 		c.first.CompareAndSwap(-1, int32(p[0]))
+	} else if errors.Is(err, io.EOF) {
+		c.first.CompareAndSwap(-1, noByte)
 	}
 	return n, err
 }
 
-// closeFrame is the first byte of a WebSocket close frame.
-const closeFrame = 0x88
+const (
+	// closeFrame is the first byte of a WebSocket close frame.
+	closeFrame = 0x88
+	// noByte: the server closed the connection before its first byte.
+	noByte = -2
+)
 
-// Dial connects and signs in: the server refuses with HTTP 401 or 403, with
-// a close frame, or by closing within a second.
+// Dial connects and signs in: the server refuses by closing without an
+// answer or within a second, with a close frame, or with HTTP 401 or 403.
 func (a Adapter) Dial(ctx context.Context, addr string, password logging.Secret) (rcon.Conn, error) {
 	dial := a.dial
 	if dial == nil {
@@ -107,7 +119,7 @@ func (a Adapter) Dial(ctx context.Context, addr string, password logging.Secret)
 	}
 	if err != nil {
 		switch {
-		case resp != nil && (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden), first.Load() == closeFrame:
+		case resp != nil && (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden), first.Load() == closeFrame, first.Load() == noByte:
 			return nil, rcon.ErrAuth
 		case ctx.Err() != nil:
 			return nil, ctx.Err()
@@ -143,8 +155,8 @@ type Conn struct {
 	invalid atomic.Int64
 
 	mu        sync.Mutex
-	last      int // identifier of the last command, from 1
-	pending   chan string
+	last      int // identifier of the last end command, from 1
+	pending   *answer
 	onMessage func(string)
 }
 
@@ -153,6 +165,13 @@ var (
 	_ rcon.Pinger        = (*Conn)(nil)
 	_ rcon.MessageSource = (*Conn)(nil)
 )
+
+// answer collects the messages of the running command.
+type answer struct {
+	text     strings.Builder
+	tooLarge bool
+	done     chan struct{} // closed at the answer to endCommand
+}
 
 type request struct {
 	Identifier int
@@ -193,23 +212,46 @@ func (c *Conn) readLoop(ctx context.Context) {
 	}
 }
 
-// take gives an answer to its command; the answer of a command that is over
-// is dropped. Any other identifier is a message of the server.
+// take adds a message to the answer of its command, which the answer to
+// endCommand ends; those of a command that is over are dropped. Any other
+// identifier is a message of the server.
 func (c *Conn) take(r response) {
 	c.mu.Lock()
-	id, last, pending, f := *r.Identifier, c.last, c.pending, c.onMessage
-	if id == last && id > 0 {
+	id, last, f := *r.Identifier, c.last, c.onMessage
+	if a := c.pending; a != nil && id == last {
 		c.pending = nil
+		close(a.done)
+	} else if a != nil && id == last-1 {
+		a.add(r.Message)
 	}
 	c.mu.Unlock()
-	switch {
-	case id > 0 && id <= last:
-		if id == last && pending != nil {
-			pending <- r.Message
-		}
-	case f != nil:
+	if f != nil && (id <= 0 || id > last) {
 		f(messageText(r))
 	}
+}
+
+// add appends a message as lines of its own; together they are bounded like
+// one message (SEC-006).
+func (a *answer) add(text string) {
+	if text == "" || a.tooLarge {
+		return
+	}
+	if a.text.Len()+1+len(text) > MaxMessage {
+		a.text.Reset()
+		a.tooLarge = true
+		return
+	}
+	if n := a.text.Len(); n > 0 && a.text.String()[n-1] != '\n' {
+		a.text.WriteByte('\n')
+	}
+	a.text.WriteString(text)
+}
+
+func (a *answer) result() (string, error) {
+	if a.tooLarge {
+		return "", rcon.ErrTooLarge
+	}
+	return a.text.String(), nil
 }
 
 // messageText is the text of a message; chat comes as JSON with the name of
@@ -225,7 +267,9 @@ func messageText(r response) string {
 	return chat.Username + ": " + chat.Message
 }
 
-// Execute sends one command and waits for the message with its identifier.
+// Execute sends one command and endCommand, and returns every message with
+// the identifier of the command: first the lines the command wrote to the
+// log, then its result. An unknown command has none.
 func (c *Conn) Execute(ctx context.Context, command string) (string, error) {
 	if strings.TrimSpace(command) == "" || len(command) > MaxCommand {
 		return "", errCommand
@@ -238,36 +282,50 @@ func (c *Conn) Execute(ctx context.Context, command string) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	answer := make(chan string, 1)
+	return c.send(ctx, command)
+}
+
+// send sends command, if it is not empty, and endCommand.
+func (c *Conn) send(ctx context.Context, command string) (string, error) {
+	a := &answer{done: make(chan struct{})}
 	c.mu.Lock()
-	c.last++
-	id := c.last
-	c.pending = answer
+	id := c.last + 1
+	c.last += 2
+	c.pending = a
 	c.mu.Unlock()
 	defer func() {
 		c.mu.Lock()
 		c.pending = nil
 		c.mu.Unlock()
 	}()
-	data, err := json.Marshal(request{Identifier: id, Message: command, Name: clientName})
-	if err != nil {
-		return "", errCommand
-	}
-	if c.ws.Write(ctx, websocket.MessageText, data) != nil {
-		// The library closes the connection after a write that failed.
-		if err := ctx.Err(); err != nil {
-			return "", errors.Join(rcon.ErrBroken, err)
+	for i, text := range []string{command, endCommand} {
+		if text == "" {
+			continue
 		}
-		return "", c.broken()
+		data, err := json.Marshal(request{Identifier: id + i, Message: text, Name: clientName})
+		if err != nil {
+			return "", errCommand
+		}
+		if c.ws.Write(ctx, websocket.MessageText, data) != nil {
+			// The library closes the connection after a write that failed.
+			if err := ctx.Err(); err != nil {
+				return "", errors.Join(rcon.ErrBroken, err)
+			}
+			break
+		}
 	}
 	select {
-	case s := <-answer:
-		return s, nil
+	case <-a.done:
+		return a.result()
 	case <-c.done:
 		select {
-		case s := <-answer: // it came right before the end
-			return s, nil
+		case <-a.done: // it came right before the end
+			return a.result()
 		default:
+		}
+		// The read loop ended, so nothing adds to the answer any more.
+		if text, err := a.result(); text != "" || err != nil {
+			return text, err
 		}
 		return "", c.broken()
 	case <-ctx.Done():
@@ -293,9 +351,10 @@ func (c *Conn) Alive() error {
 	}
 }
 
-// Ping sends a WebSocket ping and waits for its answer.
+// Ping sends endCommand and waits for its answer, as Rust does not answer
+// the ping of a WebSocket.
 func (c *Conn) Ping(ctx context.Context) error {
-	if c.ws.Ping(ctx) != nil {
+	if _, err := c.send(ctx, ""); err != nil {
 		return errClosed
 	}
 	return nil

@@ -30,6 +30,7 @@ func TestPROT004WebRCON(t *testing.T) {
 			t.Errorf("the server got %s, %v", data, err)
 		}
 		_ = c.Write(r.Context(), websocket.MessageText, []byte(`{"Message":"hostname: test","Identifier":1,"Type":"Generic","Stacktrace":""}`))
+		_ = c.Write(r.Context(), websocket.MessageText, []byte(`{"Message":"server.maxplayers: \"5\"","Identifier":2,"Type":"Generic","Stacktrace":""}`))
 		_, _, _ = c.Read(r.Context())
 	}))
 	defer s.Close()
