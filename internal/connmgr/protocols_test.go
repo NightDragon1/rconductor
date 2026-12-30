@@ -66,7 +66,7 @@ func await[T comparable](t *testing.T, ch chan T, want T) {
 // the manager; after a lost connection it signs in again and sends no
 // command a second time.
 func TestPROT004WebRCONServer(t *testing.T) {
-	s, err := rcontest.StartWebRCON(protocolPassword, rcontest.RefuseFrame, nil)
+	s, err := rcontest.StartWebRCON(protocolPassword, rcontest.RefuseDrop, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
