@@ -445,8 +445,6 @@
     "logLines": "Naplósorok",
     "older": "Régebbi parancsok betöltése",
     "empty": "Még nincs parancs.",
-    "collapse": "Összecsukás",
-    "expand": "Kibontás",
     "copy": "Blokk másolása",
     "input": "Parancs",
     "send": "Küldés",
@@ -457,7 +455,12 @@
     "slashHint": "Ezen a szerveren a parancsok / jellel kezdődnek. Enélkül a játék csevegésnek veheti a beírt szöveget (a Factorio így tesz).",
     "favorites": "Kedvencek",
     "omitted_one": "⋯ {{count}} sor kihagyva",
-    "omitted_other": "⋯ {{count}} sor kihagyva"
+    "omitted_other": "⋯ {{count}} sor kihagyva",
+    "ownCommand": "Saját parancs",
+    "commandOf": "{{name}} parancsa",
+    "moreLines_one": "⋯ még {{count}} sor",
+    "moreLines_other": "⋯ még {{count}} sor",
+    "showLess": "Kevesebb megjelenítése"
   },
   "palette": {
     "open": "Parancspaletta",

@@ -461,8 +461,6 @@
     "logLines": "Wiersze logu",
     "older": "Wczytaj starsze polecenia",
     "empty": "Nie ma jeszcze poleceń.",
-    "collapse": "Zwiń",
-    "expand": "Rozwiń",
     "copy": "Kopiuj blok",
     "input": "Polecenie",
     "send": "Wyślij",
@@ -475,7 +473,14 @@
     "omitted_one": "⋯ pominięto {{count}} wiersz",
     "omitted_few": "⋯ pominięto {{count}} wiersze",
     "omitted_many": "⋯ pominięto {{count}} wierszy",
-    "omitted_other": "⋯ pominięto {{count}} wiersza"
+    "omitted_other": "⋯ pominięto {{count}} wiersza",
+    "ownCommand": "Własne polecenie",
+    "commandOf": "Polecenie: {{name}}",
+    "moreLines_one": "⋯ jeszcze {{count}} wiersz",
+    "moreLines_few": "⋯ jeszcze {{count}} wiersze",
+    "moreLines_many": "⋯ jeszcze {{count}} wierszy",
+    "moreLines_other": "⋯ jeszcze {{count}} wiersza",
+    "showLess": "Pokaż mniej"
   },
   "palette": {
     "open": "Paleta poleceń",
