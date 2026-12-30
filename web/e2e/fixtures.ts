@@ -15,6 +15,7 @@ export interface StackState {
   locked_user_id: string;
   expired_invite: string;
   control_url: string;
+  rust_addr: string;
 }
 
 interface Fixtures {

@@ -1452,9 +1452,9 @@
     "deleted": "Backup deleted.",
     "none": "No backups yet.",
     "every": "every {{span}}",
-    "everyHours_one": "every {{count}} hour",
+    "everyHours_one": "every hour",
     "everyHours_other": "every {{count}} hours",
-    "schedule": "Automatic backups run {{interval}}, the last {{keep}} are kept.",
+    "schedule": "Automatic backups run {{interval}}, number kept: {{keep}}.",
     "hint": "Manual backups stay until you delete them. A downloaded file holds all panel data, including password hashes."
   },
   "zones": {
@@ -1469,7 +1469,7 @@
     "servers_one": "{{count}} server",
     "servers_other": "{{count}} servers",
     "adminsHint": "Drag a server card to an admin to replace its admins, hold Ctrl to also assign. With the keyboard: card menu \"Move to …\" or \"Also assign to …\". Nothing is saved before the preview.",
-    "adminsHintPhone": "Use the card menu to move a server, also assign an admin or remove one. Nothing is saved before the preview.",
+    "adminsHintPhone": "Use the card menu to move a server, assign another admin or remove an admin. Nothing is saved before the preview.",
     "areaHint": "Drag servers between the zones of this area. People are shown read only.",
     "areaHintPhone": "On a phone, use \"Move to …\" in the card menu.",
     "actionsFor": "Actions for {{name}}",

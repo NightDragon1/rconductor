@@ -95,8 +95,8 @@
     "messages": "Nachrichten",
     "messagesUnread": "Nachrichten, {{number}} ungelesen",
     "desktopOnly": {
-      "all": "Einstellungen, Agents, Server verwalten, Spielprofile, Befehlslisten und Sicherungen gibt es am Desktop.",
-      "servers": "Server verwalten, Spielprofile und Befehlslisten gibt es am Desktop.",
+      "all": "Einstellungen, Agents, Serververwaltung, Spielprofile, Befehlslisten und Sicherungen gibt es am Desktop.",
+      "servers": "Serververwaltung, Spielprofile und Befehlslisten gibt es am Desktop.",
       "profiles": "Spielprofile gibt es am Desktop."
     },
     "systemLog": "Systemlog",
@@ -1429,7 +1429,7 @@
     "exporting": "Paket wird vorbereitet …"
   },
   "backups": {
-    "explain": "Kopien der Daten des Panels. Der Master-Key ist nie Teil einer Sicherung; bewahre ihn getrennt auf.",
+    "explain": "Kopien der Daten des Panels. Der Hauptschlüssel ist nie Teil einer Sicherung; bewahre ihn getrennt auf.",
     "now": "Jetzt sichern",
     "running": "Sicherung läuft …",
     "done": "Sicherung erstellt.",
@@ -1452,9 +1452,9 @@
     "deleted": "Sicherung gelöscht.",
     "none": "Noch keine Sicherungen.",
     "every": "alle {{span}}",
-    "everyHours_one": "alle {{count}} Stunde",
+    "everyHours_one": "stündlich",
     "everyHours_other": "alle {{count}} Stunden",
-    "schedule": "Automatische Sicherungen laufen {{interval}}, die letzten {{keep}} bleiben erhalten.",
+    "schedule": "Automatische Sicherungen laufen {{interval}}, aufbewahrte Anzahl: {{keep}}.",
     "hint": "Manuelle Sicherungen bleiben, bis du sie löschst. Eine heruntergeladene Datei enthält alle Daten des Panels, auch Passwort-Hashes."
   },
   "zones": {
