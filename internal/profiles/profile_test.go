@@ -313,7 +313,7 @@ var asOf = regexp.MustCompile(`^as of [0-9]{4}-(0[1-9]|1[0-2])$`)
 // status, sources are fields and no longer comments, and the profiles run
 // against a real server are tested.
 func TestShippedOrigin(t *testing.T) {
-	tested := map[string]bool{"rust": true, "minecraft-java": true, "minecraft-gtnh": true, "satisfactory": true}
+	tested := map[string]bool{"rust": true, "7-days-to-die": true, "minecraft-java": true, "minecraft-gtnh": true, "satisfactory": true}
 	files, err := filepath.Glob("../../profiles/*.yaml")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no profiles: %v", err)
