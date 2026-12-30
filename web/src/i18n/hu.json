@@ -481,7 +481,12 @@
     "blocks": "Blokkok",
     "command": "Parancs",
     "typeOrChoose": "Írjon vagy válasszon …",
-    "clearInput": "Bevitel törlése"
+    "clearInput": "Bevitel törlése",
+    "filterButton": "Szűrő",
+    "filterHidden_one": "Szűrő · {{count}} rejtett",
+    "filterHidden_other": "Szűrő · {{count}} rejtett",
+    "moreTools": "Továbbiak: sablonok, több szerver",
+    "ping": "{{ms}} ms"
   },
   "palette": {
     "open": "Parancspaletta",

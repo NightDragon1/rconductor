@@ -503,7 +503,14 @@
     "blocks": "Bloky",
     "command": "Príkaz",
     "typeOrChoose": "Napíšte alebo vyberte …",
-    "clearInput": "Vymazať zadanie"
+    "clearInput": "Vymazať zadanie",
+    "filterButton": "Filter",
+    "filterHidden_one": "Filter · {{count}} skrytá",
+    "filterHidden_few": "Filter · {{count}} skryté",
+    "filterHidden_many": "Filter · {{count}} skrytej",
+    "filterHidden_other": "Filter · {{count}} skrytých",
+    "moreTools": "Viac: šablóny, viac serverov",
+    "ping": "{{ms}} ms"
   },
   "palette": {
     "open": "Paleta príkazov",

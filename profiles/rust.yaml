@@ -5,15 +5,18 @@ schema: 1
 id: rust
 name: Rust
 kind: generic
-researched_version: "as of 2026-12"
+researched_version: "2638 (2026-12)"
 sources:
   - "https://wiki.facepunch.com/rust/useful_commands"
   - "https://xgamingserver.com/blog/rust-rcon-server-console-commands/"
   - "https://www.corrosionhour.com/rust-player-list-command/"
   - "https://github.com/gorcon/websocket"
-status: untested
+status: tested
+# Tested with a Rust Dedicated Server without players: sign-in, answers and
+# every command of the catalog. The lines of players come from the sources.
 # WebRCON needs rcon.web 1 (the default); rcon.port 28016 is the usual game
-# port + 1.
+# port + 1. After five wrong passwords the game refuses the address for 300 s,
+# the right password too.
 protocol:
   type: webrcon
   default_port: 28016

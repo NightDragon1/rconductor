@@ -78,7 +78,7 @@ func dial(t *testing.T, a Adapter) *Conn {
 // ErrAuth, a redirect is not followed, and no error names the password or
 // the address.
 func TestPROT004WrongPassword(t *testing.T) {
-	for _, refuse := range []string{rcontest.RefuseFrame, rcontest.RefuseClose, rcontest.RefuseStatus, rcontest.RefuseRedirect} {
+	for _, refuse := range []string{rcontest.RefuseDrop, rcontest.RefuseFrame, rcontest.RefuseClose, rcontest.RefuseStatus, rcontest.RefuseRedirect} {
 		t.Run(refuse, func(t *testing.T) {
 			inBubble(t, refuse, nil, func(t *testing.T, a Adapter, s *rcontest.WebRCON) {
 				_, err := a.Dial(t.Context(), "192.0.2.1:28016", "Mk-wrong")

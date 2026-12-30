@@ -456,10 +456,9 @@ export function MemberConsole() {
             onSend={send.mutate}
             offline={server.status !== 'connected'}
             user={me}
-            tools={
+            palette={
               <CommandPalette
                 serverId={id}
-                icon
                 onUse={(command) => {
                   setInput(command);
                   setWalk(-1);

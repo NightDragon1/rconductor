@@ -481,7 +481,12 @@
     "blocks": "Blocks",
     "command": "Command",
     "typeOrChoose": "Type or choose …",
-    "clearInput": "Clear the input"
+    "clearInput": "Clear the input",
+    "filterButton": "Filter",
+    "filterHidden_one": "Filter · {{count}} hidden",
+    "filterHidden_other": "Filter · {{count}} hidden",
+    "moreTools": "More: templates, several servers",
+    "ping": "{{ms}} ms"
   },
   "palette": {
     "open": "Command palette",

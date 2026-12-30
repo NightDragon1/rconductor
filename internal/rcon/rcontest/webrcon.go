@@ -19,8 +19,10 @@ import (
 
 // How a WebRCON server refuses a wrong password.
 const (
-	// RefuseFrame writes a bare close frame instead of an HTTP answer, as
-	// Rust does (gorcon/websocket knows it as the failed sign-in).
+	// RefuseDrop closes the connection without an answer, as Rust does.
+	RefuseDrop = "drop"
+	// RefuseFrame writes a bare close frame instead of an HTTP answer
+	// (gorcon/websocket knows it as the failed sign-in).
 	RefuseFrame = "frame"
 	// RefuseClose accepts the WebSocket and closes it at once.
 	RefuseClose = "close"
@@ -32,8 +34,7 @@ const (
 
 // WebRCON is a Rust-like server for tests: the password is the path of the
 // address, commands and answers are JSON with an identifier. It answers
-// each command in its own goroutine, so a slow answer comes after later
-// ones.
+// one command after the other, as the game does it.
 type WebRCON struct {
 	Addr     string
 	Password string
@@ -81,10 +82,12 @@ func (s *WebRCON) serve(w http.ResponseWriter, r *http.Request) {
 		case RefuseRedirect:
 			http.Redirect(w, r, "/elsewhere", http.StatusFound)
 			return
-		case RefuseFrame:
+		case RefuseDrop, RefuseFrame:
 			c, _, err := http.NewResponseController(w).Hijack()
 			if err == nil {
-				_, _ = c.Write([]byte{0x88, 0x02, 0x03, 0xe8})
+				if s.Refuse == RefuseFrame {
+					_, _ = c.Write([]byte{0x88, 0x02, 0x03, 0xe8})
+				}
 				_ = c.Close()
 			}
 			return
@@ -109,32 +112,50 @@ func (s *WebRCON) serve(w http.ResponseWriter, r *http.Request) {
 		s.mu.Unlock()
 		_ = c.CloseNow()
 	}()
+	// The game reads on while a command runs.
+	commands := make(chan webCommand, 100)
+	defer close(commands)
+	go func() {
+		for in := range commands {
+			s.answer(c, in)
+		}
+	}()
 	for {
 		_, data, err := c.Read(context.Background())
 		if err != nil {
 			return
 		}
-		var in struct {
-			Identifier int
-			Message    string
+		var in webCommand
+		if json.Unmarshal(data, &in) == nil {
+			commands <- in
 		}
-		if json.Unmarshal(data, &in) != nil {
-			continue
-		}
+	}
+}
+
+type webCommand struct {
+	Identifier int
+	Message    string
+}
+
+func (s *WebRCON) answer(c *websocket.Conn, in webCommand) {
+	answer := `server.maxplayers: "5"`
+	if in.Message != webEndCommand {
 		s.mu.Lock()
 		s.commands = append(s.commands, in.Message)
 		s.mu.Unlock()
-		go func() {
-			answer := in.Message
-			if s.Handler != nil {
-				answer = s.Handler(in.Message)
-			}
-			if !s.silent.Load() {
-				_ = c.Write(context.Background(), websocket.MessageText, webMessage(in.Identifier, "Generic", answer))
-			}
-		}()
+		answer = in.Message
+		if s.Handler != nil {
+			answer = s.Handler(in.Message)
+		}
+	}
+	if !s.silent.Load() {
+		_ = c.Write(context.Background(), websocket.MessageText, webMessage(in.Identifier, "Generic", answer))
 	}
 }
+
+// webEndCommand is what the adapter sends after each command to find the
+// end of its answer.
+const webEndCommand = "server.maxplayers"
 
 func webMessage(id int, kind, text string) []byte {
 	b, _ := json.Marshal(map[string]any{"Identifier": id, "Message": text, "Type": kind, "Stacktrace": ""})
@@ -157,7 +178,7 @@ func (s *WebRCON) SendRaw(text string) {
 // Silence makes the server answer no command from now on.
 func (s *WebRCON) Silence(on bool) { s.silent.Store(on) }
 
-// Commands lists the commands the server got.
+// Commands lists the commands the server got, without webEndCommand.
 func (s *WebRCON) Commands() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -30,7 +30,7 @@ import (
 // a saved server connects, and the password is in neither log nor audit.
 func TestPROT004ConnectionTest(t *testing.T) {
 	const password = "Mk-secret/a?b"
-	web, err := rcontest.StartWebRCON(password, rcontest.RefuseFrame, nil)
+	web, err := rcontest.StartWebRCON(password, rcontest.RefuseDrop, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
