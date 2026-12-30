@@ -11,8 +11,7 @@ require (
 
 require (
 	github.com/coder/websocket v1.8.15 // indirect
-	github.com/gorilla/websocket v1.5.1 // indirect
-	golang.org/x/net v0.65.0 // indirect
+	github.com/gorilla/websocket v1.5.3 // indirect
 )
 
 replace github.com/NightDragon1/rconductor => ../../../..
