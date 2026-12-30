@@ -16,10 +16,7 @@ import (
 func toAPIList(l users.CommandList) api.CommandList {
 	id, _ := uuid.Parse(l.ID)
 	owner, _ := uuid.Parse(l.OwnerID)
-	out := api.CommandList{Id: id, Name: l.Name, OwnerId: owner, Entries: []api.CommandListEntry{}}
-	if l.AreaKey != "" {
-		out.AreaKey = &l.AreaKey
-	}
+	out := api.CommandList{Id: id, Name: l.Name, OwnerId: owner, AreaKey: &l.AreaKey, Entries: []api.CommandListEntry{}}
 	for _, e := range l.Entries {
 		out.Entries = append(out.Entries, api.CommandListEntry{Path: e.Path, Passable: e.Passable})
 	}
@@ -48,7 +45,10 @@ func (s *apiServer) ListCommandLists(ctx context.Context, req api.ListCommandLis
 	}
 	out := api.CommandListList{Items: make([]api.CommandList, 0, len(ls))}
 	for _, l := range ls {
-		out.Items = append(out.Items, s.apiList(ctx, l))
+		// The empty key is an area too: the servers without a server admin.
+		if req.Params.Area == nil || l.AreaKey == area {
+			out.Items = append(out.Items, s.apiList(ctx, l))
+		}
 	}
 	return api.ListCommandLists200JSONResponse(out), nil
 }
@@ -61,11 +61,11 @@ func (s *apiServer) CreateCommandList(ctx context.Context, req api.CreateCommand
 	if e := entriesOf(req.Body.Entries); e != nil {
 		entries = *e
 	}
-	area := ""
-	if req.Body.AreaKey != nil {
-		area = *req.Body.AreaKey
+	if req.Body.AreaKey == nil {
+		_, err := s.users.CreateCommandList(ctx, adminRequest(ctx))
+		return nil, adminError(err)
 	}
-	l, err := s.users.CreateCommandListIn(ctx, adminRequest(ctx), req.Body.Name, area, entries)
+	l, err := s.users.CreateCommandListIn(ctx, adminRequest(ctx), req.Body.Name, *req.Body.AreaKey, entries)
 	if err != nil {
 		return nil, adminError(err)
 	}

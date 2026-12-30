@@ -256,11 +256,34 @@ func validHost(h string) bool {
 
 // Update changes the SMTP setup as a whole with If-Match; RCON admin only.
 // User and password are allowed only with STARTTLS or SSL. The change is
-// audited without the password (NFR-017).
+// audited without the password (NFR-017), a refused one with the code of
+// the reason, never with what was typed.
 func (s *Service) Update(ctx context.Context, req users.Request, in Input, version *int64) (View, error) {
+	const action = "settings.smtp.update"
 	if req.Actor.Role != perm.RCONAdmin {
-		return View{}, s.denied(ctx, req, "settings.smtp.update")
+		return View{}, s.denied(ctx, req, action)
 	}
+	v, err := s.update(ctx, req, in, version)
+	return v, s.refused(ctx, req, action, err)
+}
+
+// refused audits invalid input to a change of the setup and returns err.
+func (s *Service) refused(ctx context.Context, req users.Request, action string, err error) error {
+	var inv *users.InvalidError
+	if !errors.As(err, &inv) {
+		return err
+	}
+	if _, aerr := audit.Write(ctx, s.st.DB, audit.Entry{
+		Kind: audit.KindAdmin, ActorID: req.Actor.ID, ActorRole: string(req.Actor.Role), SessionID: req.SessionID,
+		TargetType: "settings", Action: action, Result: audit.ResultDenied, Reason: "invalid",
+		Payload: map[string]string{"code": inv.Code},
+	}); aerr != nil {
+		return aerr
+	}
+	return err
+}
+
+func (s *Service) update(ctx context.Context, req users.Request, in Input, version *int64) (View, error) {
 	if version == nil {
 		return View{}, users.ErrPreconditionRequired
 	}

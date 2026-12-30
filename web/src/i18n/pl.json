@@ -1217,7 +1217,7 @@
     "passwordHint": "Zmiana hasła kończy twoje pozostałe sesje.",
     "passwordChanged": "Hasło zmienione.",
     "details": "Dane konta",
-    "whoSees": "Inni widzą twoją nazwę użytkownika i zdjęcie. Imię i nazwisko, e-mail i kontakty widzą tylko osoby, które tobą zarządzają.",
+    "whoSees": "Inni widzą twoją nazwę użytkownika. Twoje zdjęcie widzą też RCON admin, osoby, które tobą zarządzają, i server admini przy wyborze użytkownika. Imię i nazwisko, e-mail i kontakty widzą tylko osoby, które tobą zarządzają.",
     "changePicture": "Zmień zdjęcie",
     "choosePicture": "Wybierz zdjęcie (PNG lub JPEG)",
     "username": "Nazwa użytkownika",

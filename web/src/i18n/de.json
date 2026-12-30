@@ -1177,7 +1177,7 @@
     "passwordHint": "Beim Ändern des Passworts enden deine anderen Sitzungen.",
     "passwordChanged": "Passwort geändert.",
     "details": "Kontodaten",
-    "whoSees": "Andere sehen deinen Benutzernamen und dein Bild. Name, E-Mail und Kontakte sieht nur, wer dich verwaltet.",
+    "whoSees": "Andere sehen deinen Benutzernamen. Dein Bild sehen auch der RCON admin, wer dich verwaltet und Server admins bei der Auswahl eines Benutzers. Name, E-Mail und Kontakte sieht nur, wer dich verwaltet.",
     "changePicture": "Bild ändern",
     "choosePicture": "Bild auswählen (PNG oder JPEG)",
     "username": "Benutzername",

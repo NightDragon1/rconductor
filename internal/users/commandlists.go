@@ -115,13 +115,17 @@ func writeEntries(ctx context.Context, q *sqlitedb.Queries, listID string, entri
 	return nil
 }
 
-// CreateCommandList creates a list in the area (M-9). Any command may be
-// listed, also one that is not in a catalog (CAT-002).
-func (s *Service) CreateCommandList(ctx context.Context, req Request, name string, entries []Entry) (CommandList, error) {
-	return s.CreateCommandListIn(ctx, req, name, "", entries)
+// CreateCommandList refuses a list that names no area (M-9).
+func (s *Service) CreateCommandList(ctx context.Context, req Request) (CommandList, error) {
+	if err := s.mayUseLists(ctx, req, "command_list.create", ""); err != nil {
+		return CommandList{}, err
+	}
+	return CommandList{}, errAreaRequired
 }
 
-// CreateCommandListIn is CreateCommandList in the area.
+// CreateCommandListIn creates a list in the area (M-9); the empty key is
+// the area of the servers without a server admin. Any command may be
+// listed, also one that is not in a catalog (CAT-002).
 func (s *Service) CreateCommandListIn(ctx context.Context, req Request, name, area string, entries []Entry) (CommandList, error) {
 	return s.createAreaList(ctx, req, name, area, entries)
 }

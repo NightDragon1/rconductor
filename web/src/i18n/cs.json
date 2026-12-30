@@ -1217,7 +1217,7 @@
     "passwordHint": "Po změně hesla skončí tvoje ostatní relace.",
     "passwordChanged": "Heslo změněno.",
     "details": "Údaje účtu",
-    "whoSees": "Ostatní vidí tvoje uživatelské jméno a obrázek. Jméno, e-mail a kontakty jen ti, kdo tě spravují.",
+    "whoSees": "Ostatní vidí tvoje uživatelské jméno. Tvůj obrázek vidí také RCON admin, ti, kdo tě spravují, a server admini při výběru uživatele. Jméno, e-mail a kontakty jen ti, kdo tě spravují.",
     "changePicture": "Změnit obrázek",
     "choosePicture": "Vyber obrázek (PNG nebo JPEG)",
     "username": "Uživatelské jméno",
