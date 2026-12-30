@@ -1,7 +1,7 @@
 # Interface
 
-> **Version:** applies to RCONductor 1.5. Parts marked (new in 1.5) or (changed in 1.5)
-> differ from 1.4, parts marked (new in 1.4) or (changed in 1.4) differ from 1.3,
+> **Version:** applies to RCONductor 1.6. Parts marked (new in 1.6) or (changed in 1.6)
+> differ from 1.5, parts marked (new in 1.5) or (changed in 1.5) differ from 1.4, parts marked (new in 1.4) or (changed in 1.4) differ from 1.3,
 > parts marked (changed in 1.3) differ from 1.2, parts marked (new in 1.2) are not in 1.1, parts marked (new in 1.1) are not in 1.0.
 
 The interface comes in several languages (changed in 1.5, see [Languages](#languages-new-in-15))
@@ -29,6 +29,7 @@ of an area.
 | Command lists | yes | of his areas | – | – |
 | Agents | yes | – | – | – |
 | Settings | yes | – | – | – |
+| Backups (new in 1.6) | yes | – | – | – |
 | System log (new in 1.2) | yes | – | – | – |
 
 (changed in 1.5) The head of the side bar shows the full name "ShadowGhost.NET RCONductor".
@@ -72,8 +73,9 @@ The tabs are Profile and Assignments, plus the second factor. Pages with tabs sh
 title, one line of subtitle (long text is shortened; hover for the full text) and
 below it the tab bar, always at the same height. Servers and a server use the same layout.
 
-**Profile** has the card **Account details**: "Others see your username and picture.
-Name, email and contacts only those who manage you." It holds the picture (**Change
+**Profile** has the card **Account details**: "Others see your username. Your
+picture is also shown to the RCON admin, to those who manage you and to server admins
+choosing a user. Name, email and contacts only to those who manage you." It holds the picture (**Change
 picture**), **Username**\* (after a change it stays locked for 14 days; meanwhile the hint "You can change it once every 14 days. Next change: <date>" names the date),
 **First name**, **Last name**, **Email address**\* ("For notifications and to recover
 your account."), (new in 1.5) **Language** and **Contacts** (**Add contact**). Required
@@ -162,6 +164,36 @@ status, "since" and load. The RCON admin also sees the agent version, the warnin
 older than panel" if it applies, and hosts without any server; a host opens its agent.
 The server admin sees the hosts of his servers, without agent details.
 
+## Player lists (changed in 1.6)
+
+For many games the panel now reads the list of players online, see
+[Supported games](https://github.com/NightDragon1/rconductor/wiki/Supported-games). If
+the game tells an ID, the lists show it behind the name, so two players with the same
+name stay apart. Picking a player puts the name or the ID into the command, whatever
+the game's kick and ban commands take. If the answer of the game cannot be read, the
+list counts as unknown, not as empty.
+
+## Server connection (new in 1.6)
+
+The server form follows the protocol of the game profile: it asks for the **RCON
+password**, the **Admin password** (Palworld REST API) or the API token with its
+certificate (Satisfactory). For every connection that is not encrypted, which is all
+but the Satisfactory HTTPS API, a note says so below the password; see
+[Connections to game servers](technical.md#connections-to-game-servers-new-in-16).
+
+## Backups (new in 1.6)
+
+**Backups** under Administration, for the RCON admin and on the desktop, lists the
+copies of the panel database with time, kind (Automatic, Manual, Before update) and
+size. **Back up now** writes one at once; only one backup runs at a time. **Download**
+saves the file, **Delete** removes it after a question. Manual backups stay until you
+delete them. Creating, downloading and deleting are in the audit.
+
+A backup holds all panel data, including password hashes, so keep downloaded files safe.
+It never holds the master key: back up `/secrets/master.key` separately, else the RCON
+passwords have to be entered again after a restore. Restoring is not done in the
+panel, see [Restoring a backup](installation.md#restoring-a-backup).
+
 ## Ports and volumes (new in 1.1)
 
 The server admin sees the game ports of his servers, the RCON admin also the RCON
@@ -182,14 +214,47 @@ restart mechanism is in place, such as Docker `restart: unless-stopped`.
 | Tab | For | Content |
 | --- | --- | --- |
 | Overview | all | status and players, for admins load; (new in 1.1) game version, for admins ports and volumes with their size and its age |
-| Console | all | admins: free input, one block per command, timeline, tracks for own commands, others' commands and logs; (new in 1.1) templates, one command to several servers. Moderators and supporters: see [Console of moderators and supporters](#console-of-moderators-and-supporters-changed-in-14) |
+| Console | all | admins: free input, see [Console](#console-changed-in-16); (new in 1.1) templates, one command to several servers. Moderators and supporters: see [Console of moderators and supporters](#console-of-moderators-and-supporters-changed-in-14) |
 | Logs | admins | container logs over the agent, only while the view is open |
 | History | all | past commands by role (see [roles](roles.md#who-sees-what)); (new in 1.1) moderators and supporters also see those of the others on their servers, a switch shows only your own |
 
-In the console, Tab takes the first suggestion and the arrow keys walk through your
-own commands. When every command of the server starts with `/`, as in Factorio, input
-without the `/` shows a hint before you send it: such games may take it as chat and
-not answer. The console leaves the text as you typed it.
+### Console (changed in 1.6)
+
+The console reads like a log: one line per command with the time, a symbol and the
+text. Your own commands, commands of others (with their name), log lines and server
+messages have different symbols and colors. A one-line answer follows the command after
+an arrow, a longer one stands below it, and a failed one is red. Hover over the symbol
+for date, user and role. The button at the end of the line copies the command with its
+answer. The narrow bar on the right marks your commands and errors; click a mark to
+jump there.
+
+**Tracks and filter.** Switch **Own commands**, **Others' commands**, **Logs** (servers
+with an agent) and **Server messages** on and off, and type into the filter to show
+only matching lines.
+
+**Server messages** (new in 1.6). Rust, DayZ and Arma 3 send messages nobody asked
+for, such as chat or joins. The server admin and the RCON admin see them in the
+console. They are masked like container logs and not stored: a newly opened page starts
+empty. Very long lines are cut, and if messages arrive faster than the panel passes
+them on, a mark says how many were left out.
+
+**Input** (changed in 1.6). Switch between two kinds, the choice is kept per browser:
+
+- **Text** (default): as you type, the list above the input suggests commands, online
+  players (by name or ID) and fixed values. Tab or a click takes a suggestion, the arrow
+  keys choose in the list, and Escape closes it. With the list closed, Up recalls your
+  earlier commands. Grey text behind the input names what is still missing, optional
+  parameters in brackets.
+- **Blocks** (new in 1.6, desktop only): the command and each parameter are a block.
+  Click a block to change only that one; **+ name** adds an optional parameter. **Send**
+  stays disabled until the required values are there.
+
+Both kinds send the same text, and the panel checks it like any command. The buttons
+beside the input open the command palette, **Templates** and **Several servers**.
+
+When every command of the server starts with `/`, as in Factorio, input without the `/`
+shows a hint before you send it: such games may take it as chat and not answer. The
+console leaves the text as you typed it.
 
 ### Console of moderators and supporters (changed in 1.4)
 
@@ -199,7 +264,8 @@ parameters, and wrappers such as `execute … run` are blocked. A refused comman
 its reason in the console, for example "Not in your command list" or a parameter
 error, and is in the audit. The quick pick and the command palette list the commands
 of your list with the fields from the game profile; player names come from the player
-list. The console shows only the answers to your own commands, no container logs and
+list. (changed in 1.6) The console has the same lines and the same input as that of the
+admins, without tracks and marks. It shows only the answers to your own commands, no container logs and
 nothing of other users. A change of your assignment or list works from the next
 command. History stays a tab of its own.
 
@@ -334,7 +400,7 @@ their area. Under Users, an assignment is made and removed in the side panel
 accounts without an assignment with the day they will be deleted.
 (new in 1.4) An invitation that waits for approval shows **Waiting for approval** in
 the list. A server admin of the area and the RCON admin release it with **Approve**;
-the person who made it never can. On a phone the list only reads.
+the person who made it never can.
 
 (new in 1.2) Settings are in groups such as Security, Users, Servers and commands,
 Agents and System. From 1024 px wide one group shows at a time, picked from
@@ -383,13 +449,37 @@ admin can change this list on the servers of his scope, but no other field of th
 server. How the profiles combine is in the [technical
 notes](technical.md#several-profiles-per-server).
 
-## On a phone
+## On a phone (changed in 1.6)
 
-Cards, the command page and the console work fully. The side bar becomes a menu and
-server actions move to a menu in the head. The administration only reads, with three
-exceptions for emergencies: lock, unlock and ending sessions, each with a dialog.
-(new in 1.4) Under Zones, **Move to …** in the card menu also works on a phone.
-(changed in 1.4) The tab Topology is not shown on a phone; its address leads to Cards.
+Below 768 px the interface shows a compact view: you can run your servers and manage
+users and zones, while setting up the panel stays on the desktop. The side bar becomes
+a menu, and the head has a letter with the number of unread messages and your profile.
+
+**Start page.** First **Needs attention**, then **Your servers**: all servers as rows,
+grouped by zone, with status and players, for admins also CPU and RAM. Tap a row to
+open its console.
+
+| On the phone | Desktop only |
+| --- | --- |
+| Overview, Consoles (cards), server pages with console, logs and history, Start, Stop, Restart | Game profiles |
+| Users: invite or assign, approve, lock, sessions, reset password and second factor, remove | Manage servers |
+| Zones: move servers and admins with the card menu, create, rename, delete | Command lists |
+| Messages, your profile | Agents, Settings |
+| Audit, System log, Topology (view only) | Backups |
+
+Who may see which page is as in [Navigation](#navigation). A page for the desktop, opened
+by its address, says **This page is made for the desktop**. There are no mass actions on
+users. Unlocking and ending sessions ask first.
+
+**Topology.** Move the picture with your finger, zoom with the two buttons, and tap a
+server to open it.
+
+**Console.** **Filter** opens the tracks and the search field and tells how many tracks
+are hidden. **Templates** and **Several servers** are in the menu beside it, the command
+palette left of the input. Up to four suggestions stand as rows above the input, players
+with ID and, if the game tells it, ping. The **Blocks** input is not offered. Long
+answers show their first lines and a button for the rest; tap a line for time, user and
+copying.
 
 ## Text from game servers
 

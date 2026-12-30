@@ -1,5 +1,47 @@
 # Technical notes
 
+## Connections to game servers (new in 1.6)
+
+The game profile of a server decides how the panel talks to it.
+
+| Connection | Games | What the server needs | Default port |
+| --- | --- | --- | --- |
+| Source RCON | most games, such as Minecraft, Source engine, ARK, Factorio, Squad, Valheim | RCON switched on; Valheim needs the mod [ValheimRcon](https://github.com/Tristan-dvr/ValheimRcon) | per game |
+| WebRCON | Rust | `rcon.web 1` (the default) and an RCON password | 28016 |
+| BattlEye RCon (UDP) | DayZ, Arma 3 | `RConPort` and `RConPassword` in `BEServer_x64.cfg` | 2306 (an example; the game has none) |
+| Telnet | 7 Days to Die | `TelnetEnabled`, `TelnetPort` and `TelnetPassword` in `serverconfig.xml`; without a password the game listens on its own host only | 8081 |
+| HTTP API | Palworld | `RESTAPIEnabled=True`; the password is the `AdminPassword` | 8212 |
+| HTTPS API | Satisfactory | an API token, see [below](#certificates-of-game-servers-with-an-https-api) | 7777 |
+
+The port can be changed in the server form. For Valheim the mod's port is the game port
+plus 2 unless its configuration says otherwise. DayZ and Arma 3 have no command to save.
+
+**Only HTTPS is encrypted.** Over all other connections the password and your commands
+can be read on the network. Keep the panel and the game servers in a network you trust,
+or connect them through a VPN, and never publish these ports to the internet. The
+encrypted connection between panel and agent does not carry them: the panel connects to
+the game server directly.
+
+**Wrong password.** After a game refused the password over WebRCON, BattlEye or Telnet,
+the panel waits 60 seconds before it tries again. Changing the password, host, port or
+game profile's protocol ends the wait at once. A BattlEye server that does not answer at
+all shows as unreachable: BattlEye is then off or has no password.
+
+**Telnet (7 Days to Die).** The game marks no end of an answer and writes its log into
+the same connection. Therefore:
+
+- A line of an answer that looks like a line of the server log is missing in the output.
+- At each sign-in and after each command the panel sends an unknown command of its own
+  to find the end. The game's log gets one extra line for each, also for the player list.
+
+**Palworld.** Pocketpair has deprecated RCON in favour of the REST API. Servers you set
+up before keep their profile, now called "Palworld (RCON, deprecated)". To move, give
+the server the profile "Palworld (REST API)", check the port and enter the admin
+password. The console takes these commands: `info`, `players`, `settings`, `metrics`,
+`game-data`, `save`, `stop`, `announce <message>`, `kick <userid> [message]`,
+`ban <userid> [message]`, `unban <userid>`, `shutdown <seconds> [message]` (1 to 3600).
+Anything else is refused. Answers show as indented JSON, password fields hidden.
+
 ## Game profiles
 
 A game profile is a YAML file with the rules of a game: syntax, ports and a command
@@ -18,6 +60,7 @@ fields of the command page.
 | Aliases | a file has at most 100 YAML aliases |
 | Anchors | an anchored value must not contain aliases |
 | Nesting | lists and mappings nest at most 64 levels deep |
+| Protocols and player lists (new in 1.6) | `protocol.type` is one of `source-rcon`, `http-api`, `webrcon`, `battleye`, `telnet`. A `players` block with `mode: lines` reads one player per line: `pattern` needs the group `name`, `id` and `ping` are optional; `insert: id` puts the ID into commands; `empty_pattern` recognizes "nobody online". An older panel refuses a profile with these fields |
 | Empty values | a field is written with a value or left out; `null` and a key without a value are refused, write `[]` or `""` for an empty value |
 
 ### Shipped profiles
@@ -165,6 +208,7 @@ fingerprint.
 | RCON passwords | AES-256-GCM with the master key from `/secrets/master.key` (32 random bytes) |
 | User passwords | Argon2id, never reversible |
 | Session IDs, tokens | only hashes are stored |
+| Connections to game servers | only HTTPS APIs are encrypted, see [Connections](#connections-to-game-servers-new-in-16) |
 | Agent connection | TLS 1.3 with pinned keys |
 | Web interface | no TLS of its own; use a reverse proxy |
 
@@ -205,4 +249,6 @@ answered with 409.
 
 (new in 1.5) Refusals carry a `code` and its `params` beside the English `detail`, so
 scripts should match on `code`, not on text. A server's runtime has `state` and
-`state_since` for every role, and a user has a `language`. See `api/openapi.yaml`.
+`state_since` for every role, and a user has a `language`. (new in 1.6) A player list
+also has `entries` with `name`, `id`, `ping` and `value`, `/backups` manages backups,
+and the topic `server.<id>.feed` carries server messages. See `api/openapi.yaml`.

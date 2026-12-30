@@ -1,6 +1,7 @@
 # Configuration
 
-> **Version:** applies to RCONductor 1.5. Parts marked (new in 1.5) are not in 1.4,
+> **Version:** applies to RCONductor 1.6, which adds no variable and no setting.
+> Parts marked (new in 1.5) are not in 1.4,
 > parts marked (new in 1.4) are not in 1.3,
 > parts marked (new in 1.1) are not in 1.0.
 

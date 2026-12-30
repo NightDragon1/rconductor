@@ -17,11 +17,13 @@
 # ShadowGhost.NET Game RCONductor
 
 RCONductor is a self-hosted web panel for RCON-capable game servers with
-fine-grained roles and permissions. Containers are controlled only by a small
+fine-grained roles and permissions. It speaks Source RCON, WebRCON (Rust), BattlEye
+RCon (DayZ, Arma 3), Telnet (7 Days to Die) and the APIs of Satisfactory and Palworld. Containers are controlled only by a small
 agent per game host; the panel never touches the Docker socket.
 
 Run it only in your LAN or behind a VPN. The web port speaks plain HTTP; TLS
-is the job of a reverse proxy. Never publish the RCON port of a game server.
+is the job of a reverse proxy. Never publish the RCON port of a game server: most
+game consoles are not encrypted.
 
 > Use the newest release. Only the two newest version series are checked for
 > vulnerabilities: the newest one gets every fix, the one before it only fixes for high
@@ -137,8 +139,8 @@ one, are in [deploy/compose](https://github.com/NightDragon1/rconductor/tree/mai
 
 | Tag | Points to |
 | --- | --- |
-| `1.5` or `1.5.1` | exactly this release, never moves |
-| `1.5.x` | the newest release of the series 1.5, with its fixes |
+| `1.6` or `1.6.1` | exactly this release, never moves |
+| `1.6.x` | the newest release of the series 1.6, with its fixes |
 | `1.x` or `1` | the newest release of version 1 |
 | `latest` | the newest release of all; it also moves to a new major version, so better use `1.x` |
 

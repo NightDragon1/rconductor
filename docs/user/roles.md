@@ -1,6 +1,7 @@
 # Roles and rights
 
-> **Version:** applies to RCONductor 1.5. (changed in 1.4) Server groups and user
+> **Version:** applies to RCONductor 1.6. Parts marked (new in 1.6) or (changed in 1.6)
+> differ from 1.5. (changed in 1.4) Server groups and user
 > groups are gone; rights come from server admins, zones and assignments.
 
 The backend checks every request; the interface only hides what you may not use.
@@ -29,6 +30,8 @@ of that server. Without either, a server does not exist for you.
 - A new server starts in **Unassigned** of its area.
 - A **command list** belongs to an area too; when you create one, the field **Area** names it (hidden if you have only one area).
 - Servers without any admin form one area as well; only the RCON admin manages it.
+  (changed in 1.6) The API accepts a command list for that area (`area_key` empty); the
+  Command lists page does not offer it yet.
 
 When the RCON admin changes the admins of servers, the zones follow:
 
@@ -71,8 +74,9 @@ assignment, or create a link. A link names a role, zones of one area, a command
 list and, for a moderator, whether he may manage supporters.
 
 - **Existing user** is a search field with a list: type at least 2 characters of the
-  username, then pick with the arrow keys and Enter, or click. The search covers all
-  active accounts and shows only username and picture. Not listed are you, RCON
+  username, then pick with the arrow keys and Enter, or click. Only the RCON admin and
+  server admins have this search. It covers all active accounts and shows only username
+  and picture. Not listed are you, RCON
   admins, the emergency admin, locked accounts, the server admins of the area and
   users already assigned in a chosen zone. Zones where the chosen user is already
   assigned are greyed out ("already assigned"). So a server admin can also assign
@@ -162,8 +166,9 @@ message on an open connection.
 
 ## Who sees what
 
-First name, last name, picture and contact details are visible to the user, the RCON admin
-and whoever manages that user. Everyone else sees only the username. Server admins
+First name, last name and contact details are visible to the user, the RCON admin and
+whoever manages that user. The picture is also shown to server admins who search for an
+existing user to assign. Everyone else sees only the username. Server admins
 who share an area see each other read only.
 
 Moderators and supporters never see agent data such as load or containers. (new in 1.5)
@@ -182,6 +187,10 @@ servers a user may reach:
 
 The role at the time of the command counts, also when the user changed role or
 was deleted later. Every role can narrow the view to its own commands.
+
+(new in 1.6) Server messages of a game server, as Rust, DayZ and Arma 3 send them,
+and the backups of the panel are not for every role: server messages go to the server
+admin of the server and the RCON admin, backups to the RCON admin only.
 
 ## The emergency admin
 

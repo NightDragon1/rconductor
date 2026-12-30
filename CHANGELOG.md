@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.6
+
+### New
+- Console like a log: one line per command, marks on the scroll bar, tracks and filter, suggestions for commands, players and values, input as text or blocks (CMD-012 to CMD-015).
+- New connections: Rust, DayZ, Arma 3, 7 Days to Die, Palworld over its REST API and Valheim with the mod ValheimRcon; server messages of Rust, DayZ and Arma 3 for admins (PROT-004, PROT-006, CAT-010).
+- Player lists for more games, with the player ID where the game tells it (SRV-010).
+- Backups page for the RCON admin: list, back up now, download, delete; the master key is never included (NFR-022).
+- Health check in both images: an unpaired agent shows as unhealthy (NFR-020).
+- On a phone: new start page, manage users and zones, view the topology, console with filter and tools (UI-012, UI-031).
+
+### Changed
+- Palworld: existing servers keep RCON, now "Palworld (RCON, deprecated)"; switching to the REST API is up to you (PROT-006).
+- The server form warns for every connection that is not encrypted, Source RCON included; after a refused password on WebRCON, BattlEye and Telnet the panel waits 60 s (PROT-004).
+- Settings, agents, manage servers, game profiles, command lists and backups are on the desktop only (UI-012).
+
+### Fixed
+- The API accepts a command list for servers without a server admin; refused mail settings are in the audit; your profile says correctly who sees your picture (ROLE-014, NFR-017, AUTH-009).
+
+### Security
+- Server messages are masked like container logs and never stored; password fields in Palworld answers are hidden; backup downloads are in the audit (UI-022, PROT-006, NFR-022).
+
 ## 1.5
 
 ### New
