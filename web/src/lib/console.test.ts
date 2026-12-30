@@ -7,7 +7,9 @@ import {
   addDelivery,
   addGap,
   addLogLines,
+  addMessages,
   isRunning,
+  marksOf,
   RUNNING_MS,
   bufferOwner,
   bufferWriter,
@@ -16,6 +18,7 @@ import {
   emptyBuffer,
   MAX_COMMANDS,
   MAX_LOG_LINES,
+  MAX_MESSAGES,
   ownCommands,
   resetBuffers,
   updateBuffer,
@@ -70,7 +73,7 @@ describe('console buffer', () => {
       cmd('b', 3, 'other', { pseudonym: 'mod' }),
     ]);
     b = addLogLines(b, ['joined'], at(2));
-    const all = { own: true, others: true, logs: true };
+    const all = { own: true, others: true, logs: true, messages: true };
     expect(visible(b, all, '', 'me').map((x) => x.kind)).toEqual(['cmd', 'log', 'cmd']);
     expect(visible(b, { ...all, others: false }, '', 'me')).toHaveLength(2);
     expect(visible(b, { ...all, logs: false }, '', 'me')).toHaveLength(2);
@@ -300,7 +303,92 @@ describe('earlier lines', () => {
 
 // Display limits of the console in the browser: a change of a value must
 // be deliberate.
-it('keeps the console limits at 1000 commands and 500 log lines', () => {
+it('keeps the console limits at 1000 commands, 500 log lines and 500 messages', () => {
+  expect(MAX_MESSAGES).toBe(500);
   expect(MAX_COMMANDS).toBe(1000);
   expect(MAX_LOG_LINES).toBe(500);
+});
+
+describe('messages of the game server (PROT-004, CMD-014)', () => {
+  const ts = '2026-12-15T10:00:00Z';
+  const take = (b: ConsoleBuffer, first: number, lines: string[], omitted = 0, run = 'r') =>
+    addMessages(b, { lines, first, run, omitted }, ts);
+  const text = (b: ConsoleBuffer) =>
+    b.msgs.flatMap((m) => (m.gap !== undefined ? [`gap ${m.gap}`] : m.lines));
+
+  it('takes repeated texts by their numbers and nothing twice', () => {
+    let b = take(emptyBuffer, 1, ['hi', 'hi']);
+    b = take(b, 2, ['hi', 'hi']);
+    expect(text(b)).toEqual(['hi', 'hi', 'hi']);
+  });
+
+  it('marks what was left out, on the way or by the limit', () => {
+    let b = take(emptyBuffer, 1, ['a']);
+    // Away for a while: 2 to 4 passed.
+    b = take(b, 5, ['b']);
+    expect(text(b)).toEqual(['a', 'gap 3', 'b']);
+    // Left out over the limit, with and without a number of their own.
+    b = take(b, 6, ['c'], 7);
+    b = take(b, 16, ['d'], 9);
+    expect(text(b).slice(3)).toEqual(['gap 7', 'c', 'gap 9', 'd']);
+    // Only left out so far: one mark with those that follow.
+    b = take(b, 17, [], 2);
+    b = take(b, 17, ['e'], 1);
+    expect(text(b).slice(-2)).toEqual(['gap 3', 'e']);
+  });
+
+  it('starts to count again with a new run', () => {
+    expect(text(take(take(emptyBuffer, 9, ['a']), 1, ['b'], 0, 's'))).toEqual(['a', 'b']);
+  });
+
+  it('keeps the newest 500 and leaves logs and commands alone', () => {
+    let b = addLogLines(emptyBuffer, ['log'], ts);
+    for (let i = 0; i < 12; i++) {
+      b = take(
+        b,
+        i * 50 + 1,
+        Array.from({ length: 50 }, (_, j) => `m${i * 50 + j + 1}`),
+      );
+    }
+    expect(text(b)).toHaveLength(500);
+    expect(text(b)[0]).toBe('m101');
+    expect(b.logs).toHaveLength(1);
+  });
+
+  it('are a track of their own, filtered line by line', () => {
+    const b = take(addLogLines(emptyBuffer, ['log'], ts), 1, ['Jonas joined', 'Edda left']);
+    const off = { own: true, others: true, logs: false, messages: false };
+    expect(visible(b, off, '', 'me')).toEqual([]);
+    const on = { ...off, messages: true };
+    expect(visible(b, on, '', 'me').map((x) => x.kind)).toEqual(['msg']);
+    expect(visible(b, on, 'edda', 'me')).toMatchObject([{ lines: ['Edda left'] }]);
+  });
+});
+
+describe('marks on the scroll bar (CMD-013)', () => {
+  const now = Date.parse(at(10_000));
+  const failed: Partial<CmdBlock> = { result: 'error', reason: 'timeout' };
+
+  it('stand at the share of the list, for commands only', () => {
+    let b = addCommands(emptyBuffer, [cmd('a', 1), cmd('c', 3, 'other', failed)]);
+    b = addLogLines(b, ['line'], at(2));
+    const items = visible(b, { own: true, others: true, logs: true, messages: true }, '', 'me');
+    // Lines at 0, 100 and 200 of 400 px, on a bar of 204 px: 200 px to go.
+    expect(marksOf(items, (i) => i * 100, 400, 204, now)).toEqual([
+      { index: 0, top: 0, command: 'cmd a', error: false },
+      { index: 2, top: 100, command: 'cmd c', error: true },
+    ]);
+  });
+
+  it('count as one below 4 px; of 1000 commands no failed one is lost', () => {
+    const items = Array.from({ length: MAX_COMMANDS }, (_, i) =>
+      cmd(`${i}`, i, 'me', i === 501 ? failed : {}),
+    );
+    const marks = marksOf(items, (i) => i * 16, 16_000, 404, now);
+    expect(marks.length).toBeLessThanOrEqual(101);
+    marks.slice(1).forEach((m, i) => {
+      expect(m.top - (marks[i]?.top ?? 0)).toBeGreaterThanOrEqual(4);
+    });
+    expect(marks.filter((m) => m.error)).toMatchObject([{ index: 501 }]);
+  });
 });

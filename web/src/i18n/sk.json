@@ -1,6 +1,5 @@
 {
   "app": {
-    "name": "RCONductor",
     "nameStart": "RCON",
     "nameEnd": "ductor",
     "loading": "Načítava sa…",
@@ -94,8 +93,19 @@
     "backups": "Zálohy",
     "profile": "Tvoj profil",
     "messages": "Správy",
+    "messagesUnread": "Správy, neprečítané: {{number}}",
+    "desktopOnly": {
+      "all": "Nastavenia, agenti, správa serverov, herné profily, zoznamy príkazov a zálohy sú na počítači.",
+      "servers": "Správa serverov, herné profily a zoznamy príkazov sú na počítači.",
+      "profiles": "Herné profily sú na počítači."
+    },
     "systemLog": "Systémový log",
     "zones": "Zones"
+  },
+  "desktopOnly": {
+    "title": "Táto stránka je určená pre počítač",
+    "text": "Ak ju chceš použiť, otvor RCONductor na väčšej obrazovke.",
+    "back": "Späť na prehľad"
   },
   "home": {
     "explain": "Čo teraz vyžaduje tvoju pozornosť. Úplný zoznam serverov je v časti Konzoly.",
@@ -480,7 +490,12 @@
     "moreLines_few": "⋯ ešte {{count}} riadky",
     "moreLines_many": "⋯ ešte {{count}} riadka",
     "moreLines_other": "⋯ ešte {{count}} riadkov",
-    "showLess": "Zobraziť menej"
+    "showLess": "Zobraziť menej",
+    "messages": "Správy servera",
+    "messagesOmitted_one": "⋯ {{count}} správa vynechaná",
+    "messagesOmitted_few": "⋯ {{count}} správy vynechané",
+    "messagesOmitted_many": "⋯ {{count}} správy vynechanej",
+    "messagesOmitted_other": "⋯ {{count}} správ vynechaných"
   },
   "palette": {
     "open": "Paleta príkazov",
@@ -1647,6 +1662,12 @@
     "allMessages": "Všetky správy",
     "yours": "Tvoje servery",
     "allServers": "Všetky konzoly"
+  },
+  "phoneStart": {
+    "players_one": "{{count}} hráč",
+    "players_few": "{{count}} hráči",
+    "players_many": "{{count}} hráča",
+    "players_other": "{{count}} hráčov"
   },
   "layout": {
     "required": "povinné",

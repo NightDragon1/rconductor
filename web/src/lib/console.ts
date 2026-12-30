@@ -37,21 +37,30 @@ export interface LogBlock {
   gap?: number;
 }
 
-export type Block = CmdBlock | LogBlock;
+// MsgBlock holds messages the game server sent unasked (PROT-004), kept and
+// counted like log lines.
+export interface MsgBlock extends Omit<LogBlock, 'kind'> {
+  kind: 'msg';
+}
+
+export type Block = CmdBlock | LogBlock | MsgBlock;
 
 // Limits per server (G3): commands and log lines are counted apart, so
 // logs never push commands out.
 export const MAX_COMMANDS = 1000;
 export const MAX_LOG_LINES = 500;
+export const MAX_MESSAGES = 500;
 
 export interface ConsoleBuffer {
   cmds: CmdBlock[];
   logs: LogBlock[];
+  msgs: MsgBlock[];
   loaded: boolean; // the first page of the history is in
   cursor?: string; // next older page of the history
   epoch?: number; // counts refills: an older page from before one is void
   running?: number; // commands to this server without an answer yet
   logPos?: { run: string; last: number }; // number of the newest line held
+  msgPos?: { run: string; last: number }; // the same for the messages
 }
 
 // A delivery of log lines; first numbers its first line within run.
@@ -62,7 +71,7 @@ export interface LogDelivery {
   run?: string;
 }
 
-export const emptyBuffer: ConsoleBuffer = { cmds: [], logs: [], loaded: false };
+export const emptyBuffer: ConsoleBuffer = { cmds: [], logs: [], msgs: [], loaded: false };
 
 const byTime = (a: { ts: string }, b: { ts: string }) => Date.parse(a.ts) - Date.parse(b.ts);
 
@@ -91,11 +100,12 @@ export function isRunning(b: CmdBlock, now: number): boolean {
   return b.reason === 'not_answered' && now - Date.parse(b.ts) < RUNNING_MS;
 }
 
-export type Tone = 'own' | 'others' | 'log' | 'error';
+export type Tone = 'own' | 'others' | 'log' | 'message' | 'error';
 
 // tone tells whose a block is, or that its command failed (CMD-013).
 export function tone(b: Block, me: string | undefined, now: number): Tone {
   if (b.kind === 'log') return 'log';
+  if (b.kind === 'msg') return 'message';
   if (b.result !== 'ok' && !isRunning(b, now)) return 'error';
   return b.userId === me ? 'own' : 'others';
 }
@@ -151,23 +161,54 @@ export function addGap(buf: ConsoleBuffer, omitted: number, ts: string): Console
 // lines over MAX_LOG_LINES.
 export function addLogLines(buf: ConsoleBuffer, lines: string[], ts: string): ConsoleBuffer {
   if (lines.length === 0) return buf;
-  const logs = [...buf.logs, { kind: 'log' as const, id: `log-${++logSeq}`, ts, lines }];
+  const added: LogBlock = { kind: 'log', id: `log-${++logSeq}`, ts, lines };
+  return { ...buf, logs: newest([...buf.logs, added], MAX_LOG_LINES) };
+}
+
+// newest drops the oldest lines over max.
+function newest<B extends LogBlock | MsgBlock>(blocks: B[], max: number): B[] {
+  const out = [...blocks];
   // A mark of a gap counts as one line (G3).
-  const size = (l: LogBlock) => (l.gap !== undefined ? 1 : l.lines.length);
-  let total = logs.reduce((n, l) => n + size(l), 0);
-  while (total > MAX_LOG_LINES && logs.length > 0) {
-    const first = logs[0];
+  const size = (l: B) => (l.gap !== undefined ? 1 : l.lines.length);
+  let total = out.reduce((n, l) => n + size(l), 0);
+  while (total > max && out.length > 0) {
+    const first = out[0];
     if (!first) break;
-    const drop = total - MAX_LOG_LINES;
+    const drop = total - max;
     if (size(first) <= drop) {
-      logs.shift();
+      out.shift();
       total -= size(first);
     } else {
-      logs[0] = { ...first, lines: first.lines.slice(drop) };
+      out[0] = { ...first, lines: first.lines.slice(drop) };
       total -= drop;
     }
   }
-  return { ...buf, logs };
+  return out;
+}
+
+// addMessages takes a delivery of server.<id>.feed: a new subscription
+// starts empty, so the count alone tells what is new. Messages left out,
+// here or on the way, leave a mark.
+export function addMessages(
+  buf: ConsoleBuffer,
+  d: { lines: string[]; first: number; run: string; omitted: number },
+  ts: string,
+): ConsoleBuffer {
+  const pos = buf.msgPos?.run === d.run ? buf.msgPos.last : undefined;
+  const fresh = pos === undefined ? d.lines : d.lines.slice(Math.max(0, pos + 1 - d.first));
+  const gap = Math.max(d.omitted, pos === undefined ? 0 : d.first - pos - 1);
+  const msgs = [...buf.msgs];
+  const last = msgs[msgs.length - 1];
+  if (gap > 0) {
+    if (last?.gap !== undefined) msgs[msgs.length - 1] = { ...last, gap: last.gap + gap };
+    else msgs.push({ kind: 'msg', id: `msg-${++logSeq}`, ts, lines: [], gap });
+  }
+  if (fresh.length > 0) msgs.push({ kind: 'msg', id: `msg-${++logSeq}`, ts, lines: fresh });
+  return {
+    ...buf,
+    msgs: newest(msgs, MAX_MESSAGES),
+    msgPos: { run: d.run, last: Math.max(pos ?? 0, d.first + d.lines.length - 1) },
+  };
 }
 
 // prependTail puts earlier lines from logs.tail before the buffer. The tail
@@ -197,6 +238,7 @@ export interface Tracks {
   own: boolean;
   others: boolean;
   logs: boolean;
+  messages: boolean;
 }
 
 // visible merges the shown tracks in time order and applies the filter
@@ -214,8 +256,50 @@ export function visible(
     (c) =>
       (c.userId === me ? tracks.own : tracks.others) && hit(c.command, c.response, c.pseudonym),
   );
-  const logs = tracks.logs ? buf.logs.filter((l) => hit(...l.lines)) : [];
-  return [...cmds, ...logs].sort(byTime);
+  // Of a delivery only the lines that fit; a mark of a gap never does.
+  const fitting = <B extends LogBlock | MsgBlock>(blocks: B[]) =>
+    q
+      ? blocks
+          .map((b) => ({ ...b, lines: b.lines.filter((l) => hit(l)) }))
+          .filter((b) => b.lines.length > 0)
+      : blocks;
+  const logs = tracks.logs ? fitting(buf.logs) : [];
+  const msgs = tracks.messages ? fitting(buf.msgs) : [];
+  return [...cmds, ...logs, ...msgs].sort(byTime);
+}
+
+// MARK_GAP is the least distance of two marks in px (Design 11.1).
+export const MARK_GAP = 4;
+
+export interface Mark {
+  index: number; // of the block to go to
+  top: number; // px on the bar
+  command: string;
+  error: boolean;
+}
+
+// marksOf places a mark for every command on a bar of the given height, at
+// the share of the list where its line starts (CMD-013). Marks closer than
+// MARK_GAP count as one, and a failed command goes first.
+export function marksOf(
+  items: Block[],
+  start: (index: number) => number,
+  total: number,
+  height: number,
+  now: number,
+): Mark[] {
+  const out: Mark[] = [];
+  for (const [index, b] of items.entries()) {
+    if (b.kind !== 'cmd') continue;
+    const top = total > 0 ? (start(index) / total) * (height - MARK_GAP) : 0;
+    const error = tone(b, undefined, now) === 'error';
+    const last = out[out.length - 1];
+    if (!last || top - last.top >= MARK_GAP) out.push({ index, top, command: b.command, error });
+    else if (error && !last.error) {
+      out[out.length - 1] = { index, top: last.top, command: b.command, error };
+    }
+  }
+  return out;
 }
 
 // missingSlash reports whether the input lacks the leading "/" that every

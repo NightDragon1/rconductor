@@ -97,14 +97,12 @@ test.describe('log masking on', () => {
     expect(last.version).toBe(after.version);
   });
 
-  test('on a phone the page part is read-only', async ({ page, state }) => {
+  test('on a phone the settings are for the desktop (UI-012)', async ({ page, state }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await login(page, 'admin', secret(state, 'admin'));
-    await page.goto('admin/settings'); // a phone shows every group, without the group list
-    const panel = page.getByRole('region', { name: 'Log masking' });
-    await expect(panel.getByLabel('Most texts')).toBeDisabled();
-    await expect(panel.getByLabel('Replace the texts, one per line')).toBeDisabled();
-    await expect(panel.getByRole('button', { name: 'Save' })).toHaveCount(0);
+    await page.goto('admin/settings');
+    await expect(page.getByText('This page is made for the desktop')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Log masking' })).toHaveCount(0);
   });
 
   test('a stored text masks the next live line, the tail and the system log (UI-022, D-088)', async ({

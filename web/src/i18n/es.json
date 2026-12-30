@@ -1,6 +1,5 @@
 {
   "app": {
-    "name": "RCONductor",
     "nameStart": "RCON",
     "nameEnd": "ductor",
     "loading": "Cargando…",
@@ -94,8 +93,19 @@
     "backups": "Copias de seguridad",
     "profile": "Tu perfil",
     "messages": "Mensajes",
+    "messagesUnread": "Mensajes, {{number}} sin leer",
+    "desktopOnly": {
+      "all": "Ajustes, agents, gestionar servidores, perfiles de juego, listas de comandos y copias de seguridad están disponibles en el ordenador.",
+      "servers": "Gestionar servidores, perfiles de juego y listas de comandos están disponibles en el ordenador.",
+      "profiles": "Los perfiles de juego están disponibles en el ordenador."
+    },
     "systemLog": "Registro del sistema",
     "zones": "Zones"
+  },
+  "desktopOnly": {
+    "title": "Esta página está pensada para el ordenador",
+    "text": "Abre RCONductor en una pantalla más grande para usarla.",
+    "back": "Volver al resumen"
   },
   "home": {
     "explain": "Lo que requiere tu atención ahora. La lista completa de servidores está en «Consolas».",
@@ -470,7 +480,11 @@
     "moreLines_one": "⋯ {{count}} línea más",
     "moreLines_many": "⋯ {{count}} de líneas más",
     "moreLines_other": "⋯ {{count}} líneas más",
-    "showLess": "Mostrar menos"
+    "showLess": "Mostrar menos",
+    "messages": "Mensajes del servidor",
+    "messagesOmitted_one": "⋯ {{count}} mensaje omitido",
+    "messagesOmitted_many": "⋯ {{count}} de mensajes omitidos",
+    "messagesOmitted_other": "⋯ {{count}} mensajes omitidos"
   },
   "palette": {
     "open": "Paleta de comandos",
@@ -1616,6 +1630,11 @@
     "allMessages": "Todos los mensajes",
     "yours": "Tus servidores",
     "allServers": "Todas las consolas"
+  },
+  "phoneStart": {
+    "players_one": "{{count}} jugador",
+    "players_many": "{{count}} de jugadores",
+    "players_other": "{{count}} jugadores"
   },
   "layout": {
     "required": "obligatorio",

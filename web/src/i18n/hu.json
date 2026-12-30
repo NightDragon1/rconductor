@@ -1,6 +1,5 @@
 {
   "app": {
-    "name": "RCONductor",
     "nameStart": "RCON",
     "nameEnd": "ductor",
     "loading": "Betöltés…",
@@ -94,8 +93,19 @@
     "backups": "Biztonsági mentések",
     "profile": "Saját profil",
     "messages": "Üzenetek",
+    "messagesUnread": "Üzenetek, {{number}} olvasatlan",
+    "desktopOnly": {
+      "all": "A beállítások, az agentek, a szerverek kezelése, a játékprofilok, a parancslisták és a biztonsági mentések asztali gépen érhetők el.",
+      "servers": "A szerverek kezelése, a játékprofilok és a parancslisták asztali gépen érhetők el.",
+      "profiles": "A játékprofilok asztali gépen érhetők el."
+    },
     "systemLog": "Rendszernapló",
     "zones": "Zone-ok"
+  },
+  "desktopOnly": {
+    "title": "Ez az oldal asztali gépre készült",
+    "text": "A használatához nyisd meg az RCONductort nagyobb képernyőn.",
+    "back": "Vissza az áttekintéshez"
   },
   "home": {
     "explain": "Ami most a figyelmedet igényli. A teljes szerverlista a Konzolok alatt található.",
@@ -460,7 +470,10 @@
     "commandOf": "{{name}} parancsa",
     "moreLines_one": "⋯ még {{count}} sor",
     "moreLines_other": "⋯ még {{count}} sor",
-    "showLess": "Kevesebb megjelenítése"
+    "showLess": "Kevesebb megjelenítése",
+    "messages": "Szerverüzenetek",
+    "messagesOmitted_one": "⋯ {{count}} üzenet kihagyva",
+    "messagesOmitted_other": "⋯ {{count}} üzenet kihagyva"
   },
   "palette": {
     "open": "Parancspaletta",
@@ -1585,6 +1598,10 @@
     "allMessages": "Minden üzenet",
     "yours": "Szervereid",
     "allServers": "Minden konzol"
+  },
+  "phoneStart": {
+    "players_one": "{{count}} játékos",
+    "players_other": "{{count}} játékos"
   },
   "layout": {
     "required": "kötelező",

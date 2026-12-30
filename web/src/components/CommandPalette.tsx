@@ -1,12 +1,14 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useNavigate } from '@tanstack/react-router';
+import { List } from 'lucide-react';
 import { useId, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAllowedCommands, useFavorites, useServers } from '@/api/servers';
 import { useSession } from '@/api/session';
 import { useTemplates } from '@/api/templates';
 import { ForeignText } from '@/components/ForeignText';
+import { ToolButton } from '@/components/ToolButton';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -59,9 +61,12 @@ function Entry({ e }: { e: PaletteEntry }) {
 // input line, where the backend checks it like a typed one.
 export function CommandPalette({
   serverId,
+  icon = false,
   onUse,
 }: {
   serverId: string;
+  // icon is the button beside the input of the console.
+  icon?: boolean;
   onUse: (command: string) => void;
 }) {
   const { t } = useTranslation();
@@ -71,14 +76,23 @@ export function CommandPalette({
   usePaletteKey(true, () => setOpen(true));
   return (
     <>
-      <Button
-        variant="secondary"
-        size="sm"
-        title={shortcuts ? t('palette.openKey') : undefined}
-        onClick={() => setOpen(true)}
-      >
-        {t('palette.open')}
-      </Button>
+      {icon ? (
+        <ToolButton
+          icon={List}
+          label={t('palette.open')}
+          title={t(shortcuts ? 'palette.openKey' : 'palette.open')}
+          onClick={() => setOpen(true)}
+        />
+      ) : (
+        <Button
+          variant="secondary"
+          size="sm"
+          title={shortcuts ? t('palette.openKey') : undefined}
+          onClick={() => setOpen(true)}
+        >
+          {t('palette.open')}
+        </Button>
+      )}
       {open && <PaletteDialog serverId={serverId} onUse={onUse} onClose={() => setOpen(false)} />}
     </>
   );

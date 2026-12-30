@@ -1,6 +1,5 @@
 {
   "app": {
-    "name": "RCONductor",
     "nameStart": "RCON",
     "nameEnd": "ductor",
     "loading": "Wird geladen …",
@@ -94,8 +93,19 @@
     "backups": "Sicherungen",
     "profile": "Dein Profil",
     "messages": "Nachrichten",
+    "messagesUnread": "Nachrichten, {{number}} ungelesen",
+    "desktopOnly": {
+      "all": "Einstellungen, Agents, Server verwalten, Spielprofile, Befehlslisten und Sicherungen gibt es am Desktop.",
+      "servers": "Server verwalten, Spielprofile und Befehlslisten gibt es am Desktop.",
+      "profiles": "Spielprofile gibt es am Desktop."
+    },
     "systemLog": "Systemlog",
     "zones": "Zonen"
+  },
+  "desktopOnly": {
+    "title": "Diese Seite ist für den Desktop gemacht",
+    "text": "Öffne RCONductor auf einem größeren Bildschirm, um sie zu verwenden.",
+    "back": "Zurück zur Übersicht"
   },
   "home": {
     "explain": "Was gerade deine Aufmerksamkeit braucht. Die vollständige Serverliste steht unter Konsolen.",
@@ -460,7 +470,10 @@
     "commandOf": "Befehl von {{name}}",
     "moreLines_one": "⋯ {{count}} weitere Zeile",
     "moreLines_other": "⋯ {{count}} weitere Zeilen",
-    "showLess": "Weniger anzeigen"
+    "showLess": "Weniger anzeigen",
+    "messages": "Servermeldungen",
+    "messagesOmitted_one": "⋯ {{count}} Meldung ausgelassen",
+    "messagesOmitted_other": "⋯ {{count}} Meldungen ausgelassen"
   },
   "palette": {
     "open": "Befehlspalette",
@@ -1585,6 +1598,10 @@
     "allMessages": "Alle Nachrichten",
     "yours": "Deine Server",
     "allServers": "Alle Konsolen"
+  },
+  "phoneStart": {
+    "players_one": "{{count}} Spieler",
+    "players_other": "{{count}} Spieler"
   },
   "layout": {
     "required": "Pflichtfeld",
