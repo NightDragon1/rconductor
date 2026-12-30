@@ -167,17 +167,8 @@ for (const [user, path, open, name] of [
   });
 }
 
-test('screenshot phone-settings-admin', async ({ page, state }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await login(page, 'admin', secret(state, 'admin'));
-  await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
-  await page.goto('admin/settings');
-  await page.waitForLoadState('networkidle');
-  await shoot(page, 'phone-settings-admin');
-});
-
 // The phone view (step 9): head with actions, commands with the sheet, and
-// the administration reading.
+// the administration.
 test('screenshot phone server actions', async ({ page, state }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, 'admin', secret(state, 'admin'));
@@ -199,9 +190,7 @@ test('screenshot phone commands', async ({ page, state }) => {
 
 for (const [path, name] of [
   ['admin/zones', 'phone-zones'],
-  ['admin/command-lists', 'phone-command-lists'],
-  ['admin/servers', 'phone-servers-admin'],
-  ['admin/agents', 'phone-agents'],
+  ['admin/settings', 'phone-desktop-only'],
 ] as const) {
   test(`screenshot ${name}`, async ({ page, state }) => {
     await page.setViewportSize({ width: 390, height: 844 });
