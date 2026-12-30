@@ -15,6 +15,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -151,6 +152,8 @@ type Conn struct {
 	cancel context.CancelFunc
 	done   chan struct{} // closed when the read loop ended; err is set then
 	err    error
+	// regular: the server ended the connection, it did not break off.
+	regular bool
 	// invalid counts messages that were no JSON of the protocol.
 	invalid atomic.Int64
 
@@ -198,6 +201,12 @@ func (c *Conn) readLoop(ctx context.Context) {
 		_, data, err := c.ws.Read(ctx)
 		if err != nil {
 			c.err = errClosed
+			switch websocket.CloseStatus(err) {
+			case websocket.StatusNormalClosure, websocket.StatusGoingAway:
+				c.regular = true
+			default:
+				c.regular = errors.Is(err, io.EOF)
+			}
 			if errors.Is(err, websocket.ErrMessageTooBig) {
 				c.err = rcon.ErrTooLarge
 			}
@@ -323,15 +332,23 @@ func (c *Conn) send(ctx context.Context, command string) (string, error) {
 			return a.result()
 		default:
 		}
-		// The read loop ended, so nothing adds to the answer any more.
-		if text, err := a.result(); text != "" || err != nil {
-			return text, err
+		// The read loop ended, so nothing adds to the answer any more. It
+		// is complete only if the server ends because of the command.
+		text, err := a.result()
+		if err == nil && text != "" && c.regular && stops(command) {
+			return text, nil
 		}
-		return "", c.broken()
+		return "", errors.Join(err, c.broken())
 	case <-ctx.Done():
 		// The identifier keeps a late answer away from the next command.
 		return "", ctx.Err()
 	}
+}
+
+// stops reports whether Rust ends itself with command.
+func stops(command string) bool {
+	fields := strings.Fields(strings.ToLower(command))
+	return len(fields) > 0 && slices.Contains([]string{"quit", "restart", "server.stop"}, strings.TrimPrefix(fields[0], "global."))
 }
 
 // broken is the error of a connection that ended.
