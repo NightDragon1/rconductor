@@ -129,7 +129,10 @@ test('the console fills the window, only its lines scroll (CMD-012)', async ({ p
   await expect.poll(async () => (await consoleOf(page).boundingBox())?.height).toBe(320);
 });
 
-test('timeline markers jump to their block; errors are red (CMD-013)', async ({ page, state }) => {
+test('marks on the scroll bar jump to their command; errors are red (CMD-013)', async ({
+  page,
+  state,
+}) => {
   await openConsole(page, state, 'arena');
   // arena rejects the RCON password: the command fails.
   await input(page).fill('list');
@@ -140,28 +143,116 @@ test('timeline markers jump to their block; errors are red (CMD-013)', async ({ 
   const why = failed.getByText('The server is not reachable');
   expect(await css(why, 'color')).toBe(colours.error);
   expect(await css(failed.locator('code'), 'color')).toBe(colours.own);
-  const timeline = page.getByRole('navigation', { name: 'Timeline' });
-  const markers = timeline.getByRole('button');
-  // One marker per block: commands and log deliveries. Tick lines keep
-  // coming, so both are counted at the same moment.
-  await expect(consoleOf(page).getByRole('region', { name: 'Log lines' }).first()).toBeVisible();
-  const counts = await page.evaluate(() => {
-    const c = document.querySelector('[aria-label="Console"]');
-    return {
-      blocks: c?.querySelectorAll('article, section[aria-label="Log lines"]').length ?? -1,
-      markers: c?.querySelectorAll('nav[aria-label="Timeline"] button').length ?? -2,
-    };
-  });
-  expect(counts.markers).toBe(counts.blocks);
-  await expect(markers.last()).toHaveAttribute('data-tone', 'error');
-  await expect(markers.last()).toHaveClass(/bg-danger/);
+  const bar = page.getByRole('navigation', { name: 'Timeline' });
+  const mark = bar.getByRole('button', { name: 'Go to list' }).last();
+  await expect(mark).toHaveAttribute('data-tone', 'error');
+  expect(await css(mark.locator('span'), 'background-color')).toBe(colours.error);
+  // 12 px at the right edge of the lines.
+  const [b, c] = [await bar.boundingBox(), await consoleOf(page).boundingBox()];
+  expect(b?.width).toBe(12);
+  expect((b?.x ?? 0) + 12).toBe((c?.x ?? 0) + (c?.width ?? 0) - 1);
 
-  await page.goto(`servers/${state.servers.survival}/console`);
-  for (let i = 0; i < 12; i++) await send(page, `say marker ${i}`);
-  const first = page.getByRole('navigation', { name: 'Timeline' }).getByRole('button').first();
-  const name = (await first.getAttribute('title')) ?? '';
+  // A command far above the end: its mark brings it into view.
+  const items = Array.from({ length: 300 }, (_, i) => ({
+    request_id: `m${i}`,
+    ts: new Date(Date.UTC(2026, 11, 15, 10, 0, 300 - i)).toISOString(),
+    command: `cmd ${300 - i}`,
+    response: 'ok',
+    result: 'ok',
+  }));
+  await page.route('**/history?*', (r) => r.fulfill({ json: { items, next_cursor: '' } }));
+  await page.goto(`servers/${state.servers.outpost}/console`);
+  await expect(block(page, 'cmd 300')).toBeInViewport();
+  const first = bar.getByRole('button').first();
+  await expect(first).toHaveAttribute('title', 'cmd 1');
+  await expect(block(page, 'cmd 1')).toHaveCount(0);
   await first.click();
-  await expect(block(page, name).first()).toBeInViewport();
+  await expect(block(page, 'cmd 1')).toBeInViewport();
+  // Marks keep their distance, so each one can be hit.
+  const tops = await bar
+    .getByRole('button')
+    .evaluateAll((all) => all.map((e) => e.getBoundingClientRect().top));
+  expect(tops.length).toBeGreaterThan(10);
+  for (let i = 1; i < tops.length; i++) {
+    expect((tops[i] ?? 0) - (tops[i - 1] ?? 0)).toBeGreaterThanOrEqual(3.99);
+  }
+});
+
+// feed plays the messages of a game server: the profiles say that the
+// protocol has them, the socket brings one delivery.
+async function feed(page: Page, data: object) {
+  await page.route('**/api/v1/profiles', async (r) => {
+    const answer = await r.fetch();
+    const body = (await answer.json()) as { items: object[] };
+    await r.fulfill({
+      response: answer,
+      json: { ...body, items: body.items.map((p) => ({ ...p, server_messages: true })) },
+    });
+  });
+  await page.routeWebSocket(/\/api\/v1\/ws$/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((m) => {
+      const { type, topic } = JSON.parse(String(m)) as { type: string; topic: string };
+      if (!topic?.endsWith('.feed')) return server.send(m);
+      if (type !== 'subscribe') return;
+      ws.send(JSON.stringify({ type: 'subscribed', topic }));
+      ws.send(JSON.stringify({ type: 'event', topic, data }));
+    });
+  });
+}
+
+test('messages of the game server are the fourth track (CMD-014, PROT-004)', async ({
+  page,
+  state,
+}) => {
+  const evil = '(Global) <img src=x onerror="window.__xss=1"> a\u202Eb';
+  await feed(page, {
+    lines: [{ text: 'Player #7 Jonas connected' }, { text: evil }],
+    first: 4,
+    run: 'r',
+    omitted: 3,
+  });
+  await openConsole(page, state, 'survival');
+  const tracks = page.getByRole('group', { name: 'Tracks' }).getByRole('button');
+  await expect(tracks).toHaveText(['Own commands', "Others' commands", 'Logs', 'Server messages']);
+  const messages = consoleOf(page).getByRole('region', { name: 'Server messages' });
+  await expect(messages).toContainText('Player #7 Jonas connected');
+  await expect(consoleOf(page)).toContainText('⋯ 3 messages omitted');
+  // Foreign data stays text (SEC-006).
+  await expect(messages).toContainText('<img src=x onerror="window.__xss=1">');
+  await expect(messages.locator('img')).toHaveCount(0);
+  await expect(messages.locator('[data-code]')).toHaveAttribute('data-code', '⟨U+202E⟩');
+  expect(await css(messages.locator('svg').first(), 'color')).toBe('rgb(232, 121, 249)');
+  expect(await css(messages, 'color')).toBe(colours.answer);
+
+  await page.getByRole('searchbox', { name: 'Filter the console' }).fill('jonas');
+  await expect(messages).not.toContainText('Global');
+  await page.getByRole('searchbox', { name: 'Filter the console' }).fill('');
+  await tracks.nth(3).click();
+  await expect(tracks.nth(3)).toHaveAttribute('aria-pressed', 'false');
+  await expect(messages).toHaveCount(0);
+});
+
+test('tracks follow protocol and agent, tools stand beside the input (CMD-014)', async ({
+  page,
+  state,
+}) => {
+  // No agent, and a protocol without messages.
+  await openConsole(page, state, 'outpost');
+  await expect(page.getByRole('group', { name: 'Tracks' }).getByRole('button')).toHaveText([
+    'Own commands',
+    "Others' commands",
+  ]);
+  const form = page.locator('form').filter({ has: input(page) });
+  const names = await form
+    .getByRole('button')
+    .evaluateAll((all) => all.map((e) => e.getAttribute('aria-label') ?? e.textContent));
+  expect(names).toEqual(['Command palette', 'Templates', 'Several servers', 'Send']);
+  for (const name of ['Command palette', 'Templates', 'Several servers']) {
+    const b = form.getByRole('button', { name });
+    await expect(b).toHaveAttribute('title', name);
+    expect(await b.boundingBox()).toMatchObject({ width: 40, height: 40 });
+  }
 });
 
 test('tracks and filter; others live (CMD-014)', async ({ page, state, browser }) => {
