@@ -53,7 +53,8 @@ generated from `profiles/` by `scripts/wiki-supported-games.sh`.
 | `minecraft-pixelmon` | Pixelmon Reforged | specific |
 | `minecraft-spark` | spark (profiler) | specific |
 | `mordhau` | Mordhau | generic |
-| `palworld` | Palworld | generic |
+| `palworld` | Palworld (RCON, deprecated) | generic |
+| `palworld-rest` | Palworld (REST API) | generic |
 | `project-zomboid` | Project Zomboid | generic |
 | `satisfactory` | Satisfactory | generic |
 | `source-cs2` | Counter-Strike 2 | specific |

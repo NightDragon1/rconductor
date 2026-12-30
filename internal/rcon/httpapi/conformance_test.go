@@ -28,7 +28,7 @@ func endpoint(s *httpapitest.Server, dialect, pin string, secret logging.Secret,
 // forEachDialect runs a test for every registered dialect with its fake
 // server; a dialect without one fails.
 func forEachDialect(t *testing.T, f func(t *testing.T, dialect string, fx httpapitest.Fixture)) {
-	for _, name := range httpapi.Names() {
+	for _, name := range httpapitest.Names() {
 		fx, ok := httpapitest.Fixtures[name]
 		if !ok {
 			t.Errorf("dialect %s has no fixture in httpapitest", name)

@@ -106,7 +106,7 @@ func mismatchEvents(logs string) int {
 func TestPROT003CertificateSwapConnectionTest(t *testing.T) {
 	h := newHTTPFixture(t)
 	ctx := context.Background()
-	for _, d := range httpapi.Names() {
+	for _, d := range httpapitest.Names() {
 		cert1, fp1 := newCertificate(t, "first")
 		cert2, fp2 := newCertificate(t, "second")
 		if fp1 == fp2 {
@@ -175,7 +175,7 @@ func TestPROT003CertificateSwapExecute(t *testing.T) {
 	h := newHTTPFixture(t)
 	ctx := context.Background()
 	m := h.svc.conns.(*connmgr.Manager)
-	for _, d := range httpapi.Names() {
+	for _, d := range httpapitest.Names() {
 		cert1, fp1 := newCertificate(t, "first")
 		cert2, _ := newCertificate(t, "second")
 		s := startSwapServer(t, httpapitest.Fixtures[d], cert1)

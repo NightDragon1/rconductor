@@ -1,0 +1,86 @@
+# SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+schema: 1
+id: palworld-rest
+name: Palworld (REST API)
+kind: generic
+researched_version: "REST API 1.1.0"
+sources:
+  - "https://docs.palworldgame.com/category/rest-api"
+  - "https://docs.palworldgame.com/api/rest-api/players"
+  - "https://docs.palworldgame.com/api/rest-api/kick"
+  - "https://docs.palworldgame.com/api/rest-api/shutdown"
+status: untested
+match:
+  images: ["thijsvanloef/palworld-server-docker*"]
+# The server needs RESTAPIEnabled=True; the password is AdminPassword. The API
+# is HTTP without TLS. The panel turns the first word of a command into a call
+# of the API and refuses what the API does not have.
+protocol:
+  type: http-api
+  default_port: 8212
+http_api:
+  dialect: palworld
+ports:
+  game:
+    - { port: 8211, proto: udp, name: game }
+    - { port: 27015, proto: udp, name: query }
+syntax:
+  case_sensitive: false
+  strip_prefix: "/"
+  max_length: 1000
+  # A user ID such as steam_00000000000000000, not a name.
+  player_pattern: '^\S+$'
+  wrappers: []
+# One line per player, as the panel writes it from the answer of the API:
+# user ID, ping, name.
+players:
+  command: players
+  mode: lines
+  pattern: '^(?P<id>\S+)  (?P<ping>\d+) ms  (?P<name>.+)$'
+  empty_pattern: '^No players online$'
+  insert: id
+stop:
+  command: shutdown 1
+catalog:
+  # --- Players ---
+  - path: players
+    description: List players (user ID, ping, name)
+  - path: kick
+    description: Kick a player by user ID, with a message
+    params:
+      - { name: userid, type: player }
+      - { name: message, type: text, optional: true }
+  - path: ban
+    description: Ban a player by user ID, with a message
+    params:
+      - { name: userid, type: player }
+      - { name: message, type: text, optional: true }
+  - path: unban
+    description: Unban a player by user ID
+    params:
+      - { name: userid, type: text }
+  # --- Messaging ---
+  - path: announce
+    description: Message to all players
+    params:
+      - { name: message, type: text }
+  # --- Server ---
+  - path: info
+    description: Show server name and version
+  - path: metrics
+    description: Show frame rate, players and uptime
+  - path: settings
+    description: Show the server settings, passwords hidden
+  - path: game-data
+    description: Snapshot of the world (server started with -enable-gamedata-api)
+  - path: save
+    description: Save the world
+  - path: shutdown
+    description: Shut down after 1 to 3600 seconds, with a message
+    params:
+      - { name: seconds, type: number, min: 1, max: 3600 }
+      - { name: message, type: text, optional: true }
+  - path: stop
+    description: Stop the server immediately without saving

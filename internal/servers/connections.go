@@ -57,7 +57,7 @@ func (s *Service) target(r sqlitedb.ListServersRow) connmgr.Target {
 		Fingerprint: r.TlsFingerprint,
 	}
 	if r.Protocol == httpapi.Protocol {
-		t.Dialect = s.dialect(r.ProfileID.String)
+		t.Dialect = profileDialect(context.Background(), s.st.Queries, r.ProfileID.String)
 		t.Parallel = s.httpParallel()
 	} else {
 		t.EndMarker = s.endMarker(r.ID)
@@ -100,9 +100,9 @@ func (s *Service) Target(ctx context.Context, id string) (connmgr.Target, bool, 
 	return s.target(sqlitedb.ListServersRow(r)), true, nil
 }
 
-// dialect is the http-api dialect of a profile (PROT-003, D-071).
-func (s *Service) dialect(profileID string) string {
-	p, err := s.st.Queries.GetGameProfile(context.Background(), profileID)
+// profileDialect is the http-api dialect of a profile (PROT-003, D-071).
+func profileDialect(ctx context.Context, q *sqlitedb.Queries, profileID string) string {
+	p, err := q.GetGameProfile(ctx, profileID)
 	if err != nil {
 		return ""
 	}

@@ -15,7 +15,6 @@ import (
 
 	"github.com/NightDragon1/rconductor/internal/connmgr"
 	"github.com/NightDragon1/rconductor/internal/logging"
-	"github.com/NightDragon1/rconductor/internal/rcon/httpapi"
 	"github.com/NightDragon1/rconductor/internal/rcon/httpapi/httpapitest"
 	"github.com/NightDragon1/rconductor/internal/servers"
 	"github.com/NightDragon1/rconductor/internal/store/storetest"
@@ -28,7 +27,7 @@ import (
 func TestHTTPAPIThroughThePipeline(t *testing.T) {
 	w := newWorld(t)
 	ctx := context.Background()
-	for _, d := range httpapi.Names() {
+	for _, d := range httpapitest.Names() {
 		var mu sync.Mutex
 		var got []string
 		s := httpapitest.Start(httpapitest.Fixtures[d], "tok", 0, func(cmd string) string {

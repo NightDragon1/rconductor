@@ -66,7 +66,7 @@ func newHTTPFixture(t *testing.T) *httpFixture {
 	f.ids["admin"] = storetest.CreateUser(t, st, storetest.User{Pseudonym: "admin", Role: "rcon_admin"})
 	f.ids["sa"] = storetest.CreateUser(t, st, storetest.User{Pseudonym: "sa", Role: "server_admin"})
 	custom := t.TempDir()
-	for _, d := range httpapi.Names() {
+	for _, d := range httpapitest.Names() {
 		y := "schema: 1\nid: test-" + d + "\nname: Test " + d + "\nprotocol: { type: http-api, default_port: 7777 }\nhttp_api: { dialect: " + d + " }\n"
 		if err := os.WriteFile(filepath.Join(custom, "test-"+d+".yaml"), []byte(y), 0o600); err != nil {
 			t.Fatal(err)
@@ -109,7 +109,7 @@ func hostPort(t *testing.T, addr string) (string, int) {
 func TestPinnedConnectionTest(t *testing.T) {
 	h := newHTTPFixture(t)
 	ctx := context.Background()
-	for _, d := range httpapi.Names() {
+	for _, d := range httpapitest.Names() {
 		s := httpapitest.Start(httpapitest.Fixtures[d], apiToken, 0, func(string) string { return "ok" })
 		t.Cleanup(s.Close)
 		host, port := hostPort(t, s.Addr())
@@ -149,7 +149,7 @@ func TestPinnedConnectionTest(t *testing.T) {
 func TestHTTPServerPinning(t *testing.T) {
 	h := newHTTPFixture(t)
 	ctx := context.Background()
-	for _, d := range httpapi.Names() {
+	for _, d := range httpapitest.Names() {
 		s := httpapitest.Start(httpapitest.Fixtures[d], apiToken, 0, func(string) string { return "ok" })
 		t.Cleanup(s.Close)
 		host, port := hostPort(t, s.Addr())
@@ -251,7 +251,7 @@ func (h *httpFixture) notAfter(t *testing.T, id string) (string, bool) {
 func TestCertificateNotAfter(t *testing.T) {
 	h := newHTTPFixture(t)
 	ctx := context.Background()
-	for _, d := range httpapi.Names() {
+	for _, d := range httpapitest.Names() {
 		s := httpapitest.Start(httpapitest.Fixtures[d], apiToken, 0, func(string) string { return "ok" })
 		t.Cleanup(s.Close)
 		want := s.Certificate().NotAfter.UTC().Truncate(time.Second)
@@ -339,7 +339,7 @@ func TestCertificateNotAfterExpired(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, d := range httpapi.Names() {
+	for _, d := range httpapitest.Names() {
 		s := httpapitest.StartWithCertificate(httpapitest.Fixtures[d], cert, apiToken, 0, func(string) string { return "ok" })
 		t.Cleanup(s.Close)
 		host, port := hostPort(t, s.Addr())
@@ -364,7 +364,7 @@ func TestCertificateNotAfterExpired(t *testing.T) {
 func TestProfileListKeepsProtocolC11(t *testing.T) {
 	h := newHTTPFixture(t)
 	ctx := context.Background()
-	d := httpapi.Names()[0]
+	d := httpapitest.Names()[0]
 	s := httpapitest.Start(httpapitest.Fixtures[d], apiToken, 0, func(string) string { return "ok" })
 	t.Cleanup(s.Close)
 	host, port := hostPort(t, s.Addr())
