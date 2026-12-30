@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/NightDragon1/rconductor/internal/agentproto"
@@ -125,11 +126,15 @@ type View struct {
 	reach   Reachability
 	// pub orders the runtime events: the last one sent is the newest.
 	pub sync.Mutex
-	// shown are the switches open pages know (UI-032).
-	showMu sync.Mutex
-	shown  Display
-	rights RightsBus
-	in     *insight
+	// showMu lets one DisplayChanged run at a time. shown are the switches
+	// open pages know (UI-032), under shownMu; strayed is set when somebody
+	// got others since.
+	showMu  sync.Mutex
+	shownMu sync.RWMutex
+	shown   Display
+	strayed atomic.Bool
+	rights  RightsBus
+	in      *insight
 
 	mu      sync.Mutex
 	follows map[string]*follow // by server ID
