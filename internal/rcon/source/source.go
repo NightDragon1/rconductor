@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"slices"
 	"sync"
 	"time"
 
@@ -29,6 +30,7 @@ import (
 // Packet types of the protocol.
 const (
 	typeResponseValue = 0
+	typeChat          = 1 // Squad sends chat unasked
 	typeExecCommand   = 2
 	typeAuthResponse  = 2
 	typeAuth          = 3
@@ -59,13 +61,20 @@ const (
 	// answer are dropped as stale, they never mix into the next command.
 	// The idle probe sends nothing; TCP keepalive notices a dead peer.
 	EndMarkerNone = "none"
+	// EndMarkerEmptyCommand sends an empty command right after the command
+	// and collects until its answer; the idle probe sends the same packet.
+	// For Squad, which does not answer a packet of type 0 (PROT-005). Its
+	// empty answers bring surplus bytes, see skipSurplus.
+	EndMarkerEmptyCommand = "empty_command"
 )
 
 // EndMarkers lists the end markers a profile can name.
-func EndMarkers() []string { return []string{EndMarkerEmptyResponse, EndMarkerNone} }
+func EndMarkers() []string {
+	return []string{EndMarkerEmptyResponse, EndMarkerNone, EndMarkerEmptyCommand}
+}
 
 // KnownEndMarker reports whether a profile may name m.
-func KnownEndMarker(m string) bool { return m == EndMarkerEmptyResponse || m == EndMarkerNone }
+func KnownEndMarker(m string) bool { return slices.Contains(EndMarkers(), m) }
 
 // DefaultTimeout applies when the context has no deadline.
 const DefaultTimeout = 10 * time.Second
@@ -89,8 +98,11 @@ type Conn struct {
 	conn   net.Conn
 	r      *bufio.Reader
 	nextID int32
-	// single is the end marker none: one packet is the whole response.
-	single bool
+	// marker is the end marker of the connection.
+	marker string
+	// surplus: the last packet was an empty answer to which Squad may have
+	// added surplus bytes.
+	surplus bool
 }
 
 // KeepAlive is the TCP keepalive of every connection (Design 3.8): the
@@ -121,7 +133,7 @@ func (Adapter) dial(ctx context.Context, addr string, password logging.Secret, m
 	if err != nil {
 		return nil, err
 	}
-	c := &Conn{conn: nc, r: bufio.NewReader(nc), nextID: 1, single: marker == EndMarkerNone}
+	c := &Conn{conn: nc, r: bufio.NewReader(nc), nextID: 1, marker: marker}
 	if err := c.auth(ctx, password); err != nil {
 		_ = nc.Close()
 		return nil, err
@@ -184,11 +196,19 @@ func (c *Conn) Execute(ctx context.Context, command string) (string, error) {
 		return "", err
 	}
 	var out bytes.Buffer
-	marked := false
+	marked := c.marker == EndMarkerEmptyCommand
+	if marked {
+		if err := c.write(markerID, typeExecCommand, ""); err != nil {
+			return "", err
+		}
+	}
 	for {
-		pid, _, body, err := c.read()
+		pid, typ, body, err := c.read()
 		if err != nil {
 			return "", err
+		}
+		if c.chat(typ) {
+			continue
 		}
 		switch pid {
 		case cmdID:
@@ -196,7 +216,7 @@ func (c *Conn) Execute(ctx context.Context, command string) (string, error) {
 				return "", rcon.ErrTooLarge
 			}
 			out.Write(body)
-			if c.single {
+			if c.marker == EndMarkerNone {
 				return out.String(), nil
 			}
 			// The marker goes out only once the command is answered:
@@ -218,6 +238,10 @@ func (c *Conn) Execute(ctx context.Context, command string) (string, error) {
 	}
 }
 
+// chat reports whether a packet of typ is chat a Squad server sent unasked;
+// its id says nothing.
+func (c *Conn) chat(typ int32) bool { return c.marker == EndMarkerEmptyCommand && typ == typeChat }
+
 // Ping sends an empty packet, as the end marker, and waits for its answer
 // until ctx ends; other packets are dropped (Design 3.8). With the end
 // marker none it sends nothing, since such servers refuse the packet:
@@ -225,20 +249,24 @@ func (c *Conn) Execute(ctx context.Context, command string) (string, error) {
 func (c *Conn) Ping(ctx context.Context) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.single {
+	if c.marker == EndMarkerNone {
 		return nil
+	}
+	typ := int32(typeResponseValue)
+	if c.marker == EndMarkerEmptyCommand {
+		typ = typeExecCommand
 	}
 	c.deadline(ctx)
 	id := c.id()
-	if err := c.write(id, typeResponseValue, ""); err != nil {
+	if err := c.write(id, typ, ""); err != nil {
 		return err
 	}
 	for {
-		pid, _, _, err := c.read()
+		pid, typ, _, err := c.read()
 		if err != nil {
 			return err
 		}
-		if pid == id {
+		if pid == id && !c.chat(typ) {
 			return nil
 		}
 	}
@@ -262,6 +290,11 @@ func (c *Conn) Alive() error {
 			return err
 		}
 		_ = c.conn.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
+		if skipped, err := c.skipSurplus(); err != nil {
+			return err
+		} else if skipped {
+			continue
+		}
 		if _, _, _, err := c.read(); err != nil {
 			return err
 		}
@@ -284,7 +317,40 @@ func (c *Conn) write(id, typ int32, body string) error {
 	return err
 }
 
+// surplusBytes follow an empty answer of a Squad server: its second packet
+// says it is 10 bytes long, but 7 bytes more come (as SquadJS handles it).
+var surplusBytes = []byte{0, 1, 0, 0, 0, 0, 0}
+
+// skipSurplus drops the surplus bytes if they come next. They can only
+// follow an empty answer; as the start of a packet they would announce 256
+// bytes, which is why they are looked for in no other place.
+func (c *Conn) skipSurplus() (bool, error) {
+	if !c.surplus {
+		return false, nil
+	}
+	head, err := c.r.Peek(4)
+	if err != nil {
+		return false, err
+	}
+	if !bytes.Equal(head, surplusBytes[:4]) {
+		return false, nil
+	}
+	all, err := c.r.Peek(len(surplusBytes))
+	if err != nil {
+		return false, err
+	}
+	if !bytes.Equal(all, surplusBytes) {
+		return false, nil
+	}
+	_, err = c.r.Discard(len(surplusBytes))
+	c.surplus = false
+	return true, err
+}
+
 func (c *Conn) read() (id, typ int32, body []byte, err error) {
+	if _, err = c.skipSurplus(); err != nil {
+		return 0, 0, nil, err
+	}
 	var head [12]byte
 	if _, err = io.ReadFull(c.r, head[:4]); err != nil {
 		return 0, 0, nil, err
@@ -303,5 +369,6 @@ func (c *Conn) read() (id, typ int32, body []byte, err error) {
 	id = int32(binary.LittleEndian.Uint32(rest[0:4]))  //nolint:gosec // wire format
 	typ = int32(binary.LittleEndian.Uint32(rest[4:8])) //nolint:gosec // wire format
 	body = bytes.TrimRight(rest[8:], "\x00")
+	c.surplus = c.marker == EndMarkerEmptyCommand && size == 10
 	return id, typ, body, nil
 }
