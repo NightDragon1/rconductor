@@ -9,7 +9,7 @@
 # updates of base images stay stage 1; names, tag variants and pinning stay.
 # Usage: check-dockerfile.sh [repo root]; prints the checksum with --print.
 set -eu
-want=2705bdc95828e5db0d24547ccb4538d53af35f67be448125d2ed86165fc28084
+want=c42e9d78efc4b4fb31fbd580cf4781a902d5856706805092f5e55df8d4dafc15
 print=false
 if [ "${1:-}" = --print ]; then print=true; shift; fi
 root=${1:-$(dirname "$0")/..}
