@@ -37,6 +37,15 @@ const (
 	MaxLine = 64 << 10
 	// MaxCommand bounds a command; the profile limit is usually lower.
 	MaxCommand = 4096
+	// readSize is what the game reads at once. It looks for the rest only
+	// when something new arrives, so longer lines go out in pieces.
+	readSize = 64
+	// piecePause is the pause between two pieces, so that they do not
+	// arrive as one.
+	piecePause = 50 * time.Millisecond
+	// nudgeEvery is how often an empty line, which the game ignores, makes
+	// it look for the rest while the marker is missing.
+	nudgeEvery = 500 * time.Millisecond
 	// defaultTimeout applies when the context has no deadline.
 	defaultTimeout = 10 * time.Second
 )
@@ -126,7 +135,7 @@ func signIn(nc net.Conn, r *bufio.Reader, password logging.Secret) error {
 	if _, err := waitFor(r, textQuestion); err != nil {
 		return err
 	}
-	if _, err := io.WriteString(nc, password.Reveal()+"\r\n"); err != nil {
+	if err := write(nc, password.Reveal()+"\r\n"); err != nil {
 		return errUnreachable
 	}
 	got, err := waitFor(r, textSignedIn, textRefused)
@@ -134,6 +143,20 @@ func signIn(nc net.Conn, r *bufio.Reader, password logging.Secret) error {
 		return rcon.ErrAuth
 	}
 	return err
+}
+
+// write sends text in pieces the game reads at once; closing nc ends it.
+func write(nc net.Conn, text string) error {
+	for {
+		n := min(len(text), readSize)
+		if _, err := io.WriteString(nc, text[:n]); err != nil {
+			return err
+		}
+		if text = text[n:]; text == "" {
+			return nil
+		}
+		time.Sleep(piecePause)
+	}
 }
 
 // waitFor reads up to the end of the first of the texts; a question may come
@@ -169,6 +192,10 @@ type Conn struct {
 	done    chan struct{}  // closed when the read loop ended; err is set then
 	err     error
 
+	// inLog: the last line was one of a log record that goes on. Only the
+	// last line of a record ends with CR LF. Used by the read loop only.
+	inLog bool
+
 	mu      sync.Mutex
 	pending *answer
 }
@@ -183,7 +210,7 @@ func (c *Conn) readLoop(r *bufio.Reader) {
 	for {
 		line, err := r.ReadSlice('\n')
 		if err == nil {
-			err = c.take(strings.TrimRight(string(line), "\r\n"))
+			err = c.take(string(line))
 		}
 		if err != nil {
 			c.err = errClosed
@@ -197,6 +224,10 @@ func (c *Conn) readLoop(r *bufio.Reader) {
 
 // take adds a line to the answer of the running command.
 func (c *Conn) take(line string) error {
+	last := strings.HasSuffix(line, "\r\n")
+	line = strings.TrimRight(line, "\r\n")
+	log := c.inLog || c.logLine != nil && c.logLine.MatchString(line)
+	c.inLog = log && !last
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	a := c.pending
@@ -205,7 +236,7 @@ func (c *Conn) take(line string) error {
 	case strings.Contains(line, textUnknown+a.marker+"'"):
 		c.pending = nil
 		a.done <- strings.TrimSuffix(a.text.String(), "\n")
-	case strings.Contains(line, a.marker), c.logLine != nil && c.logLine.MatchString(line):
+	case strings.Contains(line, a.marker), log:
 	default:
 		if a.text.Len()+len(line) >= MaxResponse {
 			return rcon.ErrTooLarge
@@ -244,19 +275,26 @@ func (c *Conn) send(ctx context.Context, lines string) (string, error) {
 	c.mu.Unlock()
 	stop := context.AfterFunc(ctx, func() { _ = c.nc.Close() })
 	defer stop()
-	if _, err := io.WriteString(c.nc, lines+a.marker+"\r\n"); err != nil {
+	if err := write(c.nc, lines+a.marker+"\r\n"); err != nil {
 		return "", c.broken(ctx)
 	}
-	select {
-	case s := <-a.done:
-		return s, nil
-	case <-c.done:
+	nudge := time.NewTicker(nudgeEvery)
+	defer nudge.Stop()
+	for {
 		select {
-		case s := <-a.done: // the server ended right behind it
+		case s := <-a.done:
 			return s, nil
-		default:
+		case <-nudge.C:
+			// An error shows in the read loop too.
+			_, _ = io.WriteString(c.nc, "\r\n")
+		case <-c.done:
+			select {
+			case s := <-a.done: // the server ended right behind it
+				return s, nil
+			default:
+			}
+			return "", c.broken(ctx)
 		}
-		return "", c.broken(ctx)
 	}
 }
 
