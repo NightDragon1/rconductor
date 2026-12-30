@@ -5,9 +5,11 @@ schema: 1
 id: project-zomboid
 name: Project Zomboid
 kind: generic
+sources:
+  - "https://github.com/fpsacha/zomboid-control-panel"
 status: untested
-# No players block: players prints one name per line. Names with spaces
-# must be quoted ("user name"); no player_pattern for that reason.
+# players prints one name per line. Names with spaces must be quoted
+# ("user name"); no player_pattern for that reason.
 protocol:
   type: source-rcon
   default_port: 27015
@@ -21,6 +23,12 @@ syntax:
   strip_prefix: "/"
   max_length: 1000
   wrappers: []
+players:
+  command: players
+  mode: lines
+  pattern: '^-(?P<name>.+)$'
+  empty_pattern: '^Players connected \(0\)'
+  insert: name
 stop:
   command: quit
 catalog:

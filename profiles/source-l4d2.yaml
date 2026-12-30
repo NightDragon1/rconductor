@@ -5,12 +5,21 @@ schema: 1
 id: source-l4d2
 name: Left 4 Dead 2
 kind: specific
+sources:
+  - "https://github.com/landuo/l4d2-query"
+  - "https://github.com/leighmacdonald/steamid/blob/master/extra/status_test.go"
 status: untested
 # Layer on source-engine (script, script_execute and ent_fire are
 # marked there).
 protocol:
   type: source-rcon
   default_port: 27015
+players:
+  command: status
+  mode: lines
+  pattern: '^#\s+\d+\s+(?:\d+\s+)?"(?P<name>.*)"\s+(?:\[U:\d:\d+\]|STEAM_\d:\d:\d+)\s+[\d:]+\s+(?P<ping>\d+)\s'
+  empty_pattern: '^players\s*: 0 humans'
+  insert: name
 catalog:
   - path: director_stop
     description: Stop all wanderers, mobs, specials and bosses
