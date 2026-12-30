@@ -453,8 +453,6 @@
     "logLines": "Righe di log",
     "older": "Carica comandi meno recenti",
     "empty": "Ancora nessun comando.",
-    "collapse": "Comprimi",
-    "expand": "Espandi",
     "copy": "Copia il blocco",
     "input": "Comando",
     "send": "Invia",
@@ -466,7 +464,13 @@
     "favorites": "Preferiti",
     "omitted_one": "⋯ {{count}} riga omessa",
     "omitted_many": "⋯ {{count}} righe omesse",
-    "omitted_other": "⋯ {{count}} righe omesse"
+    "omitted_other": "⋯ {{count}} righe omesse",
+    "ownCommand": "Comando proprio",
+    "commandOf": "Comando di {{name}}",
+    "moreLines_one": "⋯ {{count}} altra riga",
+    "moreLines_many": "⋯ {{count}} altre righe",
+    "moreLines_other": "⋯ {{count}} altre righe",
+    "showLess": "Mostra meno"
   },
   "palette": {
     "open": "Tavolozza comandi",

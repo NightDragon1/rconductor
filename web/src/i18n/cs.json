@@ -461,8 +461,6 @@
     "logLines": "Řádky logu",
     "older": "Načíst starší příkazy",
     "empty": "Zatím žádné příkazy.",
-    "collapse": "Sbalit",
-    "expand": "Rozbalit",
     "copy": "Kopírovat blok",
     "input": "Příkaz",
     "send": "Odeslat",
@@ -475,7 +473,14 @@
     "omitted_one": "⋯ {{count}} řádek vynechán",
     "omitted_few": "⋯ {{count}} řádky vynechány",
     "omitted_many": "⋯ {{count}} řádku vynecháno",
-    "omitted_other": "⋯ {{count}} řádků vynecháno"
+    "omitted_other": "⋯ {{count}} řádků vynecháno",
+    "ownCommand": "Vlastní příkaz",
+    "commandOf": "Příkaz: {{name}}",
+    "moreLines_one": "⋯ ještě {{count}} řádek",
+    "moreLines_few": "⋯ ještě {{count}} řádky",
+    "moreLines_many": "⋯ ještě {{count}} řádku",
+    "moreLines_other": "⋯ ještě {{count}} řádků",
+    "showLess": "Zobrazit méně"
   },
   "palette": {
     "open": "Paleta příkazů",
