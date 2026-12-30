@@ -193,6 +193,10 @@ func TestPROT004ShippedProfiles(t *testing.T) {
 	if !slices.Contains(v.Syntax.Wrappers, "consoleCommand") || v.Syntax.MaxLength != 4000 || v.SourceRCON == nil || v.SourceRCON.EndMarker != "none" {
 		t.Errorf("valheim: %+v, %+v", v.Syntax, v.SourceRCON)
 	}
+	// Its packets have the id 0, so an end marker would never be answered.
+	if p := shipped(t, "palworld.yaml"); p.SourceRCON == nil || p.SourceRCON.EndMarker != "none" {
+		t.Errorf("palworld: %+v", p.SourceRCON)
+	}
 	log := regexp.MustCompile(shipped(t, "7-days-to-die.yaml").Telnet.LogPattern)
 	for line, want := range map[string]bool{
 		"2021-09-14T18:14:40 433.266 INF Executing command 'lp' by Telnet from 192.0.2.7:51234": true,

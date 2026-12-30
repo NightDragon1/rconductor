@@ -170,3 +170,31 @@ func TestPROT005NoEndMarker(t *testing.T) {
 		t.Errorf("next command = %q, %v", got, err)
 	}
 }
+
+// TestPROT005SquadWrongPassword: a Squad server closes the connection
+// without a packet after a wrong password. A server that keeps the default
+// end marker answers one, so there the same end is a lost connection.
+func TestPROT005SquadWrongPassword(t *testing.T) {
+	var lc net.ListenConfig
+	ln, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ln.Close() }()
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			_, _ = io.ReadFull(c, make([]byte, len(squadPacket(1, 3, "wrong"))))
+			_ = c.Close()
+		}
+	}()
+	for marker, want := range map[string]bool{"empty_command": true, "empty_response": false} {
+		_, err := Adapter{}.DialEndpoint(t.Context(), rcon.Endpoint{Addr: ln.Addr().String(), Secret: "wrong", EndMarker: marker})
+		if err == nil || errors.Is(err, rcon.ErrAuth) != want {
+			t.Errorf("%s: %v, auth failed must be %v", marker, err, want)
+		}
+	}
+}
