@@ -5,19 +5,24 @@ schema: 1
 id: palworld
 name: Palworld (RCON, deprecated)
 kind: generic
-researched_version: "as of 2026-08"
+researched_version: "v1.1.1.106792"
 sources:
   - "https://github.com/thijsvanloef/palworld-server-docker/blob/main/scripts/helper_functions.sh"
   - "https://github.com/thijsvanloef/palworld-server-docker/blob/main/README.md"
   - "https://berrybyte.net/wiki/games/palworld/all-admin-commands"
   - "https://xgamingserver.com/tools/palworld/admin-commands"
-status: untested
+status: tested
+# Tested with a dedicated server without players: sign-in, answers and every
+# command of the catalog.
 # RCON is deprecated by Pocketpair in favour of the REST API, see the profile
 # palworld-rest, which images of the game suggest. No players block: ShowPlayers prints CSV, one line per
 # player. Commands are sent without "/" (the default prefix removal does it).
 protocol:
   type: source-rcon
   default_port: 25575
+# The game answers in one packet, whose id is always 0.
+source_rcon:
+  end_marker: none
 ports:
   game:
     - { port: 8211, proto: udp, name: game }
@@ -49,7 +54,7 @@ catalog:
     params:
       - { name: steam_id, type: text }
   - path: Broadcast
-    description: Message to all players (spaces arrive as underscores over RCON)
+    description: Message to all players; the game takes only the text up to the first space
     params:
       - { name: text, type: text }
   - path: Shutdown

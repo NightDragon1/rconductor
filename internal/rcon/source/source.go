@@ -103,6 +103,8 @@ type Conn struct {
 	// surplus: the last packet was an empty answer to which Squad may have
 	// added surplus bytes.
 	surplus bool
+	// zeroID: the server answers commands with the id 0, as Palworld does.
+	zeroID bool
 }
 
 // KeepAlive is the TCP keepalive of every connection (Design 3.8): the
@@ -167,6 +169,11 @@ func (c *Conn) auth(ctx context.Context, password logging.Secret) error {
 	// Some servers send an empty RESPONSE_VALUE before the AUTH_RESPONSE.
 	for {
 		pid, typ, _, err := c.read()
+		if errors.Is(err, io.EOF) && c.marker == EndMarkerEmptyCommand {
+			// Squad closes the connection instead of answering a wrong
+			// password.
+			return rcon.ErrAuth
+		}
 		if err != nil {
 			return err
 		}
@@ -205,10 +212,18 @@ func (c *Conn) Execute(ctx context.Context, command string) (string, error) {
 	for {
 		pid, typ, body, err := c.read()
 		if err != nil {
+			if c.zeroID {
+				// Nothing tells a late answer from that of the next command.
+				_ = c.conn.Close()
+				err = errors.Join(rcon.ErrBroken, err)
+			}
 			return "", err
 		}
 		if c.chat(typ) {
 			continue
+		}
+		if pid == 0 && c.marker == EndMarkerNone {
+			pid, c.zeroID = cmdID, true
 		}
 		switch pid {
 		case cmdID:
