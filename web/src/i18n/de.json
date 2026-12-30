@@ -460,7 +460,10 @@
     "commandOf": "Befehl von {{name}}",
     "moreLines_one": "⋯ {{count}} weitere Zeile",
     "moreLines_other": "⋯ {{count}} weitere Zeilen",
-    "showLess": "Weniger anzeigen"
+    "showLess": "Weniger anzeigen",
+    "messages": "Servermeldungen",
+    "messagesOmitted_one": "⋯ {{count}} Meldung ausgelassen",
+    "messagesOmitted_other": "⋯ {{count}} Meldungen ausgelassen"
   },
   "palette": {
     "open": "Befehlspalette",

@@ -460,7 +460,10 @@
     "commandOf": "{{name}} parancsa",
     "moreLines_one": "⋯ még {{count}} sor",
     "moreLines_other": "⋯ még {{count}} sor",
-    "showLess": "Kevesebb megjelenítése"
+    "showLess": "Kevesebb megjelenítése",
+    "messages": "Szerverüzenetek",
+    "messagesOmitted_one": "⋯ {{count}} üzenet kihagyva",
+    "messagesOmitted_other": "⋯ {{count}} üzenet kihagyva"
   },
   "palette": {
     "open": "Parancspaletta",

@@ -7,6 +7,7 @@ import { useSession } from '@/api/session';
 import {
   addCommands,
   addDelivery,
+  addMessages,
   bufferWriter,
   updateBuffer,
   useBuffer,
@@ -64,13 +65,30 @@ export function useLogsFeed(id: string, on: boolean) {
   });
 }
 
+// useMessagesFeed puts the messages of the game server into its buffer; a
+// new subscription starts empty (PROT-004).
+function useMessagesFeed(id: string, on: boolean) {
+  const [write] = useState(bufferWriter);
+  useTopic(id && on ? `server.${id}.feed` : undefined, (m) => {
+    const d = m.data as
+      { lines?: unknown; first?: unknown; run?: unknown; omitted?: unknown } | undefined;
+    if (m.type !== 'event' || !Array.isArray(d?.lines)) return;
+    if (typeof d.first !== 'number' || typeof d.run !== 'string') return;
+    const { first, run } = d;
+    const lines = d.lines.map((l: { text?: unknown } | null) => String(l?.text ?? ''));
+    const omitted = typeof d.omitted === 'number' ? d.omitted : 0;
+    write(id, (b) => addMessages(b, { lines, first, run, omitted }, new Date().toISOString()));
+  });
+}
+
 // useConsoleFeed feeds the command buffer of a server for the console
 // and the command page: the last 50 commands from the history (G1), then
-// live over server.<id>.console, the logs while wanted (G2), and sending
+// live over server.<id>.console, the logs while wanted (G2), the messages of a
+// server that sends some, and sending
 // with the answer merged into the live event by request ID. ownOnly is the
 // console of moderator and supporter (CMD-003 rev 2): only the own
 // commands from the history, no live topic and no logs.
-export function useConsoleFeed(id: string, logs: boolean, ownOnly = false) {
+export function useConsoleFeed(id: string, logs: boolean, ownOnly = false, messages = false) {
   const { data: session } = useSession();
   const me = session?.user.id;
   const queryClient = useQueryClient();
@@ -140,6 +158,7 @@ export function useConsoleFeed(id: string, logs: boolean, ownOnly = false) {
     }
   });
   useLogsFeed(id, logs && !ownOnly);
+  useMessagesFeed(id, messages && !ownOnly);
 
   // In the buffer, so a tab that remounts still knows what is under way.
   const count = (write: typeof updateBuffer, server: string, by: number) =>

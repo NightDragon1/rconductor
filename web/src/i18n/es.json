@@ -470,7 +470,11 @@
     "moreLines_one": "⋯ {{count}} línea más",
     "moreLines_many": "⋯ {{count}} de líneas más",
     "moreLines_other": "⋯ {{count}} líneas más",
-    "showLess": "Mostrar menos"
+    "showLess": "Mostrar menos",
+    "messages": "Mensajes del servidor",
+    "messagesOmitted_one": "⋯ {{count}} mensaje omitido",
+    "messagesOmitted_many": "⋯ {{count}} de mensajes omitidos",
+    "messagesOmitted_other": "⋯ {{count}} mensajes omitidos"
   },
   "palette": {
     "open": "Paleta de comandos",

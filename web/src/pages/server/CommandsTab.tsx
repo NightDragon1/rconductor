@@ -443,18 +443,9 @@ export function MemberConsole() {
           aria-label={t('server.tab.console')}
           className="flex min-w-0 flex-col rounded-lg border border-border bg-surface"
         >
-          <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
-            <span className="text-body text-muted">{t('console.ownOnly')}</span>
-            <div className="ml-auto">
-              <CommandPalette
-                serverId={id}
-                onUse={(command) => {
-                  setInput(command);
-                  setWalk(-1);
-                }}
-              />
-            </div>
-          </div>
+          <p className="border-b border-border px-3 py-2 text-body text-muted">
+            {t('console.ownOnly')}
+          </p>
           <div ref={scroller} className="h-[40vh] min-h-56 overflow-y-auto">
             {mine.length === 0 ? (
               <p className="px-4 py-3 text-body text-muted">{t('console.empty')}</p>
@@ -477,6 +468,16 @@ export function MemberConsole() {
             busy={send.isPending}
             onSend={send.mutate}
             offline={server.status !== 'connected'}
+            tools={
+              <CommandPalette
+                serverId={id}
+                icon
+                onUse={(command) => {
+                  setInput(command);
+                  setWalk(-1);
+                }}
+              />
+            }
           />
           <div className="border-t border-border px-4 py-2.5">
             <Link

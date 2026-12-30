@@ -480,7 +480,12 @@
     "moreLines_few": "⋯ ještě {{count}} řádky",
     "moreLines_many": "⋯ ještě {{count}} řádku",
     "moreLines_other": "⋯ ještě {{count}} řádků",
-    "showLess": "Zobrazit méně"
+    "showLess": "Zobrazit méně",
+    "messages": "Zprávy serveru",
+    "messagesOmitted_one": "⋯ {{count}} zpráva vynechána",
+    "messagesOmitted_few": "⋯ {{count}} zprávy vynechány",
+    "messagesOmitted_many": "⋯ {{count}} zprávy vynecháno",
+    "messagesOmitted_other": "⋯ {{count}} zpráv vynecháno"
   },
   "palette": {
     "open": "Paleta příkazů",

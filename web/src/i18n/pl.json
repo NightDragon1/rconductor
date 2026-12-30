@@ -480,7 +480,12 @@
     "moreLines_few": "⋯ jeszcze {{count}} wiersze",
     "moreLines_many": "⋯ jeszcze {{count}} wierszy",
     "moreLines_other": "⋯ jeszcze {{count}} wiersza",
-    "showLess": "Pokaż mniej"
+    "showLess": "Pokaż mniej",
+    "messages": "Komunikaty serwera",
+    "messagesOmitted_one": "⋯ pominięto {{count}} komunikat",
+    "messagesOmitted_few": "⋯ pominięto {{count}} komunikaty",
+    "messagesOmitted_many": "⋯ pominięto {{count}} komunikatów",
+    "messagesOmitted_other": "⋯ pominięto {{count}} komunikatu"
   },
   "palette": {
     "open": "Paleta poleceń",

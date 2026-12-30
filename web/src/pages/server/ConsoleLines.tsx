@@ -1,13 +1,21 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { AlignLeft, Check, Copy, Terminal, Users, type LucideIcon } from 'lucide-react';
+import {
+  AlignLeft,
+  Check,
+  Copy,
+  MessageSquare,
+  Terminal,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 import { useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { CopyButton } from '@/components/CopyButton';
 import { ForeignText } from '@/components/ForeignText';
 import { copyText } from '@/lib/clipboard';
-import { isRunning, type CmdBlock, type LogBlock } from '@/lib/console';
+import { isRunning, type CmdBlock, type LogBlock, type MsgBlock } from '@/lib/console';
 import { formatClock, formatDateTime, formatIso } from '@/lib/datetime';
 import type { Formatting } from '@/lib/formatting';
 import { usePhone } from '@/lib/phone';
@@ -231,18 +239,28 @@ export function CommandLine({
   );
 }
 
-// LogLines are the log lines of one delivery, each on its own line.
-export function LogLines({ b }: { b: LogBlock }) {
+// ServerLines are the log lines or messages of one delivery, each on its
+// own line.
+export function ServerLines({ b }: { b: LogBlock | MsgBlock }) {
   const { t } = useTranslation();
   // The mark of the panel, apart from the foreign lines (UI-022).
-  if (b.gap !== undefined) return <GapMark omitted={b.gap} />;
+  const log = b.kind === 'log';
+  if (b.gap !== undefined) return <GapMark omitted={b.gap} messages={!log} />;
   return (
-    <section aria-label={t('console.logLines')} data-tone="log" className="text-muted">
+    <section
+      aria-label={t(log ? 'console.logLines' : 'console.messages')}
+      data-tone={log ? 'log' : 'message'}
+      className={log ? 'text-muted' : 'text-console-text'}
+    >
       {b.lines.map((line, i) => (
         <div key={i} className={grid}>
           <Clock ts={b.ts} />
-          <LineIcon icon={AlignLeft} className="text-muted" />
-          <span className="text-hint wrap-anywhere whitespace-pre-wrap">
+          {log ? (
+            <LineIcon icon={AlignLeft} className="text-muted" />
+          ) : (
+            <LineIcon icon={MessageSquare} className="text-console-message" />
+          )}
+          <span className={cn('wrap-anywhere whitespace-pre-wrap', log && 'text-hint')}>
             <ForeignText text={stripCodes(line)} />
           </span>
         </div>
@@ -251,10 +269,10 @@ export function LogLines({ b }: { b: LogBlock }) {
   );
 }
 
-// GapMark tells how many log lines passed meanwhile. It is set apart from
+// GapMark tells how many log lines or messages passed meanwhile. It is set apart from
 // the lines (own element, no monospace, an icon-free note role), so that a
 // container line with the same text cannot pass for it.
-export function GapMark({ omitted }: { omitted: number }) {
+export function GapMark({ omitted, messages = false }: { omitted: number; messages?: boolean }) {
   const { t } = useTranslation();
   return (
     <span
@@ -262,7 +280,7 @@ export function GapMark({ omitted }: { omitted: number }) {
       data-gap=""
       className="my-1 block rounded bg-surface px-2 py-0.5 font-sans text-hint text-warn italic"
     >
-      {t('console.omitted', { count: omitted })}
+      {t(messages ? 'console.messagesOmitted' : 'console.omitted', { count: omitted })}
     </span>
   );
 }
