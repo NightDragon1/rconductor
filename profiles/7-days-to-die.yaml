@@ -5,14 +5,16 @@ schema: 1
 id: 7-days-to-die
 name: 7 Days to Die
 kind: generic
-researched_version: "as of 2026-12"
+researched_version: "V 3.5.0 (b16)"
 sources:
   - "https://apexminecrafthosting.com/guides/7-days-to-die/7-days-to-die-console-commands/"
   - "https://shockbyte.com/help/knowledgebase/articles/how-to-kick-or-ban-players-on-your-7-days-to-die-server"
   - "https://github.com/gorcon/telnet"
   - "https://github.com/LakeYS/Dishorde/blob/master/index.js"
   - "https://github.com/MatthewDwyer/botman"
-status: untested
+status: tested
+# Tested with a dedicated server without players: sign-in, answers and every
+# command of the catalog. The lines of players come from the sources.
 # TelnetEnabled, TelnetPort and TelnetPassword stand in serverconfig.xml;
 # without a password the game listens on its own host only.
 protocol:
@@ -58,7 +60,7 @@ catalog:
       - { name: unit, type: choice, values: [minutes, hours, days, weeks, months, years] }
       - { name: reason, type: text, optional: true }
   - path: ban remove
-    description: Unban a player by platform id
+    description: Unban a player by platform id, such as Steam_00000000000000000
     params:
       - { name: id, type: text }
   # --- Messaging ---
