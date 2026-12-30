@@ -116,7 +116,7 @@ func TestAGT005NoRouteWithoutTag(t *testing.T) {
 	if controlEnabled {
 		t.Skip("built with the tag e2e")
 	}
-	ctlURL, stop, err := startControl(t.Context(), "http://127.0.0.1:1", "http://127.0.0.1:1", "127.0.0.1:1", t.TempDir())
+	ctlURL, stop, err := startControl(t.Context(), "http://127.0.0.1:1", "http://127.0.0.1:1", "127.0.0.1:1", t.TempDir(), nil)
 	if err != nil || ctlURL != "" {
 		t.Fatalf("control listener without the tag: %q, %v", ctlURL, err)
 	}

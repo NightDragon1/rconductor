@@ -75,7 +75,11 @@ type State struct {
 	// for approval by fingerprint, so a test does not use up the seed.
 	// It exists only in a build with the tag e2e and is empty otherwise.
 	ControlURL string `json:"control_url"`
-	profile    string
+	// RustAddr is a Rust-like game server without an entry in the panel:
+	// it sends messages, and its players have an ID and a ping. A test adds
+	// a server for it and removes it again, so the counts of the others hold.
+	RustAddr string `json:"rust_addr"`
+	profile  string
 }
 
 type buffer struct {
@@ -154,6 +158,11 @@ func run(addr, host, dist, base, trusted, statePath, logPath string) error {
 		return err
 	}
 	defer hostile.Close()
+	rust, err := rcontest.StartWebRCON(rconPassword, rcontest.RefuseDrop, rustAnswer)
+	if err != nil {
+		return err
+	}
+	defer rust.Close()
 
 	var logs, console buffer
 	var panelLog io.Writer = &logs
@@ -206,12 +215,12 @@ func run(addr, host, dist, base, trusted, statePath, logPath string) error {
 	if st.ExpiredInvite, err = expiredInvite(ctx, admin, filepath.Join(root, "data", "rconductor.db")); err != nil {
 		return fmt.Errorf("expired invite: %w", err)
 	}
-	ctlURL, stopCtl, err := startControl(ctx, panelURL, origin(public), agentAddr, root)
+	ctlURL, stopCtl, err := startControl(ctx, panelURL, origin(public), agentAddr, root, rust)
 	if err != nil {
 		return err
 	}
 	defer stopCtl()
-	st.ControlURL = ctlURL
+	st.ControlURL, st.RustAddr = ctlURL, rust.Addr
 	st.BaseURL = public + "/"
 	if statePath != "" {
 		b, _ := json.MarshalIndent(st, "", "  ")
