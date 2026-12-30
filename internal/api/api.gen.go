@@ -1942,7 +1942,7 @@ type PreviewEffect struct {
 	// Code Set where kind alone does not name the text (D-339); text holds the English one.
 	Code *string `json:"code,omitempty"`
 
-	// Kind zone_moves (M-2), new_unassigned (M-1), zone_split (M-3), last_admin (M-6), promotion (M-12), access_gained, access_lost.
+	// Kind zone_moves (M-2), new_unassigned (M-1), zone_split (M-3), last_admin (M-6), promotion (M-12), access_gained, access_lost, invites_withdrawn (open invitations withdrawn as their zone is dissolved or their zones get different admins; params has their count).
 	Kind string `json:"kind"`
 
 	// Params Values for the text of code, strings and numbers by name; user and foreign data in them is shown as text only (SEC-006).

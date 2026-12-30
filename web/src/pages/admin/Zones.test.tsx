@@ -158,7 +158,10 @@ describe('zones of the RCON admin (UI-026, D-132)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     const again = await screen.findByRole('dialog', { name: 'Preview changes' });
     fireEvent.click(within(again).getByRole('radio', { name: /Put into Unassigned/ }));
-    fireEvent.click(within(again).getByRole('button', { name: 'Save changes' }));
+    // Saving waits for the preview of the choice.
+    const save = within(again).getByRole('button', { name: 'Save changes' });
+    await waitFor(() => expect(save).toHaveProperty('disabled', false));
+    fireEvent.click(save);
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith('/server-admins/apply', {
         params: { header: { 'If-Match': '"7"' } },

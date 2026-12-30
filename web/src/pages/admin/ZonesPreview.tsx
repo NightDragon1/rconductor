@@ -14,13 +14,15 @@ type Choice = ZoneDecision['choice'];
 // PreviewDialog shows what a change of the server admins does, zone by
 // zone, and asks the decisions M-3 (zone changed in part) and M-6 (last
 // admin gone), each with its default chosen (D-133). Nothing is stored
-// before "Save changes"; Back leaves everything as it was (M-4).
+// before "Save changes"; Back leaves everything as it was (M-4). A choice
+// asks for the preview again (onChoose), as its effects differ.
 export function PreviewDialog({
   preview,
   zoneName,
   busy,
   error,
   onBack,
+  onChoose,
   onSave,
 }: {
   preview: Preview;
@@ -28,6 +30,7 @@ export function PreviewDialog({
   busy: boolean;
   error: string;
   onBack: () => void;
+  onChoose: (decisions: ZoneDecision[]) => void;
   onSave: (decisions: ZoneDecision[]) => void;
 }) {
   const { t } = useTranslation();
@@ -44,10 +47,16 @@ export function PreviewDialog({
     if (!zones.includes(z)) zones.push(z);
   }
   const effectsOf = (z: string) => preview.effects.filter((e) => (e.zone_id ?? '') === z);
-  const decisions = preview.decisions.map((d) => ({
-    zone_id: d.zone_id,
-    choice: choice[d.zone_id] ?? (d.default as Choice),
-  }));
+  const decided = (by: Record<string, Choice>) =>
+    preview.decisions.map((d) => ({
+      zone_id: d.zone_id,
+      choice: by[d.zone_id] ?? (d.default as Choice),
+    }));
+  const choose = (zone: string, c: Choice) => {
+    const next = { ...choice, [zone]: c };
+    setChoice(next);
+    onChoose(decided(next));
+  };
 
   return (
     <Dialog open onOpenChange={(o) => !o && onBack()}>
@@ -69,7 +78,7 @@ export function PreviewDialog({
                   kind={d.kind}
                   options={d.options as Choice[]}
                   value={choice[z] ?? (d.default as Choice)}
-                  onChange={(c) => setChoice((m) => ({ ...m, [z]: c }))}
+                  onChange={(c) => choose(z, c)}
                 />
               )}
             </Section>
@@ -84,7 +93,7 @@ export function PreviewDialog({
           <Button variant="quiet" onClick={onBack}>
             {t('zones.preview.back')}
           </Button>
-          <Button disabled={busy} onClick={() => onSave(decisions)}>
+          <Button disabled={busy} onClick={() => onSave(decided(choice))}>
             {t('zones.save')}
           </Button>
         </ActionBar>

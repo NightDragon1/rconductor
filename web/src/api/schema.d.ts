@@ -1415,7 +1415,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Effects of a change of the admin assignment and the decisions it needs, without writing (M-4); RCON admin only. */
+        /**
+         * Effects of a change of the admin assignment and the decisions it needs, without writing (M-4); RCON admin only.
+         * @description The effects are those of the decisions given; a decision left out counts with its default.
+         */
         post: operations["previewServerAdmins"];
         delete?: never;
         options?: never;
@@ -3020,7 +3023,7 @@ export interface components {
         PreviewEffect: {
             /** Format: uuid */
             zone_id?: string;
-            /** @description zone_moves (M-2), new_unassigned (M-1), zone_split (M-3), last_admin (M-6), promotion (M-12), access_gained, access_lost. */
+            /** @description zone_moves (M-2), new_unassigned (M-1), zone_split (M-3), last_admin (M-6), promotion (M-12), access_gained, access_lost, invites_withdrawn (open invitations withdrawn as their zone is dissolved or their zones get different admins; params has their count). */
             kind: string;
             /** @description The effect in words, for the dialog (D-133). */
             text: string;

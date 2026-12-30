@@ -1898,6 +1898,8 @@
     "last_admin": "The zone {{zone}} loses its last admin.",
     "promotion_one": "{{count}} person of the zone {{zone}} becomes its admin; the assignment ends.",
     "promotion_other": "{{count}} people of the zone {{zone}} become its admins; their assignments end.",
+    "invites_withdrawn_one": "{{count}} open invitation is withdrawn: its zone is dissolved, or its zones get different admins.",
+    "invites_withdrawn_other": "{{count}} open invitations are withdrawn: their zone is dissolved, or their zones get different admins.",
     "admin_gains_one": "An admin gains {{count}} server.",
     "admin_gains_other": "An admin gains {{count}} servers.",
     "admin_loses_one": "An admin loses {{count}} server.",

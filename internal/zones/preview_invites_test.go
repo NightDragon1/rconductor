@@ -5,6 +5,7 @@ package zones
 
 import (
 	"context"
+	"errors"
 	"testing"
 )
 
@@ -39,7 +40,7 @@ func withdrawn(p Preview) int {
 func TestPreviewNamesWithdrawnInvites(t *testing.T) {
 	f := newFixture(t)
 	f.twoZoneInvite()
-	p, err := f.svc.PreviewAdmins(context.Background(), f.actor("root"), []AdminSet{f.set("s6", "a")})
+	p, err := f.svc.PreviewAdmins(context.Background(), f.actor("root"), []AdminSet{f.set("s6", "a")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,5 +49,69 @@ func TestPreviewNamesWithdrawnInvites(t *testing.T) {
 	}
 	if !f.inviteExists("i1") || f.withdrawAudits("i1") != 0 || f.zoneOf("s6").AreaKey != f.id["ab"] {
 		t.Error("the preview wrote something")
+	}
+}
+
+// TestPreviewInvitesAsApplied covers M-4, M-3 and M-6: with the same
+// decisions the preview names as many invitations as apply withdraws.
+func TestPreviewInvitesAsApplied(t *testing.T) {
+	last := func(f *fixture) []AdminSet {
+		f.invite("i3", "z1", "l1", "pending_approval")
+		f.invite("i4", "z1", "l1", "accepted")
+		return []AdminSet{f.set("s1")}
+	}
+	partial := func(f *fixture) []AdminSet {
+		f.twoZoneInvite()
+		f.exec(`UPDATE servers SET zone_id = 'z1' WHERE id = 's2'`)
+		return []AdminSet{f.set("s2", "a")}
+	}
+	for _, c := range []struct {
+		name, choice string // no choice: no decision given
+		setup        func(*fixture) []AdminSet
+		want         int
+	}{
+		{"last admin", "", last, 0}, {"last admin", ChoiceKeep, last, 0}, {"last admin", ChoiceDissolve, last, 1},
+		{"partial", "", partial, 0}, {"partial", ChoiceCopy, partial, 0},
+		{"partial", ChoiceUnassigned, partial, 0}, {"partial", ChoiceAssignAll, partial, 1},
+	} {
+		t.Run(c.name+" "+c.choice, func(t *testing.T) {
+			f := newFixture(t)
+			sets := c.setup(f)
+			var dec []Decision
+			if c.choice != "" {
+				dec = []Decision{{ZoneID: "z1", Choice: c.choice}}
+			}
+			ctx, root := context.Background(), f.actor("root")
+			count := func() (n int) {
+				if err := f.st.DB.QueryRow(`SELECT count(*) FROM invites`).Scan(&n); err != nil {
+					t.Fatal(err)
+				}
+				return n
+			}
+			before := count()
+			p, err := f.svc.PreviewAdmins(ctx, root, sets, dec)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if n := withdrawn(p); n != c.want || count() != before {
+				t.Errorf("the preview names %d, want %d; %d of %d invitations left", n, c.want, count(), before)
+			}
+			if len(p.Decisions) != 1 || p.Decisions[0].ZoneID != "z1" {
+				t.Fatalf("decisions %+v, want the one of z1", p.Decisions)
+			}
+			if c.choice == "" {
+				dec = []Decision{{ZoneID: "z1", Choice: p.Decisions[0].Default}}
+			}
+			if _, _, err := f.svc.ApplyAdmins(ctx, root, sets, dec, v(p.BaseVersion)); err != nil {
+				t.Fatal(err)
+			}
+			if gone := before - count(); gone != c.want {
+				t.Errorf("apply withdrew %d, want %d as in the preview", gone, c.want)
+			}
+		})
+	}
+	f := newFixture(t)
+	if _, err := f.svc.PreviewAdmins(context.Background(), f.actor("root"), last(f), []Decision{{ZoneID: "z1", Choice: ChoiceCopy}}); !errors.Is(err, ErrDecisionRequired) {
+		t.Errorf("a choice the decision does not offer: %v", err)
 	}
 }
