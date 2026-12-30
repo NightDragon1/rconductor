@@ -63,6 +63,9 @@ func Effective(list []*Profile) *Profile {
 	if p := owner(FieldEndMarker); p != nil {
 		out.SourceRCON = p.SourceRCON
 	}
+	if p := owner(FieldLogPattern); p != nil {
+		out.Telnet = p.Telnet
+	}
 	if p := owner(FieldMessageCommand); p != nil {
 		out.MessageCommand = p.MessageCommand
 	}
@@ -149,6 +152,8 @@ func (p *Profile) legacySets(f string) bool {
 		return p.Formatting != ""
 	case FieldEndMarker:
 		return p.SourceRCON != nil && p.SourceRCON.EndMarker != ""
+	case FieldLogPattern:
+		return p.Telnet != nil && p.Telnet.LogPattern != ""
 	case FieldMessageCommand:
 		return p.MessageCommand != nil
 	}

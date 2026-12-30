@@ -22,8 +22,11 @@ import (
 	"github.com/goccy/go-yaml/token"
 
 	"github.com/NightDragon1/rconductor/internal/pattern"
+	"github.com/NightDragon1/rconductor/internal/rcon/battleye"
 	"github.com/NightDragon1/rconductor/internal/rcon/httpapi"
 	"github.com/NightDragon1/rconductor/internal/rcon/source"
+	"github.com/NightDragon1/rconductor/internal/rcon/telnet"
+	"github.com/NightDragon1/rconductor/internal/rcon/webrcon"
 )
 
 // SchemaVersion is the profile schema this release reads.
@@ -66,7 +69,20 @@ const (
 
 // Protocols are the adapters of this release (PROT-001); others follow
 // later.
-var Protocols = []string{sourceRCON, httpapi.Protocol}
+var Protocols = []string{sourceRCON, httpapi.Protocol, webrcon.Protocol, battleye.Protocol, telnet.Protocol}
+
+// Unencrypted reports whether the connection of a protocol is not encrypted,
+// so that the password can be read on the network (D-415): all but the
+// HTTPS APIs. api is the http_api block of the profile, if any.
+func Unencrypted(protocol string, api *HTTPAPI) bool {
+	return protocol != httpapi.Protocol || api != nil && httpapi.Unencrypted(api.Dialect)
+}
+
+// ServerMessages reports whether a protocol brings messages the game server
+// sends unasked (PROT-004, D-390).
+func ServerMessages(protocol string) bool {
+	return protocol == webrcon.Protocol || protocol == battleye.Protocol
+}
 
 // sourceRCON is the protocol name of the Source RCON adapter.
 const sourceRCON = "source-rcon"
@@ -100,6 +116,7 @@ type Profile struct {
 	Protocol   Protocol    `yaml:"protocol" json:"-"`
 	HTTPAPI    *HTTPAPI    `yaml:"http_api" json:"http_api,omitempty"`
 	SourceRCON *SourceRCON `yaml:"source_rcon" json:"source_rcon,omitempty"`
+	Telnet     *Telnet     `yaml:"telnet" json:"telnet,omitempty"`
 	Ports      Ports       `yaml:"ports" json:"ports"`
 	Syntax     Syntax      `yaml:"syntax" json:"syntax"`
 	Players    *Players    `yaml:"players" json:"players,omitempty"`
@@ -143,6 +160,7 @@ const (
 	FieldFormatting     = "formatting"
 	FieldEndMarker      = "source_rcon.end_marker"
 	FieldMessageCommand = "message_command"
+	FieldLogPattern     = "telnet.log_pattern"
 )
 
 // mergedFields are the fields Effective merges one by one (D-074); each is
@@ -150,7 +168,7 @@ const (
 var mergedFields = []string{
 	FieldCaseSensitive, FieldStripPrefix, FieldMaxLength, FieldPlayerPattern, FieldSeparators,
 	FieldGamePorts, FieldSteamConnect, FieldPlayers, FieldStop, FieldVersion, FieldFormatting,
-	FieldEndMarker, FieldMessageCommand,
+	FieldEndMarker, FieldMessageCommand, FieldLogPattern,
 }
 
 // setFields lists the fields the file writes itself, by the keys in the
@@ -194,6 +212,13 @@ type SourceRCON struct {
 	EndMarker string `yaml:"end_marker" json:"end_marker"`
 }
 
+// Telnet tells the lines of the server log from the answers, which come on
+// the same connection (PROT-004): lines that fit LogPattern (RE2) are left
+// out of an answer.
+type Telnet struct {
+	LogPattern string `yaml:"log_pattern" json:"log_pattern"`
+}
+
 // Protocol names the adapter and its default port.
 type Protocol struct {
 	Type        string `yaml:"type"`
@@ -230,11 +255,61 @@ type Syntax struct {
 	Separators []string `yaml:"separators" json:"separators,omitempty"`
 }
 
-// Players tells how to read the player list.
+// Players tells how to read the player list. Without Mode the first line
+// that fits Pattern holds all names, split at Separator. With PlayersLines
+// each fitting line is one player (SRV-010): Pattern has the named group
+// name and may have id and ping; EmptyPattern fits the answer of an empty
+// server.
 type Players struct {
-	Command   string `yaml:"command" json:"command"`
-	Pattern   string `yaml:"pattern" json:"pattern"`
-	Separator string `yaml:"separator" json:"separator"`
+	Command      string `yaml:"command" json:"command"`
+	Mode         string `yaml:"mode" json:"mode,omitempty"`
+	Pattern      string `yaml:"pattern" json:"pattern"`
+	EmptyPattern string `yaml:"empty_pattern" json:"empty_pattern,omitempty"`
+	Separator    string `yaml:"separator" json:"separator"`
+	// Insert is what selecting a player puts into a command: InsertName, the
+	// default, or InsertID (D-412).
+	Insert string `yaml:"insert" json:"insert,omitempty"`
+}
+
+// PlayersLines is the value of players.mode for one player per line.
+const PlayersLines = "lines"
+
+// Values of players.insert.
+const (
+	InsertName = "name"
+	InsertID   = "id"
+)
+
+// checkPlayers checks the players block (SRV-006, SRV-010, D-412).
+func checkPlayers(pl *Players, bad func(format string, args ...any)) {
+	if strings.TrimSpace(pl.Command) == "" || hasControl(pl.Command) || len(pl.Command) > maxPathLen {
+		bad("players.command is required with players, printable, at most %d characters", maxPathLen)
+	}
+	if pl.Mode != "" && pl.Mode != PlayersLines {
+		bad("players.mode must be %s or missing", PlayersLines)
+	}
+	if pl.Insert != "" && pl.Insert != InsertName && pl.Insert != InsertID {
+		bad("players.insert must be %s or %s", InsertName, InsertID)
+	}
+	if pl.EmptyPattern != "" {
+		if pl.Mode != PlayersLines {
+			bad("players.empty_pattern is only for players.mode %s", PlayersLines)
+		}
+		if _, err := pattern.Compile(pl.EmptyPattern, 0); err != nil {
+			bad("players.empty_pattern: %v", err)
+		}
+	}
+	if _, err := pattern.Compile(pl.Pattern, 1); err != nil {
+		bad("players.pattern: %v", err)
+		return
+	}
+	groups := regexp.MustCompile(pl.Pattern).SubexpNames() // compiled above
+	if pl.Mode == PlayersLines && !slices.Contains(groups, "name") {
+		bad("players.pattern needs the named group name with players.mode %s", PlayersLines)
+	}
+	if pl.Insert == InsertID && (pl.Mode != PlayersLines || !slices.Contains(groups, "id")) {
+		bad("players.insert %s needs players.mode %s and the named group id in players.pattern", InsertID, PlayersLines)
+	}
 }
 
 // Stop is the command for a restart without agent (AGT-009).
@@ -473,6 +548,14 @@ func (p *Profile) check() []string {
 	case !source.KnownEndMarker(p.SourceRCON.EndMarker):
 		bad("source_rcon.end_marker must be one of %s", strings.Join(source.EndMarkers(), ", "))
 	}
+	if p.Telnet != nil {
+		if p.Protocol.Type != telnet.Protocol {
+			bad("telnet is only for protocol.type %s", telnet.Protocol)
+		}
+		if _, err := pattern.Compile(p.Telnet.LogPattern, 0); err != nil {
+			bad("telnet.log_pattern: %v", err)
+		}
+	}
 	if p.Formatting != "" && !slices.Contains(Formattings, p.Formatting) {
 		bad("formatting must be one of %s", strings.Join(Formattings, ", "))
 	}
@@ -515,13 +598,8 @@ func (p *Profile) check() []string {
 			bad("syntax.player_pattern must be an RE2 pattern of at most 256 characters")
 		}
 	}
-	if pl := p.Players; pl != nil {
-		if strings.TrimSpace(pl.Command) == "" || hasControl(pl.Command) || len(pl.Command) > maxPathLen {
-			bad("players.command is required with players, printable, at most %d characters", maxPathLen)
-		}
-		if _, err := pattern.Compile(pl.Pattern, 1); err != nil {
-			bad("players.pattern: %v", err)
-		}
+	if p.Players != nil {
+		checkPlayers(p.Players, bad)
 	}
 	if p.Stop != nil && (strings.TrimSpace(p.Stop.Command) == "" || hasControl(p.Stop.Command) || len(p.Stop.Command) > maxPathLen) {
 		bad("stop.command is required with stop, printable, at most %d characters", maxPathLen)

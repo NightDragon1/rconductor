@@ -755,6 +755,10 @@ func matrix() []matrixOp {
 		}, false},
 		{"GET", "/diagnostics", "OFFFFFUP", at("/diagnostics"), false},
 		{"GET", "/system-log", "OFFFFFUP", at("/system-log"), false},
+		{"GET", "/backups", "OFFFFFUP", nil, false},
+		{"POST", "/backups", "OFFFFFUP", nil, false},
+		{"GET", "/backups/{name}/file", "OFFFFFUP", nil, false},
+		{"DELETE", "/backups/{name}", "OFFFFFUP", nil, false},
 		// Behind the flag log_masking_ui (UI-022): RCON admin only.
 		{"GET", "/settings/log-masking", "OFFFFFUP", at("/settings/log-masking"), false},
 		{"PUT", "/settings/log-masking", "OFFFFFUP", func(*rightsFixture, string) request {
@@ -1213,6 +1217,7 @@ func TestWebSocketMatrix(t *testing.T) {
 		"console":          "SSNSSS",
 		"metrics":          "SSNFFF",
 		"logs":             "SSNFFF",
+		"feed":             "SSNFFF",
 	}
 	for _, topic := range topics {
 		kind := topic

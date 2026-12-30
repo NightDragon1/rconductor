@@ -1117,6 +1117,112 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /backups:
+    get:
+      operationId: listBackups
+      summary: Backups of the panel database, newest first; RCON admin only (NFR-022).
+      tags: [backups]
+      responses:
+        "200":
+          description: The complete backups in the backup directory.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      operationId: createBackup
+      summary: Write a backup now; RCON admin only (NFR-022).
+      description: >-
+        Answers once the backup is complete. It runs to its end also when
+        the caller goes away. The panel never removes a manual backup by
+        itself. Audited.
+      tags: [backups]
+      responses:
+        "201":
+          description: The new backup.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Backup"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: A backup is being written already (code backup.running).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          description: The backup failed (code backup.failed).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "507":
+          description: No space left for the backup (code backup.no_space).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /backups/{name}:
+    parameters:
+      - $ref: "#/components/parameters/BackupName"
+    delete:
+      operationId: deleteBackup
+      summary: Delete a backup; RCON admin only (NFR-022).
+      description: Audited.
+      tags: [backups]
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: This backup is just being written (code backup.running).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /backups/{name}/file:
+    parameters:
+      - $ref: "#/components/parameters/BackupName"
+    get:
+      operationId: downloadBackup
+      summary: Download a backup; RCON admin only (NFR-022).
+      description: >-
+        The SQLite database as it is, with password hashes and the sealed
+        RCON passwords; the master key is never part of it (SEC-005).
+        Audited.
+      tags: [backups]
+      responses:
+        "200":
+          description: The file, as attachment.
+          headers:
+            Content-Disposition:
+              description: attachment with the name of the backup.
+              schema:
+                type: string
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /agents:
     get:
       operationId: listAgents
@@ -1570,7 +1676,7 @@ paths:
         {"type":"event","topic":...,"data":...} and
         {"type":"error","topic":...,"reason":...}. Topics:
         servers.overview, server.{id}.status, server.{id}.console,
-        server.{id}.metrics, server.{id}.logs and messages. messages is
+        server.{id}.metrics, server.{id}.logs, server.{id}.feed and messages. messages is
         for every role that can receive a
         message; data is {"kind":...,"message_id":...} with kind one of
         message (new to me), comment (new comment), deleted (message gone),
@@ -1582,7 +1688,12 @@ paths:
         subscription first gets the current value (last sample or the last
         50 log lines), and logs stream from the agent only while someone
         subscribes (UI-009). Metrics carry their time and a stale mark
-        (NFR-005). Rights are
+        (NFR-005). feed has the messages the game server sends unasked
+        (WebRCON, BattlEye), with the rights of logs; nothing is stored, a new
+        subscription starts empty. data is
+        {"lines":[{"text":...}],"first":...,"run":...,"omitted":...}, counted
+        as for logs, omitted being the messages left out over the limit
+        (PROT-004, D-390). Rights are
         checked on subscribe and after every change; withdrawn
         subscriptions end with reason revoked. Ended sessions close the
         socket. Limits (SEC-008): ws.max_sockets_per_session sockets per
@@ -3204,6 +3315,14 @@ components:
       schema:
         type: string
         maxLength: 128
+    BackupName:
+      name: name
+      in: path
+      required: true
+      description: Name of a backup from the list; compared with the list only, never used as a path.
+      schema:
+        type: string
+        maxLength: 128
     AgentID:
       name: id
       in: path
@@ -3234,13 +3353,6 @@ components:
         format: uuid
     CommentID:
       name: comment_id
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    ServerGroupID:
-      name: id
       in: path
       required: true
       schema:
@@ -3507,6 +3619,57 @@ components:
           items:
             $ref: "#/components/schemas/User"
 
+    Backup:
+      type: object
+      required: [name, created_at, size, kind]
+      properties:
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Size of the file in bytes.
+        kind:
+          type: string
+          enum: [auto, pre_migrate, manual]
+          description: On schedule, before a migration of the database, or by hand.
+
+    BackupList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Backup"
+
+    PlayerEntry:
+      type: object
+      required: [name, value]
+      properties:
+        name:
+          x-foreign: true
+          type: string
+          description: Foreign data (SEC-006).
+        id:
+          x-foreign: true
+          type: string
+          description: ID of the player, if the game tells it.
+        ping:
+          type: integer
+          minimum: 0
+          description: Ping in milliseconds, if the game tells it.
+        value:
+          x-foreign: true
+          type: string
+          description: >-
+            What selecting the player puts into a command, name or ID as the
+            game profile sets it with players.insert (D-412).
+
     PlayerList:
       type: object
       required: [available, players, stale]
@@ -3523,6 +3686,13 @@ components:
             tells how many are online.
           items:
             type: string
+        entries:
+          type: array
+          description: >-
+            The players of players with ID and ping as far as the game tells
+            them (SRV-010), in the same order.
+          items:
+            $ref: "#/components/schemas/PlayerEntry"
         count:
           type: integer
           minimum: 0
@@ -4140,36 +4310,6 @@ components:
           enum: [agent, rcon]
           description: rcon is the restart without agent (AGT-009).
 
-    ServerGroup:
-      type: object
-      required: [id, name, server_ids, version]
-      properties:
-        version:
-          type: string
-          description: >-
-            Version of the stored object for optimistic locking, raised
-            by every change; send it as If-Match when changing the object
-            (revision 2.4 candidate 24).
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-        server_ids:
-          type: array
-          items:
-            type: string
-            format: uuid
-
-    ServerGroupList:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/ServerGroup"
-
     MessageAudience:
       type: string
       enum: [all, server_admins, moderators, users, scope, scope_moderators]
@@ -4388,19 +4528,6 @@ components:
         connected:
           type: boolean
 
-    ServerGroupInput:
-      type: object
-      properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 64
-        server_ids:
-          type: array
-          items:
-            type: string
-            format: uuid
-
     ProfileParam:
       type: object
       required: [name, type]
@@ -4577,6 +4704,16 @@ components:
             generic.
         protocol:
           type: string
+        unencrypted:
+          type: boolean
+          description: >-
+            The connection to the game server is not encrypted; the password
+            can be read on the network (D-415).
+        server_messages:
+          type: boolean
+          description: >-
+            The protocol brings messages the game server sends unasked, topic
+            server.{id}.feed (PROT-004).
         default_port:
           type: integer
           description: RCON port of the profile; only for the RCON admin (D-056).
@@ -5386,87 +5523,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CommandListEntry"
-
-    GroupKind:
-      type: string
-      enum: [general, moderator]
-
-    UserGroup:
-      type: object
-      required: [id, name, kind, owner_id, members, grants, version]
-      properties:
-        version:
-          type: string
-          description: >-
-            Version of the stored object for optimistic locking, raised
-            by every change; send it as If-Match when changing the object
-            (revision 2.4 candidate 24).
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-        kind:
-          $ref: "#/components/schemas/GroupKind"
-        owner_id:
-          type: string
-          format: uuid
-        command_list_id:
-          type: string
-          format: uuid
-        members:
-          type: array
-          items:
-            type: string
-            format: uuid
-        grants:
-          type: array
-          description: Servers and server groups for all members.
-          items:
-            $ref: "#/components/schemas/Target"
-
-    UserGroupList:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/UserGroup"
-
-    UserGroupCreate:
-      type: object
-      required: [name, kind]
-      properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 64
-        kind:
-          $ref: "#/components/schemas/GroupKind"
-        command_list_id:
-          type: string
-          format: uuid
-
-    UserGroupUpdate:
-      type: object
-      properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 64
-        command_list_id:
-          type: string
-          description: A list ID, or an empty string to remove the list.
-        members:
-          type: array
-          items:
-            type: string
-            format: uuid
-        grants:
-          type: array
-          items:
-            $ref: "#/components/schemas/Target"
 
     Target:
       type: object

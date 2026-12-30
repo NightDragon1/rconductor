@@ -376,7 +376,7 @@ func parseTopic(topic string) (server, kind string, err error) {
 	switch parts[2] {
 	case "status", "console":
 		return parts[1], parts[2], nil
-	case "metrics", "logs":
+	case "metrics", "logs", "feed":
 		return parts[1], parts[2], nil
 	}
 	return "", "", errors.New(ReasonInvalid)
@@ -405,9 +405,10 @@ func (h *Hub) subscribe(ctx context.Context, c *client, topic string) {
 			h.deny(c, topic, ReasonNotFound)
 			return
 		}
-		// Metrics and logs are agent functions: RCON admin and server
-		// admin only (AGT-008, T-014).
-		if agentKind(kind) && !sr.Agent {
+		// Metrics and logs are agent functions, and the messages of the
+		// game server can name players like a log: RCON admin and server
+		// admin only (AGT-008, T-014, D-390).
+		if adminKind(kind) && !sr.Agent {
 			h.deny(c, topic, ReasonForbidden)
 			return
 		}
@@ -429,7 +430,7 @@ func (h *Hub) subscribe(ctx context.Context, c *client, topic string) {
 		// Registered before the subscription is visible, so a recheck
 		// that ends it always finds the release.
 		s.release = h.agentViews.FollowLogs(ctx, server)
-	case kind == "metrics":
+	case kind == "metrics" || kind == "feed":
 	case server != "" && h.viewer != nil:
 		s.release = h.viewer.Watch(ctx, server)
 	}
@@ -511,10 +512,13 @@ func (h *Hub) mayFollow(ctx context.Context, c *client, server, kind string) boo
 		return false
 	}
 	sr, ok := rights.Server(server)
-	return ok && (!agentKind(kind) || sr.Agent)
+	return ok && (!adminKind(kind) || sr.Agent)
 }
 
 func agentKind(kind string) bool { return kind == "metrics" || kind == "logs" }
+
+// adminKind are the topics of a server that need the rights of its admin.
+func adminKind(kind string) bool { return agentKind(kind) || kind == "feed" }
 
 // PublishMessage sends an event of the topic messages to the sockets of
 // the given users only: sender and recipients of the message (D-085).
@@ -617,7 +621,7 @@ func (h *Hub) recheckClient(ctx context.Context, c *client) {
 			gone = append(gone, s)
 			continue
 		}
-		if sr, ok := rights.Server(s.server); !ok || (agentKind(s.kind) && !sr.Agent) {
+		if sr, ok := rights.Server(s.server); !ok || (adminKind(s.kind) && !sr.Agent) {
 			delete(c.subs, topic)
 			gone = append(gone, s)
 		}

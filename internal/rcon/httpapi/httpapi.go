@@ -93,6 +93,20 @@ func init() { register(Satisfactory{}) }
 // Known reports whether a dialect exists, for the profile check.
 func Known(name string) bool { _, ok := dialects[name]; return ok }
 
+// PlainDialect is implemented by dialects whose API speaks HTTP without TLS
+// and signs in with Basic Auth; only for them the fingerprint and the token
+// fall away (PROT-006, D-399).
+type PlainDialect interface {
+	Dialect
+	Unencrypted()
+}
+
+// Unencrypted reports whether the named dialect speaks HTTP without TLS.
+func Unencrypted(name string) bool {
+	_, ok := dialects[name].(PlainDialect)
+	return ok
+}
+
 // Names lists the dialects, sorted.
 func Names() []string {
 	out := make([]string, 0, len(dialects))
