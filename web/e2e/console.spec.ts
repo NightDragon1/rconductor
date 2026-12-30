@@ -22,6 +22,7 @@ async function send(page: Page, command: string) {
 }
 
 // CMD-012 with the measures and colours of Design 11.1 and 11.12, dark.
+test.use({ colorScheme: 'dark' });
 const colours = {
   own: 'rgb(125, 207, 180)',
   others: 'rgb(138, 175, 196)',

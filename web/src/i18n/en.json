@@ -445,8 +445,6 @@
     "logLines": "Log lines",
     "older": "Load older commands",
     "empty": "No commands yet.",
-    "collapse": "Collapse",
-    "expand": "Expand",
     "copy": "Copy the block",
     "input": "Command",
     "send": "Send",
@@ -457,7 +455,12 @@
     "slashHint": "Commands on this server start with /. Without it, the game may take the input as chat (Factorio does).",
     "favorites": "Favorites",
     "omitted_one": "⋯ {{count}} line omitted",
-    "omitted_other": "⋯ {{count}} lines omitted"
+    "omitted_other": "⋯ {{count}} lines omitted",
+    "ownCommand": "Own command",
+    "commandOf": "Command of {{name}}",
+    "moreLines_one": "⋯ {{count}} more line",
+    "moreLines_other": "⋯ {{count}} more lines",
+    "showLess": "Show less"
   },
   "palette": {
     "open": "Command palette",

@@ -453,8 +453,6 @@
     "logLines": "Líneas de registro",
     "older": "Cargar comandos anteriores",
     "empty": "Aún no hay comandos.",
-    "collapse": "Contraer",
-    "expand": "Expandir",
     "copy": "Copiar el bloque",
     "input": "Comando",
     "send": "Enviar",
@@ -466,7 +464,13 @@
     "favorites": "Favoritos",
     "omitted_one": "⋯ {{count}} línea omitida",
     "omitted_many": "⋯ {{count}} de líneas omitidas",
-    "omitted_other": "⋯ {{count}} líneas omitidas"
+    "omitted_other": "⋯ {{count}} líneas omitidas",
+    "ownCommand": "Comando propio",
+    "commandOf": "Comando de {{name}}",
+    "moreLines_one": "⋯ {{count}} línea más",
+    "moreLines_many": "⋯ {{count}} de líneas más",
+    "moreLines_other": "⋯ {{count}} líneas más",
+    "showLess": "Mostrar menos"
   },
   "palette": {
     "open": "Paleta de comandos",
