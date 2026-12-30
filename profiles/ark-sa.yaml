@@ -8,11 +8,12 @@ kind: generic
 researched_version: "as of 2026-07"
 sources:
   - "https://github.com/mschnitzer/ark-survival-ascended-linux-container-image/blob/main/README.md"
+  - "https://github.com/Hantse/ark-asa-mcp"
 status: untested
 match:
   images: ["mschnitzer/asa-linux-server*"]
-# No players block: ListPlayers prints one line per player; the panel
-# reads only a single-line list. Kick/ban take the player id (EOS id).
+# ListPlayers prints one line per player; kick and ban take the player id
+# (EOS id).
 protocol:
   type: source-rcon
   default_port: 27020
@@ -24,6 +25,12 @@ syntax:
   strip_prefix: "/"
   max_length: 1000
   wrappers: [admincheat, cheat, scriptcommand]
+players:
+  command: ListPlayers
+  mode: lines
+  pattern: '^\d+\. (?P<name>.+), (?P<id>[0-9A-Za-z]+)\s*$'
+  empty_pattern: '^No Players Connected'
+  insert: id
 stop:
   command: DoExit
 catalog:
@@ -32,11 +39,11 @@ catalog:
   - path: KickPlayer
     description: Kick a player by player id
     params:
-      - { name: player_id, type: text }
+      - { name: player_id, type: player }
   - path: BanPlayer
     description: Ban a player by player id
     params:
-      - { name: player_id, type: text }
+      - { name: player_id, type: player }
   - path: UnbanPlayer
     description: Unban a player by player id
     params:

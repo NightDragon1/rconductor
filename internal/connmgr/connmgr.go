@@ -64,11 +64,14 @@ type Target struct {
 	// EndMarker is the Source RCON end marker of the game profile
 	// (PROT-001); empty is the default.
 	EndMarker string
+	// LogPattern fits the lines of the server log between the answers of a
+	// Telnet server (PROT-004); empty is none.
+	LogPattern string
 }
 
 func (t Target) endpoint() rcon.Endpoint {
 	return rcon.Endpoint{Addr: t.Addr, Secret: t.Password, Fingerprint: t.Fingerprint, Dialect: t.Dialect, Parallel: t.Parallel,
-		EndMarker: t.EndMarker}
+		EndMarker: t.EndMarker, LogPattern: t.LogPattern}
 }
 
 // dial uses the endpoint when the adapter takes one.

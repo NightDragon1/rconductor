@@ -91,6 +91,7 @@
     "manageServers": "Gestionar servidores",
     "agents": "Agents",
     "settings": "Ajustes",
+    "backups": "Copias de seguridad",
     "profile": "Tu perfil",
     "messages": "Mensajes",
     "systemLog": "Registro del sistema",
@@ -453,8 +454,6 @@
     "logLines": "Líneas de registro",
     "older": "Cargar comandos anteriores",
     "empty": "Aún no hay comandos.",
-    "collapse": "Contraer",
-    "expand": "Expandir",
     "copy": "Copiar el bloque",
     "input": "Comando",
     "send": "Enviar",
@@ -466,7 +465,13 @@
     "favorites": "Favoritos",
     "omitted_one": "⋯ {{count}} línea omitida",
     "omitted_many": "⋯ {{count}} de líneas omitidas",
-    "omitted_other": "⋯ {{count}} líneas omitidas"
+    "omitted_other": "⋯ {{count}} líneas omitidas",
+    "ownCommand": "Comando propio",
+    "commandOf": "Comando de {{name}}",
+    "moreLines_one": "⋯ {{count}} línea más",
+    "moreLines_many": "⋯ {{count}} de líneas más",
+    "moreLines_other": "⋯ {{count}} líneas más",
+    "showLess": "Mostrar menos"
   },
   "palette": {
     "open": "Paleta de comandos",
@@ -1427,6 +1432,36 @@
     "export": "Descargar paquete de diagnóstico",
     "exporting": "Preparando el paquete…"
   },
+  "backups": {
+    "explain": "Copias de los datos del panel. La clave maestra nunca forma parte de una copia de seguridad; guárdala por separado.",
+    "now": "Crear copia ahora",
+    "running": "Creando copia…",
+    "done": "Copia de seguridad creada.",
+    "time": "Hora",
+    "kind": "Tipo",
+    "size": "Tamaño",
+    "actions": "Acciones",
+    "kindOf": {
+      "auto": "Automática",
+      "manual": "Manual",
+      "pre_migrate": "Antes de actualizar"
+    },
+    "megabytes": "{{size}} MB",
+    "download": "Descargar",
+    "downloadOf": "Descargar la copia de seguridad del {{time}}",
+    "delete": "Eliminar",
+    "deleteOf": "Eliminar la copia de seguridad del {{time}}",
+    "deleteTitle": "Eliminar copia de seguridad",
+    "deleteText": "¿Eliminar esta copia de seguridad? Esta acción no se puede deshacer.",
+    "deleted": "Copia de seguridad eliminada.",
+    "none": "Aún no hay copias de seguridad.",
+    "every": "cada {{span}}",
+    "everyHours_one": "cada {{count}} hora",
+    "everyHours_many": "cada {{count}} de horas",
+    "everyHours_other": "cada {{count}} horas",
+    "schedule": "Las copias de seguridad automáticas se hacen {{interval}} y se conservan las últimas {{keep}}.",
+    "hint": "Las copias de seguridad manuales permanecen hasta que las elimines. Un archivo descargado contiene todos los datos del panel, incluidos los hashes de las contraseñas."
+  },
   "zones": {
     "title": "Zones",
     "description": "Server admins por servidor y Zones de servidores por área. Las personas se editan en «Usuarios».",
@@ -1619,6 +1654,11 @@
       "no_pending": "El inicio de sesión ha caducado. Inicia sesión de nuevo.",
       "password_wrong": "La contraseña no es correcta.",
       "recovery_invalid": "El enlace o la contraseña no son válidos."
+    },
+    "backup": {
+      "failed": "La copia de seguridad ha fallado. El motivo está en el registro del sistema.",
+      "no_space": "No queda espacio para la copia de seguridad.",
+      "running": "Ya hay una copia de seguridad en curso."
     },
     "avatar": {
       "colors": "Una foto de perfil debe estar en RGB o en escala de grises.",

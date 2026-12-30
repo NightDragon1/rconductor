@@ -12,7 +12,8 @@ status: untested
 # RconListenPort 27015 is the guide's example, not a stated default.
 # Unknown commands run as engine console commands while
 # [Rcon] bAllowConsoleCommands=True (default); see INDEX.md.
-# No players block: listplayers prints one line per player.
+# No players block: listplayers prints all players in one line, five columns
+# each (Joe-Klauza/sandstorm-admin-wrapper).
 protocol:
   type: source-rcon
   default_port: 27015

@@ -60,7 +60,7 @@ func (s *Service) target(r sqlitedb.ListServersRow) connmgr.Target {
 		t.Dialect = profileDialect(context.Background(), s.st.Queries, r.ProfileID.String)
 		t.Parallel = s.httpParallel()
 	} else {
-		t.EndMarker = s.endMarker(r.ID)
+		t.EndMarker, t.LogPattern = s.profileRules(r.ID)
 	}
 	if s.credentialState(r.Secret) != CredentialsOK {
 		return t
@@ -113,15 +113,21 @@ func profileDialect(ctx context.Context, q *sqlitedb.Queries, profileID string) 
 	return rules.HTTPAPI.Dialect
 }
 
-// endMarker is the Source RCON end marker of a server: from the topmost
-// profile of its list that sets it, empty for the default (PROT-001,
-// D-074).
-func (s *Service) endMarker(serverID string) string {
+// profileRules are the Source RCON end marker and the Telnet pattern for
+// lines of the log of a server: from the topmost profile of its list that
+// sets them, empty for the default (PROT-001, PROT-004, D-074).
+func (s *Service) profileRules(serverID string) (endMarker, logPattern string) {
 	eff, _, err := profiles.ForServer(context.Background(), s.st.Queries, serverID)
-	if err != nil || eff == nil || eff.SourceRCON == nil {
-		return ""
+	if err != nil || eff == nil {
+		return "", ""
 	}
-	return eff.SourceRCON.EndMarker
+	if eff.SourceRCON != nil {
+		endMarker = eff.SourceRCON.EndMarker
+	}
+	if eff.Telnet != nil {
+		logPattern = eff.Telnet.LogPattern
+	}
+	return endMarker, logPattern
 }
 
 // httpParallel is servers.http_parallel, the requests at once to one

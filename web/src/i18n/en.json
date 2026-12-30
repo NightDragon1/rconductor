@@ -91,6 +91,7 @@
     "manageServers": "Manage servers",
     "agents": "Agents",
     "settings": "Settings",
+    "backups": "Backups",
     "profile": "Your profile",
     "messages": "Messages",
     "systemLog": "System log",
@@ -445,8 +446,6 @@
     "logLines": "Log lines",
     "older": "Load older commands",
     "empty": "No commands yet.",
-    "collapse": "Collapse",
-    "expand": "Expand",
     "copy": "Copy the block",
     "input": "Command",
     "send": "Send",
@@ -457,7 +456,12 @@
     "slashHint": "Commands on this server start with /. Without it, the game may take the input as chat (Factorio does).",
     "favorites": "Favorites",
     "omitted_one": "⋯ {{count}} line omitted",
-    "omitted_other": "⋯ {{count}} lines omitted"
+    "omitted_other": "⋯ {{count}} lines omitted",
+    "ownCommand": "Own command",
+    "commandOf": "Command of {{name}}",
+    "moreLines_one": "⋯ {{count}} more line",
+    "moreLines_other": "⋯ {{count}} more lines",
+    "showLess": "Show less"
   },
   "palette": {
     "open": "Command palette",
@@ -1400,6 +1404,35 @@
     "export": "Download diagnostic package",
     "exporting": "Preparing package…"
   },
+  "backups": {
+    "explain": "Copies of the panel data. The master key is never part of a backup; keep it separately.",
+    "now": "Back up now",
+    "running": "Backing up …",
+    "done": "Backup written.",
+    "time": "Time",
+    "kind": "Kind",
+    "size": "Size",
+    "actions": "Actions",
+    "kindOf": {
+      "auto": "Automatic",
+      "manual": "Manual",
+      "pre_migrate": "Before update"
+    },
+    "megabytes": "{{size}} MB",
+    "download": "Download",
+    "downloadOf": "Download the backup of {{time}}",
+    "delete": "Delete",
+    "deleteOf": "Delete the backup of {{time}}",
+    "deleteTitle": "Delete backup",
+    "deleteText": "Delete this backup? This cannot be undone.",
+    "deleted": "Backup deleted.",
+    "none": "No backups yet.",
+    "every": "every {{span}}",
+    "everyHours_one": "every {{count}} hour",
+    "everyHours_other": "every {{count}} hours",
+    "schedule": "Automatic backups run {{interval}}, the last {{keep}} are kept.",
+    "hint": "Manual backups stay until you delete them. A downloaded file holds all panel data, including password hashes."
+  },
   "zones": {
     "title": "Zones",
     "description": "Server admins per server, and zones of servers per area. People are edited under Users.",
@@ -1589,6 +1622,11 @@
       "no_pending": "The sign-in timed out. Please sign in again.",
       "password_wrong": "The password is wrong.",
       "recovery_invalid": "The link or the password is not valid."
+    },
+    "backup": {
+      "failed": "The backup failed. The system log tells why.",
+      "no_space": "No space is left for the backup.",
+      "running": "A backup is running already."
     },
     "avatar": {
       "colors": "A profile picture must be in RGB or grayscale.",

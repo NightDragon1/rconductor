@@ -91,6 +91,7 @@
     "manageServers": "Szerverek kezelése",
     "agents": "Agentek",
     "settings": "Beállítások",
+    "backups": "Biztonsági mentések",
     "profile": "Saját profil",
     "messages": "Üzenetek",
     "systemLog": "Rendszernapló",
@@ -445,8 +446,6 @@
     "logLines": "Naplósorok",
     "older": "Régebbi parancsok betöltése",
     "empty": "Még nincs parancs.",
-    "collapse": "Összecsukás",
-    "expand": "Kibontás",
     "copy": "Blokk másolása",
     "input": "Parancs",
     "send": "Küldés",
@@ -457,7 +456,12 @@
     "slashHint": "Ezen a szerveren a parancsok / jellel kezdődnek. Enélkül a játék csevegésnek veheti a beírt szöveget (a Factorio így tesz).",
     "favorites": "Kedvencek",
     "omitted_one": "⋯ {{count}} sor kihagyva",
-    "omitted_other": "⋯ {{count}} sor kihagyva"
+    "omitted_other": "⋯ {{count}} sor kihagyva",
+    "ownCommand": "Saját parancs",
+    "commandOf": "{{name}} parancsa",
+    "moreLines_one": "⋯ még {{count}} sor",
+    "moreLines_other": "⋯ még {{count}} sor",
+    "showLess": "Kevesebb megjelenítése"
   },
   "palette": {
     "open": "Parancspaletta",
@@ -1400,6 +1404,35 @@
     "export": "Diagnosztikai csomag letöltése",
     "exporting": "Csomag készítése…"
   },
+  "backups": {
+    "explain": "Másolatok a panel adatairól. A mesterkulcs soha nem része a biztonsági mentésnek; őrizd külön.",
+    "now": "Mentés most",
+    "running": "Mentés folyamatban …",
+    "done": "A biztonsági mentés elkészült.",
+    "time": "Idő",
+    "kind": "Típus",
+    "size": "Méret",
+    "actions": "Műveletek",
+    "kindOf": {
+      "auto": "Automatikus",
+      "manual": "Kézi",
+      "pre_migrate": "Frissítés előtt"
+    },
+    "megabytes": "{{size}} MB",
+    "download": "Letöltés",
+    "downloadOf": "Biztonsági mentés letöltése: {{time}}",
+    "delete": "Törlés",
+    "deleteOf": "Biztonsági mentés törlése: {{time}}",
+    "deleteTitle": "Biztonsági mentés törlése",
+    "deleteText": "Törlöd ezt a biztonsági mentést? Ez nem vonható vissza.",
+    "deleted": "A biztonsági mentés törölve.",
+    "none": "Még nincs biztonsági mentés.",
+    "every": "{{span}} időközönként",
+    "everyHours_one": "{{count}} óránként",
+    "everyHours_other": "{{count}} óránként",
+    "schedule": "Automatikus biztonsági mentés {{interval}} készül, az utolsó {{keep}} marad meg.",
+    "hint": "A kézi biztonsági mentések megmaradnak, amíg nem törlöd őket. A letöltött fájl a panel minden adatát tartalmazza, a jelszóhasheket is."
+  },
   "zones": {
     "title": "Zone-ok",
     "description": "Server adminok szerverenként, és szerverek zone-jai területenként. A személyek a Felhasználók alatt szerkeszthetők.",
@@ -1589,6 +1622,11 @@
       "no_pending": "A bejelentkezés ideje lejárt. Jelentkezz be újra.",
       "password_wrong": "Hibás jelszó.",
       "recovery_invalid": "A link vagy a jelszó érvénytelen."
+    },
+    "backup": {
+      "failed": "A biztonsági mentés nem sikerült. Az ok a rendszernaplóban található.",
+      "no_space": "Nincs elég hely a biztonsági mentéshez.",
+      "running": "Már fut egy biztonsági mentés."
     },
     "avatar": {
       "colors": "A profilkép csak RGB vagy szürkeárnyalatos lehet.",

@@ -33,6 +33,7 @@ import (
 	"github.com/NightDragon1/rconductor/internal/diag"
 	eventbus "github.com/NightDragon1/rconductor/internal/events"
 	"github.com/NightDragon1/rconductor/internal/features"
+	"github.com/NightDragon1/rconductor/internal/feed"
 	"github.com/NightDragon1/rconductor/internal/logging"
 	"github.com/NightDragon1/rconductor/internal/logmask"
 	"github.com/NightDragon1/rconductor/internal/mail"
@@ -122,6 +123,7 @@ func runPanel(ctx context.Context, cfg config.Panel, logs *logging.Factory, sink
 	defer func() { _ = st.Close() }()
 
 	backups := backup.New(st.DB, cfg.BackupDir, logs.Module("backup"))
+	backups.RemovePartial()
 	if _, err := st.Migrate(ctx, dbLog, store.MigrateOptions{
 		BeforeMigrate: backup.BeforeMigrate(st, backups),
 	}); err != nil {
@@ -258,6 +260,7 @@ func runPanel(ctx context.Context, cfg config.Panel, logs *logging.Factory, sink
 	// reconnecting in the background.
 	var runtime *cache.Cache
 	var hub *eventbus.Hub
+	var messages *feed.Feed
 	// The connections start before the views exist.
 	var statusViews atomic.Pointer[agentview.View]
 	conns := connmgr.New(rcon.Registry{"source-rcon": source.Adapter{}, httpapi.Protocol: httpapi.Adapter{}, webrcon.Protocol: webrcon.Adapter{}, battleye.Protocol: battleye.Adapter{}, telnet.Protocol: telnet.Adapter{}}, serverSvc, logs.Module("rcon"), connmgr.Options{
@@ -277,11 +280,14 @@ func runPanel(ctx context.Context, cfg config.Panel, logs *logging.Factory, sink
 				v.StatusChanged(id)
 			}
 		},
+		// What a game server sends unasked goes to whoever watches (PROT-004).
+		OnMessage: func(id, text string) { messages.Message(id, text) },
 	})
 	runtime = cache.New(st, conns, logs.Module("cache"))
 	runtime.SetRefresh(cfg.PlayersRefresh)
 	hub = eventbus.NewHub(checker, runtime, authSvc, logs.Module("ws"), eventbus.SettingsLimits(st, logs.Module("ws")))
 	authSvc.OnSessionsEnded(hub.CloseSessions)
+	messages = feed.New(ctx, masking, hub)
 	serverSvc.SetConnections(conns)
 	if err := conns.Start(ctx); err != nil {
 		return err
@@ -363,7 +369,7 @@ func runPanel(ctx context.Context, cfg config.Panel, logs *logging.Factory, sink
 	}
 	handler := web.NewHandler(web.Options{Features: features.Default(), Log: webLog, UI: opts.UI, Proxies: proxies, Store: st, Servers: serverSvc, Commands: cmdSvc, Cache: runtime, Hub: hub, Auth: authSvc, Perm: checker, Users: userSvc, Mail: mailSvc, Masking: maskSettings,
 		Invites: users.NewInvites(userSvc, hasher), Profiles: users.NewProfiles(userSvc, hasher, authSvc.RevokeOtherSessions),
-		Agents: agentSvc, Runtime: views, Diag: diagSvc, Zones: zoneSvc,
+		Agents: agentSvc, Runtime: views, Diag: diagSvc, Zones: zoneSvc, Backups: backups,
 	})
 	return web.Serve(ctx, cfg.HTTPAddr, netlimit.Options{Max: cfg.MaxConnections, PerClient: cfg.MaxClientConnections, MaxAge: cfg.MaxAnonymousAge, Exempt: proxies.Trust}, handler, webLog,
 		func(addr net.Addr) {

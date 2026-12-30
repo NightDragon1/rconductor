@@ -28,30 +28,16 @@ import {
 } from '@/lib/commandform';
 import { ownCommands, type CmdBlock } from '@/lib/console';
 import { ago, useNow } from '@/lib/format';
+import type { Formatting } from '@/lib/formatting';
 import { usePhone } from '@/lib/phone';
 import { stripCodes } from '@/lib/serverpage';
 import { fillTemplate, matchesTemplate, templateParams, type Template } from '@/lib/templates';
 import { playerCount } from '@/lib/players';
 import { cn } from '@/lib/utils';
 import { CommandInput } from './CommandInput';
+import { CommandLine } from './ConsoleLines';
 import { useConsoleFeed } from './useConsoleFeed';
 import { plainText } from '@/lib/foreign';
-import { formatClock } from '@/lib/datetime';
-import { detailText } from '@/lib/problem';
-
-// Reason codes with their own text (Design 3.5).
-const reasons = [
-  'not_found',
-  'not_in_list',
-  'wrapper_blocked',
-  'rate_limited',
-  'invalid',
-  'server_unavailable',
-  'timeout',
-  'busy',
-  'command_failed',
-  'message_too_long',
-];
 
 interface Active {
   path: string;
@@ -333,45 +319,20 @@ export function TemplateCard({
   );
 }
 
-export function HistoryItem({ b }: { b: CmdBlock }) {
-  const { t } = useTranslation();
-  // Answers are foreign data: text only, color codes dropped (SEC-006).
-  const answer = b.response ? stripCodes(b.response) : '';
-  const detail = detailText(t, b);
-  const why =
-    b.result === 'ok'
-      ? ''
-      : b.reason === 'rate_limited' && b.retryAfter
-        ? t('commands.reason.rate_limited_wait', { s: b.retryAfter })
-        : t(
-            reasons.includes(b.reason ?? '')
-              ? `commands.reason.${b.reason}`
-              : 'commands.reason.other',
-          );
+// HistoryItem is one own command with its answer in the list of the
+// console, shown as in the console of the admins (CMD-012, D-411).
+export function HistoryItem({
+  b,
+  now = Infinity,
+  formatting,
+}: {
+  b: CmdBlock;
+  now?: number;
+  formatting?: Formatting;
+}) {
   return (
-    <li className="flex flex-col gap-1 border-t border-border px-4 py-2.5 text-body first:border-t-0">
-      <div className="flex items-baseline gap-2">
-        <time dateTime={b.ts} className="font-mono text-hint text-muted">
-          {formatClock(b.ts)}
-        </time>
-        <code className="min-w-0 flex-1 wrap-anywhere md:truncate font-mono">
-          <ForeignText text={b.command} />
-        </code>
-        <span className={b.result === 'ok' ? 'text-ok' : 'text-danger'}>
-          {t(`history.result.${b.result}`)}
-        </span>
-      </div>
-      {answer && (
-        <pre className="font-mono text-hint whitespace-pre-wrap text-muted">
-          <ForeignText text={answer} />
-        </pre>
-      )}
-      {why && (
-        <p className="text-hint text-danger">
-          {why}
-          {detail && <span className="ml-1 font-mono">({detail})</span>}
-        </p>
-      )}
+    <li>
+      <CommandLine b={b} own now={now} formatting={formatting} />
     </li>
   );
 }
@@ -473,9 +434,9 @@ export function MemberConsole() {
             {mine.length === 0 ? (
               <p className="px-4 py-3 text-body text-muted">{t('console.empty')}</p>
             ) : (
-              <ol>
+              <ol aria-label={t('console.ownOnly')} className="pt-1.5 pb-2.5">
                 {mine.map((b) => (
-                  <HistoryItem key={b.id} b={b} />
+                  <HistoryItem key={b.id} b={b} now={now} formatting={server.formatting} />
                 ))}
               </ol>
             )}

@@ -91,6 +91,7 @@
     "manageServers": "Správa serverov",
     "agents": "Agenti",
     "settings": "Nastavenia",
+    "backups": "Zálohy",
     "profile": "Tvoj profil",
     "messages": "Správy",
     "systemLog": "Systémový log",
@@ -461,8 +462,6 @@
     "logLines": "Riadky logu",
     "older": "Načítať staršie príkazy",
     "empty": "Zatiaľ žiadne príkazy.",
-    "collapse": "Zbaliť",
-    "expand": "Rozbaliť",
     "copy": "Kopírovať blok",
     "input": "Príkaz",
     "send": "Odoslať",
@@ -475,7 +474,14 @@
     "omitted_one": "⋯ {{count}} riadok vynechaný",
     "omitted_few": "⋯ {{count}} riadky vynechané",
     "omitted_many": "⋯ {{count}} riadka vynechaného",
-    "omitted_other": "⋯ {{count}} riadkov vynechaných"
+    "omitted_other": "⋯ {{count}} riadkov vynechaných",
+    "ownCommand": "Vlastný príkaz",
+    "commandOf": "Príkaz: {{name}}",
+    "moreLines_one": "⋯ ešte {{count}} riadok",
+    "moreLines_few": "⋯ ešte {{count}} riadky",
+    "moreLines_many": "⋯ ešte {{count}} riadka",
+    "moreLines_other": "⋯ ešte {{count}} riadkov",
+    "showLess": "Zobraziť menej"
   },
   "palette": {
     "open": "Paleta príkazov",
@@ -1454,6 +1460,37 @@
     "export": "Stiahnuť diagnostický balík",
     "exporting": "Balík sa pripravuje…"
   },
+  "backups": {
+    "explain": "Kópie údajov panela. Hlavný kľúč nikdy nie je súčasťou zálohy; uchovávaj ho oddelene.",
+    "now": "Zálohovať teraz",
+    "running": "Zálohuje sa…",
+    "done": "Záloha vytvorená.",
+    "time": "Čas",
+    "kind": "Druh",
+    "size": "Veľkosť",
+    "actions": "Akcie",
+    "kindOf": {
+      "auto": "Automatická",
+      "manual": "Ručná",
+      "pre_migrate": "Pred aktualizáciou"
+    },
+    "megabytes": "{{size}} MB",
+    "download": "Stiahnuť",
+    "downloadOf": "Stiahnuť zálohu z {{time}}",
+    "delete": "Vymazať",
+    "deleteOf": "Vymazať zálohu z {{time}}",
+    "deleteTitle": "Vymazať zálohu",
+    "deleteText": "Vymazať túto zálohu? Túto akciu nemožno vrátiť späť.",
+    "deleted": "Záloha vymazaná.",
+    "none": "Zatiaľ žiadne zálohy.",
+    "every": "každých {{span}}",
+    "everyHours_one": "každú {{count}} hodinu",
+    "everyHours_few": "každé {{count}} hodiny",
+    "everyHours_many": "každých {{count}} hodiny",
+    "everyHours_other": "každých {{count}} hodín",
+    "schedule": "Automatické zálohy bežia {{interval}}, uchováva sa posledných {{keep}}.",
+    "hint": "Ručné zálohy zostávajú, kým ich nevymažeš. Stiahnutý súbor obsahuje všetky údaje panela vrátane hashov hesiel."
+  },
   "zones": {
     "title": "Zones",
     "description": "Server admini podľa serverov a zones serverov podľa oblastí. Ľudia sa upravujú v časti Používatelia.",
@@ -1649,6 +1686,11 @@
       "no_pending": "Čas na prihlásenie vypršal. Prihlás sa znova.",
       "password_wrong": "Heslo je nesprávne.",
       "recovery_invalid": "Odkaz alebo heslo nie je platné."
+    },
+    "backup": {
+      "failed": "Záloha zlyhala. Dôvod je v systémovom logu.",
+      "no_space": "Na zálohu nezostáva miesto.",
+      "running": "Záloha už beží."
     },
     "avatar": {
       "colors": "Profilový obrázok musí byť v RGB alebo v odtieňoch sivej.",

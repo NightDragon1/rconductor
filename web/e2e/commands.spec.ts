@@ -51,8 +51,8 @@ test('players come from the player list; the answer shows in the history (CMD-00
   await expect(kick).toContainText('› kick Steve spam in chat');
   await kick.getByRole('button', { name: 'Run' }).click();
   const entry = mine(page).getByRole('listitem').filter({ hasText: 'kick Steve spam in chat' });
-  await expect(entry).toContainText('OK');
-  await expect(entry).toContainText('Done: kick Steve spam in chat');
+  // The answer stands behind the command, without a mark of success.
+  await expect(entry).toContainText('→ Done: kick Steve spam in chat');
 
   const time = card(page, 'time set');
   await time.getByRole('radio', { name: 'night', exact: true }).click();
