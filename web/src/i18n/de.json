@@ -445,8 +445,6 @@
     "logLines": "Log-Zeilen",
     "older": "Ältere Befehle laden",
     "empty": "Noch keine Befehle.",
-    "collapse": "Einklappen",
-    "expand": "Ausklappen",
     "copy": "Block kopieren",
     "input": "Befehl",
     "send": "Senden",
@@ -457,7 +455,12 @@
     "slashHint": "Befehle auf diesem Server beginnen mit /. Ohne / behandelt das Spiel die Eingabe womöglich als Chat (so bei Factorio).",
     "favorites": "Favoriten",
     "omitted_one": "⋯ {{count}} Zeile ausgelassen",
-    "omitted_other": "⋯ {{count}} Zeilen ausgelassen"
+    "omitted_other": "⋯ {{count}} Zeilen ausgelassen",
+    "ownCommand": "Eigener Befehl",
+    "commandOf": "Befehl von {{name}}",
+    "moreLines_one": "⋯ {{count}} weitere Zeile",
+    "moreLines_other": "⋯ {{count}} weitere Zeilen",
+    "showLess": "Weniger anzeigen"
   },
   "palette": {
     "open": "Befehlspalette",

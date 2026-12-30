@@ -100,6 +100,16 @@ describe('member console (CMD-002, CMD-003 rev 2)', () => {
     expect(screen.queryByRole('button', { name: "Others' commands" })).toBeNull();
   });
 
+  it('shows the lines of the admin console in its list (CMD-012)', async () => {
+    await page();
+    const list = await screen.findByRole('list', { name: 'Answers to your own commands' });
+    const line = within(within(list).getByRole('listitem')).getByRole('article', {
+      name: 'say hi',
+    });
+    expect(line.textContent).toContain('say hi → Said hi');
+    expect(line.getAttribute('data-tone')).toBe('own');
+  });
+
   it('shows the answer to a command typed freely', async () => {
     vi.spyOn(api, 'POST').mockResolvedValue(
       ok({

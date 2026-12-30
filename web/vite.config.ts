@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -20,6 +21,15 @@ const testLanguage = {
   },
 };
 
+// The font comes in through the stylesheet, where the license plugin does not
+// see it (D-418); the build fails without its license text.
+const fontDir = new URL('./node_modules/@fontsource/ibm-plex-mono/', import.meta.url);
+const fontFile = (name: string) => readFileSync(new URL(name, fontDir), 'utf8');
+const font = {
+  ...(JSON.parse(fontFile('package.json')) as { name: string; version: string; license: string }),
+  licenseText: fontFile('LICENSE'),
+};
+
 // Licenses of the bundled dependencies (NFR-021): one text file next to the
 // UI, which the image also copies to /licenses.
 const thirdParty = license({
@@ -30,7 +40,7 @@ const thirdParty = license({
         new URL('../internal/webui/dist/third-party-licenses.txt', import.meta.url),
       ),
       template: (deps) =>
-        [...deps]
+        [...deps, font]
           .sort((a, b) => ((a.name ?? '') < (b.name ?? '') ? -1 : 1))
           .map((d) => `== ${d.name} ${d.version} (${d.license})\n${d.licenseText ?? ''}\n`)
           .join('\n'),
