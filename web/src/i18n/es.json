@@ -490,7 +490,13 @@
     "blocks": "Bloques",
     "command": "Comando",
     "typeOrChoose": "Escribir o elegir …",
-    "clearInput": "Vaciar la entrada"
+    "clearInput": "Vaciar la entrada",
+    "filterButton": "Filtro",
+    "filterHidden_one": "Filtro · {{count}} oculta",
+    "filterHidden_many": "Filtro · {{count}} ocultas",
+    "filterHidden_other": "Filtro · {{count}} ocultas",
+    "moreTools": "Más: plantillas, varios servidores",
+    "ping": "{{ms}} ms"
   },
   "palette": {
     "open": "Paleta de comandos",

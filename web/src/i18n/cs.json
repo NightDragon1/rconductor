@@ -501,7 +501,14 @@
     "blocks": "Bloky",
     "command": "Příkaz",
     "typeOrChoose": "Napište nebo vyberte …",
-    "clearInput": "Vymazat zadání"
+    "clearInput": "Vymazat zadání",
+    "filterButton": "Filtr",
+    "filterHidden_one": "Filtr · {{count}} skrytá",
+    "filterHidden_few": "Filtr · {{count}} skryté",
+    "filterHidden_many": "Filtr · {{count}} skryté",
+    "filterHidden_other": "Filtr · {{count}} skrytých",
+    "moreTools": "Více: šablony, více serverů",
+    "ping": "{{ms}} ms"
   },
   "palette": {
     "open": "Paleta příkazů",

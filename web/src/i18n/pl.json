@@ -501,7 +501,14 @@
     "blocks": "Bloki",
     "command": "Polecenie",
     "typeOrChoose": "Wpisz lub wybierz …",
-    "clearInput": "Wyczyść pole"
+    "clearInput": "Wyczyść pole",
+    "filterButton": "Filtr",
+    "filterHidden_one": "Filtr · {{count}} ukryta",
+    "filterHidden_few": "Filtr · {{count}} ukryte",
+    "filterHidden_many": "Filtr · {{count}} ukrytych",
+    "filterHidden_other": "Filtr · {{count}} ukrytej",
+    "moreTools": "Więcej: szablony, kilka serwerów",
+    "ping": "{{ms}} ms"
   },
   "palette": {
     "open": "Paleta poleceń",

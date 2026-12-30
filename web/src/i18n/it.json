@@ -490,7 +490,13 @@
     "blocks": "Blocchi",
     "command": "Comando",
     "typeOrChoose": "Scrivi o scegli …",
-    "clearInput": "Svuota il campo"
+    "clearInput": "Svuota il campo",
+    "filterButton": "Filtro",
+    "filterHidden_one": "Filtro · {{count}} nascosta",
+    "filterHidden_many": "Filtro · {{count}} nascoste",
+    "filterHidden_other": "Filtro · {{count}} nascoste",
+    "moreTools": "Altro: modelli, più server",
+    "ping": "{{ms}} ms"
   },
   "palette": {
     "open": "Tavolozza comandi",

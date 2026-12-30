@@ -479,7 +479,12 @@
     "blocks": "Bausteine",
     "command": "Befehl",
     "typeOrChoose": "Tippen oder wählen …",
-    "clearInput": "Eingabe leeren"
+    "clearInput": "Eingabe leeren",
+    "filterButton": "Filter",
+    "filterHidden_one": "Filter · {{count}} ausgeblendet",
+    "filterHidden_other": "Filter · {{count}} ausgeblendet",
+    "moreTools": "Mehr: Vorlagen, mehrere Server",
+    "ping": "{{ms}} ms"
   },
   "palette": {
     "open": "Befehlspalette",

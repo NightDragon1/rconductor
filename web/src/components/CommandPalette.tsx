@@ -9,7 +9,6 @@ import { useSession } from '@/api/session';
 import { useTemplates } from '@/api/templates';
 import { ForeignText } from '@/components/ForeignText';
 import { ToolButton } from '@/components/ToolButton';
-import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { paletteEntries, searchPalette, type PaletteEntry } from '@/lib/palette';
@@ -61,12 +60,9 @@ function Entry({ e }: { e: PaletteEntry }) {
 // input line, where the backend checks it like a typed one.
 export function CommandPalette({
   serverId,
-  icon = false,
   onUse,
 }: {
   serverId: string;
-  // icon is the button beside the input of the console.
-  icon?: boolean;
   onUse: (command: string) => void;
 }) {
   const { t } = useTranslation();
@@ -76,23 +72,12 @@ export function CommandPalette({
   usePaletteKey(true, () => setOpen(true));
   return (
     <>
-      {icon ? (
-        <ToolButton
-          icon={List}
-          label={t('palette.open')}
-          title={t(shortcuts ? 'palette.openKey' : 'palette.open')}
-          onClick={() => setOpen(true)}
-        />
-      ) : (
-        <Button
-          variant="secondary"
-          size="sm"
-          title={shortcuts ? t('palette.openKey') : undefined}
-          onClick={() => setOpen(true)}
-        >
-          {t('palette.open')}
-        </Button>
-      )}
+      <ToolButton
+        icon={List}
+        label={t('palette.open')}
+        title={t(shortcuts ? 'palette.openKey' : 'palette.open')}
+        onClick={() => setOpen(true)}
+      />
       {open && <PaletteDialog serverId={serverId} onUse={onUse} onClose={() => setOpen(false)} />}
     </>
   );

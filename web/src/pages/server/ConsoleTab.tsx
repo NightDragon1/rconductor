@@ -4,7 +4,9 @@ import { Link } from '@tanstack/react-router';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   AlignLeft,
+  EllipsisVertical,
   FileText,
+  ListFilter,
   MessageSquare,
   Server,
   Terminal,
@@ -26,6 +28,12 @@ import { useSession } from '@/api/session';
 import { CommandPalette } from '@/components/CommandPalette';
 import { ToolButton } from '@/components/ToolButton';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { marksOf, MAX_COMMANDS, ownCommands, visible, type Tracks } from '@/lib/console';
 import { playerRule } from '@/lib/commandform';
@@ -128,7 +136,8 @@ function AdminConsole() {
   const phone = usePhone();
   const scroller = useRef<HTMLDivElement>(null);
   // Only the lines scroll; on a phone the page does too.
-  const frame = useFillHeight<HTMLElement>(!phone, 320);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const frame = useFillHeight<HTMLElement>(320);
   // Logs flow only while their track is shown (G2, UI-009).
   const { buf, send, loadOlder, history } = useConsoleFeed(
     id,
@@ -157,20 +166,16 @@ function AdminConsole() {
     getItemKey: (i) => items[i]?.id ?? i,
   });
   // Follow new lines while the view is at the end, also those of an answer
-  // to a command that stands there already.
+  // to a command that stands there already, and when the view gets smaller
+  // (suggestions, keyboard of a phone).
   const atEnd = useRef(true);
   const total = rows.getTotalSize();
+  const height = rows.scrollRect?.height ?? 0;
   useEffect(() => {
     if (atEnd.current && items.length > 0) rows.scrollToIndex(items.length - 1, { align: 'end' });
-  }, [items.length, total, rows]);
+  }, [items.length, total, height, rows]);
 
-  const marks = marksOf(
-    items,
-    (i) => rows.measurementsCache[i]?.start ?? 0,
-    total,
-    rows.scrollRect?.height ?? 0,
-    now,
-  );
+  const marks = marksOf(items, (i) => rows.measurementsCache[i]?.start ?? 0, total, height, now);
 
   const own = ownCommands(buf, me);
   const onSend = (command: string) => {
@@ -184,35 +189,20 @@ function AdminConsole() {
   if (!server) return null;
   const flip = (key: keyof Tracks) =>
     setAllTracks((a) => ({ ...a, [id]: { ...tracks, [key]: !tracks[key] } }));
-  // On a phone the tracks are toggle buttons in one group (FB-24, FB-26).
-  const track = (key: keyof Tracks, label: string, Icon: LucideIcon, color: string) =>
-    phone ? (
-      <Button
-        variant="secondary"
-        size="sm"
-        aria-pressed={tracks[key]}
-        onClick={() => flip(key)}
-        className={cn(
-          'flex-1 px-2 leading-tight whitespace-normal max-md:min-w-min',
-          tracks[key] ? 'border-accent' : 'text-muted',
-        )}
-      >
-        {label}
-      </Button>
-    ) : (
-      <button
-        type="button"
-        aria-pressed={tracks[key]}
-        onClick={() => flip(key)}
-        className={cn(
-          'flex min-h-9 items-center gap-1.5 rounded-md px-2.5 text-body',
-          tracks[key] ? 'bg-surface-raised text-text ring-1 ring-border ring-inset' : 'text-muted',
-        )}
-      >
-        <Icon aria-hidden size={15} className={cn('shrink-0', color)} />
-        {label}
-      </button>
-    );
+  const track = (key: keyof Tracks, label: string, Icon: LucideIcon, color: string) => (
+    <button
+      type="button"
+      aria-pressed={tracks[key]}
+      onClick={() => flip(key)}
+      className={cn(
+        'flex min-h-11 items-center gap-1.5 rounded-md px-2.5 text-left text-body md:min-h-9',
+        tracks[key] ? 'bg-surface-raised text-text ring-1 ring-border ring-inset' : 'text-muted',
+      )}
+    >
+      <Icon aria-hidden size={15} className={cn('shrink-0', color)} />
+      {label}
+    </button>
+  );
   const trackList = (
     <>
       {track('own', t('console.own'), Terminal, 'text-console-own')}
@@ -225,27 +215,22 @@ function AdminConsole() {
   const palette = (
     <CommandPalette
       serverId={id}
-      icon={!phone}
       onUse={(command) => {
         setInput(command);
         setWalk(-1);
       }}
     />
   );
-  const templates = (
-    <Button variant="secondary" size="sm" onClick={() => setTemplatesOpen(true)}>
-      {t('templates.title')}
-    </Button>
-  );
-  const several = (
-    <Button variant="secondary" size="sm" onClick={() => setMultiOpen(true)}>
-      {t('multi.open')}
-    </Button>
-  );
+  const hidden = [
+    !tracks.own,
+    !tracks.others,
+    hasAgent && !tracks.logs,
+    hasMessages && !tracks.messages,
+  ].filter(Boolean).length;
   const filterField = (
     <Input
       type="search"
-      className="md:ml-auto md:h-9 md:w-55 md:text-body"
+      className="max-md:col-span-2 max-md:mt-1 md:ml-auto md:h-9 md:w-55 md:text-body"
       placeholder={t('console.filter')}
       aria-label={t('console.filterLabel')}
       value={filter}
@@ -262,18 +247,54 @@ function AdminConsole() {
         className="flex flex-col rounded-lg border border-border bg-surface"
       >
         {phone ? (
-          // On a phone: the tracks in one row, the tools of equal width as
-          // long as their texts fit, the filter in full width (FB-26, NFR-023).
-          <div className="flex flex-col gap-2 border-b border-border p-3">
-            <div role="group" aria-label={t('console.tracks')} className="flex flex-wrap gap-2">
-              {trackList}
+          // On a phone the lines get the room: tracks and filter open behind
+          // a button that tells what is hidden, the tools behind a menu
+          // (Design 11.1).
+          <div className="border-b border-border">
+            <div className="flex items-center gap-1 px-2 py-1">
+              <Button
+                variant="quiet"
+                size="sm"
+                className="gap-1.5"
+                aria-expanded={filterOpen}
+                onClick={() => setFilterOpen((o) => !o)}
+              >
+                <ListFilter aria-hidden size={16} />
+                {hidden > 0
+                  ? t('console.filterHidden', { count: hidden })
+                  : t('console.filterButton')}
+              </Button>
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="quiet"
+                    size="icon"
+                    className="ml-auto"
+                    aria-label={t('console.moreTools')}
+                  >
+                    <EllipsisVertical aria-hidden size={18} />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => setTemplatesOpen(true)}>
+                    {t('templates.title')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setMultiOpen(true)}>
+                    {t('multi.open')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
-            <div className="flex flex-wrap gap-2 [&>button]:min-w-min [&>button]:flex-1 [&>button]:basis-0 [&>button]:px-2 [&>button]:leading-tight [&>button]:whitespace-normal">
-              {palette}
-              {templates}
-              {several}
-            </div>
-            {filterField}
+            {filterOpen && (
+              <div
+                role="group"
+                aria-label={t('console.tracks')}
+                className="grid grid-cols-2 gap-1 px-3 pt-1 pb-3"
+              >
+                {trackList}
+                {filterField}
+              </div>
+            )}
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-1 border-b border-border px-3 py-2">
@@ -291,7 +312,7 @@ function AdminConsole() {
           />
           <div
             ref={scroller}
-            className="relative flex-1 [scrollbar-color:var(--control-border)_transparent] [scrollbar-width:thin] overflow-y-auto pt-1.5 pb-2.5 max-md:h-[60vh] max-md:min-h-72 max-md:scroll-mb-20"
+            className="relative flex-1 [scrollbar-color:var(--control-border)_transparent] [scrollbar-width:thin] overflow-y-auto pt-1.5 pb-2.5"
             onScroll={(e) => {
               const el = e.currentTarget;
               atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
@@ -370,10 +391,10 @@ function AdminConsole() {
           onSend={onSend}
           offline={server.status !== 'connected'}
           user={me}
+          palette={palette}
           tools={
             !phone && (
               <>
-                {palette}
                 <ToolButton
                   icon={FileText}
                   label={t('templates.title')}
