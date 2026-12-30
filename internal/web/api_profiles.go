@@ -34,6 +34,8 @@ func (s *apiServer) ListProfiles(ctx context.Context, _ api.ListProfilesRequestO
 			Wrappers: r.Syntax.Wrappers, Catalog: []api.CatalogCommand{}, Formatting: formattingOf(r.Formatting),
 			MessageCommand: messageCommandOf(r.MessageCommand),
 		}
+		unencrypted, messages := profiles.Unencrypted(sp.Protocol, r.HTTPAPI), profiles.ServerMessages(sp.Protocol)
+		g.Unencrypted, g.ServerMessages = &unencrypted, &messages
 		if admin {
 			g.DefaultPort = &sp.DefaultPort
 		}

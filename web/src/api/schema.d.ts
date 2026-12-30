@@ -583,6 +583,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Backups of the panel database, newest first; RCON admin only (NFR-022). */
+        get: operations["listBackups"];
+        put?: never;
+        /**
+         * Write a backup now; RCON admin only (NFR-022).
+         * @description Answers once the backup is complete. It runs to its end also when the caller goes away. The panel never removes a manual backup by itself. Audited.
+         */
+        post: operations["createBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/backups/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of a backup from the list; compared with the list only, never used as a path. */
+                name: components["parameters"]["BackupName"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a backup; RCON admin only (NFR-022).
+         * @description Audited.
+         */
+        delete: operations["deleteBackup"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/backups/{name}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of a backup from the list; compared with the list only, never used as a path. */
+                name: components["parameters"]["BackupName"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Download a backup; RCON admin only (NFR-022).
+         * @description The SQLite database as it is, with password hashes and the sealed RCON passwords; the master key is never part of it (SEC-005). Audited.
+         */
+        get: operations["downloadBackup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agents": {
         parameters: {
             query?: never;
@@ -824,7 +891,7 @@ export interface paths {
         };
         /**
          * WebSocket for live data (Design 2.3).
-         * @description Upgrade with the session cookie; the Origin is checked. Messages from the browser: {"type":"subscribe"|"unsubscribe","topic":...}. Messages from the panel: {"type":"subscribed","topic":...} once a subscription is in place, before its first event; {"type":"event","topic":...,"data":...} and {"type":"error","topic":...,"reason":...}. Topics: servers.overview, server.{id}.status, server.{id}.console, server.{id}.metrics, server.{id}.logs and messages. messages is for every role that can receive a message; data is {"kind":...,"message_id":...} with kind one of message (new to me), comment (new comment), deleted (message gone), comment_deleted and read (read on another socket), and comment_id with comment and comment_deleted; never a text. Events come only for messages I sent or received, also for the RCON admin, who sees the others through the list; the texts come from the API. Metrics and logs are agent functions for RCON admin and server admin only; a new subscription first gets the current value (last sample or the last 50 log lines), and logs stream from the agent only while someone subscribes (UI-009). Metrics carry their time and a stale mark (NFR-005). Rights are checked on subscribe and after every change; withdrawn subscriptions end with reason revoked. Ended sessions close the socket. Limits (SEC-008): ws.max_sockets_per_session sockets per session (default 20); a socket over the limit closes the oldest one with reason replaced. ws.max_subscriptions_per_socket subscriptions per socket (default 16); more get reason limit. Ping every 30 s.
+         * @description Upgrade with the session cookie; the Origin is checked. Messages from the browser: {"type":"subscribe"|"unsubscribe","topic":...}. Messages from the panel: {"type":"subscribed","topic":...} once a subscription is in place, before its first event; {"type":"event","topic":...,"data":...} and {"type":"error","topic":...,"reason":...}. Topics: servers.overview, server.{id}.status, server.{id}.console, server.{id}.metrics, server.{id}.logs, server.{id}.feed and messages. messages is for every role that can receive a message; data is {"kind":...,"message_id":...} with kind one of message (new to me), comment (new comment), deleted (message gone), comment_deleted and read (read on another socket), and comment_id with comment and comment_deleted; never a text. Events come only for messages I sent or received, also for the RCON admin, who sees the others through the list; the texts come from the API. Metrics and logs are agent functions for RCON admin and server admin only; a new subscription first gets the current value (last sample or the last 50 log lines), and logs stream from the agent only while someone subscribes (UI-009). Metrics carry their time and a stale mark (NFR-005). feed has the messages the game server sends unasked (WebRCON, BattlEye), with the rights of logs; nothing is stored, a new subscription starts empty. data is {"lines":[{"text":...}],"first":...,"run":...,"omitted":...}, counted as for logs, omitted being the messages left out over the limit (PROT-004, D-390). Rights are checked on subscribe and after every change; withdrawn subscriptions end with reason revoked. Ended sessions close the socket. Limits (SEC-008): ws.max_sockets_per_session sockets per session (default 20); a socket over the limit closes the oldest one with reason replaced. ws.max_subscriptions_per_socket subscriptions per socket (default 16); more get reason limit. Ping every 30 s.
          */
         get: operations["openWebSocket"];
         put?: never;
@@ -1849,11 +1916,41 @@ export interface components {
         UserList: {
             items: components["schemas"]["User"][];
         };
+        Backup: {
+            name: string;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: int64
+             * @description Size of the file in bytes.
+             */
+            size: number;
+            /**
+             * @description On schedule, before a migration of the database, or by hand.
+             * @enum {string}
+             */
+            kind: "auto" | "pre_migrate" | "manual";
+        };
+        BackupList: {
+            items: components["schemas"]["Backup"][];
+        };
+        PlayerEntry: {
+            /** @description Foreign data (SEC-006). */
+            name: string;
+            /** @description ID of the player, if the game tells it. */
+            id?: string;
+            /** @description Ping in milliseconds, if the game tells it. */
+            ping?: number;
+            /** @description What selecting the player puts into a command, name or ID as the game profile sets it with players.insert (D-412). */
+            value: string;
+        };
         PlayerList: {
             /** @description The game profile defines a player list. */
             available: boolean;
             /** @description Player names; foreign data (SEC-006). Empty when the game gives no names (protocol http-api, such as Satisfactory); count then tells how many are online. */
             players: string[];
+            /** @description The players of players with ID and ping as far as the game tells them (SRV-010), in the same order. */
+            entries?: components["schemas"]["PlayerEntry"][];
             /** @description Players online; for a game without names the only value. Missing while unknown (PROT-003). */
             count?: number;
             /** @description Player limit of the server, if the game tells it; missing otherwise. */
@@ -2167,17 +2264,6 @@ export interface components {
              */
             via: "agent" | "rcon";
         };
-        ServerGroup: {
-            /** @description Version of the stored object for optimistic locking, raised by every change; send it as If-Match when changing the object (revision 2.4 candidate 24). */
-            version: string;
-            /** Format: uuid */
-            id: string;
-            name: string;
-            server_ids: string[];
-        };
-        ServerGroupList: {
-            items: components["schemas"]["ServerGroup"][];
-        };
         /**
          * @description Who gets a message (D-085): all, server_admins, moderators and users (user_ids) for the RCON admin; scope and scope_moderators for a server admin, by his scope at sending time.
          * @enum {string}
@@ -2284,10 +2370,6 @@ export interface components {
             version: string;
             connected: boolean;
         };
-        ServerGroupInput: {
-            name?: string;
-            server_ids?: string[];
-        };
         ProfileParam: {
             name: string;
             /** @enum {string} */
@@ -2375,6 +2457,10 @@ export interface components {
              */
             kind: "generic" | "specific";
             protocol: string;
+            /** @description The connection to the game server is not encrypted; the password can be read on the network (D-415). */
+            unencrypted?: boolean;
+            /** @description The protocol brings messages the game server sends unasked, topic server.{id}.feed (PROT-004). */
+            server_messages?: boolean;
             /** @description RCON port of the profile; only for the RCON admin (D-056). */
             default_port?: number;
             /** @description A custom profile replaces the shipped one. */
@@ -2757,39 +2843,6 @@ export interface components {
         CommandListUpdate: {
             name?: string;
             entries?: components["schemas"]["CommandListEntry"][];
-        };
-        /** @enum {string} */
-        GroupKind: "general" | "moderator";
-        UserGroup: {
-            /** @description Version of the stored object for optimistic locking, raised by every change; send it as If-Match when changing the object (revision 2.4 candidate 24). */
-            version: string;
-            /** Format: uuid */
-            id: string;
-            name: string;
-            kind: components["schemas"]["GroupKind"];
-            /** Format: uuid */
-            owner_id: string;
-            /** Format: uuid */
-            command_list_id?: string;
-            members: string[];
-            /** @description Servers and server groups for all members. */
-            grants: components["schemas"]["Target"][];
-        };
-        UserGroupList: {
-            items: components["schemas"]["UserGroup"][];
-        };
-        UserGroupCreate: {
-            name: string;
-            kind: components["schemas"]["GroupKind"];
-            /** Format: uuid */
-            command_list_id?: string;
-        };
-        UserGroupUpdate: {
-            name?: string;
-            /** @description A list ID, or an empty string to remove the list. */
-            command_list_id?: string;
-            members?: string[];
-            grants?: components["schemas"]["Target"][];
         };
         /** @description Exactly one of server_id or server_group_id. */
         Target: {
@@ -3188,12 +3241,13 @@ export interface components {
     parameters: {
         /** @description The version read before (version field, or ETag of /settings). Required for these writes: without it the answer is 428 precondition_required, after the role check. If it is not the current one, the change is refused with 409 conflict and nothing is written; the database checks and raises the version in one statement (revision 2.4 candidate 24). Optional in this file only so that the role check comes first: a required header would be refused by the generated wrapper with 400 before role and scope are checked (D-051). x-rcd-required-by-server marks it as required by the panel; web/src/api/client.ts (patchVersioned) and internal/app/rights_test.go (TestIfMatchRequiredFromSpec) follow it. */
         IfMatch: string;
+        /** @description Name of a backup from the list; compared with the list only, never used as a path. */
+        BackupName: string;
         AgentID: string;
         ServerID: string;
         TemplateID: string;
         MessageID: string;
         CommentID: string;
-        ServerGroupID: string;
         InviteID: string;
         CommandListID: string;
         GroupID: string;
@@ -4267,6 +4321,138 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    listBackups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The complete backups in the backup directory. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new backup. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Backup"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description A backup is being written already (code backup.running). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The backup failed (code backup.failed). */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No space left for the backup (code backup.no_space). */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of a backup from the list; compared with the list only, never used as a path. */
+                name: components["parameters"]["BackupName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description This backup is just being written (code backup.running). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    downloadBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of a backup from the list; compared with the list only, never used as a path. */
+                name: components["parameters"]["BackupName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file, as attachment. */
+            200: {
+                headers: {
+                    /** @description attachment with the name of the backup. */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listAgents: {

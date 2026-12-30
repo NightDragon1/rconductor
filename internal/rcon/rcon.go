@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // Package rcon defines the protocol adapters through which the panel talks
-// to game servers (PROT-001, Architecture 7: extension point). Adapters
-// for further protocols (HTTP API in 1.1, later BattlEye, WebRCON, Telnet)
-// implement the same interfaces.
+// to game servers (PROT-001, Architecture 7: extension point): Source RCON,
+// HTTP API, WebRCON, BattlEye and Telnet implement the same interfaces.
 package rcon
 
 import (
@@ -40,7 +39,8 @@ var (
 // Endpoint is what an adapter needs beyond address and password: the
 // pinned certificate, the dialect of the game and the parallel requests;
 // for Source RCON the end marker of the game profile (PROT-001), empty
-// for the default.
+// for the default; for Telnet the RE2 pattern of the lines of the server
+// log between the answers (PROT-004), empty for none.
 type Endpoint struct {
 	Addr        string
 	Secret      logging.Secret
@@ -48,6 +48,7 @@ type Endpoint struct {
 	Dialect     string
 	Parallel    int
 	EndMarker   string
+	LogPattern  string
 }
 
 // EndpointDialer is implemented by adapters that need an Endpoint; the
@@ -125,6 +126,17 @@ type Prober interface {
 // to a read (SRV-004, Design 3.8).
 type Pinger interface {
 	Ping(ctx context.Context) error
+}
+
+// MessageSource is implemented by connections whose game server sends
+// messages unasked (WebRCON, BattlEye; PROT-004, D-390). The connection
+// manager calls OnMessage once, right after connecting and before the first
+// command; messages from before are dropped. f gets the text of one message
+// as the server sent it (foreign data, SEC-006), is called by one goroutine
+// at a time and never blocks, so that commands do not wait for messages.
+// After Close f is not called again.
+type MessageSource interface {
+	OnMessage(f func(text string))
 }
 
 // Registry maps protocol names of the game profiles to adapters.

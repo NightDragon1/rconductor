@@ -124,6 +124,27 @@ func (e AuditEntryResult) Valid() bool {
 	}
 }
 
+// Defines values for BackupKind.
+const (
+	Auto       BackupKind = "auto"
+	Manual     BackupKind = "manual"
+	PreMigrate BackupKind = "pre_migrate"
+)
+
+// Valid indicates whether the value is a known member of the BackupKind enum.
+func (e BackupKind) Valid() bool {
+	switch e {
+	case Auto:
+		return true
+	case Manual:
+		return true
+	case PreMigrate:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CommandResultResult.
 const (
 	CommandResultResultError CommandResultResult = "error"
@@ -235,24 +256,6 @@ func (e GameProfileKind) Valid() bool {
 	case Generic:
 		return true
 	case Specific:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for GroupKind.
-const (
-	GroupKindGeneral   GroupKind = "general"
-	GroupKindModerator GroupKind = "moderator"
-)
-
-// Valid indicates whether the value is a known member of the GroupKind enum.
-func (e GroupKind) Valid() bool {
-	switch e {
-	case GroupKindGeneral:
-		return true
-	case GroupKindModerator:
 		return true
 	default:
 		return false
@@ -1194,6 +1197,26 @@ type AuditPage struct {
 	NextCursor *string      `json:"next_cursor,omitempty"`
 }
 
+// Backup defines model for Backup.
+type Backup struct {
+	CreatedAt time.Time `json:"created_at"`
+
+	// Kind On schedule, before a migration of the database, or by hand.
+	Kind BackupKind `json:"kind"`
+	Name string     `json:"name"`
+
+	// Size Size of the file in bytes.
+	Size int64 `json:"size"`
+}
+
+// BackupKind On schedule, before a migration of the database, or by hand.
+type BackupKind string
+
+// BackupList defines model for BackupList.
+type BackupList struct {
+	Items []Backup `json:"items"`
+}
+
 // CatalogCommand defines model for CatalogCommand.
 type CatalogCommand struct {
 	Description string         `json:"description"`
@@ -1486,10 +1509,16 @@ type GameProfile struct {
 	Name           string          `json:"name"`
 
 	// Overridden A custom profile replaces the shipped one.
-	Overridden  bool     `json:"overridden"`
-	Protocol    string   `json:"protocol"`
-	Slug        string   `json:"slug"`
-	StripPrefix string   `json:"strip_prefix"`
+	Overridden bool   `json:"overridden"`
+	Protocol   string `json:"protocol"`
+
+	// ServerMessages The protocol brings messages the game server sends unasked, topic server.{id}.feed (PROT-004).
+	ServerMessages *bool  `json:"server_messages,omitempty"`
+	Slug           string `json:"slug"`
+	StripPrefix    string `json:"strip_prefix"`
+
+	// Unencrypted The connection to the game server is not encrypted; the password can be read on the network (D-415).
+	Unencrypted *bool    `json:"unencrypted,omitempty"`
 	Wrappers    []string `json:"wrappers"`
 }
 
@@ -1502,9 +1531,6 @@ type Grant struct {
 	ServerGroupId *openapi_types.UUID `json:"server_group_id,omitempty"`
 	ServerId      *openapi_types.UUID `json:"server_id,omitempty"`
 }
-
-// GroupKind defines model for GroupKind.
-type GroupKind string
 
 // HistoryEntry defines model for HistoryEntry.
 type HistoryEntry struct {
@@ -1842,6 +1868,21 @@ type PasswordReset struct {
 	Password string `json:"password"`
 }
 
+// PlayerEntry defines model for PlayerEntry.
+type PlayerEntry struct {
+	// Id ID of the player, if the game tells it.
+	Id *string `json:"id,omitempty"`
+
+	// Name Foreign data (SEC-006).
+	Name string `json:"name"`
+
+	// Ping Ping in milliseconds, if the game tells it.
+	Ping *int `json:"ping,omitempty"`
+
+	// Value What selecting the player puts into a command, name or ID as the game profile sets it with players.insert (D-412).
+	Value string `json:"value"`
+}
+
 // PlayerList defines model for PlayerList.
 type PlayerList struct {
 	// Available The game profile defines a player list.
@@ -1849,6 +1890,9 @@ type PlayerList struct {
 
 	// Count Players online; for a game without names the only value. Missing while unknown (PROT-003).
 	Count *int `json:"count,omitempty"`
+
+	// Entries The players of players with ID and ping as far as the game tells them (SRV-010), in the same order.
+	Entries *[]PlayerEntry `json:"entries,omitempty"`
 
 	// Max Player limit of the server, if the game tells it; missing otherwise.
 	Max *int `json:"max,omitempty"`
@@ -2251,27 +2295,6 @@ type ServerAdminsPreview struct {
 	Effects     []PreviewEffect   `json:"effects"`
 }
 
-// ServerGroup defines model for ServerGroup.
-type ServerGroup struct {
-	Id        openapi_types.UUID   `json:"id"`
-	Name      string               `json:"name"`
-	ServerIds []openapi_types.UUID `json:"server_ids"`
-
-	// Version Version of the stored object for optimistic locking, raised by every change; send it as If-Match when changing the object (revision 2.4 candidate 24).
-	Version string `json:"version"`
-}
-
-// ServerGroupInput defines model for ServerGroupInput.
-type ServerGroupInput struct {
-	Name      *string               `json:"name,omitempty"`
-	ServerIds *[]openapi_types.UUID `json:"server_ids,omitempty"`
-}
-
-// ServerGroupList defines model for ServerGroupList.
-type ServerGroupList struct {
-	Items []ServerGroup `json:"items"`
-}
-
 // ServerInput defines model for ServerInput.
 type ServerInput struct {
 	// AgentId An active agent; empty clears agent and container (SRV-001).
@@ -2511,43 +2534,6 @@ type User struct {
 	Version *string `json:"version,omitempty"`
 }
 
-// UserGroup defines model for UserGroup.
-type UserGroup struct {
-	CommandListId *openapi_types.UUID `json:"command_list_id,omitempty"`
-
-	// Grants Servers and server groups for all members.
-	Grants  []Target             `json:"grants"`
-	Id      openapi_types.UUID   `json:"id"`
-	Kind    GroupKind            `json:"kind"`
-	Members []openapi_types.UUID `json:"members"`
-	Name    string               `json:"name"`
-	OwnerId openapi_types.UUID   `json:"owner_id"`
-
-	// Version Version of the stored object for optimistic locking, raised by every change; send it as If-Match when changing the object (revision 2.4 candidate 24).
-	Version string `json:"version"`
-}
-
-// UserGroupCreate defines model for UserGroupCreate.
-type UserGroupCreate struct {
-	CommandListId *openapi_types.UUID `json:"command_list_id,omitempty"`
-	Kind          GroupKind           `json:"kind"`
-	Name          string              `json:"name"`
-}
-
-// UserGroupList defines model for UserGroupList.
-type UserGroupList struct {
-	Items []UserGroup `json:"items"`
-}
-
-// UserGroupUpdate defines model for UserGroupUpdate.
-type UserGroupUpdate struct {
-	// CommandListId A list ID, or an empty string to remove the list.
-	CommandListId *string               `json:"command_list_id,omitempty"`
-	Grants        *[]Target             `json:"grants,omitempty"`
-	Members       *[]openapi_types.UUID `json:"members,omitempty"`
-	Name          *string               `json:"name,omitempty"`
-}
-
 // UserList defines model for UserList.
 type UserList struct {
 	Items []User `json:"items"`
@@ -2651,6 +2637,9 @@ type AgentID = openapi_types.UUID
 // AssignmentID defines model for AssignmentID.
 type AssignmentID = openapi_types.UUID
 
+// BackupName defines model for BackupName.
+type BackupName = string
+
 // CommandListID defines model for CommandListID.
 type CommandListID = openapi_types.UUID
 
@@ -2668,9 +2657,6 @@ type InviteID = openapi_types.UUID
 
 // MessageID defines model for MessageID.
 type MessageID = openapi_types.UUID
-
-// ServerGroupID defines model for ServerGroupID.
-type ServerGroupID = openapi_types.UUID
 
 // ServerID defines model for ServerID.
 type ServerID = openapi_types.UUID
@@ -3071,6 +3057,18 @@ type ServerInterface interface {
 	// GetSession The current session and its user (AUTH-006).
 	// (GET /auth/session)
 	GetSession(w http.ResponseWriter, r *http.Request)
+	// ListBackups Backups of the panel database, newest first; RCON admin only (NFR-022).
+	// (GET /backups)
+	ListBackups(w http.ResponseWriter, r *http.Request)
+	// CreateBackup Write a backup now; RCON admin only (NFR-022).
+	// (POST /backups)
+	CreateBackup(w http.ResponseWriter, r *http.Request)
+	// DeleteBackup Delete a backup; RCON admin only (NFR-022).
+	// (DELETE /backups/{name})
+	DeleteBackup(w http.ResponseWriter, r *http.Request, name BackupName)
+	// DownloadBackup Download a backup; RCON admin only (NFR-022).
+	// (GET /backups/{name}/file)
+	DownloadBackup(w http.ResponseWriter, r *http.Request, name BackupName)
 	// ListCommandLists Command lists the caller administers (ROLE-005).
 	// (GET /command-lists)
 	ListCommandLists(w http.ResponseWriter, r *http.Request, params ListCommandListsParams)
@@ -3919,6 +3917,86 @@ func (siw *ServerInterfaceWrapper) GetSession(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetSession(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListBackups operation middleware
+func (siw *ServerInterfaceWrapper) ListBackups(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListBackups(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateBackup operation middleware
+func (siw *ServerInterfaceWrapper) CreateBackup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateBackup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteBackup operation middleware
+func (siw *ServerInterfaceWrapper) DeleteBackup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name BackupName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteBackup(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DownloadBackup operation middleware
+func (siw *ServerInterfaceWrapper) DownloadBackup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name BackupName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DownloadBackup(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6431,6 +6509,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/servers/{id}/logs", wrapper.GetServerLogs)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/diagnostics", wrapper.GetDiagnostics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/system-log", wrapper.ListSystemLog)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/backups", wrapper.ListBackups)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/backups", wrapper.CreateBackup)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/backups/{name}", wrapper.DeleteBackup)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/backups/{name}/file", wrapper.DownloadBackup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents", wrapper.ListAgents)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/agents/tokens", wrapper.CreateAgentToken)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/agents/{id}", wrapper.DeleteAgent)
@@ -8183,6 +8265,316 @@ func (response GetSession401ApplicationProblemPlusJSONResponse) VisitGetSessionR
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBackupsRequestObject struct {
+}
+
+type ListBackupsResponseObject interface {
+	VisitListBackupsResponse(w http.ResponseWriter) error
+}
+
+type ListBackups200JSONResponse BackupList
+
+func (response ListBackups200JSONResponse) VisitListBackupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBackups401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListBackups401ApplicationProblemPlusJSONResponse) VisitListBackupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBackups403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListBackups403ApplicationProblemPlusJSONResponse) VisitListBackupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateBackupRequestObject struct {
+}
+
+type CreateBackupResponseObject interface {
+	VisitCreateBackupResponse(w http.ResponseWriter) error
+}
+
+type CreateBackup201JSONResponse Backup
+
+func (response CreateBackup201JSONResponse) VisitCreateBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateBackup401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateBackup401ApplicationProblemPlusJSONResponse) VisitCreateBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateBackup403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateBackup403ApplicationProblemPlusJSONResponse) VisitCreateBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateBackup409ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateBackup409ApplicationProblemPlusJSONResponse) VisitCreateBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateBackup500ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateBackup500ApplicationProblemPlusJSONResponse) VisitCreateBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateBackup507ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateBackup507ApplicationProblemPlusJSONResponse) VisitCreateBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(507)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteBackupRequestObject struct {
+	Name BackupName `json:"name"`
+}
+
+type DeleteBackupResponseObject interface {
+	VisitDeleteBackupResponse(w http.ResponseWriter) error
+}
+
+type DeleteBackup204Response struct {
+}
+
+func (response DeleteBackup204Response) VisitDeleteBackupResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteBackup401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteBackup401ApplicationProblemPlusJSONResponse) VisitDeleteBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteBackup403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteBackup403ApplicationProblemPlusJSONResponse) VisitDeleteBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteBackup404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteBackup404ApplicationProblemPlusJSONResponse) VisitDeleteBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteBackup409ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteBackup409ApplicationProblemPlusJSONResponse) VisitDeleteBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DownloadBackupRequestObject struct {
+	Name BackupName `json:"name"`
+}
+
+type DownloadBackupResponseObject interface {
+	VisitDownloadBackupResponse(w http.ResponseWriter) error
+}
+
+type DownloadBackup200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
+type DownloadBackup200ApplicationoctetStreamResponse struct {
+	Body          io.Reader
+	Headers       DownloadBackup200ResponseHeaders
+	ContentLength int64
+}
+
+func (response DownloadBackup200ApplicationoctetStreamResponse) VisitDownloadBackupResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/octet-stream")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		w.Header().Set("Content-Disposition", fmt.Sprint(*response.Headers.ContentDisposition))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type DownloadBackup401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response DownloadBackup401ApplicationProblemPlusJSONResponse) VisitDownloadBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DownloadBackup403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DownloadBackup403ApplicationProblemPlusJSONResponse) VisitDownloadBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DownloadBackup404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DownloadBackup404ApplicationProblemPlusJSONResponse) VisitDownloadBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -15623,6 +16015,18 @@ type StrictServerInterface interface {
 	// GetSession The current session and its user (AUTH-006).
 	// (GET /auth/session)
 	GetSession(ctx context.Context, request GetSessionRequestObject) (GetSessionResponseObject, error)
+	// ListBackups Backups of the panel database, newest first; RCON admin only (NFR-022).
+	// (GET /backups)
+	ListBackups(ctx context.Context, request ListBackupsRequestObject) (ListBackupsResponseObject, error)
+	// CreateBackup Write a backup now; RCON admin only (NFR-022).
+	// (POST /backups)
+	CreateBackup(ctx context.Context, request CreateBackupRequestObject) (CreateBackupResponseObject, error)
+	// DeleteBackup Delete a backup; RCON admin only (NFR-022).
+	// (DELETE /backups/{name})
+	DeleteBackup(ctx context.Context, request DeleteBackupRequestObject) (DeleteBackupResponseObject, error)
+	// DownloadBackup Download a backup; RCON admin only (NFR-022).
+	// (GET /backups/{name}/file)
+	DownloadBackup(ctx context.Context, request DownloadBackupRequestObject) (DownloadBackupResponseObject, error)
 	// ListCommandLists Command lists the caller administers (ROLE-005).
 	// (GET /command-lists)
 	ListCommandLists(ctx context.Context, request ListCommandListsRequestObject) (ListCommandListsResponseObject, error)
@@ -16553,6 +16957,106 @@ func (sh *strictHandler) GetSession(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetSessionResponseObject); ok {
 		if err := validResponse.VisitGetSessionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListBackups operation middleware
+func (sh *strictHandler) ListBackups(w http.ResponseWriter, r *http.Request) {
+	var request ListBackupsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListBackups(ctx, request.(ListBackupsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListBackups")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListBackupsResponseObject); ok {
+		if err := validResponse.VisitListBackupsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateBackup operation middleware
+func (sh *strictHandler) CreateBackup(w http.ResponseWriter, r *http.Request) {
+	var request CreateBackupRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateBackup(ctx, request.(CreateBackupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateBackup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateBackupResponseObject); ok {
+		if err := validResponse.VisitCreateBackupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteBackup operation middleware
+func (sh *strictHandler) DeleteBackup(w http.ResponseWriter, r *http.Request, name BackupName) {
+	var request DeleteBackupRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteBackup(ctx, request.(DeleteBackupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteBackup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteBackupResponseObject); ok {
+		if err := validResponse.VisitDeleteBackupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DownloadBackup operation middleware
+func (sh *strictHandler) DownloadBackup(w http.ResponseWriter, r *http.Request, name BackupName) {
+	var request DownloadBackupRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DownloadBackup(ctx, request.(DownloadBackupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DownloadBackup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DownloadBackupResponseObject); ok {
+		if err := validResponse.VisitDownloadBackupResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
