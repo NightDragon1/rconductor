@@ -5,19 +5,25 @@ schema: 1
 id: mordhau
 name: Mordhau
 kind: generic
-researched_version: "Release 26"
+researched_version: "Release 26, Revision 25635"
 sources:
   - "https://pingperfect.com/knowledgebase/782/Mordhau--RCON-Commands-and-How-to-Use-RCON.html"
   - "https://help.freakhosting.com/games/mordhau/using-rcon-for-mordhau.md"
   - "https://github.com/UltimateForm/mordhau-rcon-suite"
-status: untested
+status: tested
+# Tested with a dedicated server without players: sign-in, answers and every
+# command of the catalog. The lines of players come from the sources.
 # Game.ini [/Script/Mordhau.MordhauGameSession] RconPort=0 means off and
 # there is no default; 7788 is the example of the source (open in INDEX).
-# playerlist prints one line per player ("PlayFab id, name, 32 ms, team 0");
-# what it prints without players is not known.
+# playerlist prints one line per player ("PlayFab id, name, 32 ms, team 0").
 protocol:
   type: source-rcon
   default_port: 7788
+# Mordhau does not answer an empty packet of type 0 and closes the connection
+# when two packets arrive together. It answers in one packet; an answer of
+# several thousand bytes, such as a long ban list, closes the connection too.
+source_rcon:
+  end_marker: none
 syntax:
   case_sensitive: false
   strip_prefix: "/"
@@ -27,6 +33,7 @@ players:
   command: playerlist
   mode: lines
   pattern: '^(?P<id>\S+), (?P<name>.*), (?P<ping>\d+) ms, '
+  empty_pattern: '^There are (?:currently no players present|\d+ bots)'
   insert: id
 stop:
   command: shutdown
@@ -38,12 +45,12 @@ catalog:
     description: Kick a player (PlayFab id or name), then reason
     params:
       - { name: target, type: player }
-      - { name: reason, type: text, optional: true }
+      - { name: reason, type: text }
   - path: ban
     description: Ban a player (PlayFab id or name), then minutes (0 = permanent) and reason
     params:
       - { name: target, type: player }
-      - { name: minutes_and_reason, type: text, optional: true }
+      - { name: minutes_and_reason, type: text }
   - path: unban
     description: Unban a PlayFab id
     params:

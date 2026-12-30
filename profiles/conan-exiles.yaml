@@ -5,17 +5,23 @@ schema: 1
 id: conan-exiles
 name: Conan Exiles
 kind: generic
-researched_version: "as of 2026-03"
+researched_version: "revision 2203659"
 sources:
   - "https://www.conanexiles.com/?p=4957"
   - "https://pingperfect.com/index.php/knowledgebase/743/Conan-Exiles--RCON-Commands.html"
   - "https://github.com/brandonrbridges/conan-exiles-server-manager/blob/main/docs/rcon-commands.md"
-status: untested
+status: tested
+# Tested with a dedicated server without players: sign-in, answers and every
+# command of the catalog. The lines of players come from the sources.
 # listplayers prints one line per player, columns divided by "|". The id is
 # the platform id, for "by" = platformid.
 protocol:
   type: source-rcon
   default_port: 25575
+# Conan answers in one packet, with the id of the packet before, and takes an
+# empty packet for a command.
+source_rcon:
+  end_marker: none
 ports:
   game:
     - { port: 7777, proto: udp, name: game }
@@ -25,8 +31,8 @@ syntax:
   strip_prefix: "/"
   max_length: 1000
   # con <player id> <command> runs a console command as that player;
-  # sql <query> runs SQL on the game database.
-  wrappers: [con, sql]
+  # sql <query> runs SQL on the game database, exec a console command.
+  wrappers: [con, sql, exec]
 players:
   command: listplayers
   mode: lines
@@ -53,7 +59,7 @@ catalog:
     params:
       - { name: id, type: text }
   - path: listbans
-    description: List bans
+    description: Have the server list the bans (the answer does not hold them)
   - path: whitelistplayer
     description: Whitelist a user id or platform id
     params:

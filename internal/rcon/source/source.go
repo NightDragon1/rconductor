@@ -14,6 +14,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -103,8 +104,9 @@ type Conn struct {
 	// surplus: the last packet was an empty answer to which Squad may have
 	// added surplus bytes.
 	surplus bool
-	// zeroID: the server answers commands with the id 0, as Palworld does.
-	zeroID bool
+	// strayID: the ids of the answers say nothing. Palworld answers commands
+	// with the id 0, Conan Exiles with the id of the packet before.
+	strayID bool
 }
 
 // KeepAlive is the TCP keepalive of every connection (Design 3.8): the
@@ -136,6 +138,13 @@ func (Adapter) dial(ctx context.Context, addr string, password logging.Secret, m
 		return nil, err
 	}
 	c := &Conn{conn: nc, r: bufio.NewReader(nc), nextID: 1, marker: marker}
+	if marker == EndMarkerNone {
+		// Not the id an earlier connection ended with, which Conan Exiles
+		// answers: by chance it would look like the right one.
+		var b [4]byte
+		_, _ = rand.Read(b[:])
+		c.nextID = int32(binary.LittleEndian.Uint32(b[:])>>2) + 1 //nolint:gosec // 30 bits
+	}
 	if err := c.auth(ctx, password); err != nil {
 		_ = nc.Close()
 		return nil, err
@@ -183,6 +192,10 @@ func (c *Conn) auth(ctx context.Context, password logging.Secret) error {
 		if pid == -1 {
 			return rcon.ErrAuth
 		}
+		if pid != id && c.marker == EndMarkerNone {
+			c.strayID = true // only -1 means a wrong password
+			return nil
+		}
 		if pid != id {
 			return fmt.Errorf("rcon auth: unexpected packet id %d", pid)
 		}
@@ -212,7 +225,7 @@ func (c *Conn) Execute(ctx context.Context, command string) (string, error) {
 	for {
 		pid, typ, body, err := c.read()
 		if err != nil {
-			if c.zeroID {
+			if c.strayID {
 				// Nothing tells a late answer from that of the next command.
 				_ = c.conn.Close()
 				err = errors.Join(rcon.ErrBroken, err)
@@ -222,8 +235,8 @@ func (c *Conn) Execute(ctx context.Context, command string) (string, error) {
 		if c.chat(typ) {
 			continue
 		}
-		if pid == 0 && c.marker == EndMarkerNone {
-			pid, c.zeroID = cmdID, true
+		if c.marker == EndMarkerNone && (pid == 0 || c.strayID) {
+			pid, c.strayID = cmdID, true
 		}
 		switch pid {
 		case cmdID:
