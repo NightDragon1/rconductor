@@ -15,6 +15,7 @@ const urls: Record<string, string> = {
   'admin/servers': 'Manage servers',
   'admin/agents': 'Agents',
   'admin/settings': 'Settings',
+  'admin/backups': 'Backups',
 };
 const allowed: Record<string, string[]> = {
   admin: Object.keys(urls),

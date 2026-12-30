@@ -91,6 +91,7 @@
     "manageServers": "Gérer les serveurs",
     "agents": "Agents",
     "settings": "Paramètres",
+    "backups": "Sauvegardes",
     "profile": "Ton profil",
     "messages": "Messages",
     "systemLog": "Journal système",
@@ -1427,6 +1428,36 @@
     "export": "Télécharger le paquet de diagnostic",
     "exporting": "Préparation du paquet…"
   },
+  "backups": {
+    "explain": "Copies des données du panel. La clé maîtresse ne fait jamais partie d’une sauvegarde ; conserve-la séparément.",
+    "now": "Sauvegarder maintenant",
+    "running": "Sauvegarde en cours…",
+    "done": "Sauvegarde créée.",
+    "time": "Date",
+    "kind": "Type",
+    "size": "Taille",
+    "actions": "Actions",
+    "kindOf": {
+      "auto": "Automatique",
+      "manual": "Manuelle",
+      "pre_migrate": "Avant mise à jour"
+    },
+    "megabytes": "{{size}} Mo",
+    "download": "Télécharger",
+    "downloadOf": "Télécharger la sauvegarde du {{time}}",
+    "delete": "Supprimer",
+    "deleteOf": "Supprimer la sauvegarde du {{time}}",
+    "deleteTitle": "Supprimer la sauvegarde",
+    "deleteText": "Supprimer cette sauvegarde ? Cette action est irréversible.",
+    "deleted": "Sauvegarde supprimée.",
+    "none": "Aucune sauvegarde pour l’instant.",
+    "every": "toutes les {{span}}",
+    "everyHours_one": "toutes les {{count}} heure",
+    "everyHours_many": "toutes les {{count}} d’heures",
+    "everyHours_other": "toutes les {{count}} heures",
+    "schedule": "Des sauvegardes automatiques sont faites {{interval}}, les {{keep}} dernières sont conservées.",
+    "hint": "Les sauvegardes manuelles restent jusqu’à ce que tu les supprimes. Un fichier téléchargé contient toutes les données du panel, y compris les hachages des mots de passe."
+  },
   "zones": {
     "title": "Zones",
     "description": "Server admins par serveur, et zones de serveurs par secteur. Les personnes se modifient sous Utilisateurs.",
@@ -1619,6 +1650,11 @@
       "no_pending": "Le délai de connexion est dépassé. Se connecter à nouveau.",
       "password_wrong": "Le mot de passe est incorrect.",
       "recovery_invalid": "Le lien ou le mot de passe n’est pas valide."
+    },
+    "backup": {
+      "failed": "La sauvegarde a échoué. La raison se trouve dans le journal système.",
+      "no_space": "Il n’y a plus d’espace pour la sauvegarde.",
+      "running": "Une sauvegarde est déjà en cours."
     },
     "avatar": {
       "colors": "Une photo de profil doit être en RGB ou en niveaux de gris.",

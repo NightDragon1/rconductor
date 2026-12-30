@@ -755,10 +755,14 @@ func matrix() []matrixOp {
 		}, false},
 		{"GET", "/diagnostics", "OFFFFFUP", at("/diagnostics"), false},
 		{"GET", "/system-log", "OFFFFFUP", at("/system-log"), false},
-		{"GET", "/backups", "OFFFFFUP", nil, false},
-		{"POST", "/backups", "OFFFFFUP", nil, false},
-		{"GET", "/backups/{name}/file", "OFFFFFUP", nil, false},
-		{"DELETE", "/backups/{name}", "OFFFFFUP", nil, false},
+		{"GET", "/backups", "OFFFFFUP", at("/backups"), false},
+		{"POST", "/backups", "OFFFFFUP", at("/backups"), false},
+		{"GET", "/backups/{name}/file", "OFFFFFUP", func(f *rightsFixture, _ string) request {
+			return request{path: "/backups/" + f.freshBackup() + "/file"}
+		}, false},
+		{"DELETE", "/backups/{name}", "OFFFFFUP", func(f *rightsFixture, _ string) request {
+			return request{path: "/backups/" + f.freshBackup()}
+		}, false},
 		// Behind the flag log_masking_ui (UI-022): RCON admin only.
 		{"GET", "/settings/log-masking", "OFFFFFUP", at("/settings/log-masking"), false},
 		{"PUT", "/settings/log-masking", "OFFFFFUP", func(*rightsFixture, string) request {
