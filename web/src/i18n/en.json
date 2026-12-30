@@ -1,6 +1,5 @@
 {
   "app": {
-    "name": "RCONductor",
     "nameStart": "RCON",
     "nameEnd": "ductor",
     "loading": "Loading…",
@@ -94,8 +93,19 @@
     "backups": "Backups",
     "profile": "Your profile",
     "messages": "Messages",
+    "messagesUnread": "Messages, {{number}} unread",
+    "desktopOnly": {
+      "all": "Settings, agents, manage servers, game profiles, command lists and backups are on the desktop.",
+      "servers": "Manage servers, game profiles and command lists are on the desktop.",
+      "profiles": "Game profiles are on the desktop."
+    },
     "systemLog": "System log",
     "zones": "Zones"
+  },
+  "desktopOnly": {
+    "title": "This page is made for the desktop",
+    "text": "Open RCONductor on a larger screen to use it.",
+    "back": "Back to Overview"
   },
   "home": {
     "explain": "What needs you now. The full server list is under Consoles.",
@@ -1581,6 +1591,10 @@
     "allMessages": "All messages",
     "yours": "Your servers",
     "allServers": "All consoles"
+  },
+  "phoneStart": {
+    "players_one": "{{count}} player",
+    "players_other": "{{count}} players"
   },
   "layout": {
     "required": "required",
