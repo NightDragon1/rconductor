@@ -3,6 +3,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api/client';
+import { sessionKey } from '@/api/session';
 import { commandListsKey } from '@/api/users';
 import { areasKey, zonesKey } from '@/api/zones';
 import { renderPage, setLanguage } from '@/test/render';
@@ -40,11 +41,19 @@ const list = {
   entries: [{ path: 'kick', passable: false }],
 };
 
-function page(areas: unknown[]) {
+function page(areas: unknown[], role = 'user', lists: unknown[] = [list]) {
   return renderPage(CommandListsPage, [
+    [
+      sessionKey,
+      {
+        user: { id: 'u0', pseudonym: 'boss', role },
+        expires_at: '',
+        ui: { shortcuts_enabled: false, supporters_enabled: true },
+      },
+    ],
     [areasKey, areas],
     [zonesKey, zones],
-    [commandListsKey, [list]],
+    [commandListsKey, lists],
   ]);
 }
 
@@ -76,7 +85,7 @@ describe('command lists and their area (FB-1)', () => {
     const post = created();
     await page([annaBen, carl, noAdmin]);
     const select = screen.getByRole('combobox', { name: 'Area of the new list' });
-    // The servers without an admin are no area for a list.
+    // Only the RCON admin creates one for the servers without an admin.
     expect(
       within(select)
         .getAllByRole('option')
@@ -117,6 +126,33 @@ describe('command lists and their area (FB-1)', () => {
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith('/command-lists', {
         body: { name: 'New', area_key: 'anna,ben', entries: [] },
+      }),
+    );
+  });
+
+  // The servers without a server admin have the empty key: it is sent, not
+  // taken for a missing choice, and the list shows where it belongs.
+  it('offers the servers without a server admin to the RCON admin', async () => {
+    setLanguage('en');
+    const post = created();
+    await page([annaBen, noAdmin], 'rcon_admin', [{ ...list, area_key: '' }]);
+    const row = screen.getByRole('row', { name: /Mods/ });
+    expect(within(row).getAllByRole('cell')[1]?.textContent).toBe('No admin');
+    const select = screen.getByRole('combobox', { name: 'Area of the new list' });
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Choose an area …', 'anna + ben (Survival, Events)', 'No admin']);
+    fireEvent.change(name(), { target: { value: 'New' } });
+    expect((create() as HTMLButtonElement).disabled).toBe(true);
+    const option = within(select).getByRole('option', { name: 'No admin' }) as HTMLOptionElement;
+    fireEvent.change(select, { target: { value: option.value } });
+    expect((select as HTMLSelectElement).selectedOptions[0]?.textContent).toBe('No admin');
+    fireEvent.click(create());
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith('/command-lists', {
+        body: { name: 'New', area_key: '', entries: [] },
       }),
     );
   });
