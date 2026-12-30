@@ -189,21 +189,16 @@ for (const [view, size] of Object.entries(views)) {
           await run.look(page, `${path}: ${String(name)}`);
         }
       }
-      // On a phone the users are read-only.
-      if (view === 'desktop') {
-        await open(page, 'admin/users');
-        await button(/^Invite/).click();
-        await dialog();
-        await run.look(page, 'invite dialog');
-      }
-      if (view === 'desktop') {
-        await open(page, 'admin/zones');
-        await page.getByRole('tab', { name: 'Zones by area' }).click();
-        await run.look(page, 'zones by area');
-        await button('New zone').click();
-        await dialog();
-        await run.look(page, 'new zone');
-      }
+      await open(page, 'admin/users');
+      await button(/^Invite/).click();
+      await dialog();
+      await run.look(page, 'invite dialog');
+      await open(page, 'admin/zones');
+      await page.getByRole('tab', { name: 'Zones by area' }).click();
+      await run.look(page, 'zones by area');
+      await button('New zone').click();
+      await dialog();
+      await run.look(page, 'new zone');
       await page.goto('no-such-page');
       await run.look(page, 'not found');
       run.end('dialogs');

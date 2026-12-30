@@ -38,8 +38,8 @@ import { useText } from '@/lib/message';
 // D-132): one column per server admin plus "No admin", a server card in
 // the column of each of its admins. Dragging a card replaces its admins,
 // with Ctrl it adds one; the card menu does the same without a mouse.
-// Changes stay local until the preview is confirmed (M-4). On a phone only
-// "Move to …" is offered (D-128).
+// Changes stay local until the preview is confirmed (M-4). A phone has the
+// menu only (UI-012).
 export function AdminColumns({
   admins,
   servers,
@@ -135,7 +135,9 @@ export function AdminColumns({
           changed ? 'border-warn' : 'border-border'
         }`}
       >
-        <span className="flex-1 truncate font-mono text-body">{s.name}</span>
+        <span className="min-w-0 flex-1 wrap-anywhere font-mono text-body md:truncate">
+          {s.name}
+        </span>
         {others.map((a) => (
           <span key={a} className="rounded-full border border-border px-2 text-hint">
             +<bdi>{name(a)}</bdi>
@@ -165,24 +167,22 @@ export function AdminColumns({
                 ))}
               </DropdownMenuSubContent>
             </DropdownMenuSub>
-            {!phone && (
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>{t('zones.alsoAssign')}</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>
-                  {candidates
-                    .filter((u) => !adminsOf(s.id).includes(u.id))
-                    .map((u) => (
-                      <DropdownMenuItem
-                        key={u.id}
-                        onSelect={() => set(s.id, [...adminsOf(s.id), u.id])}
-                      >
-                        <bdi>{u.pseudonym}</bdi>
-                      </DropdownMenuItem>
-                    ))}
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-            )}
-            {!phone && column && (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>{t('zones.alsoAssign')}</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
+                {candidates
+                  .filter((u) => !adminsOf(s.id).includes(u.id))
+                  .map((u) => (
+                    <DropdownMenuItem
+                      key={u.id}
+                      onSelect={() => set(s.id, [...adminsOf(s.id), u.id])}
+                    >
+                      <bdi>{u.pseudonym}</bdi>
+                    </DropdownMenuItem>
+                  ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+            {column && (
               <DropdownMenuItem
                 onSelect={() =>
                   set(

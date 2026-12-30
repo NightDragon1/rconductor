@@ -15,13 +15,7 @@ export const unassignedKey = ['users', 'unassigned'] as const;
 // was in the caller's areas (D-125), with the day of their deletion
 // (ROLE-017) and Assign. Whom the list holds decides the backend; a
 // caller without the right gets nothing and the list stays hidden.
-export function UnassignedUsers({
-  rconAdmin,
-  readOnly,
-}: {
-  rconAdmin: boolean;
-  readOnly: boolean;
-}) {
+export function UnassignedUsers({ rconAdmin }: { rconAdmin: boolean }) {
   const { t, i18n } = useTranslation();
   const q = useQuery({
     queryKey: unassignedKey,
@@ -48,15 +42,13 @@ export function UnassignedUsers({
               </span>
             )}
           </span>
-          {!readOnly && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setAssign({ id: u.id, key: Date.now() })}
-            >
-              {t('invite14.assign')}
-            </Button>
-          )}
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setAssign({ id: u.id, key: Date.now() })}
+          >
+            {t('invite14.assign')}
+          </Button>
         </div>
       ))}
       {assign && (

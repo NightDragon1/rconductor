@@ -269,6 +269,50 @@ describe('the old model is gone (UI-028)', () => {
   });
 });
 
+describe('zones on a phone (UI-012)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  const open = async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    setLanguage('en');
+    await renderPage(ZonesPage, data());
+  };
+
+  it('invites, creates, renames and deletes as on the desktop', async () => {
+    await open();
+    expect(screen.queryByText('Read-only on a phone')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Invite' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Zones by area' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'New zone' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New zone' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Zone PvP settings' }), { key: 'Enter' });
+    const items = await screen.findAllByRole('menuitem');
+    expect(items.map((i) => i.textContent)).toEqual([
+      'Rename and say prefix',
+      'Invite to this zone',
+      'Delete zone',
+    ]);
+  });
+
+  it('changes the admins of a server and asks for the preview before saving', async () => {
+    await open();
+    const post = vi.spyOn(api, 'POST').mockResolvedValue(ok(preview) as never);
+    await alsoAssign('pvp-1', 'ben');
+    fireEvent.click(await screen.findByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith('/server-admins/preview', expect.anything()),
+    );
+    expect((await screen.findByRole('dialog')).textContent).toContain('Only pvp-1 gets admin ben.');
+  });
+});
+
 // The menu of a zone (FB-24, D-302): its items in a "···" menu, Delete as
 // danger and only after the question.
 describe('zone menu (FB-24)', () => {

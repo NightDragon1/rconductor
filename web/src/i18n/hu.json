@@ -335,7 +335,9 @@
       "connected": "csatlakozva",
       "disconnected": "nincs kapcsolat",
       "unknown": "ismeretlen állapot"
-    }
+    },
+    "zoomIn": "Nagyítás",
+    "zoomOut": "Kicsinyítés"
   },
   "ports": {
     "label": "Portok",
@@ -583,7 +585,6 @@
     "explain": "A szervereiden jogosult felhasználók, pl. moderatorok és supporterek, meg a nyitott meghívóid. Új felhasználó meghívólinkkel hívható meg.",
     "save": "Mentés",
     "phoneReadOnly": "Telefonon csak olvasható. A módosításhoz használj nagyobb képernyőt.",
-    "phoneReadOnlyUsers": "Telefonon csak olvasható, kivéve a zárolást, a feloldást és a munkamenetek befejezését. Más módosításhoz használj nagyobb képernyőt.",
     "locked": "Zárolva",
     "lockTitle": "{{name}} zárolása?",
     "lockManyTitle_one": "{{count}} felhasználó zárolása?",
@@ -1463,7 +1464,7 @@
     "servers_one": "{{count}} szerver",
     "servers_other": "{{count}} szerver",
     "adminsHint": "Húzz egy szerverkártyát egy adminra a szerver adminjainak cseréjéhez; a Ctrl nyomva tartásával hozzárendelés a meglévők mellé. Billentyűzettel: a kártya menüjében „Áthelyezés ide: …” vagy „Hozzárendelés ehhez is: …”. Az előnézet előtt semmi sem lesz mentve.",
-    "adminsHintPhone": "Telefonon használd a kártya menüjében az „Áthelyezés ide: …” pontot. Az előnézet előtt semmi sem lesz mentve.",
+    "adminsHintPhone": "A kártya menüjében áthelyezhetsz egy szervert, hozzárendelhetsz még egy admint, vagy eltávolíthatsz egyet. Az előnézet előtt semmi sem lesz mentve.",
     "areaHint": "A szerverek húzással mozgathatók a terület zone-jai között. A személyek csak olvashatók.",
     "areaHintPhone": "Telefonon használd a kártya menüjében az „Áthelyezés ide: …” pontot.",
     "actionsFor": "Műveletek: {{name}}",

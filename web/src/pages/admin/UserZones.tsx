@@ -16,15 +16,7 @@ import { useText } from '@/lib/message';
 // (UI-028, D-127): command list, may manage supporters, approval and
 // removal, each with the version read before (ROLE-019). The panel lists
 // what the backend shows the caller; it decides every change.
-export function UserZones({
-  user,
-  rconAdmin,
-  readOnly,
-}: {
-  user: User;
-  rconAdmin: boolean;
-  readOnly: boolean;
-}) {
+export function UserZones({ user, rconAdmin }: { user: User; rconAdmin: boolean }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const zones = useZones();
@@ -72,31 +64,22 @@ export function UserZones({
             <span className="text-body font-semibold">
               {t('userZones.row', { role: t(`role.${a.role}`), zone: zoneName(a) })}
             </span>
-            {!readOnly && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() =>
-                  void run(() =>
-                    api.DELETE('/assignments/{id}', { params: { path: { id: a.id } } }),
-                  )
-                }
-              >
-                {t('userZones.remove')}
-              </Button>
-            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                void run(() => api.DELETE('/assignments/{id}', { params: { path: { id: a.id } } }))
+              }
+            >
+              {t('userZones.remove')}
+            </Button>
           </div>
-          <ListChoice
-            assignment={a}
-            disabled={readOnly}
-            onChange={(id) => void change(a, { command_list_id: id })}
-          />
+          <ListChoice assignment={a} onChange={(id) => void change(a, { command_list_id: id })} />
           {a.role === 'moderator' && (
             <label className="flex min-h-11 items-center gap-2 text-body">
               <input
                 type="checkbox"
                 checked={a.may_manage_supporters}
-                disabled={readOnly}
                 onChange={(e) => void change(a, { may_manage_supporters: e.target.checked })}
               />
               {t('invite14.mayManage')}
@@ -105,18 +88,16 @@ export function UserZones({
           {a.status === 'pending_approval' && (
             <div className="flex items-center gap-2 text-body text-warn">
               {t('zones.awaitingApproval')}
-              {!readOnly && (
-                <Button
-                  size="sm"
-                  onClick={() =>
-                    void run(() =>
-                      api.POST('/assignments/{id}/approve', { params: { path: { id: a.id } } }),
-                    )
-                  }
-                >
-                  {t('userZones.approve')}
-                </Button>
-              )}
+              <Button
+                size="sm"
+                onClick={() =>
+                  void run(() =>
+                    api.POST('/assignments/{id}/approve', { params: { path: { id: a.id } } }),
+                  )
+                }
+              >
+                {t('userZones.approve')}
+              </Button>
             </div>
           )}
         </div>
@@ -126,11 +107,9 @@ export function UserZones({
           {error}
         </p>
       )}
-      {!readOnly && (
-        <Button variant="secondary" className="self-start" onClick={() => setAssign(Date.now())}>
-          {t('userZones.assign')}
-        </Button>
-      )}
+      <Button variant="secondary" className="self-start" onClick={() => setAssign(Date.now())}>
+        {t('userZones.assign')}
+      </Button>
       {!rconAdmin && <p className="text-hint text-muted">{t('userZones.accountRcon')}</p>}
       {assign > 0 && (
         <InviteAssignDialog
@@ -151,11 +130,9 @@ export function UserZones({
 // ListChoice picks a command list of the assignment's area (M-9).
 function ListChoice({
   assignment,
-  disabled,
   onChange,
 }: {
   assignment: Assignment;
-  disabled: boolean;
   onChange: (id: string) => void;
 }) {
   const { t } = useTranslation();
@@ -173,7 +150,6 @@ function ListChoice({
           {...c}
           className="h-11 rounded-md border border-control bg-surface px-3 text-body text-text"
           value={assignment.command_list_id}
-          disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
         >
           {!(lists.data ?? []).some((l) => l.id === assignment.command_list_id) && (

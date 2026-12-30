@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Link } from '@tanstack/react-router';
-import { TriangleAlert } from 'lucide-react';
+import { TriangleAlert, ZoomIn, ZoomOut } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLiveServers } from '@/api/live-servers';
@@ -20,7 +20,9 @@ import {
   type TopologyLayout,
 } from '@/lib/topology';
 import { LoadLine, StatusEdge } from '@/components/ServerFacts';
+import { usePhone } from '@/lib/phone';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/PageHeader';
 
 const text: Record<Tone, string> = {
@@ -32,6 +34,9 @@ const text: Record<Tone, string> = {
 
 // The agents page of the RCON admin; the row of an agent has its ID.
 const agentsPage: string = '/admin/agents';
+
+// The steps a phone zooms by; the view starts at full size.
+const zoomSteps = [0.5, 0.75, 1, 1.25, 1.5];
 
 // The default listen addresses of the panel (RCD_HTTP_ADDR,
 // RCD_AGENT_ADDR); the session does not carry the configured ones.
@@ -138,6 +143,7 @@ function HostNode({
   box: Box;
 }) {
   const { t } = useTranslation();
+  const phone = usePhone();
   const state = connected === undefined ? 'unknown' : connected ? 'connected' : 'disconnected';
   const tone: Tone = connected === undefined ? 'muted' : connected ? 'ok' : 'danger';
   const older = agent ? agentOlder(agent.version, panelVersion) : false;
@@ -170,7 +176,8 @@ function HostNode({
       )}
     </>
   );
-  if (!agent)
+  // The page of the agents is on the desktop only (UI-012).
+  if (!agent || phone)
     return (
       <div className={box} style={style}>
         {body}
@@ -208,7 +215,8 @@ function useWidth() {
 // servers, top down, for RCON admin and server admin in their scope
 // (UI-010), a tab of Servers (D-222). The pure function layoutTopology
 // places every node from the data and the width alone; nothing is dragged
-// or kept (FB-15). It follows servers.overview like the cards; the
+// or kept (FB-15). A phone moves the picture with the finger and zooms it
+// (UI-012). It follows servers.overview like the cards; the
 // backend decides what the role gets.
 export function TopologyPage({ tabs }: { tabs?: ReactNode } = {}) {
   const { t, i18n } = useTranslation();
@@ -218,6 +226,8 @@ export function TopologyPage({ tabs }: { tabs?: ReactNode } = {}) {
   const servers = useLiveServers();
   const agentList = useAgents(rcon, agentsEvery);
   const [ref, width] = useWidth();
+  const phone = usePhone();
+  const [zoom, setZoom] = useState(zoomSteps.indexOf(1));
   // Agent data only for the RCON admin (F10), even if a cache held them.
   const agents = new Map(rcon ? (agentList.data ?? []).map((a) => [a.id, a]) : []);
   const all = servers.data ?? [];
@@ -254,9 +264,39 @@ export function TopologyPage({ tabs }: { tabs?: ReactNode } = {}) {
       <PageHeader title={t('nav.consoles')} description={t('topology.explain')} tabs={tabs} />
       {servers.isPending && <p className="text-body text-muted">{t('app.loading')}</p>}
       {!servers.isPending && empty && <p className="text-body text-muted">{t('home.empty')}</p>}
-      <div ref={ref} className="overflow-x-auto">
+      {phone && !empty && (
+        <div className="flex gap-2">
+          <Button
+            variant="secondary"
+            size="icon"
+            aria-label={t('topology.zoomOut')}
+            disabled={zoom === 0}
+            onClick={() => setZoom(zoom - 1)}
+          >
+            <ZoomOut aria-hidden />
+          </Button>
+          <Button
+            variant="secondary"
+            size="icon"
+            aria-label={t('topology.zoomIn')}
+            disabled={zoom === zoomSteps.length - 1}
+            onClick={() => setZoom(zoom + 1)}
+          >
+            <ZoomIn aria-hidden />
+          </Button>
+        </div>
+      )}
+      <div ref={ref} data-scrolls className="overflow-x-auto">
         {!empty && (
-          <div className="relative" style={{ width: layout.width, height: layout.height }}>
+          <div
+            data-testid="picture"
+            className="relative"
+            style={{
+              width: layout.width,
+              height: layout.height,
+              zoom: phone ? zoomSteps[zoom] : undefined,
+            }}
+          >
             <svg
               aria-hidden
               className="absolute inset-0 text-control"

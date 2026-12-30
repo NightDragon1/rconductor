@@ -35,12 +35,15 @@ export function Card({
   selected = false,
   onOpen,
   facts,
+  actions,
 }: {
   title: ReactNode;
   mono?: boolean;
   selected?: boolean;
   onOpen?: () => void;
   facts: Fact[];
+  // actions are the buttons of an entry without details.
+  actions?: ReactNode;
 }) {
   const heading = cn('font-semibold wrap-anywhere', mono && 'font-mono');
   return (
@@ -73,6 +76,7 @@ export function Card({
           </div>
         ))}
       </dl>
+      {actions && <div className="mt-1 flex flex-wrap gap-2">{actions}</div>}
     </li>
   );
 }

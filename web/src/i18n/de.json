@@ -335,7 +335,9 @@
       "connected": "verbunden",
       "disconnected": "getrennt",
       "unknown": "Zustand unbekannt"
-    }
+    },
+    "zoomIn": "Vergrößern",
+    "zoomOut": "Verkleinern"
   },
   "ports": {
     "label": "Ports",
@@ -583,7 +585,6 @@
     "explain": "Benutzer mit Rechten auf deinen Servern, etwa Moderatoren und Supporter, und deine offenen Einladungen. Neue per Einladungslink einladen.",
     "save": "Speichern",
     "phoneReadOnly": "Auf dem Smartphone nur lesbar. Für Änderungen einen größeren Bildschirm verwenden.",
-    "phoneReadOnlyUsers": "Auf dem Smartphone nur lesbar, außer Sperren, Entsperren und Beenden von Sitzungen. Für andere Änderungen einen größeren Bildschirm verwenden.",
     "locked": "Gesperrt",
     "lockTitle": "{{name}} sperren?",
     "lockManyTitle_one": "{{count}} Benutzer sperren?",
@@ -1463,7 +1464,7 @@
     "servers_one": "{{count}} Server",
     "servers_other": "{{count}} Server",
     "adminsHint": "Eine Serverkarte auf einen Admin ziehen, um ihre Admins zu ersetzen; mit gedrückter Strg-Taste zusätzlich zuweisen. Per Tastatur: Kartenmenü „Verschieben zu …“ oder „Zusätzlich zuweisen an …“. Vor der Vorschau wird nichts gespeichert.",
-    "adminsHintPhone": "Auf dem Smartphone „Verschieben zu …“ im Kartenmenü verwenden. Vor der Vorschau wird nichts gespeichert.",
+    "adminsHintPhone": "Über das Kartenmenü einen Server verschieben, einen Admin zusätzlich zuweisen oder entfernen. Vor der Vorschau wird nichts gespeichert.",
     "areaHint": "Server zwischen den Zonen dieses Bereichs ziehen. Personen sind hier nur lesbar.",
     "areaHintPhone": "Auf dem Smartphone „Verschieben zu …“ im Kartenmenü verwenden.",
     "actionsFor": "Aktionen für {{name}}",
