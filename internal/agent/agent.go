@@ -84,6 +84,8 @@ type Agent struct {
 
 	// hostIP is RCD_HOST_IP once checked, "" without a usable one (D-084).
 	hostIP string
+	// pulse notes the signs of life of the panel for the health check.
+	pulse *pulse
 
 	mu    sync.Mutex
 	state State
@@ -102,7 +104,7 @@ func New(cfg config.Agent, log *slog.Logger, backend Backend) (*Agent, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &Agent{cfg: cfg, log: log, backend: backend, id: id, state: st}
+	a := &Agent{cfg: cfg, log: log, backend: backend, id: id, state: st, pulse: newPulse(cfg.SecretsDir, log)}
 	if v := strings.TrimSpace(cfg.HostIP); v != "" {
 		// Invalid means empty (D-084): the agent still runs, the panel then
 		// shows the address of the daemon, if any.
@@ -260,6 +262,10 @@ func (a *Agent) connect(ctx context.Context, p plan) string {
 	defer cancel()
 	conn, resp, err := websocket.Dial(dctx, "wss://"+p.addr+agentproto.Path, &websocket.DialOptions{
 		HTTPClient: &http.Client{Transport: &http.Transport{TLSClientConfig: cfg, Proxy: nil}},
+		OnPingReceived: func(context.Context, []byte) bool {
+			a.pulse.beat()
+			return true
+		},
 	})
 	var panelFP string
 	if resp != nil {
@@ -339,6 +345,7 @@ func (a *Agent) connect(ctx context.Context, p plan) string {
 			return "state"
 		}
 	}
+	a.pulse.beat()
 	a.log.Info("connected to the panel", append(attrs, logging.Event(logging.AgentHandshake), slog.String("agent_id", w.AgentID))...)
 	return a.session(ctx, conn, s)
 }
@@ -392,6 +399,7 @@ func (a *Agent) session(ctx context.Context, conn *websocket.Conn, s *sender) st
 			a.log.Info("connection to the panel ended", slog.Any("err", err))
 			return "closed"
 		}
+		a.pulse.beat()
 		e, known, err := agentproto.Decode(data, agentproto.MaxPanelMessage, agentproto.FromPanel)
 		if err != nil {
 			a.log.Warn("the panel broke the protocol", slog.Any("err", err))

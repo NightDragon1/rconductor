@@ -3,7 +3,8 @@
 
 // Command agent runs the RCONductor host agent (Design 1).
 // "agent version" and "agent --version" print name, version, commit, build
-// date, copyright, license and repository (AGT-016).
+// date, copyright, license and repository (AGT-016). "agent health" tells
+// whether the running agent hears from its panel (NFR-020).
 package main
 
 import (
@@ -24,6 +25,9 @@ func main() {
 		return
 	}
 	cfg, err := config.LoadAgentFromOS()
+	if len(os.Args) == 2 && os.Args[1] == "health" {
+		os.Exit(agent.Health(cfg, err, os.Stdout))
+	}
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "rconductor agent: invalid configuration:\n%v\n", err)
 		os.Exit(2)

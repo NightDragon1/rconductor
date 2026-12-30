@@ -3,7 +3,8 @@
 
 // Command panel runs the RCONductor panel: web UI, API and agent port.
 // "panel profile check <file>..." checks game profiles without
-// configuration, database or network (CAT-006).
+// configuration, database or network (CAT-006). "panel health" asks the
+// running panel whether it works (NFR-020).
 package main
 
 import (
@@ -28,6 +29,9 @@ func main() {
 		os.Exit(profiles.RunCheck(os.Args[3:], os.Stdout, os.Stderr))
 	}
 	cfg, err := config.LoadPanelFromOS()
+	if len(os.Args) == 2 && os.Args[1] == "health" {
+		os.Exit(app.Health(context.Background(), cfg, err, os.Stdout))
+	}
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "rconductor panel: invalid configuration:\n%v\n", err)
 		os.Exit(2)
