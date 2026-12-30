@@ -29,11 +29,13 @@ export interface Player {
 
 // playersOf reads the player list for picking. A panel or game without
 // entries gives names only, then the name is what goes in; color codes are
-// no part of it (SEC-006).
+// no part of a name (SEC-006); an ID goes in as it is.
 export function playersOf(p: PlayerList | undefined): Player[] {
   return (
-    p?.entries?.map((e) => ({ ...e, name: stripCodes(e.name) })) ??
-    (p?.players ?? []).map(stripCodes).map((name) => ({ name, value: name }))
+    p?.entries?.map((e) => {
+      const name = stripCodes(e.name);
+      return { ...e, name, value: e.value === e.name ? name : e.value };
+    }) ?? (p?.players ?? []).map(stripCodes).map((name) => ({ name, value: name }))
   );
 }
 

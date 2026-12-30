@@ -60,6 +60,17 @@ describe('playersOf (SRV-010, D-412)', () => {
     ]);
   });
 
+  it('drops color codes from a name that goes in, never touches an ID', () => {
+    const entries = [
+      { name: '§aSteve', value: '§aSteve' },
+      { name: '§aJonas', id: '§7', value: '§7' },
+    ];
+    expect(playersOf(list({ players: ['§aSteve', '§aJonas'], entries }))).toEqual([
+      { name: 'Steve', value: 'Steve' },
+      { name: 'Jonas', id: '§7', value: '§7' },
+    ]);
+  });
+
   it('puts the name in without entries, and knows nobody without a list', () => {
     expect(playersOf(list({ players: ['§cAda'] }))).toEqual([{ name: 'Ada', value: 'Ada' }]);
     expect(playersOf(undefined)).toEqual([]);
