@@ -463,7 +463,13 @@
     "showLess": "Show less",
     "messages": "Server messages",
     "messagesOmitted_one": "⋯ {{count}} message omitted",
-    "messagesOmitted_other": "⋯ {{count}} messages omitted"
+    "messagesOmitted_other": "⋯ {{count}} messages omitted",
+    "inputMode": "Kind of input",
+    "text": "Text",
+    "blocks": "Blocks",
+    "command": "Command",
+    "typeOrChoose": "Type or choose …",
+    "clearInput": "Clear the input"
   },
   "palette": {
     "open": "Command palette",

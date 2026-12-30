@@ -474,7 +474,13 @@
     "messages": "Messaggi del server",
     "messagesOmitted_one": "⋯ {{count}} messaggio omesso",
     "messagesOmitted_many": "⋯ {{count}} messaggi omessi",
-    "messagesOmitted_other": "⋯ {{count}} messaggi omessi"
+    "messagesOmitted_other": "⋯ {{count}} messaggi omessi",
+    "inputMode": "Tipo di inserimento",
+    "text": "Testo",
+    "blocks": "Blocchi",
+    "command": "Comando",
+    "typeOrChoose": "Scrivi o scegli …",
+    "clearInput": "Svuota il campo"
   },
   "palette": {
     "open": "Tavolozza comandi",

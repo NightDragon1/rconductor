@@ -463,7 +463,13 @@
     "showLess": "Kevesebb megjelenítése",
     "messages": "Szerverüzenetek",
     "messagesOmitted_one": "⋯ {{count}} üzenet kihagyva",
-    "messagesOmitted_other": "⋯ {{count}} üzenet kihagyva"
+    "messagesOmitted_other": "⋯ {{count}} üzenet kihagyva",
+    "inputMode": "Bevitel módja",
+    "text": "Szöveg",
+    "blocks": "Blokkok",
+    "command": "Parancs",
+    "typeOrChoose": "Írjon vagy válasszon …",
+    "clearInput": "Bevitel törlése"
   },
   "palette": {
     "open": "Parancspaletta",

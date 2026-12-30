@@ -463,7 +463,13 @@
     "showLess": "Weniger anzeigen",
     "messages": "Servermeldungen",
     "messagesOmitted_one": "⋯ {{count}} Meldung ausgelassen",
-    "messagesOmitted_other": "⋯ {{count}} Meldungen ausgelassen"
+    "messagesOmitted_other": "⋯ {{count}} Meldungen ausgelassen",
+    "inputMode": "Art der Eingabe",
+    "text": "Text",
+    "blocks": "Bausteine",
+    "command": "Befehl",
+    "typeOrChoose": "Tippen oder wählen …",
+    "clearInput": "Eingabe leeren"
   },
   "palette": {
     "open": "Befehlspalette",
