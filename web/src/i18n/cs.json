@@ -467,7 +467,6 @@
     "send": "Odeslat",
     "suggestions": "Návrhy",
     "tab": "Tab",
-    "hint": "Tab převezme první návrh · šipky procházejí vlastní příkazy",
     "ownOnly": "Odpovědi na vlastní příkazy",
     "slashHint": "Příkazy na tomto serveru začínají znakem /. Bez něj může hra vstup považovat za chat (např. Factorio).",
     "favorites": "Oblíbené",

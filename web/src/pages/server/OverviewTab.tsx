@@ -3,11 +3,11 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Section } from '@/components/layout/Section';
-import { playerCount } from '@/lib/players';
+import { playerCount, playersOf } from '@/lib/players';
 import { usePlayers, useRoleHere, type Server } from '@/api/servers';
 import { ago, decimal, gib, useNow } from '@/lib/format';
 import { useTopic } from '@/lib/live-context';
-import { isAdmin, stripCodes } from '@/lib/serverpage';
+import { isAdmin } from '@/lib/serverpage';
 import { serverFacts } from '@/lib/status';
 import { useMemoryText, useStatusText } from '@/lib/facttext';
 import { useHidden } from '@/api/session';
@@ -15,6 +15,7 @@ import { useServer } from '@/api/live-servers';
 import { PortChips } from '@/components/PortChips';
 import { portsOf } from '@/lib/ports';
 import { ForeignText } from '@/components/ForeignText';
+import { PlayerName } from './CommandsTab';
 import { formatDateTime } from '@/lib/datetime';
 
 interface Metrics {
@@ -104,12 +105,12 @@ export function OverviewTab() {
         {pc.noNames && <p className="text-body text-muted">{t('overview.noNames')}</p>}
         {p?.available && p.players.length > 0 && (
           <ul className="flex flex-wrap gap-2">
-            {p.players.map(stripCodes).map((name) => (
+            {playersOf(p).map((x, i) => (
               <li
-                key={name}
+                key={`${x.value}:${i}`}
                 className="rounded-md border border-border px-2 py-1 font-mono text-body"
               >
-                <ForeignText text={name} />
+                <PlayerName p={x} />
               </li>
             ))}
           </ul>

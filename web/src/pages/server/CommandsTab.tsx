@@ -30,14 +30,44 @@ import { ownCommands, type CmdBlock } from '@/lib/console';
 import { ago, useNow } from '@/lib/format';
 import type { Formatting } from '@/lib/formatting';
 import { usePhone } from '@/lib/phone';
-import { stripCodes } from '@/lib/serverpage';
 import { fillTemplate, matchesTemplate, templateParams, type Template } from '@/lib/templates';
-import { playerCount } from '@/lib/players';
+import { playerCount, playersOf, type Player } from '@/lib/players';
 import { cn } from '@/lib/utils';
 import { CommandInput } from './CommandInput';
 import { CommandLine } from './ConsoleLines';
 import { useConsoleFeed } from './useConsoleFeed';
 import { plainText } from '@/lib/foreign';
+
+// PlayerOptions fills the datalist of the player fields: the value goes
+// in, the name says whose it is.
+export function PlayerOptions({ players }: { players: Player[] }) {
+  return (
+    players
+      // Offered only as they are: a cleaned name would hit another player.
+      .filter((p) => plainText(p.value) === p.value)
+      .map((p, i) => (
+        <option
+          key={`${p.value}:${i}`}
+          value={plainText(p.value)}
+          label={p.value === p.name ? undefined : plainText(p.name)}
+        />
+      ))
+  );
+}
+
+// PlayerName shows a player with his ID, if the game tells one (SRV-010).
+export function PlayerName({ p }: { p: Player }) {
+  return (
+    <>
+      <ForeignText text={p.name} />
+      {p.id && (
+        <span className="ml-1.5 text-hint text-muted">
+          <ForeignText text={p.id} />
+        </span>
+      )}
+    </>
+  );
+}
 
 interface Active {
   path: string;
@@ -375,8 +405,8 @@ export function MemberConsole() {
   const [search, setSearch] = useState('');
   if (!server) return null;
 
-  // Color codes are no part of a name (SEC-006).
-  const names = (players.data?.players ?? []).map(stripCodes);
+  const online = playersOf(players.data);
+  const names = online.map((p) => p.value);
   const pc = playerCount(players.data);
   const isPlayer = playerRule(allowed.data?.player_pattern);
   const set = (path: string, name: string, v: string) =>
@@ -406,12 +436,7 @@ export function MemberConsole() {
   return (
     <div className="grid gap-section lg:grid-cols-[minmax(0,1fr)_20rem]">
       <datalist id={listId}>
-        {names
-          // Offered only as they are: a cleaned name would hit another player.
-          .filter((n) => plainText(n) === n)
-          .map((n) => (
-            <option key={n} value={plainText(n)} />
-          ))}
+        <PlayerOptions players={online} />
       </datalist>
       <div className="flex min-w-0 flex-col gap-section">
         <section
@@ -446,7 +471,8 @@ export function MemberConsole() {
             onChange={setInput}
             walk={walk}
             onWalk={setWalk}
-            paths={commands.map((c) => c.path)}
+            commands={commands}
+            players={online}
             own={ownCommands(buf, me)}
             busy={send.isPending}
             onSend={send.mutate}
@@ -554,25 +580,25 @@ export function MemberConsole() {
               )}
               {pc.noNames && <p className="text-body text-muted">{t('overview.noNames')}</p>}
               <ul data-scrolls className="flex gap-2 max-md:overflow-x-auto md:flex-wrap">
-                {names.map((n) => {
+                {online.map((p, i) => {
                   // Only a name the backend takes as player can be picked.
-                  const usable = isPlayer(n);
+                  const usable = isPlayer(p.value);
                   return (
-                    <li key={n} className="max-md:shrink-0">
+                    <li key={`${p.value}:${i}`} className="max-md:shrink-0">
                       <button
                         type="button"
                         disabled={!usable || !active}
                         title={t('commands.pick')}
                         onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => active && set(active.path, active.param, n)}
+                        onClick={() => active && set(active.path, active.param, p.value)}
                         className={cn(
                           'min-h-9 rounded-md border px-2.5 font-mono text-body max-md:min-h-11',
-                          active && values[active.path]?.[active.param] === n
+                          active && values[active.path]?.[active.param] === p.value
                             ? 'border-accent text-text'
                             : 'border-control',
                         )}
                       >
-                        <ForeignText text={n} />
+                        <PlayerName p={p} />
                       </button>
                     </li>
                   );

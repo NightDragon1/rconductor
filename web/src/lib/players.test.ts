@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { playerCount, suggestable } from './players';
+import { playerCount, playersOf, suggestable } from './players';
 
 const list = (o: object) => ({ available: true, players: [], stale: false, ...o });
 
@@ -49,5 +49,30 @@ describe('suggestable (CMD-004)', () => {
     ]) {
       expect(suggestable(n), n).toBe(false);
     }
+  });
+});
+
+describe('playersOf (SRV-010, D-412)', () => {
+  it('takes name, ID, ping and value from entries', () => {
+    const entries = [{ name: '§aJonas', id: '7', ping: 64, value: '7' }];
+    expect(playersOf(list({ players: ['Jonas'], entries }))).toEqual([
+      { name: 'Jonas', id: '7', ping: 64, value: '7' },
+    ]);
+  });
+
+  it('drops color codes from a name that goes in, never touches an ID', () => {
+    const entries = [
+      { name: '§aSteve', value: '§aSteve' },
+      { name: '§aJonas', id: '§7', value: '§7' },
+    ];
+    expect(playersOf(list({ players: ['§aSteve', '§aJonas'], entries }))).toEqual([
+      { name: 'Steve', value: 'Steve' },
+      { name: 'Jonas', id: '§7', value: '§7' },
+    ]);
+  });
+
+  it('puts the name in without entries, and knows nobody without a list', () => {
+    expect(playersOf(list({ players: ['§cAda'] }))).toEqual([{ name: 'Ada', value: 'Ada' }]);
+    expect(playersOf(undefined)).toEqual([]);
   });
 });

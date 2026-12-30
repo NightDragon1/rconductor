@@ -459,7 +459,6 @@
     "send": "Invia",
     "suggestions": "Suggerimenti",
     "tab": "Tab",
-    "hint": "Tab accetta il primo suggerimento · i tasti freccia scorrono i tuoi comandi",
     "ownOnly": "Risposte ai tuoi comandi",
     "slashHint": "I comandi su questo server iniziano con /. Senza, il gioco potrebbe trattare il testo come chat (Factorio lo fa).",
     "favorites": "Preferiti",

@@ -18,7 +18,6 @@ import {
   MAX_LOG_LINES,
   ownCommands,
   resetBuffers,
-  suggest,
   updateBuffer,
   useBuffer,
   visible,
@@ -81,13 +80,6 @@ describe('console buffer', () => {
 });
 
 describe('input (CMD-015)', () => {
-  it('suggests command names from the catalog', () => {
-    const paths = ['list', 'whitelist add', 'whitelist remove', 'say'];
-    expect(suggest(paths, 'whi')).toEqual(['whitelist add', 'whitelist remove']);
-    expect(suggest(paths, '')).toEqual([]);
-    expect(suggest(paths, 'list')).toEqual([]);
-  });
-
   it('walks the own commands newest first', () => {
     const b = addCommands(emptyBuffer, [
       cmd('a', 1, 'me', { command: 'list' }),

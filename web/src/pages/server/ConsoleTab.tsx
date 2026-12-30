@@ -5,7 +5,13 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useServer } from '@/api/live-servers';
-import { useAllowedCommands, useFavorites, useRoleHere, useServers } from '@/api/servers';
+import {
+  useAllowedCommands,
+  useFavorites,
+  usePlayers,
+  useRoleHere,
+  useServers,
+} from '@/api/servers';
 import { useSession } from '@/api/session';
 import { CommandPalette } from '@/components/CommandPalette';
 import { Button } from '@/components/ui/button';
@@ -14,6 +20,7 @@ import { MAX_COMMANDS, ownCommands, tone, visible, type Tracks } from '@/lib/con
 import { playerRule } from '@/lib/commandform';
 import { isAdmin } from '@/lib/serverpage';
 import { usePhone } from '@/lib/phone';
+import { playersOf } from '@/lib/players';
 import { cn } from '@/lib/utils';
 import { CommandInput } from './CommandInput';
 import { MemberConsole } from './CommandsTab';
@@ -85,6 +92,7 @@ function AdminConsole() {
   // Styles only with a scheme from the profiles (CMD-017).
   const formatting = server?.formatting;
   const allowed = useAllowedCommands(id, !!id);
+  const players = usePlayers(id);
   // Running commands turn into failed ones without any event.
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -135,7 +143,6 @@ function AdminConsole() {
     if (atEnd.current && items.length > 0) rows.scrollToIndex(items.length - 1, { align: 'end' });
   }, [items.length, total, rows]);
 
-  const paths = (allowed.data?.commands ?? []).map((c) => c.path);
   const own = ownCommands(buf, me);
   const onSend = (command: string) => {
     atEnd.current = true;
@@ -344,7 +351,8 @@ function AdminConsole() {
           onChange={setInput}
           walk={walk}
           onWalk={setWalk}
-          paths={paths}
+          commands={allowed.data?.commands ?? []}
+          players={playersOf(players.data)}
           own={own}
           busy={send.isPending}
           onSend={onSend}

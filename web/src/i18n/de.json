@@ -451,7 +451,6 @@
     "send": "Senden",
     "suggestions": "Vorschläge",
     "tab": "Tab",
-    "hint": "Tab übernimmt den ersten Vorschlag · Pfeiltasten blättern durch deine eigenen Befehle",
     "ownOnly": "Antworten auf deine eigenen Befehle",
     "slashHint": "Befehle auf diesem Server beginnen mit /. Ohne / behandelt das Spiel die Eingabe womöglich als Chat (so bei Factorio).",
     "favorites": "Favoriten",
