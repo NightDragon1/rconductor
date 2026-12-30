@@ -5,10 +5,13 @@ schema: 1
 id: source-l4d2
 name: Left 4 Dead 2
 kind: specific
+researched_version: "2.2.4.3"
 sources:
   - "https://github.com/landuo/l4d2-query"
   - "https://github.com/leighmacdonald/steamid/blob/master/extra/status_test.go"
 status: untested
+# Sign-in, answers and the list of players with bots are checked with a
+# dedicated server; director_stop is not, it needs sv_cheats 1.
 # Layer on source-engine (script, script_execute and ent_fire are
 # marked there).
 protocol:
@@ -22,4 +25,4 @@ players:
   insert: name
 catalog:
   - path: director_stop
-    description: Stop all wanderers, mobs, specials and bosses
+    description: Stop all wanderers, mobs, specials and bosses (needs sv_cheats 1)
