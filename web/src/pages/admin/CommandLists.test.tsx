@@ -57,12 +57,22 @@ function page(areas: unknown[], role = 'user', lists: unknown[] = [list]) {
   ]);
 }
 
+const made = { ...list, id: 'l2', name: 'New' };
+
 function created() {
+  vi.spyOn(api, 'GET').mockResolvedValue({
+    data: { items: [list, made] },
+    response: new Response(),
+  } as never);
   return vi.spyOn(api, 'POST').mockResolvedValue({
-    data: { ...list, id: 'l2', name: 'New' },
+    data: made,
     response: new Response(null, { status: 201 }),
   } as never);
 }
+
+// opened waits for the new list to open: then creating is at its end, and
+// nothing of it runs on after the test.
+const opened = () => screen.findByRole('complementary', { name: 'Details of New' });
 
 const name = () => screen.getByRole('textbox', { name: 'Name of a new list' });
 const create = () => screen.getByRole('button', { name: 'Create list' });
@@ -107,6 +117,7 @@ describe('command lists and their area (FB-1)', () => {
         body: { name: 'New', area_key: 'carl', entries: [] },
       }),
     );
+    await opened();
   });
 
   // Name and area of a new list are required: a red * and aria-required,
@@ -135,6 +146,7 @@ describe('command lists and their area (FB-1)', () => {
         body: { name: 'New', area_key: 'anna,ben', entries: [] },
       }),
     );
+    await opened();
   });
 
   // The servers without a server admin have the empty key: it is sent, not
@@ -162,6 +174,7 @@ describe('command lists and their area (FB-1)', () => {
         body: { name: 'New', area_key: '', entries: [] },
       }),
     );
+    await opened();
   });
 
   it('creates nothing without an area', async () => {
