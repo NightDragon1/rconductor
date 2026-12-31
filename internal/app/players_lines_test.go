@@ -44,7 +44,7 @@ func TestSRV010PlayersByLine(t *testing.T) {
 		"id-insert-name": {`pattern: '^(?P<id>\d+) (?P<name>.+)$'`, "7 Steve\r\n", list{true, []string{"Steve"},
 			[]player{{"Steve", "7", "Steve", nil}}, ping(1)}},
 		"names-only": {`pattern: '^- (?P<name>.+)$'`, "Players:\n- Steve\n- evil\u202Egnp\n", list{true, []string{"Steve", "evilgnp"},
-			[]player{{"Steve", "", "Steve", nil}, {"evilgnp", "", "evilgnp", nil}}, ping(2)}},
+			[]player{{"Steve", "", "Steve", nil}, {"evilgnp", "", "", nil}}, ping(2)}},
 		"empty":            {byID, "No players connected\n", list{true, []string{}, []player{}, ping(0)}},
 		"unknown":          {byID, "Unknown command\n", list{Players: []string{}}},
 		"no-empty-pattern": {`pattern: '^- (?P<name>.+)$'`, "Players:\n", list{Players: []string{}}},

@@ -35,6 +35,7 @@ func TestSRV010PlayersBlock(t *testing.T) {
 		"insert id without": {"players: { command: list, mode: lines, pattern: '^(?P<name>.+)$', insert: id }\n", "named group id"},
 		"insert id, old":    {"players: { command: list, pattern: '(?P<id>.+)', insert: id }\n", "players.insert id needs"},
 		"unknown insert":    {"players: { command: list, mode: lines, pattern: '^(?P<name>.+)$', insert: ip }\n", "players.insert must be"},
+		"no spaces, id":     {"players: { command: list, mode: lines, pattern: '^(?P<id>.+) (?P<name>.+)$', insert: id, no_spaces: true }\n", "players.no_spaces is only for"},
 		"empty, old form":   {"players: { command: list, pattern: '(.+)', empty_pattern: 'none' }\n", "players.empty_pattern is only for"},
 		"broken empty":      {"players: { command: list, mode: lines, pattern: '^(?P<name>.+)$', empty_pattern: '(' }\n", "players.empty_pattern:"},
 		"long empty":        {"players: { command: list, mode: lines, pattern: '^(?P<name>.+)$', empty_pattern: '" + strings.Repeat("n", 600) + "' }\n", "players.empty_pattern:"},

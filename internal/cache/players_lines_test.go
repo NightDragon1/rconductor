@@ -17,11 +17,11 @@ import (
 // left out, since a cut one could be that of another player, and then
 // nothing is put into a command.
 func TestSRV010LimitsByLine(t *testing.T) {
-	cfg := &profiles.Players{Command: "list", Mode: profiles.PlayersLines, Insert: profiles.InsertID,
-		Pattern: `^(?P<id>\S*) (?P<ping>-?\d+) (?P<name>.*)$`}
+	rules := &profiles.Profile{Players: &profiles.Players{Command: "list", Mode: profiles.PlayersLines, Insert: profiles.InsertID,
+		Pattern: `^(?P<id>\S*) (?P<ping>-?\d+) (?P<name>.*)$`}}
 	long := strings.Repeat("ä", 129)
 	answer := "7\u202E8 42 Ste\x1bve\n" + long + " 1 " + long + "\n9 -1 a\n10 99999999999999999999 b\n11 5 \u200b\n 5 12\n"
-	got, err := parsePlayerLines(context.Background(), answer, cfg)
+	got, err := parsePlayerLines(context.Background(), answer, rules)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,12 +43,12 @@ func TestSRV010LimitsByLine(t *testing.T) {
 			t.Errorf("player %d = %+v ping %d, want %+v", i, g, ping, w)
 		}
 	}
-	if many, err := parsePlayerLines(context.Background(), strings.Repeat("1 1 p\n", 1500), cfg); err != nil || len(many) != 1000 {
+	if many, err := parsePlayerLines(context.Background(), strings.Repeat("1 1 p\n", 1500), rules); err != nil || len(many) != 1000 {
 		t.Errorf("%d players, %v; want 1000", len(many), err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := parsePlayerLines(ctx, answer, cfg); !errors.Is(err, context.Canceled) {
+	if _, err := parsePlayerLines(ctx, answer, rules); !errors.Is(err, context.Canceled) {
 		t.Errorf("ended search: %v", err)
 	}
 }
