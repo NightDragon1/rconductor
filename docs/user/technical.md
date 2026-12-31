@@ -29,9 +29,10 @@ all shows as unreachable: BattlEye is then off or has no password.
 Games may block on their own: Rust refuses an address for 300 seconds after five wrong
 passwords, also with the right one.
 
-**No answer in time (Source RCON).** If a command gets no answer, the panel ends the
-connection and connects again, so a late answer is never shown for the next command.
-Some games, such as Palworld, do not mark which command an answer belongs to.
+**No answer in time (Source RCON).** Most games mark which command an answer belongs to;
+the panel drops a late one and keeps the connection. Where nothing tells a late answer from
+the next one (`end_marker: none` in the profile, such as Palworld over RCON), the panel ends
+the connection and connects again, so a late answer is never shown for the next command.
 
 **Long answers (Mordhau).** The game closes the connection when an answer gets several
 thousand bytes long, for example a long ban list.
