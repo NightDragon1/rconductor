@@ -26,8 +26,15 @@ the game server directly.
 the panel waits 60 seconds before it tries again. Changing the password, host, port or
 game profile's protocol ends the wait at once. A BattlEye server that does not answer at
 all shows as unreachable: BattlEye is then off or has no password.
-Rust itself refuses an address for 300 seconds after five wrong passwords, also with
-the right one.
+Games may block on their own: Rust refuses an address for 300 seconds after five wrong
+passwords, also with the right one.
+
+**No answer in time (Source RCON).** If a command gets no answer, the panel ends the
+connection and connects again, so a late answer is never shown for the next command.
+Some games, such as Palworld, do not mark which command an answer belongs to.
+
+**Long answers (Mordhau).** The game closes the connection when an answer gets several
+thousand bytes long, for example a long ban list.
 
 **Telnet (7 Days to Die).** The game marks no end of an answer and writes its log into
 the same connection. Therefore:
@@ -129,6 +136,7 @@ prefix rule comes from Minecraft.
 | Command catalog | the union of all profiles; with the same path the entry of the upper profile wins |
 | Wrappers | the wrappers of all profiles hold together; no profile lifts one |
 | Masking patterns | `log_masks` names RE2 patterns of secrets in the container log of the game, for the masking of container logs; the patterns of all profiles hold together. Each pattern starts with group 1 (after `^` or `\b` only), once and not repeated, with no group inside it and something after it; a group 2, if any, is the last part, not optional and not right after group 1. Group 1 and any group 2 of a match stay, the part between them (or to the end of the match) is masked. At most 8 patterns per profile, each up to 256 characters and 128 RE2 instructions, 256 instructions per profile; otherwise the profile is invalid |
+| Players block | (new in 1.6) `players.insert` names what selecting a player puts into a command: `name` (the default) or `id`. With `name`, a player is shown but nothing is put into a command when the name holds a command separator, a quote, a backslash or characters that are not shown. `players.no_spaces: true` does the same for names with a space; set it if the game reads a name only up to its first space |
 | Protocol | all profiles of a server have the same protocol, for `http-api` also the same dialect; otherwise saving is refused (422) |
 | Adding | a specific profile goes above the topmost generic one, a generic one goes to the end; the interface marks a generic profile above a specific one |
 | Who changes it | the RCON admin; the server admin on servers in his scope, but only the profile list (other server fields give 403 and change nothing) |

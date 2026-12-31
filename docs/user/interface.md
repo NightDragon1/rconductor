@@ -173,6 +173,14 @@ name stay apart. Picking a player puts the name or the ID into the command, what
 the game's kick and ban commands take. If the answer of the game cannot be read, the
 list counts as unknown, not as empty.
 
+A name that a command cannot take safely is shown but cannot be picked: one with a
+separator such as `;`, a quote, a backslash or characters that are not shown, and in
+Project Zomboid and Factorio also one with a space. Type such a command yourself, or use
+an ID where the game has a command for it.
+
+The profiles tested for 1.6 ran on servers without players: no player list is yet
+confirmed with real players.
+
 ## Server connection (new in 1.6)
 
 The server form follows the protocol of the game profile: it asks for the **RCON
@@ -181,13 +189,18 @@ certificate (Satisfactory). For every connection that is not encrypted, which is
 but the Satisfactory HTTPS API, a note says so below the password; see
 [Connections to game servers](technical.md#connections-to-game-servers-new-in-16).
 
+If you choose a game profile with another protocol, or another kind of HTTP API
+(Palworld or Satisfactory), enter the password again: **Test connection** and saving do
+not use the stored one.
+
 ## Backups (new in 1.6)
 
 **Backups** under Administration, for the RCON admin and on the desktop, lists the
 copies of the panel database with time, kind (Automatic, Manual, Before update) and
 size. **Back up now** writes one at once; only one backup runs at a time. **Download**
 saves the file, **Delete** removes it after a question. Manual backups stay until you
-delete them. Creating, downloading and deleting are in the audit.
+delete them. Creating, downloading and deleting are in the audit, and work only if the
+audit entry can be written.
 
 A backup holds all panel data, including password hashes, so keep downloaded files safe.
 It never holds the master key: back up `/secrets/master.key` separately, else the RCON
@@ -247,7 +260,15 @@ them on, a mark says how many were left out.
   parameters in brackets.
 - **Blocks** (new in 1.6, desktop only): the command and each parameter are a block.
   Click a block to change only that one; **+ name** adds an optional parameter. **Send**
-  stays disabled until the required values are there.
+  stays disabled until the required values are there. A parameter with fixed values
+  takes only one of them. When you change the command, values of matching parameters are
+  taken over; the first Enter then shows the whole command, the next one sends it.
+
+**Picking players.** Players are offered only from a current list. When a command asks
+for one, the panel loads the list again; while the list is out of date, nobody is
+offered. In games that give players a number (DayZ, Arma 3), a number can be up to 60
+seconds old and then belong to someone else. If the panel sees that a number you chose
+has changed hands, it takes it out so you can choose again.
 
 Both kinds send the same text, and the panel checks it like any command. The buttons
 beside the input open the command palette, **Templates** and **Several servers**.

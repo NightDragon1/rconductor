@@ -30,8 +30,8 @@ of that server. Without either, a server does not exist for you.
 - A new server starts in **Unassigned** of its area.
 - A **command list** belongs to an area too; when you create one, the field **Area** names it (hidden if you have only one area).
 - Servers without any admin form one area as well; only the RCON admin manages it.
-  (changed in 1.6) The API accepts a command list for that area (`area_key` empty); the
-  Command lists page does not offer it yet.
+  (changed in 1.6) The RCON admin can create command lists for that area too, on the
+  Command lists page (the field **Area** offers it) or in the API (`area_key` empty).
 
 When the RCON admin changes the admins of servers, the zones follow:
 
@@ -44,7 +44,8 @@ When the RCON admin changes the admins of servers, the zones follow:
 
 When a change moves a zone, its people, invitations and command lists move with it.
 Nothing is stored before you confirm **Preview changes**, which lists the effects
-zone by zone. If someone else changed the admins in the meantime, saving is refused
+zone by zone. (new in 1.6) It also says how many open invitations the change
+withdraws: those whose zone is dissolved or whose zones get different admins. If someone else changed the admins in the meantime, saving is refused
 and the current state loads.
 
 A zone can be deleted only when it is empty: no servers, assignments or invitations.
