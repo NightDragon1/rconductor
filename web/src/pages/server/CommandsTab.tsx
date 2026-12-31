@@ -5,7 +5,7 @@ import { ChevronRight } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useServer } from '@/api/live-servers';
-import { useAllowedCommands, usePlayers } from '@/api/servers';
+import { useAllowedCommands, usePlayersToPick } from '@/api/servers';
 import { useTemplates } from '@/api/templates';
 import { CommandPalette } from '@/components/CommandPalette';
 import { ForeignText } from '@/components/ForeignText';
@@ -366,7 +366,7 @@ export function MemberConsole() {
   const id = server?.id ?? '';
   const allowed = useAllowedCommands(id, !!id);
   const templates = useTemplates(id);
-  const players = usePlayers(id);
+  const { players, stale, ask } = usePlayersToPick(id);
   const { buf, me, send } = useConsoleFeed(id, false, true);
   const now = useNow();
   const [input, setInput] = useState('');
@@ -390,7 +390,8 @@ export function MemberConsole() {
   if (!server) return null;
 
   const online = playersOf(players.data);
-  const names = online.map((p) => p.value);
+  const offered = stale ? [] : online;
+  const names = offered.map((p) => p.value);
   const pc = playerCount(players.data);
   const isPlayer = playerRule(allowed.data?.player_pattern);
   const set = (path: string, name: string, v: string) =>
@@ -420,7 +421,7 @@ export function MemberConsole() {
   return (
     <div className="grid gap-section lg:grid-cols-[minmax(0,1fr)_20rem]">
       <datalist id={listId}>
-        <PlayerOptions players={online} />
+        <PlayerOptions players={offered} />
       </datalist>
       <div className="flex min-w-0 flex-col gap-section">
         <section
@@ -448,6 +449,8 @@ export function MemberConsole() {
             onWalk={setWalk}
             commands={commands}
             players={online}
+            stale={stale}
+            onAskPlayer={ask}
             own={ownCommands(buf, me)}
             busy={send.isPending}
             onSend={send.mutate}
@@ -502,7 +505,10 @@ export function MemberConsole() {
                 busy={send.isPending}
                 isPlayer={isPlayer}
                 onChange={(name, v) => set(c.path, name, v)}
-                onFocusPlayer={(param) => setActive({ path: c.path, param })}
+                onFocusPlayer={(param) => {
+                  ask();
+                  setActive({ path: c.path, param });
+                }}
                 onRun={() => send.mutate(buildCommand(c, values[c.path] ?? {}))}
                 folded={phone && folds(c) ? openPath !== c.path : undefined}
                 onToggle={
@@ -527,7 +533,10 @@ export function MemberConsole() {
                   isPlayer={isPlayer}
                   action={t('commands.run')}
                   onChange={(name, v) => set(tmplKey(x.id), name, v)}
-                  onFocusPlayer={(param) => setActive({ path: tmplKey(x.id), param })}
+                  onFocusPlayer={(param) => {
+                    ask();
+                    setActive({ path: tmplKey(x.id), param });
+                  }}
                   onRun={(command) => send.mutate(command)}
                 />
               ))}
@@ -567,7 +576,7 @@ export function MemberConsole() {
               <ul data-scrolls className="flex gap-2 max-md:overflow-x-auto md:flex-wrap">
                 {online.map((p, i) => {
                   // Only a name the backend takes as player can be picked.
-                  const usable = isPlayer(p.value) && insertable(p.value);
+                  const usable = !stale && isPlayer(p.value) && insertable(p.value);
                   return (
                     <li key={`${p.value}:${i}`} className="max-md:shrink-0">
                       <button

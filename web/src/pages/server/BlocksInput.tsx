@@ -6,11 +6,13 @@ import { useTranslation } from 'react-i18next';
 import { ForeignText } from '@/components/ForeignText';
 import {
   back,
+  checkPlayers,
   close,
   COMMAND,
   emptyBlocks,
   open,
   spaceCloses,
+  typed,
   suggestBlock,
   type Blocks,
 } from '@/lib/blocks';
@@ -75,12 +77,14 @@ export function BlocksInput({
   onSend,
   commands,
   players,
+  stale,
 }: {
   blocks: Blocks;
   onChange: (b: Blocks) => void;
   onSend: () => void;
   commands: Command[];
   players: Player[];
+  stale: boolean; // the player list is out of date
 }) {
   const { t } = useTranslation();
   const field = useRef<HTMLInputElement>(null);
@@ -93,10 +97,15 @@ export function BlocksInput({
   useLayoutEffect(() => {
     if (!follow.current) return;
     follow.current = false;
-    field.current?.focus();
+    const el = field.current;
+    el?.focus();
+    // What was typed so far may have come along.
+    el?.setSelectionRange(el.value.length, el.value.length);
   });
 
-  const list = listOpen ? suggestBlock(b, commands, players).slice(0, MAX_SUGGESTIONS) : [];
+  const list = listOpen
+    ? suggestBlock(b, commands, stale ? [] : players).slice(0, MAX_SUGGESTIONS)
+    : [];
   const marked = Math.max(chosen, 0);
   const go = (next: Blocks) => {
     follow.current = true;
@@ -104,6 +113,15 @@ export function BlocksInput({
     setListOpen(true);
     onChange(next);
   };
+  // Whose number a chosen player was: the game may give it to another one.
+  const known = useRef<ReadonlyMap<string, string>>(new Map());
+  useLayoutEffect(() => {
+    const now = checkPlayers(b, known.current, stale ? [] : players);
+    known.current = now.known;
+    if (now.blocks === b) return;
+    follow.current = document.activeElement === field.current;
+    onChange(now.blocks);
+  });
   const take = (value: string) => {
     const c = b.at === COMMAND ? commands.find((c) => c.path === value) : undefined;
     // A command without catalog entry has no blocks: free text.
@@ -123,7 +141,7 @@ export function BlocksInput({
     } else if (e.key === 'Backspace' && !b.draft && b.command) {
       e.preventDefault();
       go(back(b));
-    } else if (e.key === ' ' && b.at !== null && spaceCloses(b, players)) {
+    } else if (e.key === ' ' && b.at !== null && spaceCloses(b, commands, players)) {
       const next = close(b, b.draft, commands);
       if (next === b && b.draft) return; // no command of the catalog: free text
       e.preventDefault();
@@ -172,11 +190,11 @@ export function BlocksInput({
       spellCheck={false}
       value={b.draft}
       onChange={(e) => {
-        // Closed, the chain takes no more text.
-        if (b.at === null) return;
+        const next = typed(b, e.target.value, commands, players);
+        if (next.at !== b.at || next.command !== b.command) return go(next);
         setListOpen(true);
         setChosen(-1);
-        onChange({ ...b, draft: e.target.value });
+        onChange(next);
       }}
       onKeyDown={onKey}
       onFocus={() => setListOpen(true)}

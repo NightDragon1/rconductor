@@ -127,6 +127,15 @@ func (m *Masker) mark(s string, cover []int32, atBound bool, over func() bool) (
 		return found, stopped
 	}
 	more, stopped := markPatterns(m.patterns, s, cover, over)
+	// A pattern of a profile is written for one line, with ^ and $ at its
+	// ends, so it searches each line of a longer text too.
+	for from := 0; !stopped && strings.Contains(s, "\n") && from <= len(s); {
+		l, _, _ := strings.Cut(s[from:], "\n")
+		var again bool
+		again, stopped = markPatterns(m.patterns, strings.TrimSuffix(l, "\r"), cover[from:], over)
+		more = again || more
+		from += len(l) + 1
+	}
 	if stopped {
 		return true, true
 	}
