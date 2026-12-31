@@ -5,8 +5,11 @@ host. This page has the details; the
 [wiki](https://github.com/NightDragon1/rconductor/wiki) has complete examples.
 Every variable and setting is described in [Configuration](configuration.md).
 
+> **Version:** applies to RCONductor 1.6. Parts marked (new in 1.6) are not in 1.5.
+
 Run the panel only in your LAN or behind a VPN. No example here publishes an
-RCON port, and none of yours should.
+RCON port, and none of yours should. (new in 1.6) Not every connection to a game server
+is encrypted, see [Connections to game servers](technical.md#connections-to-game-servers-new-in-16).
 
 ## Compose variants
 
@@ -96,6 +99,11 @@ Going back to an older version is not supported once the database has been migra
 To go back, stop the panel, restore the backup as described under
 [Volumes and files](#volumes-and-files) and start the old version.
 
+(new in 1.6) The update from 1.5 does not change the database, so no backup is written
+before it; keep your usual copy of `/backups`. Agents 1.5 keep working with a panel 1.6.
+From 1.6 on both containers report healthy or unhealthy, see
+[Health check](#health-check-new-in-16).
+
 To install a certain version instead of the newest, put it into `.env` before the
 first start: `RCD_VERSION=1.2`.
 
@@ -122,15 +130,58 @@ never contains the master key.
 | `/secrets/master.key` | master key (32 random bytes, base64, mode 0600) for encrypting RCON credentials | first start, unless `RCD_MASTER_KEY_FILE` is set |
 | `/secrets/panel.key` | Ed25519 key pair of the agent port (PEM, mode 0600); agents pin its fingerprint, shown as `panel_fingerprint` in the `app.ready` line. Losing it means pairing all agents again | first start |
 | `/backups/rconductor-<UTC time>-auto.db` | automatic backup, every 24 h, the last 7 are kept | 24 h after the newest automatic backup, or 24 h after start if there is none |
+| `/backups/rconductor-<UTC time>-manual.db` (new in 1.6) | backup made with **Back up now**; never removed by the panel | on demand |
 | `/backups/rconductor-<UTC time>-pre-migrate-v<N>.db` | backup before a schema migration from version N, the last 3 are kept | before each migration of an existing database |
 
 While a backup is written it carries the suffix `.partial` and is renamed
 when complete. Backup interval and retention are stored as settings in the
-database. A backup is a complete SQLite database; to restore it, stop the
-panel and copy it to `/data/rconductor.db` (remove the `-wal` and `-shm` files first).
+database.
 
-If the master key is lost, the panel starts, but RCON credentials have to be
-entered again. Store a copy of `/secrets/master.key` in a safe place.
+(new in 1.6) The RCON admin sees, creates, downloads and deletes backups in the panel
+under **Backups** ([Interface](interface.md#backups-new-in-16)).
+
+A backup never contains the master key. If the key is lost, the panel starts, but RCON
+credentials have to be entered again. Store a copy of `/secrets/master.key` in a safe
+place, apart from the backups. It is not in the panel's download:
+
+```sh
+docker cp rconductor-panel:/secrets/master.key ./master.key
+```
+
+With Compose use `docker compose cp panel:/secrets/master.key ./master.key`.
+
+### Restoring a backup
+
+A backup is a complete SQLite database. Stop the panel first, then replace the database
+and remove the `-wal` and `-shm` files. The example restores a file in the current
+directory into the volume `rconductor-data` of the `docker run` setup; with Compose the
+volume is `<project>_data` (see `docker volume ls`). The panel runs as user 65532, so
+the file must belong to it.
+
+```sh
+docker stop rconductor-panel
+docker run --rm -v rconductor-data:/data busybox rm -f /data/rconductor.db-wal /data/rconductor.db-shm
+docker run --rm -v rconductor-data:/data -v "$PWD":/restore:ro busybox cp /restore/rconductor-<time>-manual.db /data/rconductor.db
+docker run --rm -v rconductor-data:/data busybox chown 65532:65532 /data/rconductor.db
+docker start rconductor-panel
+```
+
+## Health check (new in 1.6)
+
+Both images bring a health check, and the Compose files and the pairing dialog name it
+too. `docker ps` shows `healthy` or `unhealthy`; the first result comes after about 30
+seconds, and three failures in a row make it unhealthy.
+
+| Container | Healthy means |
+| --- | --- |
+| panel | the panel answers on its own host and can read its database |
+| agent | it heard from the panel within the last 90 seconds |
+
+An agent that is not paired yet, was revoked or cannot reach the panel is therefore
+`unhealthy`, also while the agent itself runs fine. Docker does not restart an
+unhealthy container by itself; tools that do should leave these out until pairing is
+done. The panel's `/healthz` answers only to requests from its own host, so it is no
+check for monitoring from outside.
 
 ## Agents
 
@@ -150,6 +201,12 @@ services:
   rconductor-agent:
     image: ghcr.io/nightdragon1/rconductor-agent:1
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/rconductor-agent", "health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
     group_add: ["DOCKER_GID"]   # stat -c %g /var/run/docker.sock
     environment:
       RCD_PAIRING_TOKEN: "rcd1...."
