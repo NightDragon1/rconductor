@@ -535,7 +535,7 @@ func LimitLines(lines []string) ([]string, bool) {
 	out := make([]string, 0, len(lines))
 	total := 0
 	for i := len(lines) - 1; i >= 0; i-- {
-		l, short := foreign.Text(lines[i], MaxLogLine)
+		l, short := foreign.LogText(lines[i], MaxLogLine)
 		cut = cut || short
 		if total+len(l) > MaxLogBytes {
 			cut = true

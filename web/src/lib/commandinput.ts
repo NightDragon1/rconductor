@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { buildCommand, fromCatalog, type Command, type Values } from '@/lib/commandform';
-import { plainText } from '@/lib/foreign';
-import type { Player } from '@/lib/players';
+import { insertable, type Player } from '@/lib/players';
 
 // The input of the console as text and as data (CMD-015, Design 11.2):
 // which command of the catalog a text is, what stands for its parameters,
@@ -87,12 +86,9 @@ export function suggestFor(
   players: Player[],
 ): Suggestion[] {
   if (p?.type === 'player') {
-    return (
-      players
-        // Offered only as they are: a cleaned value would hit another player.
-        .filter((x) => playerFits(x, q) && x.value !== q && plainText(x.value) === x.value)
-        .map((x) => ({ kind: 'player', label: x.name, value: x.value, id: x.id, ping: x.ping }))
-    );
+    return players
+      .filter((x) => playerFits(x, q) && x.value !== q && insertable(x.value))
+      .map((x) => ({ kind: 'player', label: x.name, value: x.value, id: x.id, ping: x.ping }));
   }
   if (p?.type === 'choice') {
     return (p.values ?? [])

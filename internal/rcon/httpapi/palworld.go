@@ -5,6 +5,7 @@ package httpapi
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -158,7 +159,7 @@ func (d Palworld) run(ctx context.Context, c Client, name, method string, data a
 	if err != nil {
 		return "", err
 	}
-	return palAnswer(body, method)
+	return palAnswer(body, method, cmp.Or(req.MaxResponse, MaxResponse))
 }
 
 func palUsage(name string) string {
@@ -178,8 +179,9 @@ func palUsages() []string {
 var errNotJSON = errors.New("palworld: the answer is no JSON")
 
 // palAnswer shows JSON indented and without passwords. A function that
-// writes may answer with nothing or with a plain word, such as OK.
-func palAnswer(body []byte, method string) (string, error) {
+// writes may answer with nothing or with a plain word, such as OK. The
+// indented text has the bound of the answer.
+func palAnswer(body []byte, method string, limit int) (string, error) {
 	body = bytes.TrimSpace(body)
 	if len(body) == 0 {
 		return "", nil
@@ -197,11 +199,59 @@ func palAnswer(body []byte, method string) (string, error) {
 	var out bytes.Buffer
 	enc := json.NewEncoder(&out)
 	enc.SetEscapeHTML(false)
-	enc.SetIndent("", "  ")
 	if err := enc.Encode(v); err != nil {
 		return "", err
 	}
-	return strings.TrimSpace(out.String()), nil
+	compact := bytes.TrimSpace(out.Bytes())
+	if !indentFits(compact, limit) {
+		return "", rcon.ErrTooLarge
+	}
+	var text bytes.Buffer
+	if err := json.Indent(&text, compact, "", "  "); err != nil {
+		return "", err
+	}
+	return text.String(), nil
+}
+
+// maxDepth is far above the few levels of an answer of Palworld.
+const maxDepth = 32
+
+// indentFits reports whether compact JSON, indented by two spaces, has at
+// most limit bytes and maxDepth levels, without writing it (SEC-006).
+func indentFits(compact []byte, limit int) bool {
+	size, depth, inString := len(compact), 0, false
+	for i := 0; i < len(compact) && size <= limit; i++ {
+		b := compact[i]
+		switch {
+		case inString:
+			if b == '\\' {
+				i++
+			}
+			inString = b != '"'
+			continue
+		case b == '"':
+			inString = true
+			continue
+		case b == ':':
+			size++
+			continue
+		case b == '[' || b == '{':
+			if compact[i+1] == ']' || compact[i+1] == '}' {
+				i++ // an empty one stays on its line
+				continue
+			}
+			depth++
+		case b == ']' || b == '}':
+			depth--
+		case b != ',':
+			continue
+		}
+		if depth > maxDepth {
+			return false
+		}
+		size += 1 + 2*depth // a new line
+	}
+	return size <= limit
 }
 
 // hidePasswords replaces the value of every field with password in its name

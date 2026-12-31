@@ -304,8 +304,9 @@ func (b *Backuper) Open(name string) (*os.File, Entry, error) {
 }
 
 // Delete removes a backup; ErrRunning while it is being written,
-// ErrNotFound if the list has no such name.
-func (b *Backuper) Delete(name string) error {
+// ErrNotFound if the list has no such name. before, if given, runs once the
+// backup is found, and its error keeps the file.
+func (b *Backuper) Delete(name string, before func() error) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if name != "" && name == b.writing {
@@ -314,6 +315,11 @@ func (b *Backuper) Delete(name string) error {
 	e, err := b.find(name)
 	if err != nil {
 		return err
+	}
+	if before != nil {
+		if err := before(); err != nil {
+			return err
+		}
 	}
 	if err := os.Remove(filepath.Join(b.Dir, e.Name)); errors.Is(err, os.ErrNotExist) {
 		return ErrNotFound
