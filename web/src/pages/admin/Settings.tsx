@@ -15,11 +15,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { reasonText } from '@/lib/admin';
 import { formatDuration, isGoDuration, parseDuration } from '@/lib/duration';
-import { usePhone } from '@/lib/phone';
 import { useWide } from '@/lib/wide';
 import { cn } from '@/lib/utils';
 import { useUndo, useUnsaved } from '@/lib/undo';
-import { PhoneNote } from './PhoneNote';
 import { LogMaskingPanel } from './LogMaskingPanel';
 import { SmtpPanel } from './SmtpPanel';
 import { PageHeader } from '@/components/PageHeader';
@@ -208,14 +206,13 @@ const settingsQuery = {
 // SettingsPage changes the global settings (Design 5.6): only the RCON
 // admin. Changes wait for undo and go out with the settings' ETag
 // (revision 2.4 candidate 24); switching supporters off asks first, as
-// it ends the sessions of all supporters. A phone only reads (UI-012).
+// it ends the sessions of all supporters. Not on a phone (UI-012).
 // SettingsPage holds the global settings, the SMTP setup (NFR-017) and,
 // the masking of container logs (UI-022).
 // From 1024 px the groups stand on the left and only the chosen one on the
 // right (O8); below, all groups follow one another as before.
 export function SettingsPage() {
   const { t } = useTranslation();
-  const phone = usePhone();
   const wide = useWide();
   const [showHelp, setShowHelp] = useState(storedHelp);
   const [chosen, setChosen] = useState<Group>(storedGroup);
@@ -230,20 +227,18 @@ export function SettingsPage() {
 
   const head = (
     <PageHeader title={t('nav.settings')} description={t('settings.explain')}>
-      {!phone && (
-        <label className="mt-2 flex min-h-11 items-center gap-2 text-body">
-          <input
-            type="checkbox"
-            className="max-md:size-11"
-            checked={showHelp}
-            onChange={(e) => {
-              setShowHelp(e.target.checked);
-              storeHelp(e.target.checked);
-            }}
-          />
-          {t('settings.showHelp')}
-        </label>
-      )}
+      <label className="mt-2 flex min-h-11 items-center gap-2 text-body">
+        <input
+          type="checkbox"
+          className="max-md:size-11"
+          checked={showHelp}
+          onChange={(e) => {
+            setShowHelp(e.target.checked);
+            storeHelp(e.target.checked);
+          }}
+        />
+        {t('settings.showHelp')}
+      </label>
     </PageHeader>
   );
   const content = (
@@ -294,7 +289,6 @@ export function SettingsPage() {
 // of them when group is null.
 function SettingsForm({ group, showHelp }: { group: Group | null; showHelp: boolean }) {
   const { t } = useTranslation();
-  const phone = usePhone();
   const qc = useQueryClient();
   const { saved, saving } = useUndo();
   const settings = useQuery(settingsQuery);
@@ -317,7 +311,6 @@ function SettingsForm({ group, showHelp }: { group: Group | null; showHelp: bool
       : JSON.stringify(a) === JSON.stringify(b);
   const changed = Object.keys(values).filter((k) => base && !same(values[k], base.values[k]));
   useUnsaved(changed.length > 0);
-  const off = conflict || phone;
   const invalid = Object.entries(texts).some(([, x]) => parseDuration(x) === null);
 
   // A change goes out at once; Undo sends the old values (D-048).
@@ -388,7 +381,7 @@ function SettingsForm({ group, showHelp }: { group: Group | null; showHelp: bool
             id={id}
             type="checkbox"
             className="size-5 shrink-0"
-            disabled={off}
+            disabled={conflict}
             checked={values[k] === true}
             onChange={(e) => set(k, e.target.checked)}
           />
@@ -415,7 +408,7 @@ function SettingsForm({ group, showHelp }: { group: Group | null; showHelp: bool
             {...c}
             type={v === 'number' ? 'number' : 'text'}
             inputMode={v === 'duration' ? 'text' : undefined}
-            disabled={off}
+            disabled={conflict}
             value={text}
             onChange={(e) => {
               if (v === 'duration') {
@@ -458,7 +451,6 @@ function SettingsForm({ group, showHelp }: { group: Group | null; showHelp: bool
 
   return (
     <form onSubmit={submit} className="flex max-w-form flex-col gap-section">
-      <PhoneNote />
       {settings.isPending && <p className="text-muted">{t('app.loading')}</p>}
       {shownGroups.map((g) => (
         <div key={g} className="flex flex-col gap-stack">
@@ -474,28 +466,26 @@ function SettingsForm({ group, showHelp }: { group: Group | null; showHelp: bool
           {message.text}
         </p>
       )}
-      {(!off || conflict) && (
-        <ActionBar
-          changes={off ? undefined : changed.length}
-          onDiscard={reset}
-          onSave={() => submit()}
-        >
-          {conflict && (
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={async () => {
-                await qc.invalidateQueries({ queryKey: settingsKey });
-                reset();
-                setConflict(false);
-                setMessage(null);
-              }}
-            >
-              {t('admin.reload')}
-            </Button>
-          )}
-        </ActionBar>
-      )}
+      <ActionBar
+        changes={conflict ? undefined : changed.length}
+        onDiscard={reset}
+        onSave={() => submit()}
+      >
+        {conflict && (
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={async () => {
+              await qc.invalidateQueries({ queryKey: settingsKey });
+              reset();
+              setConflict(false);
+              setMessage(null);
+            }}
+          >
+            {t('admin.reload')}
+          </Button>
+        )}
+      </ActionBar>
       <ConfirmDialog
         open={confirmOff}
         title={t('settings.supportersOffTitle')}

@@ -67,3 +67,32 @@ func TestBlank(t *testing.T) {
 		}
 	}
 }
+
+// TestLogText: control sequences go as a whole, as ECMA-48 and xterm
+// define them, also an incomplete one at the line end; other text stays.
+func TestLogText(t *testing.T) {
+	for in, want := range map[string]string{
+		"a\x1b[1;36mb\x1b[0mc":               "abc",
+		"a\x1b[38:2::1:2:3mb\x1b[?25lc":      "abc",
+		"a\u009b31mb":                        "ab",
+		"a\x1b(Bb\x1b[mc":                    "abc",
+		"a\x1b]0;title\x07b":                 "ab",
+		"a\x1b]8;;https://x\x1b\\b":          "ab",
+		"a\x1b]0;open\nb":                    "a\nb",
+		"a\x1b]0;open\x1b[0mb":               "ab",
+		"a\x1b7b\x1b8c":                      "abc",
+		"a\x1b[31":                           "a",
+		"a\x1b":                              "a",
+		"a\x1b(":                             "a",
+		"a\x1b[2K\rb":                        "a\nb",
+		"[Server] [12m ago] list[0] \u00a7c": "[Server] [12m ago] list[0] \u00a7c",
+	} {
+		if got, cut := LogText(in, 100); got != want || cut {
+			t.Errorf("LogText(%q) = %q, %v; want %q", in, got, cut, want)
+		}
+	}
+	// Sequences do not count toward the bound.
+	if got, cut := LogText("\x1b[31mab\x1b[0mcd", 4); got != "abcd" || cut {
+		t.Errorf("at the bound: %q, %v", got, cut)
+	}
+}

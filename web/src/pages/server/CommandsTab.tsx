@@ -31,7 +31,7 @@ import { ago, useNow } from '@/lib/format';
 import type { Formatting } from '@/lib/formatting';
 import { usePhone } from '@/lib/phone';
 import { fillTemplate, matchesTemplate, templateParams, type Template } from '@/lib/templates';
-import { playerCount, playersOf, type Player } from '@/lib/players';
+import { insertable, playerCount, playersOf, type Player } from '@/lib/players';
 import { cn } from '@/lib/utils';
 import { CommandInput } from './CommandInput';
 import { PlayerName } from './PlayerName';
@@ -42,18 +42,15 @@ import { plainText } from '@/lib/foreign';
 // PlayerOptions fills the datalist of the player fields: the value goes
 // in, the name says whose it is.
 export function PlayerOptions({ players }: { players: Player[] }) {
-  return (
-    players
-      // Offered only as they are: a cleaned name would hit another player.
-      .filter((p) => plainText(p.value) === p.value)
-      .map((p, i) => (
-        <option
-          key={`${p.value}:${i}`}
-          value={plainText(p.value)}
-          label={p.value === p.name ? undefined : plainText(p.name)}
-        />
-      ))
-  );
+  return players
+    .filter((p) => insertable(p.value))
+    .map((p, i) => (
+      <option
+        key={`${p.value}:${i}`}
+        value={plainText(p.value)}
+        label={p.value === p.name ? undefined : plainText(p.name)}
+      />
+    ));
 }
 
 interface Active {
@@ -570,7 +567,7 @@ export function MemberConsole() {
               <ul data-scrolls className="flex gap-2 max-md:overflow-x-auto md:flex-wrap">
                 {online.map((p, i) => {
                   // Only a name the backend takes as player can be picked.
-                  const usable = isPlayer(p.value);
+                  const usable = isPlayer(p.value) && insertable(p.value);
                   return (
                     <li key={`${p.value}:${i}`} className="max-md:shrink-0">
                       <button

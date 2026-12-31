@@ -34,17 +34,21 @@ func (s *apiServer) backupsAdmin(ctx context.Context, action, name string) error
 	}
 	perm.LogDenied(s.log, perm.Denial{RequestID: req.RequestID, SessionRef: req.SessionRef, User: req.Pseudonym,
 		Role: req.Actor.Role, Reason: string(api.ReasonCodeForbidden), Action: action})
-	s.auditBackup(ctx, req, action, name, audit.ResultDenied, string(api.ReasonCodeForbidden))
+	_ = s.auditBackup(ctx, req, action, name, audit.ResultDenied, string(api.ReasonCodeForbidden))
 	return &problem{status: http.StatusForbidden, reason: api.ReasonCodeForbidden}
 }
 
-func (s *apiServer) auditBackup(ctx context.Context, req users.Request, action, name string, result audit.Result, reason string) {
-	if _, err := audit.Write(ctx, s.store.DB, audit.Entry{
+// auditBackup writes an entry and logs when that fails; what changes or gives
+// out a backup does not go on then.
+func (s *apiServer) auditBackup(ctx context.Context, req users.Request, action, name string, result audit.Result, reason string) error {
+	_, err := audit.Write(ctx, s.store.DB, audit.Entry{
 		Kind: audit.KindAdmin, ActorID: req.Actor.ID, ActorRole: string(req.Actor.Role), SessionID: req.SessionID,
 		TargetType: "backup", TargetID: name, Action: action, Result: result, Reason: reason,
-	}); err != nil {
+	})
+	if err != nil {
 		s.log.Error("audit entry not written", slog.String("action", action), slog.Any("err", err))
 	}
+	return err
 }
 
 // backupFailed audits a failed action at a backup and returns the answer.
@@ -62,7 +66,7 @@ func (s *apiServer) backupFailed(ctx context.Context, action, name string, err e
 	if p.code != "" {
 		reason = p.code
 	}
-	s.auditBackup(ctx, adminRequest(ctx), action, name, audit.ResultError, reason)
+	_ = s.auditBackup(ctx, adminRequest(ctx), action, name, audit.ResultError, reason)
 	return p
 }
 
@@ -93,6 +97,7 @@ func (s *apiServer) ListBackups(ctx context.Context, _ api.ListBackupsRequestObj
 	return out, nil
 }
 
+// CreateBackup writes a backup; without its audit entry it does not stay.
 func (s *apiServer) CreateBackup(ctx context.Context, _ api.CreateBackupRequestObject) (api.CreateBackupResponseObject, error) {
 	if err := s.backupsAdmin(ctx, actionBackupCreate, ""); err != nil {
 		return nil, err
@@ -101,7 +106,12 @@ func (s *apiServer) CreateBackup(ctx context.Context, _ api.CreateBackupRequestO
 	if err != nil {
 		return nil, s.backupFailed(ctx, actionBackupCreate, "", err)
 	}
-	s.auditBackup(ctx, adminRequest(ctx), actionBackupCreate, e.Name, audit.ResultOK, "")
+	if err := s.auditBackup(ctx, adminRequest(ctx), actionBackupCreate, e.Name, audit.ResultOK, ""); err != nil {
+		if rerr := s.backups.Delete(e.Name, nil); rerr != nil && !errors.Is(rerr, backup.ErrNotFound) {
+			s.log.Error("backup without an audit entry not removed", slog.String("file", e.Name), slog.Any("err", rerr))
+		}
+		return nil, err
+	}
 	return api.CreateBackup201JSONResponse(apiBackup(e)), nil
 }
 
@@ -114,19 +124,31 @@ func (s *apiServer) DownloadBackup(ctx context.Context, req api.DownloadBackupRe
 	if err != nil {
 		return nil, s.backupFailed(ctx, actionBackupDownload, req.Name, err)
 	}
-	s.auditBackup(ctx, adminRequest(ctx), actionBackupDownload, e.Name, audit.ResultOK, "")
+	if err := s.auditBackup(ctx, adminRequest(ctx), actionBackupDownload, e.Name, audit.ResultOK, ""); err != nil {
+		_ = f.Close()
+		return nil, err
+	}
 	disposition := mime.FormatMediaType("attachment", map[string]string{"filename": e.Name})
 	return api.DownloadBackup200ApplicationoctetStreamResponse{Body: f, ContentLength: e.Size,
 		Headers: api.DownloadBackup200ResponseHeaders{ContentDisposition: &disposition}}, nil
 }
 
+// DeleteBackup deletes a backup; it is audited before the file goes, and a
+// delete that then fails has a second entry.
 func (s *apiServer) DeleteBackup(ctx context.Context, req api.DeleteBackupRequestObject) (api.DeleteBackupResponseObject, error) {
 	if err := s.backupsAdmin(ctx, actionBackupDelete, req.Name); err != nil {
 		return nil, err
 	}
-	if err := s.backups.Delete(req.Name); err != nil {
+	var unaudited error
+	err := s.backups.Delete(req.Name, func() error {
+		unaudited = s.auditBackup(ctx, adminRequest(ctx), actionBackupDelete, req.Name, audit.ResultOK, "")
+		return unaudited
+	})
+	if unaudited != nil {
+		return nil, unaudited
+	}
+	if err != nil {
 		return nil, s.backupFailed(ctx, actionBackupDelete, req.Name, err)
 	}
-	s.auditBackup(ctx, adminRequest(ctx), actionBackupDelete, req.Name, audit.ResultOK, "")
 	return api.DeleteBackup204Response{}, nil
 }

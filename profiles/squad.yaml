@@ -10,7 +10,10 @@ sources:
   - "https://low.ms/knowledgebase/squad-server-configuration"
   - "https://github.com/Team-Silver-Sphere/SquadJS/blob/master/core/rcon.js"
   - "https://github.com/Team-Silver-Sphere/SquadJS/blob/master/squad-server/rcon.js"
-status: untested
+researched_version: "10.7.1"
+status: tested
+# Tested with a dedicated server without players: sign-in, answers and every
+# command of the catalog. The lines of players come from the sources.
 # Rcon.cfg example port 21114; hosters often use game port + 1.
 # ListPlayers prints one line per player; the id is the number of the player
 # for AdminKickById and AdminBanById. Those who left stand in a second list.
@@ -36,7 +39,7 @@ catalog:
   - path: ListPlayers
     description: List players with id, name and Steam id
   - path: AdminKick
-    description: Kick by name or Steam id, with reason
+    description: Kick by name (with spaces in quotes) or Steam id, with reason
     params:
       - { name: name_or_steam_id, type: text }
   - path: AdminKickById
@@ -102,7 +105,7 @@ catalog:
   - path: AdminListDisconnectedPlayers
     description: List recently disconnected players
   - path: ShowNextMap
-    description: Show the current and next map
+    description: Show the next map
   - path: AdminSlomo
     description: Set time dilation (1 = normal)
     params:

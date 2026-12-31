@@ -14,6 +14,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -57,8 +58,10 @@ const (
 	EndMarkerEmptyResponse = "empty_response"
 	// EndMarkerNone sends no marker: the first answer packet is the whole
 	// response. For servers that answer every command in one packet and
-	// refuse packets of type 0 (Factorio). Further packets of a split
-	// answer are dropped as stale, they never mix into the next command.
+	// refuse packets of type 0 (Factorio). Nothing tells an answer that
+	// comes late, or the next packet of a split one, from that of the next
+	// command, so an error while waiting and data before a command close
+	// the connection (D-449).
 	// The idle probe sends nothing; TCP keepalive notices a dead peer.
 	EndMarkerNone = "none"
 	// EndMarkerEmptyCommand sends an empty command right after the command
@@ -103,6 +106,9 @@ type Conn struct {
 	// surplus: the last packet was an empty answer to which Squad may have
 	// added surplus bytes.
 	surplus bool
+	// strayID: the ids of the answers say nothing. Palworld answers commands
+	// with the id 0, Conan Exiles with the id of the packet before.
+	strayID bool
 }
 
 // KeepAlive is the TCP keepalive of every connection (Design 3.8): the
@@ -134,6 +140,13 @@ func (Adapter) dial(ctx context.Context, addr string, password logging.Secret, m
 		return nil, err
 	}
 	c := &Conn{conn: nc, r: bufio.NewReader(nc), nextID: 1, marker: marker}
+	if marker == EndMarkerNone {
+		// Not the id an earlier connection ended with, which Conan Exiles
+		// answers: by chance it would look like the right one.
+		var b [4]byte
+		_, _ = rand.Read(b[:])
+		c.nextID = int32(binary.LittleEndian.Uint32(b[:])>>2) + 1 //nolint:gosec // 30 bits
+	}
 	if err := c.auth(ctx, password); err != nil {
 		_ = nc.Close()
 		return nil, err
@@ -167,6 +180,11 @@ func (c *Conn) auth(ctx context.Context, password logging.Secret) error {
 	// Some servers send an empty RESPONSE_VALUE before the AUTH_RESPONSE.
 	for {
 		pid, typ, _, err := c.read()
+		if errors.Is(err, io.EOF) && c.marker == EndMarkerEmptyCommand {
+			// Squad closes the connection instead of answering a wrong
+			// password.
+			return rcon.ErrAuth
+		}
 		if err != nil {
 			return err
 		}
@@ -175,6 +193,10 @@ func (c *Conn) auth(ctx context.Context, password logging.Secret) error {
 		}
 		if pid == -1 {
 			return rcon.ErrAuth
+		}
+		if pid != id && c.marker == EndMarkerNone {
+			c.strayID = true // only -1 means a wrong password
+			return nil
 		}
 		if pid != id {
 			return fmt.Errorf("rcon auth: unexpected packet id %d", pid)
@@ -190,10 +212,15 @@ func (c *Conn) Execute(ctx context.Context, command string) (string, error) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.marker == EndMarkerNone {
+		if err := c.quiet(); err != nil {
+			return "", c.lost(err)
+		}
+	}
 	c.deadline(ctx)
 	cmdID, markerID := c.id(), c.id()
 	if err := c.write(cmdID, typeExecCommand, command); err != nil {
-		return "", err
+		return "", c.lost(err)
 	}
 	var out bytes.Buffer
 	marked := c.marker == EndMarkerEmptyCommand
@@ -205,10 +232,13 @@ func (c *Conn) Execute(ctx context.Context, command string) (string, error) {
 	for {
 		pid, typ, body, err := c.read()
 		if err != nil {
-			return "", err
+			return "", c.lost(err)
 		}
 		if c.chat(typ) {
 			continue
+		}
+		if c.marker == EndMarkerNone && (pid == 0 || c.strayID) {
+			pid, c.strayID = cmdID, true
 		}
 		switch pid {
 		case cmdID:
@@ -236,6 +266,31 @@ func (c *Conn) Execute(ctx context.Context, command string) (string, error) {
 			// or unrelated packets are dropped.
 		}
 	}
+}
+
+// quiet reports an error if the server closed the connection or sent
+// something nobody waits for, without sending anything.
+func (c *Conn) quiet() error {
+	_ = c.conn.SetReadDeadline(time.Now().Add(time.Millisecond))
+	_, err := c.r.Peek(1)
+	var ne net.Error
+	if errors.As(err, &ne) && ne.Timeout() {
+		return nil
+	}
+	if err == nil {
+		err = errors.New("data before the command")
+	}
+	return err
+}
+
+// lost closes a connection without an end marker after an error: an answer
+// that still comes would count as that of the next command (D-449).
+func (c *Conn) lost(err error) error {
+	if c.marker != EndMarkerNone {
+		return err
+	}
+	_ = c.conn.Close()
+	return errors.Join(rcon.ErrBroken, err)
 }
 
 // chat reports whether a packet of typ is chat a Squad server sent unasked;

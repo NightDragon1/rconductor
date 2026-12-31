@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { X } from 'lucide-react';
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ForeignText } from '@/components/ForeignText';
 import {
@@ -86,9 +86,11 @@ export function BlocksInput({
   const field = useRef<HTMLInputElement>(null);
   const [listOpen, setListOpen] = useState(false);
   const [chosen, setChosen] = useState(-1);
-  // The field is another one in every block; it takes the focus along.
+  // The field is another one in every block; it takes the focus along. Not
+  // in a passive effect: one left from an earlier draw would run after the
+  // key, find the old field and use up the request.
   const follow = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!follow.current) return;
     follow.current = false;
     field.current?.focus();

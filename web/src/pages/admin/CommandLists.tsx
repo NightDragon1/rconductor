@@ -6,6 +6,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, must, patchVersioned } from '@/api/client';
 import { useProfiles } from '@/api/servers';
+import { useSession } from '@/api/session';
 import { useAreas, useZones } from '@/api/zones';
 import { commandListsKey, outcome, useCommandLists, type CommandList } from '@/api/users';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -15,7 +16,7 @@ import { Field } from '@/components/layout/Field';
 import { RequiredLegend } from '@/components/layout/RequiredLegend';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { usePhone, useReveal } from '@/lib/phone';
+import { useReveal } from '@/lib/phone';
 import { useShortcuts } from '@/lib/shortcuts';
 import { useUndo, useUnsaved } from '@/lib/undo';
 import { cn } from '@/lib/utils';
@@ -23,20 +24,10 @@ import { lockedOk, reasonText } from '@/lib/admin';
 import { plainText } from '@/lib/foreign';
 import { ownAreaTitle } from '@/lib/area';
 import type { Refusal } from '@/lib/problem';
-import { Card, Cards } from './Cards';
-import { PhoneNote } from './PhoneNote';
 import { PageHeader } from '@/components/PageHeader';
 import { useNote, useText } from '@/lib/message';
 
-function ListPanel({
-  list,
-  readOnly,
-  onClose,
-}: {
-  list: CommandList;
-  readOnly: boolean;
-  onClose: () => void;
-}) {
+function ListPanel({ list, onClose }: { list: CommandList; onClose: () => void }) {
   const { t } = useTranslation();
   const panel = useReveal<HTMLElement>();
   const qc = useQueryClient();
@@ -124,91 +115,74 @@ function ListPanel({
         </Button>
       </div>
       <p className="text-body text-muted">{t('lists.explain')}</p>
-      {readOnly ? (
-        <Cards label={t('lists.entries')}>
-          {draft.entries.map((e) => (
-            <Card
-              key={e.path}
-              mono
-              title={<bdi>{e.path}</bdi>}
-              facts={[
-                { label: t('lists.passable'), value: t(e.passable ? 'lists.yes' : 'lists.no') },
-              ]}
-            />
-          ))}
-        </Cards>
-      ) : (
-        <DataTable
-          label={t('lists.entries')}
-          rows={draft.entries.map((e, i) => ({ ...e, i }))}
-          rowKey={(e) => e.path}
-          columns={[
-            {
-              key: 'path',
-              header: t('lists.path'),
-              className: 'font-mono',
-              cell: (e) => <bdi>{e.path}</bdi>,
-            },
-            {
-              key: 'passable',
-              header: t('lists.passable'),
-              cell: (e) => (
-                <input
-                  type="checkbox"
-                  aria-label={t('lists.passableFor', { path: e.path })}
-                  checked={e.passable}
-                  onChange={(ev) =>
-                    change({
-                      ...draft,
-                      entries: draft.entries.map((x, j) =>
-                        j === e.i ? { ...x, passable: ev.target.checked } : x,
-                      ),
-                    })
-                  }
-                />
-              ),
-            },
-            actionsColumn<CommandList['entries'][number] & { i: number }>('', (e) => (
-              <Button
-                variant="quiet"
-                size="sm"
-                className={rowButton}
-                aria-label={t('admin.removeItem', { name: e.path })}
-                onClick={() =>
-                  change({ ...draft, entries: draft.entries.filter((_, j) => j !== e.i) })
+      <DataTable
+        label={t('lists.entries')}
+        rows={draft.entries.map((e, i) => ({ ...e, i }))}
+        rowKey={(e) => e.path}
+        columns={[
+          {
+            key: 'path',
+            header: t('lists.path'),
+            className: 'font-mono',
+            cell: (e) => <bdi>{e.path}</bdi>,
+          },
+          {
+            key: 'passable',
+            header: t('lists.passable'),
+            cell: (e) => (
+              <input
+                type="checkbox"
+                aria-label={t('lists.passableFor', { path: e.path })}
+                checked={e.passable}
+                onChange={(ev) =>
+                  change({
+                    ...draft,
+                    entries: draft.entries.map((x, j) =>
+                      j === e.i ? { ...x, passable: ev.target.checked } : x,
+                    ),
+                  })
                 }
-              >
-                <X aria-hidden className="size-4" />
-              </Button>
-            )),
-          ]}
-        />
-      )}
-      {!readOnly && (
-        <form onSubmit={add} className="flex items-end gap-2">
-          <Field label={t('lists.addLabel')}>
-            {(c) => (
-              <Input
-                {...c}
-                className="font-mono"
-                list={catalogId}
-                placeholder={t('lists.addPlaceholder')}
-                autoComplete="off"
-                value={path}
-                onChange={(e) => setPath(e.target.value)}
               />
-            )}
-          </Field>
-          <datalist id={catalogId}>
-            {catalog.map((c) => (
-              <option key={c} value={c} />
-            ))}
-          </datalist>
-          <Button type="submit" variant="secondary">
-            {t('lists.add')}
-          </Button>
-        </form>
-      )}
+            ),
+          },
+          actionsColumn<CommandList['entries'][number] & { i: number }>('', (e) => (
+            <Button
+              variant="quiet"
+              size="sm"
+              className={rowButton}
+              aria-label={t('admin.removeItem', { name: e.path })}
+              onClick={() =>
+                change({ ...draft, entries: draft.entries.filter((_, j) => j !== e.i) })
+              }
+            >
+              <X aria-hidden className="size-4" />
+            </Button>
+          )),
+        ]}
+      />
+      <form onSubmit={add} className="flex items-end gap-2">
+        <Field label={t('lists.addLabel')}>
+          {(c) => (
+            <Input
+              {...c}
+              className="font-mono"
+              list={catalogId}
+              placeholder={t('lists.addPlaceholder')}
+              autoComplete="off"
+              value={path}
+              onChange={(e) => setPath(e.target.value)}
+            />
+          )}
+        </Field>
+        <datalist id={catalogId}>
+          {catalog.map((c) => (
+            <option key={c} value={c} />
+          ))}
+        </datalist>
+        <Button type="submit" variant="secondary">
+          {t('lists.add')}
+        </Button>
+      </form>
       {message && (
         <p
           role={message.ok ? 'status' : 'alert'}
@@ -218,15 +192,13 @@ function ListPanel({
         </p>
       )}
       <ActionBar>
-        {!readOnly && (
-          <Button
-            variant="secondary"
-            className="mr-auto border-danger text-danger"
-            onClick={() => setRemoving(true)}
-          >
-            {t('lists.delete')}
-          </Button>
-        )}
+        <Button
+          variant="secondary"
+          className="mr-auto border-danger text-danger"
+          onClick={() => setRemoving(true)}
+        >
+          {t('lists.delete')}
+        </Button>
         {conflict && (
           <Button
             variant="secondary"
@@ -243,7 +215,7 @@ function ListPanel({
             {t('admin.reload')}
           </Button>
         )}
-        {!readOnly && !conflict && (
+        {!conflict && (
           <Button disabled={!dirty || !lockedOk(draft.entries)} onClick={() => void save()}>
             {t('admin.save')}
           </Button>
@@ -269,14 +241,19 @@ function ListPanel({
   );
 }
 
+// noAdminOption stands for the empty key of the area without a server
+// admin in the select, where empty means nothing chosen yet.
+const noAdminOption = 'none';
+
 // CommandListsPage manages the command lists and the passable commands
 // (ROLE-005, ROLE-007): all for the RCON admin, his own for a server
 // admin; the backend decides. A new list belongs to one of the areas the
-// caller sees; with only one there is nothing to choose (FB-1). The
-// servers without an admin form no area for a list.
+// caller sees; with only one there is nothing to choose (FB-1). The servers
+// without a server admin are an area for the RCON admin alone.
 export function CommandListsPage() {
   const { t } = useTranslation();
-  const phone = usePhone();
+  const { data: session } = useSession();
+  const rconAdmin = session?.user.role === 'rcon_admin';
   const qc = useQueryClient();
   const lists = useCommandLists(true);
   const [q, setQ] = useState('');
@@ -286,11 +263,12 @@ export function CommandListsPage() {
   const [error, setError] = useText();
   const areas = useAreas();
   const zones = useZones();
-  const choices = (areas.data ?? []).filter((a) => a.key !== '');
-  const [picked, setPicked] = useState('');
-  const areaKey = choices.length === 1 ? (choices[0]?.key ?? '') : picked;
+  const choices = (areas.data ?? []).filter((a) => a.key !== '' || rconAdmin);
+  // The area without a server admin has the empty key: undefined is no choice.
+  const [picked, setPicked] = useState<string>();
+  const areaKey = choices.length === 1 ? choices[0]?.key : picked;
   const areaOf = (key?: string) =>
-    key
+    key !== undefined
       ? ownAreaTitle(
           t,
           areas.data?.find((a) => a.key === key),
@@ -310,6 +288,7 @@ export function CommandListsPage() {
 
   const create = async (e: FormEvent) => {
     e.preventDefault();
+    if (areaKey === undefined) return;
     setError();
     try {
       const l = must(
@@ -331,7 +310,6 @@ export function CommandListsPage() {
         <PageHeader title={t('nav.commandLists')} description={t('lists.intro')}>
           <p className="text-body text-muted">{t('lists.summary', { count: all.length })}</p>
         </PageHeader>
-        <PhoneNote />
         <div className="flex flex-col gap-stack">
           <Input
             type="search"
@@ -341,130 +319,94 @@ export function CommandListsPage() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
-          {!phone && (
-            <form onSubmit={create} className="flex flex-col gap-2">
-              <div className="flex flex-wrap items-end gap-2">
-                <Field label={t('lists.newName')} required width="short">
-                  {(c) => <Input {...c} value={name} onChange={(e) => setName(e.target.value)} />}
+          <form onSubmit={create} className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-end gap-2">
+              <Field label={t('lists.newName')} required width="short">
+                {(c) => <Input {...c} value={name} onChange={(e) => setName(e.target.value)} />}
+              </Field>
+              {choices.length > 1 && (
+                <Field label={t('lists.areaOfNew')} required width="short">
+                  {(c) => (
+                    <select
+                      {...c}
+                      className="h-10 rounded-md border border-control bg-surface px-2 text-body"
+                      value={picked === '' ? noAdminOption : (picked ?? '')}
+                      onChange={(e) =>
+                        setPicked(
+                          e.target.value === noAdminOption ? '' : e.target.value || undefined,
+                        )
+                      }
+                    >
+                      <option value="">{t('lists.areaChoose')}</option>
+                      {choices.map((a) => (
+                        <option key={a.key} value={a.key || noAdminOption}>
+                          {plainText(areaOf(a.key))}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </Field>
-                {choices.length > 1 && (
-                  <Field label={t('lists.areaOfNew')} required width="short">
-                    {(c) => (
-                      <select
-                        {...c}
-                        className="h-10 rounded-md border border-control bg-surface px-2 text-body"
-                        value={picked}
-                        onChange={(e) => setPicked(e.target.value)}
-                      >
-                        <option value="">{t('lists.areaChoose')}</option>
-                        {choices.map((a) => (
-                          <option key={a.key} value={a.key}>
-                            {plainText(areaOf(a.key))}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </Field>
-                )}
-                <Button type="submit" disabled={!name.trim() || !areaKey}>
-                  {t('lists.create')}
-                </Button>
-              </div>
-              <RequiredLegend />
-            </form>
-          )}
+              )}
+              <Button type="submit" disabled={!name.trim() || areaKey === undefined}>
+                {t('lists.create')}
+              </Button>
+            </div>
+            <RequiredLegend />
+          </form>
         </div>
         {error && (
           <p role="alert" className="text-body text-danger">
             {error}
           </p>
         )}
-        {phone ? (
-          <Cards
-            label={t('nav.commandLists')}
-            empty={
-              shown.length === 0 ? t(lists.isPending ? 'app.loading' : 'lists.none') : undefined
-            }
-          >
-            {shown.map((l) => (
-              <Card
-                key={l.id}
-                title={<bdi>{l.name}</bdi>}
-                selected={open === l.id}
-                onOpen={() => guard(() => setOpen(l.id))}
-                facts={[
-                  { label: t('lists.area'), value: <bdi>{areaOf(l.area_key)}</bdi> },
-                  {
-                    label: t('lists.entries'),
-                    value: (
-                      <bdi className="font-mono">{l.entries.map((e) => e.path).join(', ')}</bdi>
-                    ),
-                  },
-                  {
-                    label: t('lists.passable'),
-                    value: t('lists.passableCount', {
-                      count: l.entries.filter((e) => e.passable).length,
-                    }),
-                  },
-                ]}
-              />
-            ))}
-          </Cards>
-        ) : (
-          <DataTable
-            label={t('nav.commandLists')}
-            rows={shown}
-            rowKey={(l) => l.id}
-            rowProps={(l) => ({ className: cn(open === l.id && 'bg-surface-raised') })}
-            empty={t(lists.isPending ? 'app.loading' : 'lists.none')}
-            columns={[
-              {
-                key: 'name',
-                header: t('lists.name'),
-                cell: (l) => <bdi>{l.name}</bdi>,
-              },
-              {
-                key: 'area',
-                header: t('lists.area'),
-                cell: (l) => <bdi>{areaOf(l.area_key)}</bdi>,
-              },
-              {
-                key: 'entries',
-                header: t('lists.entries'),
-                cell: (l) => (
-                  <bdi className="block max-w-80 font-mono wrap-anywhere md:truncate">
-                    {l.entries.map((e) => e.path).join(', ')}
-                  </bdi>
-                ),
-              },
-              {
-                key: 'passable',
-                header: t('lists.passable'),
-                cell: (l) =>
-                  t('lists.passableCount', { count: l.entries.filter((e) => e.passable).length }),
-              },
-              // The name is text; Edit opens the details (FB-24, D-300).
-              actionsColumn<CommandList>('', (l) => (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className={rowButton}
-                  onClick={() => guard(() => setOpen(l.id))}
-                >
-                  {t('lists.edit')}
-                </Button>
-              )),
-            ]}
-          />
-        )}
+        <DataTable
+          label={t('nav.commandLists')}
+          rows={shown}
+          rowKey={(l) => l.id}
+          rowProps={(l) => ({ className: cn(open === l.id && 'bg-surface-raised') })}
+          empty={t(lists.isPending ? 'app.loading' : 'lists.none')}
+          columns={[
+            {
+              key: 'name',
+              header: t('lists.name'),
+              cell: (l) => <bdi>{l.name}</bdi>,
+            },
+            {
+              key: 'area',
+              header: t('lists.area'),
+              cell: (l) => <bdi>{areaOf(l.area_key)}</bdi>,
+            },
+            {
+              key: 'entries',
+              header: t('lists.entries'),
+              cell: (l) => (
+                <bdi className="block max-w-80 font-mono wrap-anywhere md:truncate">
+                  {l.entries.map((e) => e.path).join(', ') || '–'}
+                </bdi>
+              ),
+            },
+            {
+              key: 'passable',
+              header: t('lists.passable'),
+              cell: (l) =>
+                t('lists.passableCount', { count: l.entries.filter((e) => e.passable).length }),
+            },
+            // The name is text; Edit opens the details (FB-24, D-300).
+            actionsColumn<CommandList>('', (l) => (
+              <Button
+                variant="secondary"
+                size="sm"
+                className={rowButton}
+                onClick={() => guard(() => setOpen(l.id))}
+              >
+                {t('lists.edit')}
+              </Button>
+            )),
+          ]}
+        />
       </div>
       {current && (
-        <ListPanel
-          key={current.id}
-          list={current}
-          readOnly={phone}
-          onClose={() => guard(() => setOpen(null))}
-        />
+        <ListPanel key={current.id} list={current} onClose={() => guard(() => setOpen(null))} />
       )}
     </div>
   );

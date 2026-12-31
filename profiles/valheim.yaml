@@ -10,7 +10,9 @@ sources:
   - "https://github.com/Tristan-dvr/ValheimRcon"
   - "https://github.com/Tristan-dvr/ValheimRcon/blob/master/commands.md"
   - "https://thunderstore.io/c/valheim/p/Tristan/ValheimRcon/"
-status: untested
+status: tested
+# Tested with a dedicated server without players: sign-in, answers and every
+# command of the catalog. The lines of players come from the sources.
 # The game itself has no RCON; the server needs the mod ValheimRcon. Its port
 # is the port of the game + 2 unless its configuration says otherwise.
 protocol:
@@ -30,13 +32,17 @@ syntax:
   max_length: 4000
   # Runs any command of the game's own console.
   wrappers: [consoleCommand]
-# One line per player: "Name Steam ID:... Position: ...".
+# One line per player: "Name Steam ID:... Position: ..." up to the public
+# position and the name on the platform. A name can hold any part of that, so
+# the whole end of the line counts; a platform name (up to 32 characters) is
+# too short for one.
 players:
   command: players
   mode: lines
-  pattern: '^(?P<name>.+?) Steam ID:(?P<id>\S+) Position: '
+  pattern: '^(?P<name>.+) Steam ID:(?P<id>\S+) Position: \([^()]*\) Zone: \([^()]*\)(?: Player ID:-?\d+ HP:\S+)? Public position: (?:True|False)(?: Platform name: .{0,48})?$'
   empty_pattern: '^Online 0\s*$'
-  insert: name
+  # The id: a name with spaces needs quotes, and quotes cannot be escaped.
+  insert: id
 catalog:
   # --- Players ---
   - path: players
@@ -50,7 +56,7 @@ catalog:
     params:
       - { name: player, type: player }
   - path: unban
-    description: Unban a player by name or Steam id
+    description: Unban a player by name or Steam id (a name with spaces in quotes)
     params:
       - { name: player, type: text }
   # --- Messaging ---

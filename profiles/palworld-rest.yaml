@@ -5,13 +5,15 @@ schema: 1
 id: palworld-rest
 name: Palworld (REST API)
 kind: generic
-researched_version: "REST API 1.1.0"
+researched_version: "v1.1.1.106792"
 sources:
   - "https://docs.palworldgame.com/category/rest-api"
   - "https://docs.palworldgame.com/api/rest-api/players"
   - "https://docs.palworldgame.com/api/rest-api/kick"
   - "https://docs.palworldgame.com/api/rest-api/shutdown"
-status: untested
+status: tested
+# Tested with a dedicated server without players: sign-in, answers and every
+# command of the catalog. The lines of players come from the sources.
 match:
   images: ["thijsvanloef/palworld-server-docker*"]
 # The server needs RESTAPIEnabled=True; the password is AdminPassword. The API

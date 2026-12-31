@@ -282,8 +282,8 @@ func TestO8DefaultEndMarker(t *testing.T) {
 }
 
 // TestO8NoneSplitAnswer documents the limit of the end marker none: a
-// server that splits an answer gives only its first packet, and the rest,
-// with the old packet id, never mixes into the next command.
+// server that splits an answer gives only its first packet, and the rest
+// never mixes into the next command: that one ends the connection unsent.
 func TestO8NoneSplitAnswer(t *testing.T) {
 	long := strings.Repeat("y", 9000) // 3 packets
 	s := start(t, rcontest.SourceEngine, func(cmd string) string {
@@ -296,10 +296,8 @@ func TestO8NoneSplitAnswer(t *testing.T) {
 	if got, err := c.Execute(context.Background(), "dump"); err != nil || got != long[:4096] {
 		t.Fatalf("first packet: %d bytes, %v", len(got), err)
 	}
-	for _, cmd := range []string{"a", "b"} {
-		if got, err := c.Execute(context.Background(), cmd); err != nil || got != "echo "+cmd {
-			t.Errorf("%s = %q, %v", cmd, got, err)
-		}
+	if got, err := c.Execute(context.Background(), "a"); got != "" || !errors.Is(err, rcon.ErrBroken) {
+		t.Errorf("next command = %q, %v, want ErrBroken", got, err)
 	}
 }
 
@@ -356,7 +354,7 @@ func TestO8EndOfAnswerWithoutMarker(t *testing.T) {
 // TestO8ChatInputNoAnswer: input without a leading "/" is chat for
 // Factorio and gets no packet at all, so the protocol gives nothing to end
 // on: the command ends with a timeout error at its deadline, never later,
-// and the connection stays for the next command.
+// and the connection is closed, since an answer could still come.
 func TestO8ChatInputNoAnswer(t *testing.T) {
 	s := start(t, rcontest.Factorio, func(string) string { return "ok" })
 	c := dialMarker(t, s, EndMarkerNone)
@@ -373,8 +371,8 @@ func TestO8ChatInputNoAnswer(t *testing.T) {
 	if took > deadline+time.Second {
 		t.Errorf("took %v, deadline %v", took, deadline)
 	}
-	if got, err := c.Execute(context.Background(), "/players"); err != nil || got != "ok" {
-		t.Errorf("next command = %q, %v", got, err)
+	if got, err := c.Execute(context.Background(), "/players"); got != "" || !errors.Is(err, rcon.ErrBroken) {
+		t.Errorf("next command = %q, %v, want ErrBroken", got, err)
 	}
 	if s.Chat() != 1 || s.Connections() != 1 || s.Invalid() != 0 {
 		t.Errorf("chat %d, connections %d, refused %d", s.Chat(), s.Connections(), s.Invalid())

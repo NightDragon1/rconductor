@@ -12,7 +12,6 @@ import { Section } from '@/components/layout/Section';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { reasonText } from '@/lib/admin';
-import { usePhone } from '@/lib/phone';
 import { useNote } from '@/lib/message';
 
 type Masking = components['schemas']['LogMasking'];
@@ -41,11 +40,10 @@ const draftOf = (m: Masking): Draft => ({
 // LogMaskingPanel sets up the masking of container logs (UI-022, D-088 c):
 // the switch, the fixed texts of the RCON admin and the limits. The texts
 // are write-only: the panel only shows how many are stored. The backend
-// checks everything again. Read-only on a phone (UI-012).
+// checks everything again.
 export function LogMaskingPanel() {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const readOnly = usePhone();
   const masking = useQuery({
     queryKey: maskingKey,
     queryFn: async () => must(await api.GET('/settings/log-masking')),
@@ -104,7 +102,6 @@ export function LogMaskingPanel() {
           {...c}
           inputMode="numeric"
           value={value}
-          disabled={readOnly}
           onChange={(e) => set({ [key]: e.target.value })}
         />
       )}
@@ -122,7 +119,6 @@ export function LogMaskingPanel() {
           <input
             type="checkbox"
             checked={d.enabled}
-            disabled={readOnly}
             onChange={(e) => set({ enabled: e.target.checked })}
           />
           {t('logMasking.enabled')}
@@ -142,7 +138,6 @@ export function LogMaskingPanel() {
                 value={d.texts}
                 autoComplete="off"
                 spellCheck={false}
-                disabled={readOnly}
                 onChange={(e) => set({ texts: e.target.value })}
               />
             )}
@@ -152,12 +147,11 @@ export function LogMaskingPanel() {
           <input
             type="checkbox"
             checked={d.ignoreCase}
-            disabled={readOnly}
             onChange={(e) => set({ ignoreCase: e.target.checked })}
           />
           {t('logMasking.ignoreCase')}
         </label>
-        {masking.data.text_count > 0 && !readOnly && (
+        {masking.data.text_count > 0 && (
           <label className="flex items-center gap-2 text-body text-muted sm:col-span-3">
             <input
               type="checkbox"
@@ -171,16 +165,14 @@ export function LogMaskingPanel() {
         {number(t('logMasking.maxTextChars'), d.maxTextChars, 'maxTextChars')}
         {number(t('logMasking.budget'), d.budget, 'budget')}
         <p className="text-body text-muted sm:col-span-3">{t('logMasking.budgetHint')}</p>
-        {!readOnly && (
-          <div className="flex flex-col gap-stack sm:col-span-3">
-            <RequiredLegend />
-            <ActionBar>
-              <Button type="submit" disabled={draft === null}>
-                {t('admin.save')}
-              </Button>
-            </ActionBar>
-          </div>
-        )}
+        <div className="flex flex-col gap-stack sm:col-span-3">
+          <RequiredLegend />
+          <ActionBar>
+            <Button type="submit" disabled={draft === null}>
+              {t('admin.save')}
+            </Button>
+          </ActionBar>
+        </div>
       </form>
       <p role="status" className={message?.ok ? 'text-body text-ok' : 'text-body text-danger'}>
         {message?.text}

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Page } from '@playwright/test';
-import { expect, login, secret, test } from './fixtures';
+import { expect, login, rcd, secret, test } from './fixtures';
 import { pagesOf } from './pages';
 
 // Every page of the screenshot overview at 390 px (FB-26): nothing is cut
@@ -186,6 +186,33 @@ for (const user of ['admin', 'sadmin', 'mod', 'sup']) {
     }
   });
 }
+
+test('a message with long names shows its whole title on a phone (FB-26)', async ({
+  page,
+  state,
+}) => {
+  await login(page, 'admin', secret(state, 'admin'));
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  // The names of a user and of a zone may each have up to 64 characters.
+  const text = `${'moderator '.repeat(4)}left the zone ${'survival '.repeat(4)}as moderator.`;
+  const headers = { ...rcd, Origin: new URL(state.base_url).origin };
+  const users = await page.request.get('api/v1/users?q=mod2', { headers });
+  const { items } = (await users.json()) as { items: { id: string; pseudonym: string }[] };
+  const to = items.find((u) => u.pseudonym === 'mod2')?.id;
+  const made = await page.request.post('api/v1/messages', {
+    headers,
+    data: { text, audience: 'users', user_ids: [to] },
+  });
+  expect(made.status(), await made.text()).toBe(201);
+  const { id } = (await made.json()) as { id: string };
+  try {
+    await page.goto('messages');
+    await expect(page.getByTestId('message').filter({ hasText: text })).toBeVisible();
+    await check(page, 'messages');
+  } finally {
+    await page.request.delete(`api/v1/messages/${id}`, { headers });
+  }
+});
 
 test('the topology moves and zooms on a phone, the page does not (UI-012)', async ({
   page,

@@ -5,13 +5,15 @@ schema: 1
 id: factorio
 name: Factorio
 kind: generic
-researched_version: "as of 2026-10"
+researched_version: "2.1.28"
 sources:
   - "https://wiki.factorio.com/Console"
   - "https://wiki.factorio.com/Command_line_parameters"
   - "https://github.com/factoriotools/factorio-docker/blob/master/README.md"
   - "https://github.com/nekomeowww/factorio-rcon-api"
-status: untested
+status: tested
+# Tested with a dedicated server without players: sign-in, answers and every
+# command of the catalog. The lines of players come from the sources.
 match:
   images: ["factoriotools/factorio*"]
 # Factorio has no default RCON port (--rcon-port is required); 27015 is

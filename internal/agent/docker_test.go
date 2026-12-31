@@ -319,7 +319,7 @@ func TestLogsTail(t *testing.T) {
 		t.Fatalf("result = %+v", r)
 	}
 	ll, _ := agentproto.Payload[agentproto.LogLines](rec.of(agentproto.TypeLogLines)[0])
-	if strings.Join(ll.Lines, "|") != "line 1|[31mline 2|error line" || ll.Truncated {
+	if strings.Join(ll.Lines, "|") != "line 1|line 2|error line" || ll.Truncated {
 		t.Errorf("lines = %q %v", ll.Lines, ll.Truncated)
 	}
 	if r, _ := order(t, d, agentproto.TypeLogsTail, agentproto.LogsTail{Container: "db", Lines: 5}); r.Code != agentproto.CodeForbidden {

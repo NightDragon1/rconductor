@@ -108,9 +108,11 @@ measure-login:
 measure-panel:
 	scripts/measure-panel.sh $(MODE) $(SECONDS)
 
-# Stops a change that weakens the checks (scripts/check-guard.sh).
+# Stops a change that weakens the checks (scripts/check-guard.sh); make guard
+# BASE=v1.5 compares everything since that tag instead of the staged changes;
+# only on the command line, not from the environment.
 guard:
-	scripts/check-guard.sh
+	scripts/check-guard.sh $(if $(findstring command,$(origin BASE)),--base '$(BASE)')
 
 # The acceptance tests; needs the images of make images.
 acceptance:

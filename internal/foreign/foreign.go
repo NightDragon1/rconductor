@@ -9,6 +9,7 @@
 package foreign
 
 import (
+	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -37,6 +38,22 @@ func Text(s string, maxBytes int) (out string, truncated bool) {
 		b.WriteRune(r)
 	}
 	return b.String(), false
+}
+
+// sequence is a terminal control sequence as a whole: CSI (ESC [ or U+009B)
+// up to its final byte; OSC and the other strings (ESC ] and so on) up to
+// BEL, ESC \ or U+009C, or up to the next escape or the line end when it is
+// not closed; the choice of a character set such as ESC ( B; the single
+// characters 7, 8, = and >. Of an incomplete one goes what is there.
+var sequence = regexp.MustCompile(`(?:\x1b\[|\x{9b})[0-?]*[ -/]*[@-~]?` +
+	`|(?:\x1b[\]PX^_]|[\x{90}\x{98}\x{9d}-\x{9f}])[^\x07\x1b\x{9c}\r\n]*(?:\x07|\x1b\\|\x{9c})?` +
+	`|\x1b[ -/]+[0-~]?|\x1b[78=>]?`)
+
+// LogText cleans like Text and drops terminal control sequences as a whole
+// before, so that no part of them comes between a name and its value when
+// the text is masked. Color codes of a game (such as \u00a7a) stay.
+func LogText(s string, maxBytes int) (out string, truncated bool) {
+	return Text(sequence.ReplaceAllString(strings.ToValidUTF8(s, "\uFFFD"), ""), maxBytes)
 }
 
 // Name cleans an identifier such as a player or container name: control

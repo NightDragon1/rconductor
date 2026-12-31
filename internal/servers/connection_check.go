@@ -19,6 +19,7 @@ import (
 	"github.com/NightDragon1/rconductor/internal/logging"
 	"github.com/NightDragon1/rconductor/internal/rcon"
 	"github.com/NightDragon1/rconductor/internal/rcon/httpapi"
+	"github.com/NightDragon1/rconductor/internal/store/sqlitedb"
 	"github.com/NightDragon1/rconductor/internal/users"
 )
 
@@ -140,18 +141,18 @@ func (s *Service) TestConnection(ctx context.Context, req users.Request, in Conn
 	var base fields
 	var sealed []byte
 	if in.ServerID != "" {
-		r, err := s.st.Queries.GetServer(ctx, in.ServerID)
+		r, list, err := s.storedServer(ctx, in.ServerID)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ConnectionResult{}, users.ErrNotFound
 		}
 		if err != nil {
 			return ConnectionResult{}, err
 		}
-		base = fields{profileID: r.ProfileID.String, protocol: r.Protocol, host: r.Host, port: int(r.Port), fingerprint: r.TlsFingerprint}
+		base = fields{profileID: r.ProfileID.String, profileIDs: list, protocol: r.Protocol, host: r.Host, port: int(r.Port), fingerprint: r.TlsFingerprint}
 		sealed = r.Secret
 	}
-	// A test with profiles of another protocol needs a password given with
-	// it: the stored one belongs to the stored protocol (D-076).
+	// A test with profiles of another protocol or dialect needs a password
+	// given with it: the stored one belongs to the stored ones (D-076).
 	f, err := s.check(ctx, s.st.Queries, base, Input{ProfileIDs: in.ProfileIDs, Host: in.Host, Port: in.Port}, in.Password != nil)
 	if err != nil {
 		return ConnectionResult{}, err
@@ -185,7 +186,8 @@ func (s *Service) TestConnection(ctx context.Context, req users.Request, in Conn
 		if password == "" {
 			return ConnectionResult{}, &users.InvalidError{Code: "server.test_password", Detail: "enter the RCON password"}
 		}
-		if sameAddr && f.protocol == base.protocol && samePassword(password, stored) {
+		sameWay := f.protocol == base.protocol && profileDialect(ctx, s.st.Queries, f.profileID) == profileDialect(ctx, s.st.Queries, base.profileID)
+		if sameAddr && sameWay && samePassword(password, stored) {
 			res.Result = s.runningResult(in.ServerID)
 		} else {
 			res.Result = s.tryConnection(ctx, f, password)
@@ -202,6 +204,23 @@ func (s *Service) TestConnection(ctx context.Context, req users.Request, in Conn
 		return ConnectionResult{}, err
 	}
 	return res, nil
+}
+
+// storedServer reads a server and its profile list in one state, so that the
+// password and the dialect it was stored for belong together.
+func (s *Service) storedServer(ctx context.Context, id string) (sqlitedb.GetServerRow, []string, error) {
+	tx, err := s.st.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return sqlitedb.GetServerRow{}, nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := sqlitedb.New(tx)
+	r, err := q.GetServer(ctx, id)
+	if err != nil {
+		return sqlitedb.GetServerRow{}, nil, err
+	}
+	list, err := q.GetServerProfiles(ctx, id)
+	return r, list, err
 }
 
 // storedPassword opens the password of the read that gave the address, so

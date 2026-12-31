@@ -128,8 +128,9 @@ func factorioManager(t *testing.T, h func(string) string) (*rcontest.Server, *Ma
 
 // TestO8ChatInputThroughManager: input that Factorio takes as chat gets
 // no answer; the command ends with context.DeadlineExceeded at its
-// deadline and the connection stays (no reconnect), so a hint in the
-// console can tell this case from a lost server.
+// deadline, so a hint in the console can tell this case from a lost
+// server. The manager connects again, so that an answer that still comes
+// never counts as that of the next command.
 func TestO8ChatInputThroughManager(t *testing.T) {
 	srv, m := factorioManager(t, func(cmd string) string { return "answer to " + cmd })
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
@@ -137,11 +138,9 @@ func TestO8ChatInputThroughManager(t *testing.T) {
 	if got, err := m.Execute(ctx, "s1", "hello"); got != "" || !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("chat input = %q, %v, want context.DeadlineExceeded", got, err)
 	}
+	awaitConnection(t, m, srv, 2)
 	if got, err := m.Execute(context.Background(), "s1", "/time"); err != nil || got != "answer to /time" {
 		t.Errorf("next command = %q, %v", got, err)
-	}
-	if s, _ := m.Status("s1"); s != Connected || srv.Connections() != 1 {
-		t.Errorf("status %s, %d connections, want connected on one", s, srv.Connections())
 	}
 }
 
@@ -159,20 +158,26 @@ func TestO8OversizedPacketThroughManager(t *testing.T) {
 		t.Errorf("oversized answer: %v", err)
 	}
 	// The manager reconnects; meanwhile commands are refused at once.
-	deadline := time.Now().Add(10 * time.Second)
-	for {
-		if s, _ := m.Status("s1"); s == Connected && srv.Connections() == 2 {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("no new connection within 10 s (%d)", srv.Connections())
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	awaitConnection(t, m, srv, 2)
 	if got, err := m.Execute(context.Background(), "s1", "/a"); err != nil || got != "answer to /a" {
 		t.Errorf("next command = %q, %v", got, err)
 	}
 	if n := srv.Connections(); n != 2 {
 		t.Errorf("%d connections, want 2 (one new after the refused packet)", n)
+	}
+}
+
+// awaitConnection waits until the manager is on the connection n of srv.
+func awaitConnection(t *testing.T, m *Manager, srv *rcontest.Server, n int64) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		if s, _ := m.Status("s1"); s == Connected && srv.Connections() == n {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no new connection within 10 s (%d)", srv.Connections())
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }

@@ -95,8 +95,8 @@
     "messages": "Nachrichten",
     "messagesUnread": "Nachrichten, {{number}} ungelesen",
     "desktopOnly": {
-      "all": "Einstellungen, Agents, Server verwalten, Spielprofile, Befehlslisten und Sicherungen gibt es am Desktop.",
-      "servers": "Server verwalten, Spielprofile und Befehlslisten gibt es am Desktop.",
+      "all": "Einstellungen, Agents, Serververwaltung, Spielprofile, Befehlslisten und Sicherungen gibt es am Desktop.",
+      "servers": "Serververwaltung, Spielprofile und Befehlslisten gibt es am Desktop.",
       "profiles": "Spielprofile gibt es am Desktop."
     },
     "systemLog": "Systemlog",
@@ -589,7 +589,6 @@
     "explainModerator": "Deine Supporter und deine offenen Einladungen. Neue Supporter mit einem Einladungslink einladen.",
     "explain": "Benutzer mit Rechten auf deinen Servern, etwa Moderatoren und Supporter, und deine offenen Einladungen. Neue per Einladungslink einladen.",
     "save": "Speichern",
-    "phoneReadOnly": "Auf dem Smartphone nur lesbar. Für Änderungen einen größeren Bildschirm verwenden.",
     "locked": "Gesperrt",
     "lockTitle": "{{name}} sperren?",
     "lockManyTitle_one": "{{count}} Benutzer sperren?",
@@ -728,8 +727,6 @@
     "name": "Name",
     "entries": "Befehle",
     "passable": "Weitergebbar",
-    "yes": "ja",
-    "no": "nein",
     "passableCount": "{{count}}",
     "passableFor": "{{path}} an Supporter weitergebbar",
     "path": "Befehlspfad",
@@ -1429,7 +1426,7 @@
     "exporting": "Paket wird vorbereitet …"
   },
   "backups": {
-    "explain": "Kopien der Daten des Panels. Der Master-Key ist nie Teil einer Sicherung; bewahre ihn getrennt auf.",
+    "explain": "Kopien der Daten des Panels. Der Hauptschlüssel ist nie Teil einer Sicherung; bewahre ihn getrennt auf.",
     "now": "Jetzt sichern",
     "running": "Sicherung läuft …",
     "done": "Sicherung erstellt.",
@@ -1452,9 +1449,9 @@
     "deleted": "Sicherung gelöscht.",
     "none": "Noch keine Sicherungen.",
     "every": "alle {{span}}",
-    "everyHours_one": "alle {{count}} Stunde",
+    "everyHours_one": "stündlich",
     "everyHours_other": "alle {{count}} Stunden",
-    "schedule": "Automatische Sicherungen laufen {{interval}}, die letzten {{keep}} bleiben erhalten.",
+    "schedule": "Automatische Sicherungen laufen {{interval}}, aufbewahrte Anzahl: {{keep}}.",
     "hint": "Manuelle Sicherungen bleiben, bis du sie löschst. Eine heruntergeladene Datei enthält alle Daten des Panels, auch Passwort-Hashes."
   },
   "zones": {
@@ -1898,6 +1895,8 @@
     "last_admin": "Die Zone {{zone}} verliert ihren letzten Admin.",
     "promotion_one": "{{count}} Person der Zone {{zone}} wird Admin der Zone; ihre Zuweisung endet.",
     "promotion_other": "{{count}} Personen der Zone {{zone}} werden Admins der Zone; ihre Zuweisungen enden.",
+    "invites_withdrawn_one": "{{count}} offene Einladung wird zurückgezogen: Ihre Zone wird aufgelöst, oder ihre Zonen bekommen verschiedene Admins.",
+    "invites_withdrawn_other": "{{count}} offene Einladungen werden zurückgezogen: Ihre Zone wird aufgelöst, oder ihre Zonen bekommen verschiedene Admins.",
     "admin_gains_one": "Ein Admin bekommt {{count}} Server dazu.",
     "admin_gains_other": "Ein Admin bekommt {{count}} Server dazu.",
     "admin_loses_one": "Ein Admin verliert {{count}} Server.",

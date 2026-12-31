@@ -158,7 +158,10 @@ describe('zones of the RCON admin (UI-026, D-132)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     const again = await screen.findByRole('dialog', { name: 'Preview changes' });
     fireEvent.click(within(again).getByRole('radio', { name: /Put into Unassigned/ }));
-    fireEvent.click(within(again).getByRole('button', { name: 'Save changes' }));
+    // Saving waits for the preview of the choice.
+    const save = within(again).getByRole('button', { name: 'Save changes' });
+    await waitFor(() => expect(save).toHaveProperty('disabled', false));
+    fireEvent.click(save);
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith('/server-admins/apply', {
         params: { header: { 'If-Match': '"7"' } },
@@ -167,6 +170,53 @@ describe('zones of the RCON admin (UI-026, D-132)', () => {
           decisions: [{ zone_id: 'z1', choice: 'unassigned' }],
         },
       }),
+    );
+  });
+
+  // What a decision changes shows before saving: the panel is asked again
+  // with the choice, and only the answer to the last one counts.
+  it('names the withdrawn invitations of the chosen decision (M-4)', async () => {
+    setLanguage('en');
+    const withdrawn = (count: number) => ({
+      ...preview,
+      effects: [
+        ...preview.effects,
+        { kind: 'invites_withdrawn', text: 'english', params: { count } },
+      ],
+    });
+    let late: (answer: unknown) => void = () => undefined;
+    const post = vi.spyOn(api, 'POST').mockImplementation(((
+      path: string,
+      init: { body: { decisions?: { choice: string }[] } },
+    ) => {
+      if (path !== '/server-admins/preview') return Promise.resolve(ok({}));
+      const choice = init.body.decisions?.[0]?.choice;
+      if (choice === 'unassigned') return new Promise((r) => (late = r));
+      return Promise.resolve(ok(choice === 'assign_all' ? withdrawn(2) : preview));
+    }) as never);
+    await renderPage(ZonesPage, data());
+    await alsoAssign('pvp-1', 'ben');
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Preview changes' });
+    expect(dialog.textContent).not.toContain('withdrawn');
+    const save = () => within(dialog).getByRole('button', { name: 'Save changes' });
+
+    fireEvent.click(within(dialog).getByRole('radio', { name: /Put into Unassigned/ }));
+    expect(save()).toHaveProperty('disabled', true);
+    fireEvent.click(within(dialog).getByRole('radio', { name: /Assign to all servers/ }));
+    await waitFor(() => expect(dialog.textContent).toContain('2 open invitations are withdrawn'));
+    expect(post).toHaveBeenCalledWith('/server-admins/preview', {
+      body: {
+        servers: [{ server_id: 's1', admin_ids: ['a', 'b'] }],
+        decisions: [{ zone_id: 'z1', choice: 'assign_all' }],
+      },
+    });
+    late(ok(withdrawn(9)));
+    await waitFor(() => expect(save()).toHaveProperty('disabled', false));
+    expect(dialog.textContent).toContain('2 open invitations are withdrawn');
+    expect(within(dialog).getByRole('radio', { name: /Assign to all servers/ })).toHaveProperty(
+      'checked',
+      true,
     );
   });
 

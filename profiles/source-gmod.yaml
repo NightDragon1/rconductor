@@ -5,12 +5,14 @@ schema: 1
 id: source-gmod
 name: Garry's Mod
 kind: specific
-researched_version: "as of 2024-03"
+researched_version: "2026.12.03"
 sources:
   - "https://wiki.facepunch.com/gmod/Beginner_Tutorial_Intro"
   - "https://wiki.facepunch.com/gmod/Console_commands"
   - "https://github.com/leighmacdonald/steamid/blob/master/extra/status_test.go"
-status: untested
+status: tested
+# Tested with a dedicated server without players: sign-in, answers and the
+# list of players with bots. The lines of players come from the sources.
 # Layer on source-engine. Admin addons such as ULX run Lua or RCON as
 # subcommands (ulx luarun, ulx rcon); the wrapper check sees only the
 # first token, see INDEX.md.

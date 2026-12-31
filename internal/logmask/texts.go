@@ -11,7 +11,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/NightDragon1/rconductor/internal/agentproto"
 	"github.com/NightDragon1/rconductor/internal/logging"
 	"github.com/NightDragon1/rconductor/internal/users"
 )
@@ -154,10 +153,10 @@ func New(texts []Text, lim Limits) (*Masker, error) {
 	return m, nil
 }
 
-// markTexts counts every place of every text in cover.
-func (m *Masker) markTexts(s string, cover []int32) bool {
+// markTexts counts every place of every text in cover; atBound says that
+// the line may be cut at the bound of the protocol.
+func (m *Masker) markTexts(s string, cover []int32, atBound bool) bool {
 	found := false
-	atBound := len(s) > agentproto.MaxLogLine-utf8.UTFMax
 	for _, n := range m.exact {
 		found = n.mark(s, cover, atBound) || found
 	}

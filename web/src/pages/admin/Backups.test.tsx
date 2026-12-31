@@ -62,7 +62,7 @@ describe('backups (NFR-022)', () => {
     ).toEqual(['Download', 'Delete']);
     expect(
       await screen.findByText(
-        /Automatic backups run every 24 hours, the last 7 are kept\..*including password hashes\./,
+        /Automatic backups run every 24 hours, number kept: 7\..*including password hashes\./,
       ),
     ).toBeTruthy();
   });

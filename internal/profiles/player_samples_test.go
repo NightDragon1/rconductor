@@ -40,7 +40,9 @@ var playerSamples = map[string]struct {
 		"Idx | Char name | Player name | User ID | Platform ID | Platform Name\n",
 		[]samplePlayer{{"Brennorr", "76561198000000001", ""}}},
 	// UltimateForm/mordhau-rcon-suite, tests/parsers_test.py.
-	"mordhau": {"id", "SA213123AKA872, John, Wayne (smartass), 32 ms, team 0\nASDDU1231215GR, Bob, 7 ms, team 1\n3 bots\n", "",
+	"mordhau": {"id", "SA213123AKA872, John, Wayne (smartass), 32 ms, team 0\nASDDU1231215GR, Bob, 7 ms, team 1\n3 bots\n",
+		// Recorded from a Mordhau server.
+		"There are currently no players present",
 		[]samplePlayer{{"John, Wayne (smartass)", "SA213123AKA872", "32"}, {"Bob", "ASDDU1231215GR", "7"}}},
 	// DocR3D/GG-Core, lan-dot-party/LANPilot; bots and free places do not count.
 	"source-cs2": {"name", "Server:  Test\nplayers  : 2 humans, 1 bots (0 max) (not hibernating)\n---------players--------\n" +
@@ -90,7 +92,8 @@ var playerSamples = map[string]struct {
 	"palworld-rest": {"id", "steam_76561198000000001  32 ms  Alice  B\n", "No players online\n",
 		[]samplePlayer{{"Alice  B", "steam_76561198000000001", "32"}}},
 	// Tristan-dvr/ValheimRcon, PlayerUtils.cs and ShowPlayers.cs.
-	"valheim": {"name", "Online 1\nJane Doe Steam ID:76561198000000001 Position: (1 2 3) Zone: (0 0) Player ID:42 HP:25/25 Public position: False Platform name: x Steam ID:1 Position: y\n",
+	// kick takes "two words" without quotes as two, so the id goes in.
+	"valheim": {"id", "Online 1\nJane Doe Steam ID:76561198000000001 Position: (1 2 3) Zone: (0 0) Player ID:42 HP:25/25 Public position: False Platform name: x Steam ID:1 Position: y\n",
 		"Online 0\n", []samplePlayer{{"Jane Doe", "76561198000000001", ""}}},
 }
 
@@ -193,6 +196,10 @@ func TestPROT004ShippedProfiles(t *testing.T) {
 	if !slices.Contains(v.Syntax.Wrappers, "consoleCommand") || v.Syntax.MaxLength != 4000 || v.SourceRCON == nil || v.SourceRCON.EndMarker != "none" {
 		t.Errorf("valheim: %+v, %+v", v.Syntax, v.SourceRCON)
 	}
+	// Its packets have the id 0, so an end marker would never be answered.
+	if p := shipped(t, "palworld.yaml"); p.SourceRCON == nil || p.SourceRCON.EndMarker != "none" {
+		t.Errorf("palworld: %+v", p.SourceRCON)
+	}
 	log := regexp.MustCompile(shipped(t, "7-days-to-die.yaml").Telnet.LogPattern)
 	for line, want := range map[string]bool{
 		"2021-09-14T18:14:40 433.266 INF Executing command 'lp' by Telnet from 192.0.2.7:51234": true,
@@ -203,5 +210,65 @@ func TestPROT004ShippedProfiles(t *testing.T) {
 		if log.MatchString(line) != want {
 			t.Errorf("log line %q = %v, want %v", line, !want, want)
 		}
+	}
+}
+
+// TestPROT005ZomboidCatalog: the commands and levels as a real server
+// (42.23.0) lists them in help and in its answer to an unknown level.
+func TestPROT005ZomboidCatalog(t *testing.T) {
+	commands := map[string]Command{}
+	for _, c := range shipped(t, "project-zomboid.yaml").Catalog {
+		commands[c.Path] = c
+	}
+	// Unknown to the server, or without a player to act on: godmode,
+	// invisible and noclip change the caller only.
+	for _, path := range []string{"addusertowhitelist", "removeadmin", "godmode", "invisible", "noclip"} {
+		if _, ok := commands[path]; ok {
+			t.Errorf("%s is in the catalog, the server does not take it", path)
+		}
+	}
+	for _, path := range []string{"godmodplayer", "invisibleplayer", "noclipplayer"} {
+		if _, ok := commands[path]; !ok {
+			t.Errorf("%s is not in the catalog", path)
+		}
+	}
+	levels := []string{"admin", "moderator", "gm", "observer", "priority", "user"}
+	if p := commands["setaccesslevel"].Params; len(p) != 2 || !slices.Equal(p[1].Values, levels) {
+		t.Errorf("setaccesslevel: %+v, want the levels %q", p, levels)
+	}
+}
+
+// TestPROT005MordhauProfile: what a real server (Release 26) does. It
+// closes the connection on an end marker, and kick and ban without a reason
+// answer "Not enough arguments".
+func TestPROT005MordhauProfile(t *testing.T) {
+	p := shipped(t, "mordhau.yaml")
+	if p.SourceRCON == nil || p.SourceRCON.EndMarker != "none" {
+		t.Errorf("source_rcon = %+v, want end_marker none", p.SourceRCON)
+	}
+	for _, c := range p.Catalog {
+		if c.Path != "kick" && c.Path != "ban" {
+			continue
+		}
+		if len(c.Params) != 2 || c.Params[1].Optional {
+			t.Errorf("%s: %+v, want two arguments, both needed", c.Path, c.Params)
+		}
+	}
+	// The answer while only bots play.
+	if ok, err := regexp.MatchString(p.Players.EmptyPattern, "There are 3 bots."); err != nil || !ok || p.Players.EmptyPattern == "" {
+		t.Errorf("empty_pattern %q does not know a server with bots only (%v)", p.Players.EmptyPattern, err)
+	}
+}
+
+// TestPROT005ConanProfile: a real server answers no empty packet as an end
+// marker but reads it as a command, and its command exec runs console
+// commands as con does.
+func TestPROT005ConanProfile(t *testing.T) {
+	p := shipped(t, "conan-exiles.yaml")
+	if p.SourceRCON == nil || p.SourceRCON.EndMarker != "none" {
+		t.Errorf("source_rcon = %+v, want end_marker none", p.SourceRCON)
+	}
+	if !slices.Contains(p.Syntax.Wrappers, "exec") {
+		t.Errorf("wrappers %q without exec", p.Syntax.Wrappers)
 	}
 }
