@@ -32,7 +32,6 @@ interface Props {
   smtp: SMTP;
   choice: Choice;
   onChoice: (c: Choice) => void;
-  readOnly: boolean;
   // seen is the last result of a test mail or probe with a certificate.
   seen: TestResult | null;
   onSeen: (r: TestResult | null) => void;
@@ -44,7 +43,7 @@ interface Props {
 // from an https URL and confirmed by its fingerprint, or one certificate
 // pinned after its fingerprint was shown. Fields of the options not chosen
 // are greyed out; the backend checks everything again.
-export function TrustSection({ smtp, choice, onChoice, readOnly, seen, onSeen, onSaved }: Props) {
+export function TrustSection({ smtp, choice, onChoice, seen, onSeen, onSaved }: Props) {
   const { t } = useTranslation();
   const [url, setUrl] = useState('');
   const [fetched, setFetched] = useState<{ pem: string; cert: Cert } | null>(null);
@@ -100,7 +99,7 @@ export function TrustSection({ smtp, choice, onChoice, readOnly, seen, onSeen, o
       setMessage({ ok: true, text: (t) => t('smtp.trust.pinned') });
     });
 
-  const off = (c: Choice) => readOnly || busy || choice !== c;
+  const off = (c: Choice) => busy || choice !== c;
   const radio = (c: Choice, label: string) => (
     <label className="flex items-center gap-2 font-medium">
       <input
@@ -108,7 +107,6 @@ export function TrustSection({ smtp, choice, onChoice, readOnly, seen, onSeen, o
         name="smtp-trust"
         value={c}
         checked={choice === c}
-        disabled={readOnly}
         onChange={() => {
           onChoice(c);
           setMessage(null);

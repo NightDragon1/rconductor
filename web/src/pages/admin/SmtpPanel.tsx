@@ -20,7 +20,6 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { reasonText } from '@/lib/admin';
-import { usePhone } from '@/lib/phone';
 import { TrustSection } from './SmtpPanelTrust';
 import { choiceOf, failText, trustOf, type Choice, type TestResult } from './SmtpPanelTrustLib';
 import { useNote } from '@/lib/message';
@@ -52,11 +51,10 @@ const draftOf = (s: SMTP): Draft => ({
 // SmtpPanel sets up the SMTP server of the panel and sends a test mail
 // (NFR-017). The password is write-only: the panel only says whether one
 // is set. User and password need STARTTLS or SSL; the backend checks
-// everything again. Read-only on a phone (UI-012).
+// everything again.
 export function SmtpPanel() {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const readOnly = usePhone();
   const smtp = useQuery({
     queryKey: smtpKey,
     queryFn: async () => must(await api.GET('/settings/smtp')),
@@ -137,7 +135,6 @@ export function SmtpPanel() {
               {...c}
               value={d.host}
               maxLength={253}
-              disabled={readOnly}
               onChange={(e) => set({ host: e.target.value })}
             />
           )}
@@ -148,7 +145,6 @@ export function SmtpPanel() {
               {...c}
               inputMode="numeric"
               value={d.port}
-              disabled={readOnly}
               onChange={(e) => set({ port: e.target.value })}
             />
           )}
@@ -159,7 +155,6 @@ export function SmtpPanel() {
               {...c}
               className="min-h-9 rounded-md border border-control bg-surface px-2 max-md:min-h-11"
               value={d.encryption}
-              disabled={readOnly}
               onChange={(e) => set({ encryption: e.target.value as Encryption })}
             >
               <option value="starttls">{t('smtp.mode.starttls')}</option>
@@ -175,7 +170,6 @@ export function SmtpPanel() {
               type="email"
               value={d.from}
               maxLength={254}
-              disabled={readOnly}
               onChange={(e) => set({ from: e.target.value })}
             />
           )}
@@ -189,7 +183,6 @@ export function SmtpPanel() {
                   value={d.username}
                   maxLength={256}
                   autoComplete="off"
-                  disabled={readOnly}
                   onChange={(e) => set({ username: e.target.value })}
                 />
               )}
@@ -218,12 +211,11 @@ export function SmtpPanel() {
                           ? t('smtp.passwordSet')
                           : t('smtp.passwordNone')
                     }
-                    disabled={readOnly}
                     onChange={(e) => set({ password: e.target.value })}
                   />
                 )}
               </Field>
-              {smtp.data.password_set && !readOnly && (
+              {smtp.data.password_set && (
                 <label className="flex items-center gap-2 text-body text-muted">
                   <input
                     type="checkbox"
@@ -243,30 +235,27 @@ export function SmtpPanel() {
             smtp={smtp.data}
             choice={d.trust}
             onChoice={(c) => set({ trust: c })}
-            readOnly={readOnly}
             seen={seen}
             onSeen={setSeen}
             onSaved={saved}
           />
         )}
-        {!readOnly && (
-          <div className="flex flex-col gap-stack sm:col-span-2">
-            <RequiredLegend />
-            <ActionBar>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={draft !== null || !smtp.data.host || !smtp.data.from}
-                onClick={() => setTestOpen(true)}
-              >
-                {t('smtp.test')}
-              </Button>
-              <Button type="submit" disabled={draft === null && !removePassword}>
-                {t('admin.save')}
-              </Button>
-            </ActionBar>
-          </div>
-        )}
+        <div className="flex flex-col gap-stack sm:col-span-2">
+          <RequiredLegend />
+          <ActionBar>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={draft !== null || !smtp.data.host || !smtp.data.from}
+              onClick={() => setTestOpen(true)}
+            >
+              {t('smtp.test')}
+            </Button>
+            <Button type="submit" disabled={draft === null && !removePassword}>
+              {t('admin.save')}
+            </Button>
+          </ActionBar>
+        </div>
       </form>
       <p role="status" className={message?.ok ? 'text-body text-ok' : 'text-body text-danger'}>
         {message?.text}

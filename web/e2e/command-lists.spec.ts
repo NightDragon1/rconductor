@@ -30,8 +30,8 @@ test('the RCON admin creates a list in the area he chooses (FB-1)', async ({ pag
   // No list without an area: Create waits for the choice.
   await page.getByLabel('Name of a new list').fill('Mods');
   await expect(page.getByRole('button', { name: 'Create list' })).toBeDisabled();
-  // The servers without an admin are no area for a list.
-  await expect(area.getByRole('option', { name: 'No admin' })).toHaveCount(0);
+  // The servers without a server admin are an area of the RCON admin too.
+  await expect(area.getByRole('option', { name: 'No admin', exact: true })).toHaveCount(1);
   const value = await area.getByRole('option', { name: sadminArea }).getAttribute('value');
   await area.selectOption(value ?? '');
 
@@ -43,6 +43,13 @@ test('the RCON admin creates a list in the area he chooses (FB-1)', async ({ pag
   await page.getByRole('button', { name: 'Close the details' }).click();
   await row(page, name).getByRole('button', { name: 'Edit' }).click();
   await expect(page.getByRole('complementary', { name: `Details of ${name}` })).toBeVisible();
+
+  // A list for the servers without a server admin shows it in its row.
+  await page.getByRole('button', { name: 'Close the details' }).click();
+  await area.selectOption({ label: 'No admin' });
+  const unassigned = uniq('Spare');
+  await create(page, unassigned);
+  await expect(row(page, unassigned).getByRole('cell').nth(1)).toHaveText('No admin');
 });
 
 test('a server admin with one area creates without a choice (FB-1)', async ({ page, state }) => {
