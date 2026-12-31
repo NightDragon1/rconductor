@@ -46,7 +46,26 @@ export function usePlayers(id: string) {
     queryKey: ['players', id],
     queryFn: async () => must(await api.GET('/servers/{id}/players', { params: { path: { id } } })),
     refetchInterval: 60_000,
+    // Nothing is loaded while the tab is hidden, so at once when it is seen.
+    refetchOnWindowFocus: 'always',
   });
+}
+
+// PLAYERS_FRESH is how old the list may be when a player is asked for.
+const PLAYERS_FRESH = 5_000;
+
+// usePlayersToPick is the player list for the inputs: a number of the game
+// may belong to somebody else soon (SRV-010). Out of date, it offers nobody;
+// ask loads it again unless it came just now.
+export function usePlayersToPick(id: string) {
+  const players = usePlayers(id);
+  return {
+    players,
+    stale: !!players.data?.stale || players.isRefetchError,
+    ask: () => {
+      if (Date.now() - players.dataUpdatedAt > PLAYERS_FRESH) void players.refetch();
+    },
+  };
 }
 
 export const allowedCommandsQuery = (id: string) =>

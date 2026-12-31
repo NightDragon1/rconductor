@@ -87,7 +87,8 @@ export function setCommand(b: Blocks, command: Command): Blocks {
 }
 
 // close ends the open block with a value and goes on to the next one
-// without. The first block closes only with a command of the catalog.
+// without. The first block closes only with a command of the catalog, one
+// with fixed values only with one of them.
 export function close(b: Blocks, value: string, commands: Command[]): Blocks {
   const v = value.trim();
   if (b.at === null) return b;
@@ -96,7 +97,10 @@ export function close(b: Blocks, value: string, commands: Command[]): Blocks {
     return c ? setCommand(b, c) : b;
   }
   if (!b.command || !v) return b;
-  const values = b.values.with(b.at, v);
+  const fixed = paramAt(b)?.type === 'choice' ? paramAt(b)?.values : undefined;
+  const known = fixed ? fixed.find((x) => x.toLowerCase() === v.toLowerCase()) : v;
+  if (!known) return b;
+  const values = b.values.with(b.at, known);
   return { ...b, values, at: firstOpen(b.command, values), draft: '' };
 }
 
@@ -120,12 +124,66 @@ export function back(b: Blocks): Blocks {
 }
 
 // spaceCloses tells whether a space ends the open block. It does not while
-// the name of a player or a command can go on after it, and a last text
-// takes the rest of the line.
-export function spaceCloses(b: Blocks, players: Player[]): boolean {
-  if (b.at === null || b.at === COMMAND) return true;
+// the path of a command or the name of a player can go on after it, and a
+// last text takes the rest of the line.
+export function spaceCloses(b: Blocks, commands: Command[], players: Player[]): boolean {
+  if (b.at === null) return true;
+  const next = `${b.draft.trimStart().toLowerCase()} `;
+  if (b.at === COMMAND) return !commands.some((c) => c.path.toLowerCase().startsWith(next));
   const p = paramAt(b);
   if (p?.type === 'text' && b.at === (b.command?.params.length ?? 0) - 1) return false;
-  const next = `${b.draft.trimStart().toLowerCase()} `;
   return p?.type !== 'player' || !players.some((x) => x.name.toLowerCase().startsWith(next));
+}
+
+// typed puts what stands in the field into the chain. Nothing of it gets
+// lost: what comes after a full chain goes on in the last text or, with no
+// block to take it, makes the whole line free text.
+export function typed(b: Blocks, text: string, commands: Command[], players: Player[]): Blocks {
+  if (b.at === null) {
+    if (!text.trim()) return b;
+    const last = (b.command?.params.length ?? 0) - 1;
+    if (b.command?.params[last]?.type === 'text') {
+      const o = open(b, last);
+      return { ...o, draft: `${o.draft} ${text}` };
+    }
+    return readBlocks(`${blocksText(b)} ${text}`, commands, players);
+  }
+  // A path that waited for a longer one is done once none fits any more.
+  if (b.at === COMMAND && /\S\s+\S/.test(text)) {
+    const start = text.trimStart().toLowerCase();
+    const read = readBlocks(text, commands, players);
+    if (
+      read.at !== COMMAND &&
+      read.draft &&
+      !commands.some((c) => c.path.toLowerCase().startsWith(start))
+    )
+      return read;
+  }
+  return { ...b, draft: text };
+}
+
+// checkPlayers compares the chosen players with the list of now: known has
+// the name each value stood for when it was chosen. A value that belongs to
+// somebody else now is taken out (SRV-010), and its block opens unless
+// something is being typed.
+export function checkPlayers(
+  b: Blocks,
+  known: ReadonlyMap<string, string>,
+  players: Player[],
+): { blocks: Blocks; known: Map<string, string> } {
+  let blocks = b;
+  const next = new Map<string, string>();
+  for (const [i, p] of (b.command?.params ?? []).entries()) {
+    const value = b.values[i];
+    if (p.type !== 'player' || !value) continue;
+    const was = known.get(value);
+    const is = players.find((x) => x.value === value)?.name;
+    if (was !== undefined && is !== undefined && was !== is) {
+      const at = b.at === COMMAND || b.draft ? b.at : i;
+      blocks = { ...blocks, values: blocks.values.with(i, ''), at };
+    } else if (was !== undefined || is !== undefined) {
+      next.set(value, was ?? is ?? '');
+    }
+  }
+  return { blocks, known: next };
 }

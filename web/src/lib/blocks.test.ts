@@ -152,7 +152,7 @@ describe('changing one block', () => {
 });
 
 describe('a space', () => {
-  const typed = (b: Blocks, draft: string) => spaceCloses({ ...b, draft }, players);
+  const typed = (b: Blocks, draft: string) => spaceCloses({ ...b, draft }, commands, players);
 
   it('closes a block, but not a name that can go on', () => {
     expect(typed(put('kick'), 'Mira')).toBe(false);

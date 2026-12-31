@@ -380,6 +380,22 @@ const mode = (page: Page, name: 'Text' | 'Blocks') =>
   page.getByRole('group', { name: 'Kind of input' }).getByRole('button', { name });
 const chain = (page: Page) => page.getByRole('group', { name: 'Command', exact: true });
 
+test('a command typed key by key into the blocks stays as typed (CMD-015)', async ({
+  page,
+  state,
+}) => {
+  await openConsole(page, state, 'survival');
+  await mode(page, 'Blocks').click();
+  for (const text of ['whitelist add Steve', 'whitelist on', 'whitelist off now']) {
+    await chain(page).getByRole('textbox', { name: 'Command' }).click();
+    await page.keyboard.type(text);
+    await mode(page, 'Text').click();
+    await expect(input(page)).toHaveValue(new RegExp(`^${text} ?$`));
+    await mode(page, 'Blocks').click();
+    await chain(page).getByRole('button', { name: 'Clear the input' }).click();
+  }
+});
+
 test('the command as blocks, the same text as typed (CMD-015)', async ({ page, state }) => {
   await openConsole(page, state, 'survival');
   await expect(mode(page, 'Text')).toHaveAttribute('aria-pressed', 'true');
