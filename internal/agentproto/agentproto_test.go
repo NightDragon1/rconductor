@@ -90,7 +90,7 @@ func TestLimitLines(t *testing.T) {
 	}
 	lines[599] = "last"
 	out, cut := LimitLines(lines)
-	if len(out) != MaxLogLines || !cut || out[len(out)-1] != "last" || out[0] != "line[0m" {
+	if len(out) != MaxLogLines || !cut || out[len(out)-1] != "last" || out[0] != "line" {
 		t.Errorf("lines: %d %v %q", len(out), cut, out[len(out)-1])
 	}
 	long := []string{strings.Repeat("x", MaxLogLine+10)}

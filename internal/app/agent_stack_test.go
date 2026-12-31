@@ -349,7 +349,7 @@ func TestAgentThroughTheStack(t *testing.T) {
 	admin.must(http.MethodGet, "/servers/"+s.server+"/logs?lines=2", nil, &tail, http.StatusOK)
 	// Control characters go; format characters stay in free text and the
 	// interface isolates them (SEC-006).
-	if tail.Container != "mc" || !slices.Equal(tail.Lines, []string{"old 2 password=•••", "old [31m3\u202e"}) || !tail.Truncated {
+	if tail.Container != "mc" || !slices.Equal(tail.Lines, []string{"old 2 password=•••", "old 3\u202e"}) || !tail.Truncated {
 		t.Errorf("tail = %+v", tail)
 	}
 	if code := admin.call(http.MethodGet, "/servers/"+s.server+"/logs?lines=7", nil, nil); code != http.StatusTooManyRequests {
@@ -405,12 +405,12 @@ func TestAgentThroughTheStack(t *testing.T) {
 		t.Fatalf("before the profile list changed: %q", got)
 	}
 	admin.must(http.MethodPatch, "/servers/"+s.server, map[string][]string{"profile_ids": ids}, nil, http.StatusOK)
-	if got := tailLines(); got[0] != "old •••" || got[2] != "old [31m3\u202e" {
+	if got := tailLines(); got[0] != "old •••" || got[2] != "old •••\u202e" {
 		t.Errorf("after the profile list changed: %q", got)
 	}
-	writeProfile(`(old \[31m)\d`)
+	writeProfile(`(old )3`)
 	logtest.WaitCount(t, s.logs, imported, 2)
-	if got := tailLines(); got[0] != "old 1" || got[2] != "old [31m•••\u202e" {
+	if got := tailLines(); got[0] != "old 1" || got[2] != "old •••\u202e" {
 		t.Errorf("after the profile was imported again: %q", got)
 	}
 
