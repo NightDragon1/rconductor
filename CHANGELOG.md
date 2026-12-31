@@ -15,7 +15,7 @@
 - Player names that a command cannot take safely cannot be picked; the preview of a zone change says how many invitations it withdraws (SRV-010, ROLE-012).
 
 ### Fixed
-- Commands to Palworld (RCON), Conan Exiles and Mordhau get their answers; Squad reports a wrong password as such; a late answer no longer shows under the next command (PROT-005).
+- Commands to Palworld (RCON), Conan Exiles and Mordhau get their answers; Squad reports a wrong password as such (PROT-005).
 - Command lists for servers without a server admin can be created; open pages follow the CPU, RAM and port switches also when switched back quickly; refused mail settings are in the audit; your profile says correctly who sees your picture (ROLE-014, UI-032, NFR-017, AUTH-009).
 
 ### Security
