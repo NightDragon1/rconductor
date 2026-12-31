@@ -678,11 +678,11 @@ func checkProfiles(ctx context.Context, q *sqlitedb.Queries, old, given []string
 }
 
 // sameDialect reports whether the new list keeps the http-api dialect of
-// the server's current top profile (D-076); without a current list it
-// does.
+// the server's current top profile (D-076). Without a current list the
+// dialect is unknown, and no dialect is the same.
 func sameDialect(ctx context.Context, q *sqlitedb.Queries, old []string, list []profiles.Loaded) bool {
 	if len(old) == 0 {
-		return true
+		return dialectOf(list[0]) == ""
 	}
 	cur, err := profiles.Load(ctx, q, old[:1])
 	if err != nil || len(cur) == 0 {
