@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
+  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -14,7 +15,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { blocksText, close, readBlocks, ready, type Blocks } from '@/lib/blocks';
 import type { Command } from '@/lib/commandform';
-import { MAX_SUGGESTIONS, missing, suggest, take, type Suggestion } from '@/lib/commandinput';
+import {
+  MAX_SUGGESTIONS,
+  missing,
+  readCommand,
+  suggest,
+  take,
+  type Suggestion,
+} from '@/lib/commandinput';
 import { missingSlash } from '@/lib/console';
 import { usePhone } from '@/lib/phone';
 import type { Player } from '@/lib/players';
@@ -77,6 +85,8 @@ export function CommandInput({
   palette,
   tools,
   user,
+  stale = false,
+  onAskPlayer,
 }: {
   value: string;
   onChange: (text: string) => void;
@@ -94,6 +104,8 @@ export function CommandInput({
   palette: ReactNode;
   tools?: ReactNode;
   user?: string; // whose choice between text and blocks counts
+  stale?: boolean; // the player list is out of date: nobody is offered
+  onAskPlayer?: () => void; // a value of type player is asked for
 }) {
   const { t } = useTranslation();
   const phone = usePhone();
@@ -126,7 +138,11 @@ export function CommandInput({
 
   const at = Math.min(caret ?? value.length, value.length);
   const before = value.slice(0, at);
-  const list = open ? suggest(before, commands, players).slice(0, phone ? 4 : MAX_SUGGESTIONS) : [];
+  const list = open
+    ? suggest(before, commands, players)
+        .filter((s) => !stale || s.kind !== 'player')
+        .slice(0, phone ? 4 : MAX_SUGGESTIONS)
+    : [];
   const marked = Math.max(chosen, 0);
   const hint = missing(value, commands, players);
 
@@ -169,9 +185,25 @@ export function CommandInput({
   // values have to be there too.
   const done = close(chain.blocks, chain.blocks.draft, commands);
   const canSend = asBlocks ? ready(done) : !!value.trim();
+  // Only what is shown is sent: another command may bring back values of the
+  // one before, then the whole chain is shown first.
+  const shown = !asBlocks || blocksText(done).trim() === value.trim();
+  // A player asked for needs the list of now.
+  const place = asBlocks ? chain.blocks : readCommand(before, commands, players);
+  const asking =
+    place.command?.params[place.at ?? -1]?.type === 'player'
+      ? `${place.command.path}:${place.at}`
+      : '';
+  const asked = useRef('');
+  useEffect(() => {
+    if (asked.current === asking) return;
+    asked.current = asking;
+    if (asking) onAskPlayer?.();
+  });
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
     if (!canSend || busy) return;
+    if (!shown) return setBlocks(done);
     const command = value.trim();
     set('');
     onWalk(-1);
@@ -219,6 +251,7 @@ export function CommandInput({
             onSend={() => (canSend ? submit() : setBlocks(done))}
             commands={commands}
             players={players}
+            stale={stale}
           />
         ) : (
           <div className="relative min-w-0 flex-1">

@@ -19,7 +19,7 @@ import { useServer } from '@/api/live-servers';
 import {
   useAllowedCommands,
   useFavorites,
-  usePlayers,
+  usePlayersToPick,
   useProfiles,
   useRoleHere,
   useServers,
@@ -111,7 +111,7 @@ function AdminConsole() {
   // Styles only with a scheme from the profiles (CMD-017).
   const formatting = server?.formatting;
   const allowed = useAllowedCommands(id, !!id);
-  const players = usePlayers(id);
+  const { players, stale, ask } = usePlayersToPick(id);
   // Running commands turn into failed ones without any event.
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -386,6 +386,8 @@ function AdminConsole() {
           onWalk={setWalk}
           commands={allowed.data?.commands ?? []}
           players={playersOf(players.data)}
+          stale={stale}
+          onAskPlayer={ask}
           own={own}
           busy={send.isPending}
           onSend={onSend}

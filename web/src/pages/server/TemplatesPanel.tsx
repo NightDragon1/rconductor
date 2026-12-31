@@ -4,7 +4,7 @@ import { useId, useState, type FormEvent } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
-import { usePlayers } from '@/api/servers';
+import { usePlayersToPick } from '@/api/servers';
 import { useDeleteTemplate, useSaveTemplate, useTemplates } from '@/api/templates';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Button } from '@/components/ui/button';
@@ -104,14 +104,14 @@ export function TemplatesPanel({
 }) {
   const { t } = useTranslation();
   const templates = useTemplates(serverId, open);
-  const players = usePlayers(serverId);
+  const { players, stale, ask } = usePlayersToPick(serverId);
   const remove = useDeleteTemplate(serverId);
   const listId = useId();
   const [values, setValues] = useState<Record<string, Values>>({});
   const [editing, setEditing] = useState<Template | 'new' | null>(null);
   const [deleting, setDeleting] = useState<Template | null>(null);
   const [search, setSearch] = useState('');
-  const online = playersOf(players.data).filter((p) => suggestable(p.value));
+  const online = stale ? [] : playersOf(players.data).filter((p) => suggestable(p.value));
   const shown = (templates.data ?? []).filter((x) => matchesTemplate(x, search));
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -165,7 +165,7 @@ export function TemplatesPanel({
               onChange={(name, v) =>
                 setValues((all) => ({ ...all, [x.id]: { ...all[x.id], [name]: v } }))
               }
-              onFocusPlayer={() => undefined}
+              onFocusPlayer={ask}
               onRun={(command) => {
                 onUse(command);
                 onClose();
