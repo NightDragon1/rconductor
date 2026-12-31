@@ -58,8 +58,10 @@ const (
 	EndMarkerEmptyResponse = "empty_response"
 	// EndMarkerNone sends no marker: the first answer packet is the whole
 	// response. For servers that answer every command in one packet and
-	// refuse packets of type 0 (Factorio). Further packets of a split
-	// answer are dropped as stale, they never mix into the next command.
+	// refuse packets of type 0 (Factorio). Nothing tells an answer that
+	// comes late, or the next packet of a split one, from that of the next
+	// command, so an error while waiting and data before a command close
+	// the connection (D-449).
 	// The idle probe sends nothing; TCP keepalive notices a dead peer.
 	EndMarkerNone = "none"
 	// EndMarkerEmptyCommand sends an empty command right after the command
@@ -210,10 +212,15 @@ func (c *Conn) Execute(ctx context.Context, command string) (string, error) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.marker == EndMarkerNone {
+		if err := c.quiet(); err != nil {
+			return "", c.lost(err)
+		}
+	}
 	c.deadline(ctx)
 	cmdID, markerID := c.id(), c.id()
 	if err := c.write(cmdID, typeExecCommand, command); err != nil {
-		return "", err
+		return "", c.lost(err)
 	}
 	var out bytes.Buffer
 	marked := c.marker == EndMarkerEmptyCommand
@@ -225,12 +232,7 @@ func (c *Conn) Execute(ctx context.Context, command string) (string, error) {
 	for {
 		pid, typ, body, err := c.read()
 		if err != nil {
-			if c.strayID {
-				// Nothing tells a late answer from that of the next command.
-				_ = c.conn.Close()
-				err = errors.Join(rcon.ErrBroken, err)
-			}
-			return "", err
+			return "", c.lost(err)
 		}
 		if c.chat(typ) {
 			continue
@@ -264,6 +266,31 @@ func (c *Conn) Execute(ctx context.Context, command string) (string, error) {
 			// or unrelated packets are dropped.
 		}
 	}
+}
+
+// quiet reports an error if the server closed the connection or sent
+// something nobody waits for, without sending anything.
+func (c *Conn) quiet() error {
+	_ = c.conn.SetReadDeadline(time.Now().Add(time.Millisecond))
+	_, err := c.r.Peek(1)
+	var ne net.Error
+	if errors.As(err, &ne) && ne.Timeout() {
+		return nil
+	}
+	if err == nil {
+		err = errors.New("data before the command")
+	}
+	return err
+}
+
+// lost closes a connection without an end marker after an error: an answer
+// that still comes would count as that of the next command (D-449).
+func (c *Conn) lost(err error) error {
+	if c.marker != EndMarkerNone {
+		return err
+	}
+	_ = c.conn.Close()
+	return errors.Join(rcon.ErrBroken, err)
 }
 
 // chat reports whether a packet of typ is chat a Squad server sent unasked;
