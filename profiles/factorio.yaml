@@ -42,6 +42,8 @@ players:
   pattern: '^\s+(?P<name>\S.*) \(online\)\s*$'
   empty_pattern: '^Online players \(0\)'
   insert: name
+  # A name in a command ends at its first space.
+  no_spaces: true
 stop:
   command: /quit
 catalog:

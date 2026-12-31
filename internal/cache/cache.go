@@ -10,12 +10,15 @@ package cache
 import (
 	"context"
 	"errors"
+	"iter"
 	"log/slog"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/NightDragon1/rconductor/internal/connmgr"
@@ -70,7 +73,8 @@ type Player struct {
 	ID   string
 	Ping *int
 	// Value is what selecting the player puts into a command (D-412); empty
-	// when the profile wants an ID and the game told none.
+	// when the profile wants an ID and the game told none, or when the name
+	// cannot stand for the player there (nameValue).
 	Value string
 }
 
@@ -227,14 +231,14 @@ func (c *Cache) fetch(ctx context.Context, serverID string) error {
 		close(done)
 	}()
 
-	cfg, protocol, err := c.playerConfig(ctx, serverID)
+	rules, protocol, err := c.playerConfig(ctx, serverID)
 	if err != nil {
 		return err
 	}
 	fctx, cancel := context.WithTimeout(ctx, fetchTimeout)
 	defer cancel()
 	var p Players
-	if cfg == nil {
+	if cfg := rules.Players; cfg == nil {
 		// No players block: a game with an HTTPS API tells its players
 		// through the dialect, with or without names (PROT-003).
 		pr, ok := c.exec.(PlayerReader)
@@ -248,26 +252,22 @@ func (c *Cache) fetch(ctx context.Context, serverID string) error {
 		if err != nil {
 			return err
 		}
-		p = fromGame(got)
+		p = fromGame(got, rules)
 	} else {
 		answer, err := c.exec.Execute(fctx, serverID, cfg.Command)
 		if err != nil {
 			return err
 		}
-		var names []string
-		var entries []Player
+		parse := parsePlayers
 		if cfg.Mode == profiles.PlayersLines {
-			entries, err = parsePlayerLines(fctx, answer, cfg)
-			names = namesOf(entries)
-		} else {
-			names, err = parsePlayers(fctx, answer, cfg)
-			entries = named(names)
+			parse = parsePlayerLines
 		}
+		entries, err := parse(fctx, answer, rules)
 		unknown := errors.Is(err, errNoMatch)
 		if err != nil && !unknown {
 			return err
 		}
-		p = Players{Names: names, Entries: entries, Unknown: unknown, Count: len(names)}
+		p = Players{Names: namesOf(entries), Entries: entries, Unknown: unknown, Count: len(entries)}
 	}
 	unknown := p.Unknown
 	p.UpdatedAt = c.now()
@@ -285,47 +285,79 @@ func (c *Cache) fetch(ctx context.Context, serverID string) error {
 	return nil
 }
 
-// playerConfig is the players block of the server's profile, nil if it
-// has none, and the server's protocol.
-func (c *Cache) playerConfig(ctx context.Context, serverID string) (*profiles.Players, string, error) {
+// playerConfig is the effective profile of the server, with the players
+// block of the topmost profile that has one (D-074), and the server's
+// protocol.
+func (c *Cache) playerConfig(ctx context.Context, serverID string) (*profiles.Profile, string, error) {
 	r, err := c.st.Queries.GetServer(ctx, serverID)
 	if err != nil || !r.ProfileID.Valid {
 		return nil, "", ErrNoPlayerList
 	}
-	// The players block of the topmost profile that has one (D-074).
 	rules, _, err := profiles.ForServer(ctx, c.st.Queries, serverID)
 	if err != nil || rules == nil {
 		return nil, "", ErrNoPlayerList
 	}
-	return rules.Players, r.Protocol, nil
+	return rules, r.Protocol, nil
 }
 
 // fromGame takes the players a game reported through its API; count,
 // limit and names are foreign data, bounded like a parsed list (SEC-006).
-func fromGame(g rcon.Players) Players {
-	p := Players{Count: min(max(g.Count, 0), maxCount), Max: g.Max, Names: []string{}}
+func fromGame(g rcon.Players, rules *profiles.Profile) Players {
+	p := Players{Count: min(max(g.Count, 0), maxCount), Max: g.Max}
 	if p.Max < 1 || p.Max > maxCount {
 		p.Max = 0
 	}
-	for _, raw := range g.Names {
-		if name := foreign.Name(raw, MaxPlayerName); name != "" {
-			p.Names = append(p.Names, name)
-			if len(p.Names) == MaxPlayers {
-				break
-			}
-		}
-	}
-	p.Entries = named(p.Names)
+	p.Entries = named(slices.Values(g.Names), rules)
+	p.Names = namesOf(p.Entries)
 	return p
 }
 
-// named are players of whom the game tells only the names.
-func named(names []string) []Player {
-	out := make([]Player, 0, len(names))
-	for _, n := range names {
-		out = append(out, Player{Name: n, Value: n})
+// named are players of whom the game tells only the names, at most
+// MaxPlayers.
+func named(names iter.Seq[string], rules *profiles.Profile) []Player {
+	out := []Player{}
+	for raw := range names {
+		name := foreign.Name(raw, MaxPlayerName)
+		if name == "" {
+			continue
+		}
+		out = append(out, Player{Name: name, Value: nameValue(raw, name, rules)})
+		if len(out) == MaxPlayers {
+			break
+		}
 	}
 	return out
+}
+
+// colorCode is a color or format code of Minecraft, as the interface
+// removes it from a name.
+var colorCode = regexp.MustCompile(`\x{a7}.`)
+
+// commandSigns end or quote a part of a command in one game or another.
+const commandSigns = ";|&\"'`\\"
+
+// nameValue is what a name puts into a command: the name as the game knows
+// it, or nothing when the command could then mean someone or something else
+// (SEC-006). That is a name that is not shown as it came, raw, except for
+// space around it; one with a sign or a separator of the profile that
+// splits a command; and one with a space where the profile says so. Color
+// codes are no part of a name in a game that has them.
+func nameValue(raw, name string, rules *profiles.Profile) string {
+	if name != strings.TrimSpace(raw) {
+		return ""
+	}
+	v := name
+	if rules.Formatting == profiles.FormattingMinecraft {
+		v = strings.TrimSpace(colorCode.ReplaceAllString(v, ""))
+	}
+	split := func(sep string) bool { return sep != "" && strings.Contains(v, sep) }
+	if strings.ContainsAny(v, commandSigns+"\u00a7") || slices.ContainsFunc(rules.Syntax.Separators, split) {
+		return ""
+	}
+	if pl := rules.Players; pl != nil && pl.NoSpaces && strings.ContainsFunc(v, unicode.IsSpace) {
+		return ""
+	}
+	return v
 }
 
 func namesOf(players []Player) []string {
@@ -341,7 +373,8 @@ func namesOf(players []Player) []string {
 // in length and count (SEC-006). When the group is empty, the names are on
 // the next line, as old Minecraft versions print them. An answer the
 // pattern does not fit gives errNoMatch: the number is unknown, not 0.
-func parsePlayers(ctx context.Context, answer string, cfg *profiles.Players) ([]string, error) {
+func parsePlayers(ctx context.Context, answer string, rules *profiles.Profile) ([]Player, error) {
+	cfg := rules.Players
 	p, err := pattern.Compile(cfg.Pattern, 1)
 	if err != nil {
 		return nil, err
@@ -353,36 +386,26 @@ func parsePlayers(ctx context.Context, answer string, cfg *profiles.Players) ([]
 	if !ok {
 		return nil, errNoMatch
 	}
-	names := []string{}
 	list := m[0]
 	if strings.TrimSpace(list) == "" {
 		list = next
 	}
 	if strings.TrimSpace(list) == "" {
-		return names, nil
+		return []Player{}, nil
 	}
 	sep := cfg.Separator
 	if sep == "" {
 		sep = ","
 	}
-	for raw := range strings.SplitSeq(list, sep) {
-		name := foreign.Name(raw, MaxPlayerName)
-		if name == "" {
-			continue
-		}
-		names = append(names, name)
-		if len(names) == MaxPlayers {
-			break
-		}
-	}
-	return names, nil
+	return named(strings.SplitSeq(list, sep), rules), nil
 }
 
 // parsePlayerLines takes one player from each line that fits the profile's
 // pattern (SRV-010), cleaned and bounded like parsePlayers (SEC-006). No
 // such line is an empty server only if the empty pattern fits the answer;
 // otherwise the number is unknown, not 0.
-func parsePlayerLines(ctx context.Context, answer string, cfg *profiles.Players) ([]Player, error) {
+func parsePlayerLines(ctx context.Context, answer string, rules *profiles.Profile) ([]Player, error) {
+	cfg := rules.Players
 	p, err := pattern.Compile(cfg.Pattern, 1)
 	if err != nil {
 		return nil, err
@@ -393,7 +416,7 @@ func parsePlayerLines(ctx context.Context, answer string, cfg *profiles.Players)
 		if name == "" {
 			return true
 		}
-		pl := Player{Name: name, Value: name}
+		pl := Player{Name: name}
 		// A cut ID could be that of someone else.
 		if id := foreign.Name(groups["id"], len(groups["id"])); utf8.RuneCountInString(id) <= MaxLineField {
 			pl.ID = id
@@ -403,6 +426,8 @@ func parsePlayerLines(ctx context.Context, answer string, cfg *profiles.Players)
 		}
 		if cfg.Insert == profiles.InsertID {
 			pl.Value = pl.ID
+		} else {
+			pl.Value = nameValue(groups["name"], name, rules)
 		}
 		entries = append(entries, pl)
 		return len(entries) < MaxLinePlayers
