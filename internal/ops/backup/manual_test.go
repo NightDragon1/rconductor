@@ -72,7 +72,7 @@ func TestNFR022OneAtATime(t *testing.T) {
 	if _, err := b.Manual(context.Background()); !errors.Is(err, ErrRunning) {
 		t.Errorf("second manual backup: %v, want ErrRunning", err)
 	}
-	if err := b.Delete(name); !errors.Is(err, ErrRunning) {
+	if err := b.Delete(name, nil); !errors.Is(err, ErrRunning) {
 		t.Errorf("delete of the running backup: %v, want ErrRunning", err)
 	}
 	if got := kinds(t, b); len(got) != 0 {
@@ -99,7 +99,7 @@ func TestNFR022OneAtATime(t *testing.T) {
 	if got := kinds(t, b); !slices.Equal(got, []Kind{KindManual, KindAuto}) {
 		t.Errorf("backups = %v", got)
 	}
-	if err := b.Delete(name); err != nil {
+	if err := b.Delete(name, nil); err != nil {
 		t.Errorf("delete afterwards: %v", err)
 	}
 }
