@@ -200,6 +200,17 @@ for (const [view, size] of Object.entries(views)) {
           await button(name).click();
           await run.look(page, `${path}: ${String(name)}`);
         }
+        // Backups with a row, a selection and its question (NFR-022).
+        await open(page, 'admin/backups');
+        await button('Back up now').click();
+        await page.getByRole('checkbox', { name: 'Select all' }).check();
+        await run.look(page, 'backups: selection');
+        await page
+          .getByRole('toolbar', { name: 'Mass actions' })
+          .getByRole('button', { name: 'Delete' })
+          .click();
+        await dialog();
+        await run.look(page, 'backups: delete several');
       }
       await open(page, 'admin/users');
       await button(/^Invite/).click();

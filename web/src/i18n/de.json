@@ -1426,7 +1426,13 @@
     "exporting": "Paket wird vorbereitet …"
   },
   "backups": {
-    "explain": "Kopien der Daten des Panels. Der Hauptschlüssel ist nie Teil einer Sicherung; bewahre ihn getrennt auf.",
+    "explain": "Kopien der Datenbank des Panels.",
+    "includedLabel": "Enthalten",
+    "included": "Die ganze Datenbank: Benutzer, Server, Zonen, Rechte, Befehlslisten, Einstellungen und Audit.",
+    "excludedLabel": "Nicht enthalten",
+    "excluded": "/secrets (Hauptschlüssel und Schlüssel des Agent-Ports), eigene Spielprofile aus /data/profiles und die Spielstände der Server.",
+    "locationLabel": "Ablage",
+    "location": "Die Sicherungen liegen im Container unter /backups, normalerweise im Volume backups; änderbar mit RCD_BACKUP_DIR. Das liegt auf demselben Host wie das Panel, bewahre deshalb auch eine Kopie an einem anderen Ort auf.",
     "now": "Jetzt sichern",
     "running": "Sicherung läuft …",
     "done": "Sicherung erstellt.",
@@ -1452,7 +1458,22 @@
     "everyHours_one": "stündlich",
     "everyHours_other": "alle {{count}} Stunden",
     "schedule": "Automatische Sicherungen laufen {{interval}}, aufbewahrte Anzahl: {{keep}}.",
-    "hint": "Manuelle Sicherungen bleiben, bis du sie löschst. Eine heruntergeladene Datei enthält alle Daten des Panels, auch Passwort-Hashes."
+    "hint": "Manuelle Sicherungen bleiben, bis du sie löschst. Eine heruntergeladene Datei enthält alle Daten des Panels, auch Passwort-Hashes. Bewahre den Hauptschlüssel getrennt auf.",
+    "filter": "Nach Art filtern",
+    "filterAll": "Alle",
+    "filterOf": "{{kind}} {{number}}",
+    "noneOfKind": "Keine Sicherungen dieser Art.",
+    "select": "Sicherung vom {{time}} auswählen",
+    "selected": "{{number}} ausgewählt",
+    "perKind": "{{kind}}: {{number}}",
+    "deleteManyTitle": "Sicherungen löschen",
+    "deleteMany_one": "{{count}} Sicherung löschen? Das lässt sich nicht rückgängig machen.",
+    "deleteMany_other": "{{count}} Sicherungen löschen? Das lässt sich nicht rückgängig machen.",
+    "deleteAll": "Das sind alle vorhandenen Sicherungen.",
+    "deletedMany_one": "{{count}} Sicherung gelöscht.",
+    "deletedMany_other": "{{count}} Sicherungen gelöscht.",
+    "deletedSome": "Gelöscht: {{done}} von {{all}}. Nicht gelöscht:",
+    "notDeleted": "{{time}}, {{kind}}: {{reason}}"
   },
   "zones": {
     "title": "Zonen",
