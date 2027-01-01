@@ -1426,7 +1426,13 @@
     "exporting": "Preparing package…"
   },
   "backups": {
-    "explain": "Copies of the panel data. The master key is never part of a backup; keep it separately.",
+    "explain": "Copies of the panel database.",
+    "includedLabel": "Included",
+    "included": "The whole database: users, servers, zones, rights, command lists, settings and the audit log.",
+    "excludedLabel": "Not included",
+    "excluded": "/secrets (master key and keys of the agent port), your own game profiles from /data/profiles and the saves of the game servers.",
+    "locationLabel": "Location",
+    "location": "In the container under /backups, normally the volume backups; RCD_BACKUP_DIR changes it. This is on the same host as the panel, so keep a copy elsewhere too.",
     "now": "Back up now",
     "running": "Backing up …",
     "done": "Backup written.",
@@ -1452,7 +1458,22 @@
     "everyHours_one": "every hour",
     "everyHours_other": "every {{count}} hours",
     "schedule": "Automatic backups run {{interval}}, number kept: {{keep}}.",
-    "hint": "Manual backups stay until you delete them. A downloaded file holds all panel data, including password hashes."
+    "hint": "Manual backups stay until you delete them. A downloaded file holds all panel data, including password hashes. Keep the master key separately.",
+    "filter": "Filter by kind",
+    "filterAll": "All",
+    "filterOf": "{{kind}} {{number}}",
+    "noneOfKind": "No backups of this kind.",
+    "select": "Select the backup of {{time}}",
+    "selected": "{{number}} selected",
+    "perKind": "{{kind}}: {{number}}",
+    "deleteManyTitle": "Delete backups",
+    "deleteMany_one": "Delete {{count}} backup? This cannot be undone.",
+    "deleteMany_other": "Delete {{count}} backups? This cannot be undone.",
+    "deleteAll": "These are all backups there are.",
+    "deletedMany_one": "{{count}} backup deleted.",
+    "deletedMany_other": "{{count}} backups deleted.",
+    "deletedSome": "Deleted: {{done}} of {{all}}. Not deleted:",
+    "notDeleted": "{{time}}, {{kind}}: {{reason}}"
   },
   "zones": {
     "title": "Zones",

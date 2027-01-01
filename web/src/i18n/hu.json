@@ -1426,7 +1426,13 @@
     "exporting": "Csomag készítése…"
   },
   "backups": {
-    "explain": "Másolatok a panel adatairól. A mesterkulcs soha nem része a biztonsági mentésnek; őrizd külön.",
+    "explain": "Másolatok a panel adatbázisáról.",
+    "includedLabel": "Tartalmazza",
+    "included": "A teljes adatbázist: felhasználók, szerverek, zone-ok, jogok, parancslisták, beállítások és audit.",
+    "excludedLabel": "Nem tartalmazza",
+    "excluded": "A /secrets mappát (mesterkulcs és az agentport kulcsai), a /data/profiles mappában lévő saját játékprofilokat és a szerverek játékmentéseit.",
+    "locationLabel": "Hely",
+    "location": "A biztonsági mentések a konténerben, a /backups mappában vannak, általában a backups köteten; az RCD_BACKUP_DIR változóval módosítható. Ez ugyanazon a hoston van, mint a panel, ezért máshol is tarts másolatot.",
     "now": "Biztonsági mentés most",
     "running": "Biztonsági mentés folyamatban …",
     "done": "A biztonsági mentés elkészült.",
@@ -1452,7 +1458,22 @@
     "everyHours_one": "óránként",
     "everyHours_other": "{{count}} óránként",
     "schedule": "Automatikus biztonsági mentés {{interval}} készül, az utolsó {{keep}} marad meg.",
-    "hint": "A kézi biztonsági mentések megmaradnak, amíg nem törlöd őket. A letöltött fájl a panel minden adatát tartalmazza, a jelszóhasheket is."
+    "hint": "A kézi biztonsági mentések megmaradnak, amíg nem törlöd őket. A letöltött fájl a panel minden adatát tartalmazza, a jelszóhasheket is. A mesterkulcsot őrizd külön.",
+    "filter": "Szűrés típus szerint",
+    "filterAll": "Összes",
+    "filterOf": "{{kind}} {{number}}",
+    "noneOfKind": "Nincs ilyen típusú biztonsági mentés.",
+    "select": "Biztonsági mentés kijelölése: {{time}}",
+    "selected": "{{number}} kijelölve",
+    "perKind": "{{kind}}: {{number}}",
+    "deleteManyTitle": "Biztonsági mentések törlése",
+    "deleteMany_one": "Törölsz {{count}} biztonsági mentést? Ez nem vonható vissza.",
+    "deleteMany_other": "Törölsz {{count}} biztonsági mentést? Ez nem vonható vissza.",
+    "deleteAll": "Ez az összes meglévő biztonsági mentés.",
+    "deletedMany_one": "{{count}} biztonsági mentés törölve.",
+    "deletedMany_other": "{{count}} biztonsági mentés törölve.",
+    "deletedSome": "Törölve: {{done}} / {{all}}. Nincs törölve:",
+    "notDeleted": "{{time}}, {{kind}}: {{reason}}"
   },
   "zones": {
     "title": "Zone-ok",

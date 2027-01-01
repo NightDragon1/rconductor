@@ -66,7 +66,7 @@ describe('backups (NFR-022)', () => {
     ]);
     expect(
       await screen.findByText(
-        /Automatic backups run every 24 hours, number kept: 7\..*including password hashes\./,
+        /Automatic backups run every 24 hours, number kept: 7\..*including password hashes\. Keep the master key separately\./,
       ),
     ).toBeTruthy();
   });
