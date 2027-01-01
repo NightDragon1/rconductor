@@ -27,6 +27,11 @@ const commands: Command[] = [
     description: 'Kick a player',
     params: [player, { name: 'reason', type: 'text', optional: true }],
   },
+  {
+    path: 'setaccesslevel',
+    description: 'Access level of a player',
+    params: [player, { name: 'level', type: 'choice', values: ['admin', 'none'] }],
+  },
 ];
 const players = ['Mira', 'Mira Holt'].map((name) => ({ name, value: name }));
 
@@ -115,5 +120,29 @@ describe('typing into the blocks (F-190)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear the input' }));
     keys('whitelist o');
     expect(names()).toEqual(['action']);
+  });
+});
+
+// F-200: a name that waited for a longer one is done once none fits any
+// more; what follows belongs to the next block.
+describe('a value after a player', () => {
+  const field = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
+
+  it.each(['setaccesslevel Mira admin', 'setaccesslevel Mira Holt admin'])(
+    '%s gives and sends just that',
+    (text) => {
+      keys(text);
+      expect(value.trim()).toBe(text);
+      expect(field('level').value).toBe('admin');
+      fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Enter' });
+      expect(sent).toEqual([text]);
+    },
+  );
+
+  it('waits as long as the longer name fits', () => {
+    keys('setaccesslevel Mira H');
+    expect(field('player').value).toBe('Mira H');
+    keys('x');
+    expect(field('level').value).toBe('Hx');
   });
 });
