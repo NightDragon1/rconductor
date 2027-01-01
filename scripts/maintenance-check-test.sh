@@ -534,6 +534,69 @@ check support-source-down-keeps-the-issue no_writes
 supported; eol go 1.27 '' true 2026-08-01; run --daily
 check support-not-in-the-daily-run no_writes
 
+# Security updates of Renovate count only for what the release ships: a Go
+# module in a go.mod (npm: a lock file) outside testdata/ and tools/.
+mkdir -p lib/testdata/reference tools
+printf 'module x\n\ngo 1.27.5\n\nrequire (\n\tgo.example/shipped v1.0.0\n\tgo.example/both v1.0.0\n)\n' >go.mod
+printf 'module ref\n\ngo 1.27.5\n\nrequire (\n\tgo.example/reference v1.0.0\n\tgo.example/both v1.0.0\n)\n' >lib/testdata/reference/go.mod
+printf 'module tools\n\ngo 1.27.5\n\nrequire go.example/linter v1.0.0 // indirect\n' >tools/go.mod
+jq -n '{lockfileVersion: 3, packages: {"": {}, "node_modules/rig": {}}}' >lib/testdata/reference/package-lock.json
+git add -A
+git -c user.name=test -c user.email=test@example.org -c commit.gpgsign=false commit -qm modules
+git -c tag.gpgsign=false -c tag.forceSignAnnotated=false tag v1.7
+modules() { supported; echo '[{"tag_name":"v1.7","published_at":"2026-01-10T12:00:00+01:00"}]' >"$FAKE/releases"; }
+sec_row() { echo "| [$2]($3) | \`v1.0.0\` → \`v1.0.1\` | ![age](https://developer.mend.io/api/mc/badges/age/$1/x/v1.0.1?slim=true) |"; }
+sec_pr() { pr "$1" "chore(deps): update module $3 to v1.0.1 [security]" "$(sec_row "$2" "$3" u)"; }
+for state in open closed; do
+  modules; sec_pr $state go go.example/elsewhere | prs; run --issue
+  check "origin-$state-not-in-the-tag" no_writes
+  check "origin-$state-not-in-the-tag-not-listed" hasnt 'go.example/elsewhere'
+  modules; sec_pr $state go go.example/reference | prs; run --issue
+  check "origin-$state-testdata-no-issue" no_writes
+  check "origin-$state-testdata-listed" has "## $dev (not due)"
+  check "origin-$state-testdata-row" has '| `go.example/reference` | `v1.0.0` | `v1.0.1` |'
+  modules; sec_pr $state go go.example/linter | prs; run --issue
+  check "origin-$state-tools-no-issue" no_writes
+  check "origin-$state-tools-row" has '| `go.example/linter` | `v1.0.0` | `v1.0.1` |'
+  for p in shipped both; do
+    modules; sec_pr $state go go.example/$p | prs; run --issue
+    check "origin-$state-$p-due" in_due "| \`go.example/$p\` |"
+  done
+done
+modules; { sec_pr open npm gone; sec_pr open npm rig; sec_pr open npm shipped; } | prs; run --issue
+check origin-npm-not-in-the-tag hasnt '`gone`'
+check origin-npm-testdata of "$dev" '`rig`'
+check origin-npm-shipped-due in_due '`shipped`'
+# In doubt due: another or no kind of package, a title only, a name that only
+# begins like one of the tag, a release whose sources are not here.
+modules; { pr open "Update a [security]" '| [go.example/unknown](u) | `v1.0.0` → `v1.0.1` |'
+  sec_pr open docker go.example/picture; pr open "chore(deps): update module go.example/title to v1.0.1 [security]" ""; } | prs; run --issue
+for p in unknown picture title; do check "origin-in-doubt-$p-due" in_due "go.example/$p"; done
+modules; sec_pr open go go.example/ship | prs; run --issue
+check origin-whole-name hasnt '`go.example/ship`'
+modules; echo '[{"tag_name":"v1.8","published_at":"2026-01-10T12:00:00Z"}]' >"$FAKE/releases"
+sec_pr open go go.example/elsewhere | prs; run --issue
+check origin-no-sources-due has '| `go.example/elsewhere` |'
+# The release before counts as well.
+modules; echo '[{"tag_name":"v1.7","published_at":"2026-01-10T12:00:00+01:00"},{"tag_name":"v1.6","published_at":"2026-01-01T12:00:00Z"}]' >"$FAKE/releases"
+sec_pr open go go.example/shipped | prs; run --issue
+check origin-two-releases-due in_due '`go.example/shipped`'
+
+# The scan of the sources says where a package is from; the images stay as they are.
+from() { match "$1" fixed CVE-F | jq --arg p "$2" '.artifact.locations = ($p | split(" ") | map({path: .}))'; }
+modules; echo '{"matches":[]}' >"$FAKE/grype-image"
+{ from go.example/reference /lib/testdata/reference/go.mod; from go.example/linter /tools/go.mod; from go.example/shipped /go.mod
+  from go.example/both '/go.mod /lib/testdata/reference/go.mod'; from go.example/near /mytools/go.mod; match nowhere fixed CVE-N; } |
+  jq -s '{matches: .}' >"$FAKE/grype"
+run --daily
+for p in reference linter; do
+  check "scan-$p-listed" of "Vulnerabilities of $dev_low" "| \`go.example/$p\` |"
+  check "scan-$p-not-due" not in_due "| \`go.example/$p\` |"
+done
+for p in go.example/shipped go.example/both go.example/near nowhere; do check "scan-$p-due" in_due "| \`$p\` |"; done
+modules; from go.example/reference /lib/testdata/reference/go.mod | jq -s '{matches: .}' >"$FAKE/grype-image"; run --daily
+check scan-image-stays-due in_due '| `go.example/reference` |'
+
 # By hand, server and repository come from origin: the token never goes to a host from there.
 world; git remote add origin https://elsewhere.example/example/demo.git
 GITHUB_SERVER_URL='' run
