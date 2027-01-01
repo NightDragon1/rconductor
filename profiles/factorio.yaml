@@ -12,8 +12,8 @@ sources:
   - "https://github.com/factoriotools/factorio-docker/blob/master/README.md"
   - "https://github.com/nekomeowww/factorio-rcon-api"
 status: tested
-# Tested with a dedicated server without players: sign-in, answers and every
-# command of the catalog. The lines of players come from the sources.
+# Tested with a dedicated server: sign-in, answers and every command of the
+# catalog; the list of players and picking one with real players.
 match:
   images: ["factoriotools/factorio*"]
 # Factorio has no default RCON port (--rcon-port is required); 27015 is
