@@ -26,7 +26,7 @@ func TestBanner(t *testing.T) {
 	Version, Commit, BuildDate = "1.2", "1b04aa2", "2026-11-15T08:00:00Z"
 	want := []string{
 		"RCONductor Agent 1.2 (1b04aa2, 2026-11-15T08:00:00Z)",
-		"Copyright (C) 2026 NightDragon · ShadowGhost.NET",
+		"Copyright (C) 2027 NightDragon · ShadowGhost.NET",
 		"Licensed under AGPL-3.0-or-later. This program comes with ABSOLUTELY NO WARRANTY.",
 		"For more see https://github.com/NightDragon1/rconductor",
 	}

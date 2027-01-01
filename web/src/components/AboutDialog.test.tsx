@@ -61,12 +61,22 @@ afterEach(() => {
 });
 
 describe('About dialog (UI-024)', () => {
+  it('shows the year 2027 in all nine languages', () => {
+    const files = import.meta.glob<{ about: { author: string } }>('../i18n/*.json', {
+      eager: true,
+      import: 'default',
+    });
+    expect(Object.keys(files)).toHaveLength(9);
+    for (const [file, texts] of Object.entries(files))
+      expect(texts.about.author, file).toBe('© 2027 NightDragon');
+  });
+
   it('shows name, version, author and licenses to an anonymous answer', async () => {
     await setLanguage('en');
     await renderAbout(anonymous);
     expect(screen.getByText('RCONductor')).toBeTruthy();
     expect(screen.getByText('1.2.0')).toBeTruthy();
-    expect(screen.getByText('© 2026 NightDragon')).toBeTruthy();
+    expect(screen.getByText('© 2027 NightDragon')).toBeTruthy();
     expect(screen.getByText('ShadowGhost.NET')).toBeTruthy();
     expect(
       screen.getByText(

@@ -10,7 +10,7 @@ test('the RCON admin sees the program, the components and the agents', async ({ 
   await login(page, 'admin', secret(state, 'admin'));
   await page.getByRole('button', { name: 'About' }).click();
   const dialog = page.getByRole('dialog', { name: 'About RCONductor' });
-  await expect(dialog.getByText('© 2026 NightDragon')).toBeVisible();
+  await expect(dialog.getByText('© 2027 NightDragon')).toBeVisible();
   await expect(dialog.getByText('ShadowGhost.NET')).toBeVisible();
   const third = dialog.getByRole('tab', { name: /^Third-party \(\d+\)$/ });
   await expect(third).toBeVisible();

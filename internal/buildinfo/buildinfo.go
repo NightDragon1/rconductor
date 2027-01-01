@@ -13,7 +13,7 @@ import (
 const (
 	Name      = "RCONductor"
 	License   = "AGPL-3.0-or-later"
-	Copyright = "Copyright (C) 2026 NightDragon · ShadowGhost.NET"
+	Copyright = "Copyright (C) 2027 NightDragon · ShadowGhost.NET"
 	RepoURL   = "https://github.com/NightDragon1/rconductor"
 )
 
