@@ -36,6 +36,10 @@
 # dependencies, not in devDependencies; make shipped checks it), and updates that
 # Renovate holds back without a pull request: in the waiting time
 # (minimumReleaseAge) or awaiting their schedule.
+# What only a module below testdata/ or tools/ needs is not shipped: a finding there
+# and a security update of Renovate for it are listed as development packages, and a
+# security update for a package that no maintained release has is left out. When it
+# is not clear where a package is from, it stays due.
 # The issue and CI logs are public:
 # vulnerabilities without a fix appear only in a local run by hand.
 # Needs curl, jq, git with the release tags, and for the scans grype and docker.
@@ -165,6 +169,37 @@ dev_names() { # directory
     else empty end' >"$dev" 2>/dev/null || : >"$dev"
 }
 
+# Where the maintained releases have a package: shipped, aside (only in modules below
+# testdata/ or tools/) or gone. Without all the sources or a known format: shipped.
+origin() { # go or npm, package
+  local t dir f names found=gone modules=0
+  for t in "$tag" $older; do
+    dir=$tmp/src-$t
+    [ -d "$dir" ] || { echo shipped; return; }
+    case $1 in
+      go) set -- "$1" "$2" go.mod ;;
+      npm)
+        [ -z "$(find "$dir" -type f \( -name yarn.lock -o -name pnpm-lock.yaml -o -name 'bun.lock*' -o -name npm-shrinkwrap.json \))" ] ||
+          { echo shipped; return; }
+        set -- "$1" "$2" package-lock.json ;;
+      *) echo shipped; return ;;
+    esac
+    while IFS= read -r f; do
+      if [ "$1" = go ]; then names=$(tr -s ' \t"' '\n' <"$f")
+      elif ! names=$(jq -er '.packages | to_entries[] | (.key | sub(".*node_modules/"; "")), (.value.name // empty)' "$f" 2>/dev/null); then
+        echo shipped; return
+      fi
+      case /${f#"$dir"/} in */testdata/* | */tools/*) ;; *) modules=1 ;; esac
+      grep -qxF -- "$2" <<<"$names" || continue
+      case /${f#"$dir"/} in
+        */testdata/* | */tools/*) found=aside ;;
+        *) echo shipped; return ;;
+      esac
+    done < <(find "$dir" -type f -name "$3" -not -path '*/node_modules/*')
+  done
+  if [ $modules = 1 ]; then echo $found; else echo shipped; fi
+}
+
 # Updates that Renovate holds back, from its dashboard issue: kind and title, one
 # per line. An entry with a pull request is judged by that pull request.
 held_updates() {
@@ -182,8 +217,8 @@ is_held() { # package, version
 }
 
 # scan TARGET TAG: the findings with a fix go to $vulns, the rest to $unfixed.
-# Only a finding in the sources can be a development package: what the image
-# holds is shipped.
+# Only a finding in the sources can be a development package, by name or because every
+# place it is from is below testdata/ or tools/: what the image holds is shipped.
 scan() {
   if ! command -v grype >/dev/null; then no_scan "grype is not installed, $1 not scanned"; return; fi
   # No stderr: a public log gets nothing from the scanner itself.
@@ -191,7 +226,9 @@ scan() {
   jq -r --arg target "$1" --arg v "${2#v}" --argjson all "$([ "$2" = "$tag" ] && echo true || echo false)" \
     --rawfile dev "$dev" '($dev | split("\n")) as $dev |
     .matches[] | select(.vulnerability.fix.state == "fixed") |
-    [if ($target | startswith("dir:")) and .artifact.type == "npm" and (.artifact.name | IN($dev[])) then "dev"
+    [if ($target | startswith("dir:")) and
+        ((.artifact.type == "npm" and (.artifact.name | IN($dev[]))) or
+         ([.artifact.locations[]?.path // ""] | length > 0 and all(.[]; test("(^|/)(testdata|tools)/")))) then "dev"
      elif $all or (.vulnerability.severity | IN("High", "Critical")) then "due" else "low" end,
      .artifact.name, .artifact.version, (.vulnerability.fix.versions | join(" or ")), $v, .vulnerability.severity] | @tsv' \
     "$tmp/scan.json" >>"$vulns"
@@ -311,6 +348,7 @@ if [ -d "$src" ]; then
 fi
 
 # Renovate pull requests: open, or merged since the release.
+: >"$tmp/pr-rows"
 page=1
 while :; do
   if ! prs=$(get "pulls?state=all&per_page=100&limit=50&page=$page"); then missed "cannot read the pull requests"; break; fi
@@ -335,6 +373,8 @@ while :; do
        | . as $line
        | capture("^\\| *\\[?(?<p>[^]|( ]+).*(->|→) *`(?<b>[^`]+)`")
        | .a = (($line | capture("`(?<a>[^`]+)` *(->|→)") | .a) // "-")
+       | .from = ($line | if test("/(age|confidence|diffs)/go/") then "go"
+                          elif test("/(age|confidence|diffs)/npm/") then "npm" else "-" end)
        | .dev = (($line | test("/npm/|\\| *devDependencies *\\|")) and (.p | IN($dev[])))
        | .digest = (($line | test("\\| *(digest|pinDigest) *\\|")) or
                     (.b | hex) and (($line | test("\\| *pin *\\|")) or (.a | hex)))] as $rows
@@ -343,15 +383,21 @@ while :; do
                       elif .digest then "digest"
                       elif (.a | first) as $a | (.b | first) as $b | $a != null and $b != null and $a != $b then "major"
                       elif $security then "security"
-                      else "update" end, .p, .a, .b]
+                      else "update" end, .p, .a, .b, .from]
       else [if $pr.title | test("( digest to [0-9a-f]+| to [0-9a-f]{7})( \\[security\\])?$") then "digest"
             elif $pr.title | test("\\(major\\)| to v?[0-9]+( \\[security\\])?$") then "major"
             elif $security then "security"
-            else "update" end, $pr.title, "-", "-"] end
+            else "update" end, $pr.title, "-", "-", "-"] end
     | .[0] = (if .[0] == "major" and $pr.state != "open" then "update" else .[0] end)
-    | @tsv' <<<"$prs" >>"$rows"
+    | @tsv' <<<"$prs" >>"$tmp/pr-rows"
   page=$((page + 1))
 done
+while IFS=$'\t' read -r kind name current target from; do
+  if [ "$kind" = security ]; then
+    case $(origin "$from" "$name") in aside) kind=dev ;; gone) continue ;; esac
+  fi
+  printf '%s\t%s\t%s\t%s\n' "$kind" "$name" "$current" "$target" >>"$rows"
+done <"$tmp/pr-rows"
 
 # Last run of CI (push) and nightly: reported only.
 # Forgejo lists a scheduled run with event=push, so its nightly is not filtered.
