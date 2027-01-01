@@ -1,7 +1,13 @@
 // SPDX-FileCopyrightText: 2026 NightDragon · ShadowGhost.NET
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { buildCommand, fromCatalog, type Command, type Param } from '@/lib/commandform';
-import { readCommand, suggestCommands, suggestFor, type Suggestion } from '@/lib/commandinput';
+import {
+  playerAt,
+  readCommand,
+  suggestCommands,
+  suggestFor,
+  type Suggestion,
+} from '@/lib/commandinput';
 import type { Player } from '@/lib/players';
 
 // The input of the console as a chain of blocks (CMD-015, Design 11.2):
@@ -158,6 +164,16 @@ export function typed(b: Blocks, text: string, commands: Command[], players: Pla
       !commands.some((c) => c.path.toLowerCase().startsWith(start))
     )
       return read;
+  }
+  // So is a name; what follows it goes into the next block, if that is free.
+  if (b.at !== COMMAND && paramAt(b)?.type === 'player' && /\S\s+\S/.test(text)) {
+    const start = text.trimStart();
+    const name = playerAt(start, players);
+    const next = b.at + 1;
+    if (name && name !== start && b.command?.params[next] && !b.values[next]) {
+      const draft = start.slice(name.length).trimStart();
+      return { ...b, values: b.values.with(b.at, name), at: next, draft };
+    }
   }
   return { ...b, draft: text };
 }
