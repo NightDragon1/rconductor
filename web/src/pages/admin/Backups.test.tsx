@@ -44,12 +44,13 @@ describe('backups (NFR-022)', () => {
     const rows = await screen.findAllByTestId('backup');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Backups');
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+      '',
       'Time',
       'Kind',
       'Size',
       'Actions',
     ]);
-    expect(rows.map((r) => within(r).getAllByRole('cell')[1]?.textContent)).toEqual([
+    expect(rows.map((r) => within(r).getAllByRole('cell')[2]?.textContent)).toEqual([
       'Automatic',
       'Manual',
       'Before update',
@@ -58,8 +59,11 @@ describe('backups (NFR-022)', () => {
     expect(
       within(rows[0] as HTMLElement)
         .getAllByRole('button')
-        .map((b) => b.textContent),
-    ).toEqual(['Download', 'Delete']);
+        .map((b) => [b.title, b.getAttribute('aria-label')?.replace(/ of .*/, ''), b.textContent]),
+    ).toEqual([
+      ['Download', 'Download the backup', ''],
+      ['Delete', 'Delete the backup', ''],
+    ]);
     expect(
       await screen.findByText(
         /Automatic backups run every 24 hours, number kept: 7\..*including password hashes\./,
@@ -136,13 +140,201 @@ describe('backups (NFR-022)', () => {
     );
   });
 
+  it('says what a backup holds, what not and where it is (FB-2)', async () => {
+    setLanguage('en');
+    mock();
+    await renderPage(BackupsPage);
+    const facts = await screen.findByTestId('backup-facts');
+    const terms = within(facts).getAllByRole('term');
+    const said = within(facts).getAllByRole('definition');
+    expect(terms.map((e) => e.textContent)).toEqual(['Included', 'Not included', 'Location']);
+    for (const word of [
+      'users',
+      'servers',
+      'zones',
+      'rights',
+      'command lists',
+      'settings',
+      'audit log',
+    ])
+      expect(said[0]?.textContent).toContain(word);
+    for (const word of ['/secrets', 'master key', 'agent port', '/data/profiles', 'saves'])
+      expect(said[1]?.textContent).toContain(word);
+    for (const word of ['/backups', 'RCD_BACKUP_DIR', 'same host'])
+      expect(said[2]?.textContent).toContain(word);
+  });
+
   it('has no fixed texts', async () => {
     setLanguage('xx');
     mock([backup(0)]);
     const { container } = await renderPage(BackupsPage);
     await screen.findAllByTestId('backup');
     const row = screen.getByTestId('backup');
-    row.querySelector('td')?.remove(); // the time is no text of the interface
+    row.querySelectorAll('td')[1]?.remove(); // the time is no text of the interface
     expect(unmarked(container)).toEqual([]);
+  });
+});
+
+// Five backups: three automatic, two manual, none before an update.
+const five = (['auto', 'manual', 'auto', 'manual', 'auto'] as const).map((kind, i) => ({
+  name: `b${i}.db`,
+  kind,
+  created_at: `2026-12-2${9 - i}T10:00:00Z`,
+  size: 1_000_000,
+}));
+
+describe('several backups at once (FB-1, NFR-022)', () => {
+  const box = (name: RegExp) => screen.getByRole<HTMLInputElement>('checkbox', { name });
+  const all = () => box(/^Select all$/);
+  const row = (i: number) => within(screen.getAllByTestId('backup')[i] as HTMLElement);
+  const tick = (i: number) => fireEvent.click(row(i).getByRole('checkbox'));
+  const ticked = () =>
+    screen
+      .getAllByTestId('backup')
+      .map((r) => within(r).getByRole<HTMLInputElement>('checkbox').checked);
+  const filter = (name: RegExp) =>
+    within(screen.getByRole('group', { name: 'Filter by kind' })).getByRole('button', { name });
+  const bar = () => screen.queryByRole('toolbar', { name: 'Mass actions' });
+  const ask = async () => {
+    fireEvent.click(within(bar() as HTMLElement).getByRole('button', { name: 'Delete' }));
+    return screen.findByRole('dialog');
+  };
+  const confirm = (dialog: HTMLElement) =>
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+  const names = (del: { mock: { calls: unknown[][] } }) =>
+    del.mock.calls.map((c) => (c[1] as { params: { path: { name: string } } }).params.path.name);
+
+  // show renders the page over a list that loses what is deleted.
+  async function show(answer: (name: string) => unknown = () => reply(204)) {
+    setLanguage('en');
+    let items = [...five];
+    vi.spyOn(api, 'GET').mockImplementation(((path: string) =>
+      reply(200, path === '/backups' ? { items } : {})) as never);
+    const del = vi.spyOn(api, 'DELETE').mockImplementation((async (
+      _: string,
+      o: { params: { path: { name: string } } },
+    ) => {
+      const r = (await answer(o.params.path.name)) as { error?: unknown };
+      if (!r.error) items = items.filter((b) => b.name !== o.params.path.name);
+      return r;
+    }) as never);
+    await renderPage(BackupsPage);
+    await screen.findAllByTestId('backup');
+    return del;
+  }
+
+  it('filters by kind and tells how many there are', async () => {
+    await show();
+    const group = screen.getByRole('group', { name: 'Filter by kind' });
+    expect(
+      within(group)
+        .getAllByRole('button')
+        .map((b) => [b.textContent, b.getAttribute('aria-pressed')]),
+    ).toEqual([
+      ['All 5', 'true'],
+      ['Automatic 3', 'false'],
+      ['Manual 2', 'false'],
+      ['Before update 0', 'false'],
+    ]);
+    fireEvent.click(filter(/^Manual/));
+    expect(screen.getAllByTestId('backup')).toHaveLength(2);
+    expect(filter(/^Manual/).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(filter(/^Before update/));
+    expect(screen.queryAllByTestId('backup')).toHaveLength(0);
+    expect(screen.getByText('No backups of this kind.')).toBeTruthy();
+  });
+
+  it('the box in the head takes the filtered rows and shows a part', async () => {
+    await show();
+    expect(bar()).toBeNull();
+    tick(1);
+    expect(all().indeterminate).toBe(true);
+    expect(all().checked).toBe(false);
+    expect(bar()?.textContent).toContain('1 selected');
+    fireEvent.click(filter(/^Automatic/));
+    expect(bar()).toBeNull();
+    fireEvent.click(all());
+    expect(ticked()).toEqual([true, true, true]);
+    expect(all().checked).toBe(true);
+    expect(all().indeterminate).toBe(false);
+    expect(bar()?.textContent).toContain('3 selected');
+    fireEvent.click(all());
+    expect(ticked()).toEqual([false, false, false]);
+  });
+
+  it('a change of the filter drops the selection', async () => {
+    await show();
+    fireEvent.click(all());
+    fireEvent.click(filter(/^Manual/));
+    expect(ticked()).toEqual([false, false]);
+    fireEvent.click(filter(/^All/));
+    expect(ticked()).toEqual([false, false, false, false, false]);
+  });
+
+  it('deletes the chosen ones one after another, after one question', async () => {
+    const waiting: (() => void)[] = [];
+    const del = await show(
+      () => new Promise((done) => waiting.push(() => done(reply(204) as unknown))),
+    );
+    tick(0);
+    tick(1);
+    tick(2);
+    const dialog = await ask();
+    expect(dialog.textContent).toContain('Delete 3 backups? This cannot be undone.');
+    expect(dialog.textContent).toContain('Automatic: 2, Manual: 1');
+    expect(dialog.textContent).not.toContain('all backups');
+    expect(del).not.toHaveBeenCalled();
+    confirm(dialog);
+    for (const n of [1, 2, 3]) {
+      await waitFor(() => expect(waiting).toHaveLength(n));
+      expect(names(del)).toEqual(['b0.db', 'b1.db', 'b2.db'].slice(0, n));
+      // What runs is not changed under way.
+      expect(filter(/^Manual/)).toHaveProperty('disabled', true);
+      expect(all().disabled).toBe(true);
+      waiting[n - 1]?.();
+    }
+    expect((await screen.findByRole('status')).textContent).toBe('3 backups deleted.');
+    await waitFor(() => expect(screen.getAllByTestId('backup')).toHaveLength(2));
+    expect(bar()).toBeNull();
+  });
+
+  it('nothing is deleted without the yes', async () => {
+    const del = await show();
+    tick(0);
+    fireEvent.click(within(await ask()).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(del).not.toHaveBeenCalled();
+    expect(bar()?.textContent).toContain('1 selected');
+  });
+
+  it('says so when the selection is every backup there is', async () => {
+    await show();
+    fireEvent.click(all());
+    expect((await ask()).textContent).toContain('These are all backups there are.');
+  });
+
+  it('goes on after a failure, names it and keeps it chosen', async () => {
+    const del = await show((name) =>
+      name === 'b1.db'
+        ? reply(409, {
+            title: 'Conflict',
+            status: 409,
+            reason: 'conflict',
+            code: 'backup.running',
+          })
+        : reply(204),
+    );
+    tick(0);
+    tick(1);
+    tick(2);
+    confirm(await ask());
+    const said = (await screen.findByRole('alert')).textContent;
+    expect(names(del)).toEqual(['b0.db', 'b1.db', 'b2.db']);
+    expect(said).toContain('Deleted: 2 of 3.');
+    expect(said).toContain('28 Dec 2026');
+    expect(said).not.toContain('29 Dec 2026');
+    expect(said).toContain('A backup is running already.');
+    await waitFor(() => expect(ticked()).toEqual([true, false, false]));
+    expect(bar()?.textContent).toContain('1 selected');
   });
 });
