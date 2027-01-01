@@ -5,8 +5,8 @@
 ### New
 - Console like a log: one line per command, marks on the scroll bar, tracks and filter, suggestions for commands, players and values, input as text or blocks (CMD-012 to CMD-015).
 - New connections: Rust, DayZ, Arma 3, 7 Days to Die, Palworld over its REST API and Valheim with the mod ValheimRcon; server messages of Rust, DayZ and Arma 3 for admins (PROT-004, PROT-006, CAT-010).
-- Player lists for more games, with the player ID where the game tells it; more profiles tested with real servers, though without players (SRV-010, CAT-001).
-- Backups page for the RCON admin: list, back up now, download, delete; the master key is never included (NFR-022). Health check in both images (NFR-020).
+- Player lists for more games, with the player ID where the game tells it; more profiles tested with real servers, picking players confirmed on Factorio and Minecraft (SRV-010, CAT-001).
+- Backups page for the RCON admin: list with filter by kind, back up now, download, delete one or several; it says what a backup holds and where it is, the master key is never included (NFR-022). Health check in both images (NFR-020).
 - On a phone: new start page, manage users and zones, view the topology, console with filter and tools (UI-012, UI-031).
 
 ### Changed

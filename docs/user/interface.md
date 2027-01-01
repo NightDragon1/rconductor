@@ -178,7 +178,8 @@ separator such as `;`, a quote, a backslash or characters that are not shown, an
 Project Zomboid and Factorio also one with a space. Type such a command yourself, or use
 an ID where the game has a command for it.
 
-The profiles tested for 1.6 ran on servers without players: no player list is yet
+Picking players is confirmed with real players on Factorio and Minecraft. The other
+profiles tested for 1.6 ran on servers without players, so their player lists are not yet
 confirmed with real players.
 
 ## Server connection (new in 1.6)
@@ -197,15 +198,27 @@ not use the stored one.
 
 **Backups** under Administration, for the RCON admin and on the desktop, lists the
 copies of the panel database with time, kind (Automatic, Manual, Before update) and
-size. **Back up now** writes one at once; only one backup runs at a time. **Download**
-saves the file, **Delete** removes it after a question. Manual backups stay until you
+size. **Back up now** writes one at once; only one backup runs at a time. The symbols in
+a row download the file or delete it after a question. Manual backups stay until you
 delete them. Creating, downloading and deleting are in the audit, and work only if the
 audit entry can be written.
 
-A backup holds all panel data, including password hashes, so keep downloaded files safe.
-It never holds the master key: back up `/secrets/master.key` separately, else the RCON
-passwords have to be entered again after a restore. Restoring is not done in the
-panel, see [Restoring a backup](installation.md#restoring-a-backup).
+The buttons above the table show one kind only, each with its number of backups. To
+delete several, tick them, or tick the box in the head for all rows shown, and press
+**Delete**. One question names the number and the kinds. The backups are deleted one
+after another, each with its own audit entry; if one fails, the others go on, and the
+page says which one is left and why. Choosing another kind drops the selection.
+
+| | |
+|---|---|
+| Included | the whole database: users, servers, zones, rights, command lists, settings and the audit log, also password hashes, so keep downloaded files safe |
+| Not included | `/secrets` (master key and keys of the agent port), your own game profiles from `/data/profiles`, the saves of the game servers |
+| Location | in the container under `/backups`, normally the volume `backups`; `RCD_BACKUP_DIR` changes it |
+
+The backups are on the same host as the panel, so keep a copy elsewhere too. Back up
+`/secrets/master.key` separately, else the RCON passwords have to be entered again after
+a restore. Restoring is not done in the panel, see
+[Restoring a backup](installation.md#restoring-a-backup).
 
 ## Ports and volumes (new in 1.1)
 
