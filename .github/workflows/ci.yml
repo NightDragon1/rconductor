@@ -519,14 +519,15 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
-          BASE: ${{ github.event.pull_request.base.sha }}
           BEFORE: ${{ github.event.before }}
         run: |
           report=$RUNNER_TEMP/gitleaks.json
           opts=(--no-banner --redact --report-format json --report-path "$report")
           rc=0
           if [ "$EVENT" = pull_request ]; then
-            git diff --merge-base "$BASE" HEAD | "$RUNNER_TEMP/gitleaks" stdin "${opts[@]}" || rc=$?
+            # HEAD is the test merge: its diff to the base, with the file names,
+            # so that the rules by path (checksums in go.sum) apply as on main
+            "$RUNNER_TEMP/gitleaks" git "${opts[@]}" --log-opts="-1 -m --first-parent HEAD" . || rc=$?
           elif [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ] && [ -n "$BEFORE" ] &&
             [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
             "$RUNNER_TEMP/gitleaks" git "${opts[@]}" --log-opts="$BEFORE..HEAD" . || rc=$?
