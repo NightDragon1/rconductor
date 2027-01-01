@@ -113,3 +113,31 @@ func TestF191SecondPacket(t *testing.T) {
 		})
 	}
 }
+
+// TestF199IdleCheck: the check between two commands does not drop a packet
+// nobody waits for. Without an end marker the rest of an answer may follow
+// it, so the connection ends and no later command gets that rest.
+func TestF199IdleCheck(t *testing.T) {
+	rest := make(chan struct{})
+	c := dialNone(t, plainServer(t, func(c net.Conn, _ uint32, command string) {
+		if command == "first" {
+			_, _ = c.Write(append(squadPacket(0, 0, "first part 1"), squadPacket(0, 0, "first part 2")...))
+			<-rest
+			_, _ = c.Write(squadPacket(0, 0, "first part 3"))
+			return
+		}
+		_, _ = c.Write(squadPacket(0, 0, "answer to "+command))
+	}))
+	if got, err := c.Execute(t.Context(), "first"); err != nil || got != "first part 1" {
+		t.Fatalf("first command = %q, %v", got, err)
+	}
+	if err := c.Alive(); !errors.Is(err, rcon.ErrBroken) {
+		t.Errorf("idle check with a packet waiting = %v, want ErrBroken", err)
+	}
+	close(rest)
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	if got, err := c.Execute(ctx, "second"); got != "" || err == nil {
+		t.Errorf("second command = %q, %v, want an error on the closed connection", got, err)
+	}
+}
