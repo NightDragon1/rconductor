@@ -24,7 +24,7 @@ const begins = (text: string, word: string) =>
 // playerAt gives the player a text begins with. A name with a space counts
 // as one: the longest that fits, or the whole text while such a name may
 // still go on.
-function playerAt(text: string, players: Player[]): string | undefined {
+export function playerAt(text: string, players: Player[]): string | undefined {
   if (/\s/.test(text) && players.some((p) => starts(p.name, text) || starts(p.value, text))) {
     return text;
   }
