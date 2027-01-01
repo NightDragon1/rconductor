@@ -338,17 +338,21 @@ const commandSigns = ";|&\"'`\\"
 
 // nameValue is what a name puts into a command: the name as the game knows
 // it, or nothing when the command could then mean someone or something else
-// (SEC-006). That is a name that is not shown as it came, raw, except for
-// space around it; one with a sign or a separator of the profile that
-// splits a command; and one with a space where the profile says so. Color
-// codes are no part of a name in a game that has them.
+// (SEC-006). That is a name that is not shown as it came, raw, also when
+// only space at its edge is missing; one with a character a command loses;
+// one with a sign or a separator of the profile that splits a command; and
+// one with a space where the profile says so. Color codes are no part of a
+// name in a game that has them.
 func nameValue(raw, name string, rules *profiles.Profile) string {
-	if name != strings.TrimSpace(raw) {
+	if name != raw || strings.ContainsFunc(name, foreign.DroppedFromCommand) {
 		return ""
 	}
 	v := name
 	if rules.Formatting == profiles.FormattingMinecraft {
-		v = strings.TrimSpace(colorCode.ReplaceAllString(v, ""))
+		v = strings.Trim(colorCode.ReplaceAllString(v, ""), " ")
+		if v != strings.TrimSpace(v) {
+			return ""
+		}
 	}
 	split := func(sep string) bool { return sep != "" && strings.Contains(v, sep) }
 	if strings.ContainsAny(v, commandSigns+"\u00a7") || slices.ContainsFunc(rules.Syntax.Separators, split) {
@@ -397,7 +401,14 @@ func parsePlayers(ctx context.Context, answer string, rules *profiles.Profile) (
 	if sep == "" {
 		sep = ","
 	}
-	return named(strings.SplitSeq(list, sep), rules), nil
+	// Plain spaces around a name belong to the separator.
+	return named(func(yield func(string) bool) {
+		for part := range strings.SplitSeq(list, sep) {
+			if !yield(strings.Trim(part, " \r\n")) {
+				return
+			}
+		}
+	}, rules), nil
 }
 
 // parsePlayerLines takes one player from each line that fits the profile's

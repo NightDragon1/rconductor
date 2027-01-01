@@ -5,6 +5,7 @@ package cache
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -114,4 +115,59 @@ func TestF187NameWithSpace(t *testing.T) {
 	checkValues(t, "factorio", valuesOf(t, "factorio", "Online players (2):\n  two words (online)\n  Bob (online)\n"),
 		map[string]string{"two words": "", "Bob": "Bob"})
 	checkValues(t, "source-gmod", valuesOf(t, "source-gmod", gmodStatus("two words")), map[string]string{"two words": "two words"})
+}
+
+// TestF197SignsACommandDrops: a name with a character that is dropped from
+// every command would reach the game as the name of somebody else.
+func TestF197SignsACommandDrops(t *testing.T) {
+	names := []string{"Ste\ufffdve", "Ste\u2028ve", "Ste\u2029ve"}
+	want := map[string]string{"Steve": "Steve"}
+	for _, n := range names {
+		want[n] = ""
+	}
+	names = append(names, "Steve")
+	checkValues(t, "one per line", valuesOf(t, "source-gmod", gmodStatus(names...)), want)
+	checkValues(t, "one line", valuesOf(t, "minecraft-java", mcList+strings.Join(names, ", ")), want)
+	checkValues(t, "from the game", valuesOf(t, "satisfactory", "", names...), want)
+}
+
+// TestF198SpaceAtTheEdge: where the game tells where a name begins and ends,
+// space there is part of it; without it the name is that of somebody else.
+// In a list on one line only plain spaces belong to the separator.
+func TestF198SpaceAtTheEdge(t *testing.T) {
+	edge := []string{"Steve", "Steve ", " Steve", "Steve\u00a0", "\u3000Steve"}
+	got := func(slug, answer string, names ...string) []string {
+		c, _, _ := newCache(t)
+		c.exec = answerExec{answer: answer, players: rcon.Players{Count: len(names), Names: names}}
+		if _, err := c.st.DB.ExecContext(t.Context(), `UPDATE server_profiles SET profile_id = (SELECT id FROM game_profiles WHERE slug = ?) WHERE server_id = 's1'`, slug); err != nil {
+			t.Fatal(err)
+		}
+		if names != nil {
+			if _, err := c.st.DB.ExecContext(t.Context(), `UPDATE servers SET protocol = 'http-api' WHERE id = 's1'`); err != nil {
+				t.Fatal(err)
+			}
+		}
+		p, err := c.Players(t.Context(), "s1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, e := range p.Entries {
+			if e.Name != "Steve" {
+				t.Errorf("%s: shown name = %q, want Steve", slug, e.Name)
+			}
+			out = append(out, e.Value)
+		}
+		return out
+	}
+	only := []string{"Steve", "", "", "", ""}
+	if v := got("source-gmod", gmodStatus(edge...)); !slices.Equal(v, only) {
+		t.Errorf("one per line: values %q, want %q", v, only)
+	}
+	if v := got("satisfactory", "", edge...); !slices.Equal(v, only) {
+		t.Errorf("from the game: values %q, want %q", v, only)
+	}
+	if v, want := got("minecraft-java", mcList+strings.Join(edge, ", ")), []string{"Steve", "Steve", "Steve", "", ""}; !slices.Equal(v, want) {
+		t.Errorf("one line: values %q, want %q", v, want)
+	}
 }

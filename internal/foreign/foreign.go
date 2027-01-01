@@ -74,6 +74,14 @@ func Name(s string, maxRunes int) string {
 	return s
 }
 
+// DroppedFromCommand reports whether a command loses r when it is cleaned
+// (CMD-006): control characters, which end a line or do worse, the line and
+// paragraph separators and what stands for broken text. A tab is replaced
+// by a space before.
+func DroppedFromCommand(r rune) bool {
+	return unicode.IsControl(r) || r == '\u2028' || r == '\u2029' || r == utf8.RuneError
+}
+
 // Blank reports whether a text shows nothing: it is empty or holds only
 // space, control, format characters (such as U+200B or bidi marks),
 // variation selectors and the characters that render as blank (Hangul
