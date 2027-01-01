@@ -330,10 +330,18 @@ func (c *Conn) Ping(ctx context.Context) error {
 // Alive reports whether the server still holds the connection, without
 // sending anything: a short read that times out means alive, end of
 // stream means the server closed it. Between commands every packet that
-// arrives is stale, such as a late marker answer, and is dropped.
+// arrives is stale, such as a late marker answer, and is dropped. Without
+// an end marker it ends the connection: more of the same answer may follow
+// and would count as that of the next command (D-460).
 func (c *Conn) Alive() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.marker == EndMarkerNone {
+		if err := c.quiet(); err != nil {
+			return c.lost(err)
+		}
+		return nil
+	}
 	for range 16 {
 		_ = c.conn.SetReadDeadline(time.Now().Add(time.Millisecond))
 		_, err := c.r.Peek(1)

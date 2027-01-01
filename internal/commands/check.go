@@ -16,6 +16,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/NightDragon1/rconductor/internal/foreign"
 	"github.com/NightDragon1/rconductor/internal/profiles"
 )
 
@@ -70,7 +71,7 @@ func Clean(input string, syn Syntax) (string, error) {
 		switch {
 		case r == '\t':
 			b.WriteRune(' ')
-		case unicode.IsControl(r), r == ' ', r == ' ', r == utf8.RuneError:
+		case foreign.DroppedFromCommand(r):
 			// dropped
 		default:
 			b.WriteRune(r)
