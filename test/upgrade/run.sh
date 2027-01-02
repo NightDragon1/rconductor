@@ -287,8 +287,11 @@ ADMIN_ID=$(out | jq -r .user.id)
 step profiles
 call admin GET /profiles
 must 200
-P1=$(out | jq -r '.items[0].id')
-P2=$(out | jq -r '.items[1].id // .items[0].id')
+# Only profiles the stand-in game server speaks (Source RCON), in the order of
+# the list: from 1.6 on the first one is a game with Telnet.
+P1=$(out | jq -r '[.items[] | select(.protocol == "source-rcon") | .id] | .[0] // empty')
+P1=$(need_id "source-rcon profile" "$P1") || exit 1
+P2=$(out | jq -r '[.items[] | select(.protocol == "source-rcon") | .id] | .[1] // .[0]')
 
 server() { # server NAME PROFILE HOST -> id
   step "server $1"

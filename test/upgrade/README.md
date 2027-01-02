@@ -26,8 +26,8 @@ Images that are not there are pulled. The script needs `docker` with Compose,
    127.0.0.1 only.
 2. Fills the old panel through its API: the emergency admin with the initial
    password from the log, a server admin, two moderators (one locked) and a
-   supporter by invitation, servers with different profiles and one that is
-   unreachable, favorites, a paired agent linked to a server, commands of every
+   supporter by invitation, servers with different profiles for Source RCON and one
+   that is unreachable, favorites, a paired agent linked to a server, commands of every
    role (allowed and refused), and one open session per role. The rights come
    the way the old panel knows them: from 1.4 on (`/server-admins` exists)
    server admins, a zone, command lists and assignments; before that server
