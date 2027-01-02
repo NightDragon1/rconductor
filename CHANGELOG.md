@@ -15,11 +15,12 @@
 - Player names that a command cannot take safely cannot be picked; the preview of a zone change says how many invitations it withdraws (SRV-010, ROLE-012).
 
 ### Fixed
-- Commands to Palworld (RCON), Conan Exiles and Mordhau get their answers; Squad reports a wrong password as such (PROT-005).
+- Commands to Palworld (RCON), Conan Exiles and Mordhau get their answers; Squad reports a wrong password as such. On Factorio a late answer no longer counts for the next command; the panel connects again instead (PROT-005).
 - Command lists for servers without a server admin can be created; open pages follow the CPU, RAM and port switches also when switched back quickly; refused mail settings are in the audit; your profile says correctly who sees your picture (ROLE-014, UI-032, NFR-017, AUTH-009).
 
 ### Security
 - Values are masked also in colored and multi-line logs; server messages are masked and never stored; password fields in Palworld answers are hidden; live data follows your current rights at once (UI-022, PROT-006, ROLE-011).
+- Updated libraries in panel and agent, among them those for cryptography, WebSocket and the database, and a newer Go build image (SEC-013).
 
 ## 1.5
 
